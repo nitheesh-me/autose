@@ -1,5 +1,5 @@
 {
- "commit": "a1a6dc20797d25244e81f8979d3cf13679882710",
+ "commit": "2487d9ceb7f2b7e0a23208605cb30e68b6066c56",
  "part1": {
   "drs": [
    {
@@ -103,7 +103,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.DR.DR_003.extracted_tiers_single_source", "file": "spec/AutoSEModel/DR/DR003Py.lean", "line": 70, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Pipeline.Facts.tiers_single_source", "file": "spec/AutoSEModel/Pipeline/Facts.lean", "line": 287, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.DR.DR_003.extracted_rank_from_list", "file": "spec/AutoSEModel/DR/DR003Py.lean", "line": 91, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.DR.DR_003.extracted_tiers_single_source", "file": "spec/AutoSEModel/DR/DR003Py.lean", "line": 70, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Pipeline.Facts.tiers_single_source", "file": "spec/AutoSEModel/Pipeline/Facts.lean", "line": 287, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["logic.tiers.TierSpec", "logic.tiers.TierSpec.rank", "logic.tiers.normalise_tier", "logic.tuning.Tuning.from_mapping", "logic.tuning.Tuning.bounds", "logic.workflows.staged._bounds_from_tuning"],
       "differential_tests": ["test_differential.py::test_tier_specs", "test_differential.py::test_tier_strings", "test_differential_providers.py::test_providers_bounds", "test_differential_providers.py::test_providers_merged", "test_differential_providers.py::test_tuning_document"]
      },
@@ -373,7 +373,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.DR.DR_005.extracted_unverified_ids", "file": "spec/AutoSEModel/DR/DR005Py.lean", "line": 12, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.unmet_feedback_names_ids", "file": "spec/AutoSEModel/Verdict.lean", "line": 171, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.DR.DR_005.extracted_unverified_ids", "file": "spec/AutoSEModel/DR/DR005Py.lean", "line": 14, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.unmet_feedback_names_ids", "file": "spec/AutoSEModel/Verdict.lean", "line": 171, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["logic.workflows.verdict.derive_verdict", "logic.requirements.unverified_ids"],
       "differential_tests": ["test_differential.py::test_derive_verdict", "test_differential_pipeline.py::test_ledger_rendering"]
      },
@@ -406,11 +406,21 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Pipeline.Ledger.downstream_updates_status_only", "file": "spec/AutoSEModel/Pipeline/Ledger.lean", "line": 528, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.DR.DR_005.extracted_keeps_planned_text", "file": "spec/AutoSEModel/DR/DR005Py.lean", "line": 88, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Pipeline.Ledger.downstream_updates_status_only", "file": "spec/AutoSEModel/Pipeline/Ledger.lean", "line": 528, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["logic.requirements.keep_planned_text", "logic.workflows.staged.StagedWorkflow._adopt", "logic.workflows.staged._text_kept_feedback"],
       "differential_tests": ["test_differential_pipeline.py::test_keep_planned_text"]
      },
-     {"id": "DR-005.c7", "kind": "safety", "quote": "A difference in whitespace alone is not other text.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.DR.DR_005.whitespace_alone_not_other_text", "file": "spec/AutoSEModel/DR/DR005.lean", "line": 44, "axioms": ["propext"]}], "python": ["logic.requirements.keep_planned_text"], "differential_tests": ["test_differential_pipeline.py::test_keep_planned_text"]}
+     {
+      "id": "DR-005.c7",
+      "kind": "safety",
+      "quote": "A difference in whitespace alone is not other text.",
+      "scope": "model",
+      "status": "proved",
+      "reason": "",
+      "theorems": [{"decl": "AutoSE.DR.DR_005.extracted_keeps_planned_text", "file": "spec/AutoSEModel/DR/DR005Py.lean", "line": 88, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.DR.DR_005.whitespace_alone_not_other_text", "file": "spec/AutoSEModel/DR/DR005.lean", "line": 44, "axioms": ["propext"]}],
+      "python": ["logic.requirements.keep_planned_text"],
+      "differential_tests": ["test_differential_pipeline.py::test_keep_planned_text"]
+     }
     ],
     "counts": {"proved": 7, "refuted": 0, "unmodelled": 0, "out-of-scope": 0},
     "settled_pct": 100.0
@@ -1106,7 +1116,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.AgentLoop.reasoning_read_from_any_field", "file": "spec/AutoSEModel/AgentLoop/Stream.lean", "line": 568, "axioms": ["propext", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.AgentLoop.reasoning_read_from_any_field", "file": "spec/AutoSEModel/AgentLoop/Stream.lean", "line": 568, "axioms": ["propext", "Quot.sound"]}, {"decl": "AutoSE.DR.DR_016.reasoning_of_reads", "file": "spec/AutoSEModel/DR/DR016Py.lean", "line": 60, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["logic.inference.openai_compatible._reasoning_of", "logic.inference.openai_compatible.OpenAICompatibleChatModel._normalise"],
       "differential_tests": ["test_differential_agentloop.py::test_normalise_calls", "test_differential_agentloop.py::test_reasoning_of"]
      },
@@ -1395,7 +1405,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Providers.Config.workspace_value_wins", "file": "spec/AutoSEModel/Providers/Config.lean", "line": 887, "axioms": ["propext", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.DR.DR_021.extracted_overlay_value_wins", "file": "spec/AutoSEModel/DR/DR021Py.lean", "line": 88, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Providers.Config.workspace_value_wins", "file": "spec/AutoSEModel/Providers/Config.lean", "line": 887, "axioms": ["propext", "Quot.sound"]}],
       "python": ["logic.config.load_config", "logic.config._overlay_workspace_config", "logic.config._deep_merge"],
       "differential_tests": ["test_differential_providers.py::test_providers_deep_merge", "test_differential_providers.py::test_providers_load_inference", "test_differential_providers.py::test_providers_overlay", "test_differential_providers.py::test_providers_startup_address", "test_differential_providers.py::test_providers_startup_elsewhere", "test_differential_sandbox.py::test_load_config_sandbox_section"]
      },
@@ -1426,7 +1436,7 @@
       "differential_tests": ["test_differential_providers.py::test_providers_load_inference", "test_differential_providers.py::test_providers_startup_address", "test_differential_providers.py::test_providers_startup_elsewhere", "test_differential_sandbox.py::test_load_config_sandbox_section"]
      },
      {"id": "DR-021.c10", "kind": "safety", "quote": "Its `approval.auto_approve: true` and `approval.authorized_by` are ignored", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Approval.Config.workspace_grant_ignored", "file": "spec/AutoSEModel/Approval/Config.lean", "line": 108, "axioms": ["propext"]}], "python": ["logic.config._without_approval_grant"], "differential_tests": []},
-     {"id": "DR-021.c11", "kind": "safety", "quote": "An address from the user's own config file or `AUTOSE_BASE_URL` gets the key as before.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.DR.DR_021.user_address_keeps_key", "file": "spec/AutoSEModel/DR/DR021.lean", "line": 64, "axioms": ["propext", "Classical.choice", "Quot.sound"]}], "python": ["logic.config._withhold_key_from_workspace_address"], "differential_tests": []}
+     {"id": "DR-021.c11", "kind": "safety", "quote": "An address from the user's own config file or `AUTOSE_BASE_URL` gets the key as before.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.DR.DR_021.user_address_keeps_key", "file": "spec/AutoSEModel/DR/DR021.lean", "line": 65, "axioms": ["propext", "Classical.choice", "Quot.sound"]}], "python": ["logic.config._withhold_key_from_workspace_address"], "differential_tests": []}
     ],
     "counts": {"proved": 11, "refuted": 0, "unmodelled": 0, "out-of-scope": 0},
     "settled_pct": 100.0
@@ -1572,7 +1582,17 @@
       "python": ["logic.common.changes.ChangeJournal._revert_one", "logic.common.changes.RevertReport", "logic.common.changes.ChangeJournal.record"],
       "differential_tests": ["test_differential_session.py::test_record", "test_differential_session.py::test_revert"]
      },
-     {"id": "DR-024.c8", "kind": "liveness", "quote": "A partial revert keeps what it could not restore, so a second attempt retries only those.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Session.Journal.partial_revert_keeps_only_skipped", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 701, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.common.changes.ChangeJournal.revert", "logic.common.changes.RevertReport.complete"], "differential_tests": ["test_differential_session.py::test_revert"]},
+     {
+      "id": "DR-024.c8",
+      "kind": "liveness",
+      "quote": "A partial revert keeps what it could not restore, so a second attempt retries only those.",
+      "scope": "model",
+      "status": "proved",
+      "reason": "",
+      "theorems": [{"decl": "AutoSE.DR.DR_024.extracted_partial_revert_report", "file": "spec/AutoSEModel/DR/DR024Py.lean", "line": 75, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Session.Journal.partial_revert_keeps_only_skipped", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 701, "axioms": ["propext", "Quot.sound"]}],
+      "python": ["logic.common.changes.ChangeJournal.revert", "logic.common.changes.RevertReport.complete"],
+      "differential_tests": ["test_differential_session.py::test_revert"]
+     },
      {
       "id": "DR-024.c9",
       "kind": "architecture",
@@ -1603,7 +1623,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Session.Journal.past_file_cap_reported_not_restorable", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 824, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.DR.DR_024.extracted_cap_reasons", "file": "spec/AutoSEModel/DR/DR024Py.lean", "line": 50, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Session.Journal.past_file_cap_reported_not_restorable", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 824, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["logic.common.changes.ChangeJournal._too_large_reason", "logic.common.changes.ChangeJournal._snapshot", "logic.common.changes.ChangeJournal.record", "logic.common.changes.ChangeJournal._past_file_cap_reason"],
       "differential_tests": ["test_differential_session.py::test_record"]
      },
@@ -1674,7 +1694,7 @@
       "python": ["logic.session.Session._record", "tui.app.abort_note", "tui.app.App._turn"],
       "differential_tests": ["test_differential_agentloop.py::test_record_interrupted_in_the_summary", "test_differential_agentloop.py::test_record_reports_a_dropped_exchange", "test_differential_cheap_loop.py::test_record_shows_the_whole_answer", "test_differential_session.py::test_abort_note"]
      },
-     {"id": "DR-024.c18", "kind": "architecture", "quote": "Tracking moved from the staged runner into the shared `track_changes` helper, which `spark` now uses too.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.DR.DR_024.both_runners_track_alike", "file": "spec/AutoSEModel/DR/DR024.lean", "line": 95, "axioms": ["propext"]}], "python": ["logic.common.changes.track_changes"], "differential_tests": ["test_differential_slips.py::test_recorded"]}
+     {"id": "DR-024.c18", "kind": "architecture", "quote": "Tracking moved from the staged runner into the shared `track_changes` helper, which `spark` now uses too.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.DR.DR_024.both_runners_track_alike", "file": "spec/AutoSEModel/DR/DR024.lean", "line": 96, "axioms": ["propext"]}], "python": ["logic.common.changes.track_changes"], "differential_tests": ["test_differential_slips.py::test_recorded"]}
     ],
     "counts": {"proved": 18, "refuted": 0, "unmodelled": 0, "out-of-scope": 0},
     "settled_pct": 100.0
@@ -1815,7 +1835,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.DR.DR_026.extracted_safe_id_cannot_escape", "file": "spec/AutoSEModel/DR/DR026Py.lean", "line": 33, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Session.Store.safe_id_cannot_escape", "file": "spec/AutoSEModel/Session/Store.lean", "line": 44, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.DR.DR_026.extracted_safe_id_cannot_escape", "file": "spec/AutoSEModel/DR/DR026Py.lean", "line": 36, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Session.Store.safe_id_cannot_escape", "file": "spec/AutoSEModel/Session/Store.lean", "line": 44, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["logic.persistence._safe_id", "logic.persistence.FileSessionStore._path"],
       "differential_tests": ["test_differential_session.py::test_safe_id"]
      },
@@ -1897,7 +1917,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Session.Store.dropped_content_keeps_kind", "file": "spec/AutoSEModel/Session/Store.lean", "line": 850, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.DR.DR_026.extracted_dropped_content_keeps_kind", "file": "spec/AutoSEModel/DR/DR026Py.lean", "line": 121, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Session.Store.dropped_content_keeps_kind", "file": "spec/AutoSEModel/Session/Store.lean", "line": 850, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["logic.persistence._bound_changes", "logic.common.changes.FileChange.kind", "logic.common.changes.FileChange.without_content"],
       "differential_tests": ["test_differential_session.py::test_bound_changes", "test_differential_session.py::test_bounded"]
      },
@@ -3093,7 +3113,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Pipeline.Messages.undo_named_only_when_restorable", "file": "spec/AutoSEModel/Pipeline/Messages.lean", "line": 395, "axioms": ["propext", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.DR.DR_045.extracted_undo_named_only_when_restorable", "file": "spec/AutoSEModel/DR/DR045Py.lean", "line": 103, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Pipeline.Messages.undo_named_only_when_restorable", "file": "spec/AutoSEModel/Pipeline/Messages.lean", "line": 395, "axioms": ["propext", "Quot.sound"]}],
       "python": ["gui.bridge.dashboard_review_changes", "logic.workflows.base.WorkflowRequest.review_words", "logic.common.changes.never_restorable", "logic.session.Session._turn_to_undo", "logic.session.Session.undo_turn"],
       "differential_tests": ["test_differential_messages.py::test_review_words", "test_differential_session.py::test_undo_last_change"]
      },
@@ -3104,7 +3124,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Pipeline.Messages.no_copy_names_no_control", "file": "spec/AutoSEModel/Pipeline/Messages.lean", "line": 426, "axioms": ["propext", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.DR.DR_045.extracted_never_restorable_says_why", "file": "spec/AutoSEModel/DR/DR045Py.lean", "line": 35, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.DR.DR_045.extracted_no_copy_names_no_control", "file": "spec/AutoSEModel/DR/DR045Py.lean", "line": 124, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Pipeline.Messages.no_copy_names_no_control", "file": "spec/AutoSEModel/Pipeline/Messages.lean", "line": 426, "axioms": ["propext", "Quot.sound"]}],
       "python": ["gui.bridge.dashboard_review_changes", "logic.common.changes.never_restorable"],
       "differential_tests": ["test_differential_messages.py::test_review_words", "test_differential_session.py::test_undo_last_change"]
      }
@@ -3602,7 +3622,17 @@
      {"id": "DR-055.c1", "kind": "liveness", "quote": "It is armed when a turn starts and gives up a `RunTrace` when the workflow returns, raises or is stopped.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Session.Steps.trace_given_up_on_every_exit", "file": "spec/AutoSEModel/Session/Steps.lean", "line": 298, "axioms": ["propext"]}], "python": ["logic.common.trace.TraceRecorder.start", "logic.common.trace.TraceRecorder.finish", "logic.session.Session._run"], "differential_tests": []},
      {"id": "DR-055.c2", "kind": "safety", "quote": "A refused call, which never reaches the executor, is kept as a step with the refusal's reason.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Session.Steps.refused_call_kept", "file": "spec/AutoSEModel/Session/Steps.lean", "line": 306, "axioms": ["propext", "Classical.choice", "Quot.sound"]}], "python": ["logic.common.trace.TraceRecorder._approval_resolved", "logic.common.trace.TraceRecorder._tool_completed"], "differential_tests": []},
      {"id": "DR-055.c3", "kind": "safety", "quote": "Stage artifacts and the validator's feedback, which DR-026 already keeps off disk (the route stores the shape, not the words); reasoning text; streamed output.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Session.Steps.artifacts_feedback_reasoning_left_out", "file": "spec/AutoSEModel/Session/Steps.lean", "line": 340, "axioms": ["propext"]}], "python": ["logic.common.trace.TraceRecorder.emit"], "differential_tests": []},
-     {"id": "DR-055.c4", "kind": "bound", "quote": "An argument value is cut at 200 characters, nested values at three levels and twenty items; a result preview keeps its first 400 and last 200 characters", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Session.Steps.arguments_and_previews_bounded", "file": "spec/AutoSEModel/Session/Steps.lean", "line": 101, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.common.trace._compact", "logic.common.trace._preview"], "differential_tests": ["test_differential_session.py::test_preview"]},
+     {
+      "id": "DR-055.c4",
+      "kind": "bound",
+      "quote": "An argument value is cut at 200 characters, nested values at three levels and twenty items; a result preview keeps its first 400 and last 200 characters",
+      "scope": "model",
+      "status": "proved",
+      "reason": "",
+      "theorems": [{"decl": "AutoSE.DR.DR_055.extracted_compact_bounded", "file": "spec/AutoSEModel/DR/DR055Py.lean", "line": 170, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Session.Steps.arguments_and_previews_bounded", "file": "spec/AutoSEModel/Session/Steps.lean", "line": 101, "axioms": ["propext", "Quot.sound"]}],
+      "python": ["logic.common.trace._compact", "logic.common.trace._preview"],
+      "differential_tests": ["test_differential_session.py::test_preview"]
+     },
      {"id": "DR-055.c5", "kind": "bound", "quote": "A turn keeps at most 200 steps and 400 rounds: past that, the first half and the most recent, with a count of what was dropped and where.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Session.Steps.head_and_tail_kept", "file": "spec/AutoSEModel/Session/Steps.lean", "line": 214, "axioms": ["propext", "Classical.choice", "Quot.sound"]}], "python": ["logic.common.trace._Kept.append", "logic.common.trace._Kept.items"], "differential_tests": ["test_differential_session.py::test_kept"]},
      {
       "id": "DR-055.c6",
@@ -3627,7 +3657,7 @@
       "differential_tests": ["test_differential_pipeline.py::test_from_dict_requirements", "test_differential_session.py::test_answer_of", "test_differential_session.py::test_reopened_answer"]
      },
      {"id": "DR-055.c8", "kind": "architecture", "quote": "`GET /api/steps?session=…&turn=N` returns one turn's steps, rounds, stage times and ledger, the latest turn without `turn`; 404 for a turn that does not exist, 400 for one that is not a number.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Session.Steps.steps_endpoint", "file": "spec/AutoSEModel/Session/Steps.lean", "line": 398, "axioms": ["propext", "Quot.sound"]}], "python": ["gui.bridge.SessionBridge.steps", "gui.server._turn_of"], "differential_tests": []},
-     {"id": "DR-055.c9", "kind": "bound", "quote": "Per tool call: the tool, its arguments, the stage, `done` / `failed` / `refused`, the elapsed milliseconds, and the result preview the event carried.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.DR.DR_055.step_keeps_what_the_event_carried", "file": "spec/AutoSEModel/DR/DR055Py.lean", "line": 13, "axioms": ["propext"]}], "python": ["logic.common.trace._TOOL_KEYS", "logic.common.trace._STEP_STATUSES"], "differential_tests": []}
+     {"id": "DR-055.c9", "kind": "bound", "quote": "Per tool call: the tool, its arguments, the stage, `done` / `failed` / `refused`, the elapsed milliseconds, and the result preview the event carried.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.DR.DR_055.step_keeps_what_the_event_carried", "file": "spec/AutoSEModel/DR/DR055Py.lean", "line": 19, "axioms": ["propext"]}], "python": ["logic.common.trace._TOOL_KEYS", "logic.common.trace._STEP_STATUSES"], "differential_tests": []}
     ],
     "counts": {"proved": 9, "refuted": 0, "unmodelled": 0, "out-of-scope": 0},
     "settled_pct": 100.0
@@ -5499,7 +5529,17 @@
     "title": "Commands Run in a Sandbox",
     "claims": [
      {"id": "DR-086.c1", "kind": "safety", "quote": "The workspace read-write. It is the only read-write entry.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Tools.Sandbox.write_persists_only_in_workspace", "file": "spec/AutoSEModel/Tools/Sandbox.lean", "line": 187, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.common.sandbox.mount_table", "logic.common.sandbox.resolve_mount"], "differential_tests": ["test_differential_sandbox.py::test_mount_table", "test_differential_sandbox.py::test_resolve_mount"]},
-     {"id": "DR-086.c2", "kind": "safety", "quote": "A later entry covers an earlier one on its own path and below, so what a path is, is decided by the last entry at it or above it", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Tools.Sandbox.later_entry_decides", "file": "spec/AutoSEModel/Tools/Sandbox.lean", "line": 137, "axioms": ["propext"]}], "python": ["logic.common.sandbox.resolve_mount"], "differential_tests": ["test_differential_sandbox.py::test_resolve_mount"]},
+     {
+      "id": "DR-086.c2",
+      "kind": "safety",
+      "quote": "A later entry covers an earlier one on its own path and below, so what a path is, is decided by the last entry at it or above it",
+      "scope": "model",
+      "status": "proved",
+      "reason": "",
+      "theorems": [{"decl": "AutoSE.DR.DR_086.extracted_later_entry_decides", "file": "spec/AutoSEModel/DR/DR086Py.lean", "line": 170, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Tools.Sandbox.later_entry_decides", "file": "spec/AutoSEModel/Tools/Sandbox.lean", "line": 137, "axioms": ["propext"]}],
+      "python": ["logic.common.sandbox.resolve_mount"],
+      "differential_tests": ["test_differential_sandbox.py::test_resolve_mount"]
+     },
      {"id": "DR-086.c3", "kind": "safety", "quote": "Secrets hidden, wherever they are and last, so no entry above can show them again", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Tools.Sandbox.hidden_stays_hidden", "file": "spec/AutoSEModel/Tools/Sandbox.lean", "line": 200, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.common.sandbox.mount_table", "logic.common.sandbox.resolve_mount"], "differential_tests": ["test_differential_sandbox.py::test_mount_table", "test_differential_sandbox.py::test_resolve_mount"]},
      {"id": "DR-086.c4", "kind": "safety", "quote": "The home directory replaced by an empty directory in memory.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Tools.Sandbox.home_is_a_stand_in", "file": "spec/AutoSEModel/Tools/Sandbox.lean", "line": 228, "axioms": ["propext", "Classical.choice", "Quot.sound"]}], "python": ["logic.common.sandbox.mount_table", "logic.common.sandbox.resolve_mount"], "differential_tests": ["test_differential_sandbox.py::test_mount_table", "test_differential_sandbox.py::test_resolve_mount"]},
      {
@@ -5590,14 +5630,14 @@
       "python": ["logic.common.sandbox.auto_approval_notice", "gui.bridge.SessionBridge.snapshot"],
       "differential_tests": []
      },
-     {"id": "DR-086.c13", "kind": "safety", "quote": "Toolchains under it shown again read-only, when they exist", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.DR.DR_086.toolchains_are_the_listed", "file": "spec/AutoSEModel/DR/DR086Py.lean", "line": 13, "axioms": []}], "python": ["logic.common.sandbox.HOME_TOOLS", "logic.common.sandbox.mount_table"], "differential_tests": ["test_differential_sandbox.py::test_mount_table"]},
-     {"id": "DR-086.c14", "kind": "safety", "quote": "Package caches under it shown with a throwaway layer on top", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.DR.DR_086.caches_are_the_listed", "file": "spec/AutoSEModel/DR/DR086Py.lean", "line": 23, "axioms": []}], "python": ["logic.common.sandbox.HOME_CACHES", "logic.common.sandbox.mount_table"], "differential_tests": ["test_differential_sandbox.py::test_mount_table"]},
-     {"id": "DR-086.c15", "kind": "safety", "quote": "Each command gets its own PID, IPC and UTS namespaces, and dies with AutoSE", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.DR.DR_086.own_namespaces_and_dies_with_autose", "file": "spec/AutoSEModel/DR/DR086Py.lean", "line": 39, "axioms": ["propext", "Classical.choice", "Quot.sound"]}], "python": ["logic.common.sandbox._command_flags"], "differential_tests": []},
-     {"id": "DR-086.c16", "kind": "liveness", "quote": "A background command goes without `--die-with-parent`", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.DR.DR_086.background_outlives", "file": "spec/AutoSEModel/DR/DR086Py.lean", "line": 48, "axioms": ["propext", "Classical.choice", "Quot.sound"]}], "python": ["logic.common.sandbox._command_flags"], "differential_tests": []},
-     {"id": "DR-086.c17", "kind": "safety", "quote": "The network is kept by default", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.DR.DR_086.network_kept_unless_cut", "file": "spec/AutoSEModel/DR/DR086Py.lean", "line": 57, "axioms": ["propext", "Classical.choice", "Quot.sound"]}], "python": ["logic.common.sandbox._command_flags"], "differential_tests": []},
-     {"id": "DR-086.c18", "kind": "safety", "quote": "`/run` replaced by an empty directory, with `/run/systemd/resolve` shown again read-only so names resolve.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.DR.DR_086.run_emptied_resolver_kept", "file": "spec/AutoSEModel/DR/DR086Py.lean", "line": 94, "axioms": ["propext", "Classical.choice", "Quot.sound"]}], "python": ["logic.common.sandbox.RUN_KEEP", "logic.common.sandbox.mount_table"], "differential_tests": ["test_differential_sandbox.py::test_mount_table"]},
-     {"id": "DR-086.c19", "kind": "safety", "quote": "An install reads what was downloaded before; what it adds is gone when the command ends.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.DR.DR_086.cache_is_a_throwaway_overlay", "file": "spec/AutoSEModel/DR/DR086Py.lean", "line": 109, "axioms": ["propext", "Classical.choice", "Quot.sound"]}], "python": ["logic.common.sandbox._flags"], "differential_tests": []},
-     {"id": "DR-086.c20", "kind": "safety", "quote": "A fresh `/tmp` and `/var/tmp`, a minimal `/dev`, and the sandbox's own `/proc`.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.DR.DR_086.fresh_tmp_dev_proc", "file": "spec/AutoSEModel/DR/DR086Py.lean", "line": 118, "axioms": ["propext", "Classical.choice", "Quot.sound"]}], "python": ["logic.common.sandbox.mount_table", "logic.common.sandbox._flags"], "differential_tests": ["test_differential_sandbox.py::test_mount_table"]}
+     {"id": "DR-086.c13", "kind": "safety", "quote": "Toolchains under it shown again read-only, when they exist", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.DR.DR_086.toolchains_are_the_listed", "file": "spec/AutoSEModel/DR/DR086Py.lean", "line": 14, "axioms": []}], "python": ["logic.common.sandbox.HOME_TOOLS", "logic.common.sandbox.mount_table"], "differential_tests": ["test_differential_sandbox.py::test_mount_table"]},
+     {"id": "DR-086.c14", "kind": "safety", "quote": "Package caches under it shown with a throwaway layer on top", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.DR.DR_086.caches_are_the_listed", "file": "spec/AutoSEModel/DR/DR086Py.lean", "line": 24, "axioms": []}], "python": ["logic.common.sandbox.HOME_CACHES", "logic.common.sandbox.mount_table"], "differential_tests": ["test_differential_sandbox.py::test_mount_table"]},
+     {"id": "DR-086.c15", "kind": "safety", "quote": "Each command gets its own PID, IPC and UTS namespaces, and dies with AutoSE", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.DR.DR_086.own_namespaces_and_dies_with_autose", "file": "spec/AutoSEModel/DR/DR086Py.lean", "line": 40, "axioms": ["propext", "Classical.choice", "Quot.sound"]}], "python": ["logic.common.sandbox._command_flags"], "differential_tests": []},
+     {"id": "DR-086.c16", "kind": "liveness", "quote": "A background command goes without `--die-with-parent`", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.DR.DR_086.background_outlives", "file": "spec/AutoSEModel/DR/DR086Py.lean", "line": 49, "axioms": ["propext", "Classical.choice", "Quot.sound"]}], "python": ["logic.common.sandbox._command_flags"], "differential_tests": []},
+     {"id": "DR-086.c17", "kind": "safety", "quote": "The network is kept by default", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.DR.DR_086.network_kept_unless_cut", "file": "spec/AutoSEModel/DR/DR086Py.lean", "line": 58, "axioms": ["propext", "Classical.choice", "Quot.sound"]}], "python": ["logic.common.sandbox._command_flags"], "differential_tests": []},
+     {"id": "DR-086.c18", "kind": "safety", "quote": "`/run` replaced by an empty directory, with `/run/systemd/resolve` shown again read-only so names resolve.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.DR.DR_086.run_emptied_resolver_kept", "file": "spec/AutoSEModel/DR/DR086Py.lean", "line": 95, "axioms": ["propext", "Classical.choice", "Quot.sound"]}], "python": ["logic.common.sandbox.RUN_KEEP", "logic.common.sandbox.mount_table"], "differential_tests": ["test_differential_sandbox.py::test_mount_table"]},
+     {"id": "DR-086.c19", "kind": "safety", "quote": "An install reads what was downloaded before; what it adds is gone when the command ends.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.DR.DR_086.cache_is_a_throwaway_overlay", "file": "spec/AutoSEModel/DR/DR086Py.lean", "line": 110, "axioms": ["propext", "Classical.choice", "Quot.sound"]}], "python": ["logic.common.sandbox._flags"], "differential_tests": []},
+     {"id": "DR-086.c20", "kind": "safety", "quote": "A fresh `/tmp` and `/var/tmp`, a minimal `/dev`, and the sandbox's own `/proc`.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.DR.DR_086.fresh_tmp_dev_proc", "file": "spec/AutoSEModel/DR/DR086Py.lean", "line": 119, "axioms": ["propext", "Classical.choice", "Quot.sound"]}], "python": ["logic.common.sandbox.mount_table", "logic.common.sandbox._flags"], "differential_tests": ["test_differential_sandbox.py::test_mount_table"]}
     ],
     "counts": {"proved": 19, "refuted": 0, "unmodelled": 0, "out-of-scope": 1},
     "settled_pct": 100.0
@@ -10196,9 +10236,9 @@
  "strict": {
   "ok": false,
   "modules": [],
-  "functions": {"unmirrored": 570, "untested": 143, "complete": 641, "paths": 103, "out-of-scope": 71},
-  "complete_by_extraction": 420,
-  "totals": {"lean->python": {"total": 71, "lean-only-field": 59, "untested-mirror": 10, "mirror-of-out-of-scope": 1, "orphan-test-marker": 1}, "python->lean": {"total": 817, "unmirrored": 570, "untested": 143, "paths": 103, "out-of-scope-but-mirrored": 1}, "state": {"total": 351, "unmapped-field": 351}},
+  "functions": {"unmirrored": 562, "untested": 143, "complete": 651, "paths": 101, "out-of-scope": 71},
+  "complete_by_extraction": 439,
+  "totals": {"lean->python": {"total": 71, "lean-only-field": 59, "untested-mirror": 10, "mirror-of-out-of-scope": 1, "orphan-test-marker": 1}, "python->lean": {"total": 807, "unmirrored": 562, "untested": 143, "paths": 101, "out-of-scope-but-mirrored": 1}, "state": {"total": 351, "unmapped-field": 351}},
   "out_of_scope": {"total": 71, "by_kind": {"third-party-adapter": 3, "io-glue": 46, "ui-layout": 22}, "modules": []},
   "gaps": {
    "gui.automation": {
@@ -10645,8 +10685,7 @@
     "ContextBudget.from_tuning L275": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "ContextBudget.prepare L354": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
     "ContextBudget.tool_result_char_allowance L313": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "HeuristicTokenEstimator.estimate L191": [{"direction": "python->lean", "kind": "paths", "excepts": ["(TypeError, ValueError) L195"], "lines": [194, 195]}],
-    "_prepend_notice L113": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}]
+    "HeuristicTokenEstimator.estimate L191": [{"direction": "python->lean", "kind": "paths", "excepts": ["(TypeError, ValueError) L195"], "lines": [194, 195]}]
    },
    "logic.common.events": {"CallbackEventSink.emit L95": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}], "CompositeEventSink.__init__ L105": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}], "CompositeEventSink.emit L108": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}]},
    "logic.common.execution": {
@@ -10750,7 +10789,6 @@
    "logic.common.sandbox": {
     "_account_home L341": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "_policy_inputs L261": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "_repository_mounts L351": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "auto_approval_notice L557": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "configure L171": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "table_for L324": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}]
@@ -10770,7 +10808,6 @@
     "_clamp L229": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "_listing L209": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "_said L219": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "_wait_for_news L170": [{"direction": "python->lean", "kind": "paths", "branches": ["L181->L182", "L183->L184"], "lines": [182, 184]}],
     "_wait_seconds L161": [{"direction": "python->lean", "kind": "paths", "excepts": ["ValueError L166"], "lines": [165, 166]}],
     "process_output L119": [{"direction": "python->lean", "kind": "paths", "excepts": ["ProcessError L135"], "lines": [134, 135]}],
     "start_in_background L72": [{"direction": "python->lean", "kind": "paths", "excepts": ["ProcessError L96", "(OSError, ValueError) L98"], "lines": [95, 96, 97, 98]}],
@@ -10811,7 +10848,6 @@
     "_refuse_command L487": [{"direction": "python->lean", "kind": "paths", "branches": ["L491->L492", "L525->L523"], "lines": [492]}],
     "_refuse_handed_strings L637": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "_refuse_word L1165": [{"direction": "python->lean", "kind": "paths", "branches": ["L1172->L1173", "L1175->L1174"], "lines": [1173]}],
-    "_scripts_run_by_a_shell L719": [{"direction": "python->lean", "kind": "paths", "branches": ["L736->L737", "L737->L738", "L737->L744", "L741->L740"], "lines": [737, 738]}],
     "_shell_words L911": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "_split_heredocs L762": [{"direction": "python->lean", "kind": "paths", "branches": ["L828->L829"], "lines": [829]}],
     "_words L906": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
@@ -11025,7 +11061,6 @@
      {"direction": "state", "kind": "unmapped-field", "field": "_root", "detail": "maps to no Lean field and is not declared abstracted"},
      {"direction": "state", "kind": "unmapped-field", "field": "problems", "detail": "maps to no Lean field and is not declared abstracted"}
     ],
-    "FileSessionStore._files L547": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "FileSessionStore._note L647": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "FileSessionStore._prune L611": [{"direction": "python->lean", "kind": "paths", "excepts": ["OSError L625", "OSError L630"], "lines": [624, 625, 629, 630]}],
     "FileSessionStore._read L556": [{"direction": "python->lean", "kind": "paths", "branches": ["L571->L574", "L578->L579"], "excepts": ["(OSError, ValueError, RecursionError) L576", "(AttributeError, TypeError, ValueError, KeyError, IndexError, ArithmeticError, RecursionError) L595"], "lines": [574, 575, 576, 577, 579, 580, 586, 595, 599]}],
@@ -11171,8 +11206,6 @@
     "Session.use_provider L1053": [{"direction": "python->lean", "kind": "paths", "branches": ["L1079->L1080", "L1089->L1090"], "excepts": ["Exception L1093"], "lines": [1080, 1090, 1091, 1092, 1093]}],
     "Session.window_matched L1304": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "Session.workspace L710": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "SessionSetup.available_models L201": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "SessionSetup.runtime_for L207": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "SessionSetup.with_model L212": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "TurnStream.__iter__ L1954": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "_enumerate L1979": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
@@ -11296,13 +11329,11 @@
     ],
     "_reading_shell L257": [{"direction": "python->lean", "kind": "paths", "branches": ["L279->L290"]}],
     "_shares_its_file L222": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "_shell L115": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "validate_scratch_guard L166": [{"direction": "python->lean", "kind": "paths", "branches": ["L189->L190", "L202->L203", "L215->L216"], "lines": [190, 203, 216]}]
    },
    "logic.yaml_edit": {
     "_find L205": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "_insert L232": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "_last_content L147": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "_render L340": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "_replace_value L262": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "_set L164": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
@@ -11540,7 +11571,6 @@
     "stage_header L496": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "status_line L166": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "tool_line L301": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "undo_note L633": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "verdict_panel L538": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}]
    }
   },
