@@ -732,6 +732,7 @@ ANSWER_PIECE = st.sampled_from([
     "to fix it", "to fix them", "change `x` to", "replace `a b` with", "here's a fix",
     "here is the patch", "heres a fix", "src/a.py", "a.py", "`tiers.py`", "lib/util.ts",
     "café.py", "src/日本.py", "`dé.py`", "\xa0", "\u3000", "DR-\u0663", "WOULD YOU LİKE",
+    "would you l\u0131ke", "\u017fhall i", "fıx", "ma\u212ae", "SHALL İ", "ÄNDERN",
     "node.js", "x/y.cc", "a.c", "/abs/b.py", "b.py/", "http://h/x.py", "a-b.go", "```diff",
     "`x`", "-a.py", ".a.py", "a.pyc", "a.py-", "word", "x" * 30])
 

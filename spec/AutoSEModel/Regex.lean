@@ -8,8 +8,10 @@ tries one more round before stopping, a lazy one stops first. So where a pattern
 in more than one way, the span found here is the one `re` finds, which `finditer` depends on.
 
 Where it differs from `re`, none of which today's two patterns or tests reach:
-* `foundIgnoringCase` lower-cases ASCII letters; `re.IGNORECASE` uses Unicode simple case folding
-  (`İ` matches `i`, the Kelvin sign matches `k`);
+* `foundIgnoringCase` folds the text as `re.IGNORECASE` matches it against a pattern whose
+  letters are ASCII lower case (every pattern here): a character's simple lower case
+  (`Py.Unicode.lowerMap`, one character; `İ` is `i`, the Kelvin sign `k`), and the extra
+  equivalences `sre_compile` adds for those letters (`ı` with `i`, `ſ` with `s`);
 * a repetition whose body can match the empty string, with a minimum above 0 (`(?:a|){2}`),
   fails here where `re` matches: a round that consumes nothing is refused.
 The differential tests draw ASCII text, plus the non-ASCII characters a pattern names itself.
@@ -135,9 +137,17 @@ def findAll (r : Re) (s : Array Char) : List (Nat × Nat) := findAllAux r s (s.s
 /-- `re.search(r, text) is not None`. -/
 def found (r : Re) (text : String) : Bool := (search r text.toList.toArray).isSome
 
+/-- A character as `re.IGNORECASE` compares it with an ASCII lower-case letter: its simple lower
+case (CPython's `_sre.unicode_tolower`), with `sre_compile`'s fixes `ı ~ i` and `ſ ~ s`. -/
+def caseFold (c : Char) : Char :=
+  if c = 'İ' ∨ c = 'ı' then 'i' else if c = 'ſ' then 's' else
+  match (Py.Str.mapChar Py.Unicode.lowerMap c).toList with
+  | [d] => d
+  | _ => c
+
 /-- `re.search(r, text, re.IGNORECASE) is not None`, for a pattern written in lower case. -/
 def foundIgnoringCase (r : Re) (text : String) : Bool :=
-  (search r (text.toList.map Char.toLower).toArray).isSome
+  (search r (text.toList.map caseFold).toArray).isSome
 
 example : found (.cat [.wordB, .words ["ab", "abc"], .wordB]) "x abc" = true := by decide +kernel
 example : found (.cat [.wordB, .words ["ab"], .wordB]) "abc" = false := by decide +kernel
