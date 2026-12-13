@@ -19,6 +19,10 @@ rev = "v4.34.0"
 [[lean_lib]]
 name = "AutoSEModel"
 
+# Python translated mechanically by scripts/pyextract (spec/EXTRACTION.md).
+[[lean_lib]]
+name = "PyExtracted"
+
 # JSON-in/JSON-out executable used by the Python differential tests.
 [[lean_exe]]
 name = "autose-model"
@@ -29,3 +33,8 @@ root = "Main"
 name = "trace"
 root = "TraceMain"
 supportInterpreter = true
+
+# The extracted Python (spec/PyExtracted) as a JSON-lines evaluator for tests/model/test_extracted.py.
+[[lean_exe]]
+name = "py-extracted"
+root = "PyExtracted.Main"

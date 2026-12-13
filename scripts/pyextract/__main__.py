@@ -1,0 +1,435 @@
+"""``python -m scripts.pyextract``: translate ``src/`` into ``spec/PyExtracted/``.
+
+    uv run python -m scripts.pyextract              # all of src/
+    uv run python -m scripts.pyextract logic.tiers  # some modules (and only what they reach)
+    uv run python -m scripts.pyextract --check      # fail if the committed Lean is stale
+
+Writes one Lean file per Python module (an import cycle becomes one file), ``manifest.json``
+(every function: translated or the reason it is not, its signature, its source hash) and
+``spec/EXTRACTION-STATUS.md``: the blockers ranked by how many functions each one keeps out.
+"""
+
+from __future__ import annotations
+
+import argparse
+import collections
+import json
+import sys
+
+from .frontend import ROOT, load
+from .lean import (
+    FnResult,
+    FnTranslator,
+    Translator,
+    TypeResult,
+    Unsupported,
+    _owner,
+    lean_name,
+)
+
+OUT = ROOT / "spec" / "PyExtracted"
+STATUS = ROOT / "spec" / "EXTRACTION-STATUS.md"
+
+
+def translate_const(tr: Translator, full: str) -> FnResult:
+    stmt, var = tr.consts[full]
+    mod = tr.func_module[full]
+    res = FnResult(full, mod, stmt.line, stmt.end_line or stmt.line, False, kind="const")
+    saved, tr.uses = tr.uses, res.uses_types
+    try:
+        if var.type is None:
+            raise Unsupported("untyped-const", full)
+        ft = FnTranslator(tr, None, res)  # type: ignore[arg-type]
+        ft.assigned = set()
+        lt = tr.ty(var.type, full)
+        t = ft.expr_as(stmt.rvalue, lt)
+        if t.mon:
+            raise Unsupported("effectful-const", full)
+        res.ret = lt
+        res.lean = f"def {lean_name(full)} : {lt.lean()} :=\n  {t.code}\n"
+        res.ok = True
+    except Unsupported as e:
+        res.reason = str(e)
+        res.reason_key = e.key
+    except Exception as e:  # noqa: BLE001 - a translator bug must not stop the run
+        res.reason = f"translator-error: {type(e).__name__}: {e}"
+        res.reason_key = "translator-error"
+    finally:
+        tr.uses = saved
+    return res
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="pyextract")
+    ap.add_argument("modules", nargs="*")
+    ap.add_argument("--check", action="store_true")
+    ap.add_argument("--out", default=str(OUT))
+    args = ap.parse_args(argv)
+
+    prog = load(args.modules or None)
+    tr = Translator(prog)
+    wanted_mods = set(prog.trees)
+
+    items: dict[str, FnResult] = {}
+    for full in sorted(tr.funcs):
+        if tr.func_module[full] not in wanted_mods:
+            continue
+        f = tr.funcs[full]
+        if _owner(f) is not None and f.info.fullname in tr.classes and \
+                any(b.fullname == "typing.Protocol" for b in f.info.mro) and f.is_trivial_body:
+            continue
+        try:
+            items[full] = tr.translate_function(full)
+        except Exception as e:  # noqa: BLE001
+            r = FnResult(full, tr.func_module[full], f.line, f.end_line or f.line, False,
+                         reason=f"translator-error: {type(e).__name__}: {e}", reason_key="translator-error")
+            items[full] = r
+            tr.fn_results[full] = r
+    for full in sorted(tr.consts):
+        if tr.func_module[full] in wanted_mods:
+            items[full] = translate_const(tr, full)
+
+    types: dict[str, TypeResult] = {}
+    for full in sorted(tr.classes):
+        if tr.func_module[full] in wanted_mods:
+            types[full] = tr.translate_type(full)
+    for full, tres in list(tr.type_results.items()):
+        types.setdefault(full, tres)
+
+    # Closure: a function is in only if everything it calls and every type it uses is in.
+    changed = True
+    while changed:
+        changed = False
+        for r in items.values():
+            if not r.ok:
+                continue
+            for c in sorted(r.calls):
+                if c not in items or not items[c].ok:
+                    r.ok = False
+                    why = "not in the extracted set" if c not in items else items[c].reason_key
+                    r.reason = f"calls {c} ({why})"
+                    r.reason_key = "calls-blocked"
+                    r.blocker = c  # type: ignore[attr-defined]
+                    changed = True
+                    break
+            if r.ok:
+                for u in sorted(r.uses_types):
+                    if u not in types or not types[u].ok:
+                        r.ok = False
+                        r.reason = f"uses type {u}"
+                        r.reason_key = "type-blocked"
+                        r.blocker = u  # type: ignore[attr-defined]
+                        changed = True
+                        break
+        for t in types.values():
+            if t.ok:
+                for u in sorted(t.uses_types):
+                    if u not in types or not types[u].ok:
+                        t.ok = False
+                        t.reason = f"field type {u}"
+                        t.reason_key = "type-blocked"
+                        changed = True
+
+    files = emit(tr, items, types)
+    files["Main.lean"] = emit_harness(items)
+    manifest = build_manifest(items, types, files)
+    status = build_status(items, types)
+
+    if args.check:
+        stale = []
+        for path, text in files.items():
+            p = OUT / path
+            if not p.exists() or p.read_text() != text:
+                stale.append(path)
+        old = json.loads((OUT / "manifest.json").read_text()) if (OUT / "manifest.json").exists() else None
+        if old != json.loads(json.dumps(manifest)):
+            stale.append("manifest.json")
+        if stale:
+            print("pyextract: stale (rerun `uv run python -m scripts.pyextract`):", *stale[:20], sep="\n  ")
+            return 1
+        print("pyextract: up to date")
+        return 0
+
+    OUT.mkdir(parents=True, exist_ok=True)
+    keep = {"Prelude.lean", "Unicode.lean"}
+    for p in OUT.rglob("*.lean"):
+        rel = str(p.relative_to(OUT))
+        if rel not in files and rel not in keep:
+            p.unlink()
+    for path, text in files.items():
+        p = OUT / path
+        p.parent.mkdir(parents=True, exist_ok=True)
+        if not p.exists() or p.read_text() != text:
+            p.write_text(text)
+    (OUT / "manifest.json").write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n")
+    STATUS.write_text(status)
+    ok = sum(1 for r in items.values() if r.ok)
+    print(f"pyextract: {ok}/{len(items)} definitions translated "
+          f"({sum(1 for t in types.values() if t.ok)}/{len(types)} types); see {STATUS.relative_to(ROOT)}")
+    return 0
+
+
+# --------------------------------------------------------------------------- emission
+
+def emit(tr: Translator, items: dict[str, FnResult], types: dict[str, TypeResult]) -> dict[str, str]:
+    """Group declarations into files by module, merging import cycles, in dependency order."""
+    decl_mod: dict[str, str] = {}
+    deps: dict[str, set[str]] = {}
+    for full, r in items.items():
+        if r.ok:
+            decl_mod[full] = r.module
+            deps[full] = set(r.calls) | set(r.uses_types)
+    for full, t in types.items():
+        if t.ok:
+            decl_mod[full] = t.module
+            deps[full] = set(t.uses_types)
+
+    mod_deps: dict[str, set[str]] = collections.defaultdict(set)
+    for d, ds in deps.items():
+        for x in ds:
+            if x in decl_mod and decl_mod[x] != decl_mod[d]:
+                mod_deps[decl_mod[d]].add(decl_mod[x])
+    mods = sorted(set(decl_mod.values()))
+    comp = scc(mods, mod_deps)
+    group_of = {m: min(c) for c in comp for m in c}
+    groups: dict[str, list[str]] = collections.defaultdict(list)
+    for d, m in decl_mod.items():
+        groups[group_of[m]].append(d)
+
+    files: dict[str, str] = {}
+    for g, decls in sorted(groups.items()):
+        imports = sorted({group_of[decl_mod[x]] for d in decls for x in deps[d]
+                          if x in decl_mod and group_of[decl_mod[x]] != g})
+        dset = set(decls)
+        dcomp = scc(sorted(decls), {d: deps[d] & dset for d in decls})
+        order = topo_sccs(dcomp, {d: deps[d] & dset for d in decls})
+        body: list[str] = []
+        for c in order:
+            if len(c) == 1 and c[0] in types:
+                body.append(types[c[0]].lean)
+                continue
+            fns = [items[d] for d in c]
+            recursive = len(c) > 1 or c[0] in deps[c[0]]
+            if any(d in types for d in c):
+                for d in c:
+                    if d in types:
+                        types[d].ok = False
+                        types[d].reason = "recursive type"
+                continue
+            if recursive:
+                body.append("mutual\n" if len(c) > 1 else "")
+                for r in fns:
+                    body.append(r.lean.rstrip("\n") + "\npartial_fixpoint\n")
+                if len(c) > 1:
+                    body.append("end\n")
+            else:
+                body.append(fns[0].lean)
+        header = ["/- Generated by `scripts/pyextract` from `src/` — do not edit. -/",
+                  "import PyExtracted.Prelude"]
+        header += [f"import PyExtracted.{module_file(i)}" for i in imports]
+        header += ["", "set_option linter.unusedVariables false",
+                   "set_option maxRecDepth 4096", "", f"-- {', '.join(sorted(m for m in mods if group_of[m] == g))}",
+                   ""]
+        files[module_file(g).replace(".", "/") + ".lean"] = "\n".join(header) + "\n".join(body)
+    root = ["/- Generated by `scripts/pyextract` — every extracted module. -/"]
+    root += [f"import PyExtracted.{module_file(g)}" for g in sorted(groups)]
+    files["All.lean"] = "\n".join(root) + "\n"
+    return files
+
+
+def emit_harness(items: dict[str, FnResult]) -> str:
+    """``py-extracted``: JSON lines in, the extracted function's result (or raise) out."""
+    arms = []
+    for full, r in sorted(items.items()):
+        if not r.ok:
+            continue
+        if not r.params and ":= do" not in r.lean:
+            arms.append(f'  | "{full}" => pure (Json.mkObj [("ok", Lean.toJson {lean_name(full)})])')
+            continue
+        binds = "; ".join(f"let a{i} ← arg args {i}" for i in range(len(r.params)))
+        call = lean_name(full) + "".join(f" a{i}" for i in range(len(r.params)))
+        arms.append(f'  | "{full}" => do {binds + "; " if binds else ""}pure (runM ({call}))')
+    return "\n".join([
+        "/- Generated by `scripts/pyextract` — the differential-test entry point. -/",
+        "import PyExtracted.All",
+        "",
+        "open Lean",
+        "",
+        "namespace Py.Harness",
+        "",
+        "def runM {α} [ToJson α] (m : Py.M α) : Json :=",
+        "  match m.run with",
+        '  | none => Json.mkObj [("diverge", true)]',
+        '  | some (.ok v) => Json.mkObj [("ok", toJson v)]',
+        '  | some (.error e) => Json.mkObj [("raise", e.cls), ("msg", e.msg)]',
+        "",
+        "def arg {α} [FromJson α] (args : Array Json) (i : Nat) : Except String α :=",
+        "  fromJson? (args.getD i Json.null)",
+        "",
+        "def dispatch (fn : String) (args : Array Json) : Except String Json :=",
+        "  match fn with",
+        *arms,
+        '  | _ => throw s!"unknown function {fn}"',
+        "",
+        "partial def loop (stdin : IO.FS.Stream) (stdout : IO.FS.Stream) : IO Unit := do",
+        "  let line ← stdin.getLine",
+        "  if line.isEmpty then return",
+        "  let out : Json := match Json.parse line with",
+        '    | .error e => Json.mkObj [("error", e)]',
+        "    | .ok j =>",
+        '      match j.getObjValAs? String "fn", j.getObjValAs? (Array Json) "args" with',
+        "      | .ok fn, .ok args =>",
+        "        match dispatch fn args with",
+        "        | .ok r => r",
+        '        | .error e => Json.mkObj [("error", e)]',
+        '      | _, _ => Json.mkObj [("error", "expected {fn, args}")]',
+        "  stdout.putStrLn out.compress",
+        "  stdout.flush",
+        "  loop stdin stdout",
+        "",
+        "end Py.Harness",
+        "",
+        "def main : IO Unit := do",
+        "  Py.Harness.loop (← IO.getStdin) (← IO.getStdout)",
+        "",
+    ])
+
+
+def module_file(mod: str) -> str:
+    return "Src." + ".".join(p.capitalize() if p[0] != "_" else "U" + p for p in mod.split("."))
+
+
+def scc(nodes: list[str], edges: dict[str, set[str]]) -> list[list[str]]:
+    index: dict[str, int] = {}
+    low: dict[str, int] = {}
+    stack: list[str] = []
+    on: set[str] = set()
+    out: list[list[str]] = []
+    counter = [0]
+    sys.setrecursionlimit(100000)
+
+    def strong(v: str) -> None:
+        index[v] = low[v] = counter[0]
+        counter[0] += 1
+        stack.append(v)
+        on.add(v)
+        for w in sorted(edges.get(v, ())):
+            if w not in index:
+                if w in edges or w in nodes:
+                    strong(w)
+                    low[v] = min(low[v], low[w])
+            elif w in on:
+                low[v] = min(low[v], index[w])
+        if low[v] == index[v]:
+            comp = []
+            while True:
+                w = stack.pop()
+                on.discard(w)
+                comp.append(w)
+                if w == v:
+                    break
+            out.append(sorted(comp))
+
+    for v in nodes:
+        if v not in index:
+            strong(v)
+    return out
+
+
+def topo_sccs(comps: list[list[str]], edges: dict[str, set[str]]) -> list[list[str]]:
+    # Tarjan emits SCCs in reverse topological order of the condensation: dependencies first.
+    return comps
+
+
+# --------------------------------------------------------------------------- reports
+
+def build_manifest(items: dict[str, FnResult], types: dict[str, TypeResult], files: dict[str, str]) -> dict:
+    fns = {}
+    for full, r in sorted(items.items()):
+        e: dict = {"module": r.module, "line": r.line, "end_line": r.end_line, "ok": r.ok}
+        if r.ok:
+            e["lean"] = lean_name(full)
+            e["params"] = [[n, t.json()] for n, t in r.params]
+            e["ret"] = r.ret.json() if r.ret else None
+            e["source_sha"] = r.source_sha
+            if r.partial_loop:
+                e["while_loop"] = True
+            if r.is_method_of:
+                e["method_of"] = r.is_method_of
+            e["kind"] = r.kind
+            if r.kwonly:
+                e["kwonly"] = r.kwonly
+        else:
+            e["reason"] = r.reason
+            e["reason_key"] = r.reason_key
+        fns[full] = e
+    tys = {}
+    for full, t in sorted(types.items()):
+        e = {"module": t.module, "ok": t.ok, "kind": t.kind}
+        if t.ok:
+            e["lean"] = lean_name(full)
+            if t.kind == "enum":
+                e["members"] = [[k, v] for k, v in t.enum_members]
+            else:
+                e["fields"] = [[k, ft.json()] for k, ft in t.fields]
+        else:
+            e["reason"] = t.reason
+        tys[full] = e
+    return {"functions": fns, "types": tys}
+
+
+def build_status(items: dict[str, FnResult], types: dict[str, TypeResult]) -> str:
+    total = len(items)
+    ok = sum(1 for r in items.values() if r.ok)
+    direct = collections.Counter(r.reason_key for r in items.values() if not r.ok and r.reason_key not in
+                                 ("calls-blocked", "type-blocked"))
+    # How many functions each root blocker keeps out, through the call graph.
+    root_of: dict[str, str] = {}
+
+    def root(full: str, seen: set[str]) -> str:
+        if full in root_of:
+            return root_of[full]
+        r = items.get(full)
+        if r is None:
+            return "not-extracted:" + full
+        if r.ok:
+            return ""
+        if r.reason_key in ("calls-blocked", "type-blocked"):
+            b = getattr(r, "blocker", "")
+            if b in seen:
+                return "cycle"
+            if b in items:
+                k = root(b, seen | {full})
+            elif b in types:
+                k = "type:" + (types[b].reason_key or "blocked")
+            else:
+                k = "not-extracted:" + b
+        else:
+            k = r.reason_key
+        root_of[full] = k
+        return k
+
+    transitive = collections.Counter(root(f, set()) for f, r in items.items() if not r.ok)
+    by_mod = collections.defaultdict(lambda: [0, 0])
+    for r in items.values():
+        by_mod[r.module][1] += 1
+        if r.ok:
+            by_mod[r.module][0] += 1
+    lines = ["# Python → Lean extraction status", "",
+             "Generated by `uv run python -m scripts.pyextract`; see `spec/EXTRACTION.md` for the design.", "",
+             f"**{ok} / {total}** definitions (functions, methods, module constants) translate mechanically; "
+             f"**{sum(1 for t in types.values() if t.ok)} / {len(types)}** classes.", "",
+             "## What blocks the rest", "",
+             "Each untranslated definition is charged to the root construct that keeps it out (following "
+             "calls to untranslated functions). Fix from the top.", "",
+             "| Blocker | Definitions kept out | Directly |", "|---|---:|---:|"]
+    for k, n in transitive.most_common(60):
+        lines.append(f"| `{k}` | {n} | {direct.get(k, 0)} |")
+    lines += ["", "## By module", "", "| Module | Translated | Of |", "|---|---:|---:|"]
+    for m, (a, b) in sorted(by_mod.items()):
+        lines.append(f"| `{m}` | {a} | {b} |")
+    return "\n".join(lines) + "\n"
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

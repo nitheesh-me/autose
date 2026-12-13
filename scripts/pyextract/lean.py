@@ -1,0 +1,1740 @@
+"""Translate mypy-typed Python into Lean ``do`` code in ``Py.M`` (Aeneas's role).
+
+Each function either translates completely or is reported with the first reason it cannot,
+so the generated Lean never silently drops a path. A function that calls one that is out of the
+subset is out of it too, with the callee named as the reason.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import re
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
+from mypy import nodes as N
+from mypy import types as T
+from mypy.types import get_proper_type
+
+from .frontend import Program
+
+
+def _owner(f: N.FuncDef) -> N.TypeInfo | None:
+    """The class a function is defined in, or ``None`` at module level."""
+    info = f.info
+    if info is None or isinstance(info, N.FakeInfo):
+        return None
+    return info
+
+
+class Unsupported(Exception):
+    """Outside the translated subset. ``key`` groups the reason for the ranking."""
+
+    def __init__(self, key: str, detail: str = "", line: int | None = None) -> None:
+        super().__init__(f"{key}: {detail}" if detail else key)
+        self.key = key
+        self.detail = detail
+        self.line = line
+
+
+# --------------------------------------------------------------------------- Lean types
+
+@dataclass(frozen=True)
+class LTy:
+    """A Lean type as the translation sees it."""
+
+    kind: str  # str int bool unit float opt list tuple dict user
+    args: tuple[LTy, ...] = ()
+    name: str = ""  # user: Lean name; also Python fullname in pyname
+    pyname: str = ""
+
+    def lean(self) -> str:
+        k = self.kind
+        if k == "str":
+            return "String"
+        if k == "int":
+            return "Int"
+        if k == "bool":
+            return "Bool"
+        if k == "unit":
+            return "Unit"
+        if k == "float":
+            return "Float"
+        if k == "opt":
+            return f"(Option {self.args[0].lean()})"
+        if k == "list":
+            return f"(List {self.args[0].lean()})"
+        if k == "dict":
+            return f"(Py.Dict {self.args[0].lean()} {self.args[1].lean()})"
+        if k == "tuple":
+            if not self.args:
+                return "Unit"
+            if len(self.args) == 1:
+                return self.args[0].lean()
+            return "(" + " × ".join(a.lean() for a in self.args) + ")"
+        if k == "user":
+            return self.name
+        raise AssertionError(k)
+
+    def json(self) -> object:
+        if self.kind == "list" and self.name == "set":
+            return {"kind": "set", "args": [self.args[0].json()]}
+        if self.kind == "user":
+            return {"kind": "user", "name": self.pyname}
+        if self.args:
+            return {"kind": self.kind, "args": [a.json() for a in self.args]}
+        return {"kind": self.kind}
+
+
+STR, INT, BOOL, UNIT = LTy("str"), LTy("int"), LTy("bool"), LTy("unit")
+
+
+def opt(t: LTy) -> LTy:
+    return LTy("opt", (t,))
+
+
+def lst(t: LTy) -> LTy:
+    return LTy("list", (t,))
+
+
+# --------------------------------------------------------------------------- names
+
+def ident(name: str) -> str:
+    """Python names are quoted: Lean's token set (``matches``, ``at``, ...) is open-ended."""
+    return f"«{name}»"
+
+
+def lean_name(fullname: str) -> str:
+    return "Py." + ".".join(f"«{p}»" for p in fullname.split("."))
+
+
+# --------------------------------------------------------------------------- terms
+
+@dataclass
+class Tm:
+    """A translated expression: Lean code, whether it is an ``M`` action, and its Lean type."""
+
+    code: str
+    mon: bool
+    ty: LTy
+
+
+def bind(parts: list[Tm], build_code: Callable[[list[str]], str], ty: LTy) -> Tm:
+    """Evaluate ``parts`` left to right (only the monadic ones have effects) and combine."""
+    if not any(p.mon for p in parts):
+        return Tm(build_code([p.code for p in parts]), False, ty)
+    lines, codes = [], []
+    for _i, p in enumerate(parts):
+        if p.mon:
+            v = f"__v{_fresh()}"
+            lines.append(f"let {v} ← {p.code}")
+            codes.append(v)
+        else:
+            codes.append(p.code)
+    body = "; ".join(lines + [f"pure ({build_code(codes)})"])
+    return Tm(f"(do {body})", True, ty)
+
+
+_counter = [0]
+
+
+def _fresh() -> int:
+    _counter[0] += 1
+    return _counter[0]
+
+
+# --------------------------------------------------------------------------- translator
+
+MUTATING_METHODS = {"append", "extend", "insert", "pop", "remove", "clear", "update", "setdefault",
+                    "sort", "reverse", "add", "discard", "popitem"}
+
+
+@dataclass
+class FnResult:
+    fullname: str
+    module: str
+    line: int
+    end_line: int
+    ok: bool
+    lean: str = ""
+    reason: str = ""
+    reason_key: str = ""
+    calls: set[str] = field(default_factory=set)
+    uses_types: set[str] = field(default_factory=set)
+    params: list[tuple[str, LTy]] = field(default_factory=list)
+    ret: LTy | None = None
+    source_sha: str = ""
+    partial_loop: bool = False
+    is_method_of: str = ""
+    kind: str = "function"  # function method staticmethod property const
+    kwonly: list[str] = field(default_factory=list)
+
+
+@dataclass
+class TypeResult:
+    fullname: str
+    module: str
+    ok: bool
+    lean: str = ""
+    reason: str = ""
+    reason_key: str = ""
+    uses_types: set[str] = field(default_factory=set)
+    fields: list[tuple[str, LTy]] = field(default_factory=list)
+    enum_members: list[tuple[str, object]] = field(default_factory=list)
+    kind: str = ""
+
+
+class Translator:
+    def __init__(self, prog: Program) -> None:
+        self.prog = prog
+        self.types = prog.types
+        self.funcs: dict[str, N.FuncDef] = {}
+        self.classes: dict[str, N.TypeInfo] = {}
+        self.consts: dict[str, tuple[N.AssignmentStmt, N.Var]] = {}
+        self.func_module: dict[str, str] = {}
+        for mod, tree in prog.trees.items():
+            self._collect(mod, tree.defs, None)
+        self.type_results: dict[str, TypeResult] = {}
+        self.fn_results: dict[str, FnResult] = {}
+        self.uses: set[str] | None = None  # user types met while translating the current item
+
+    # ---------------------------------------------------------------- collection
+    def _collect(self, mod: str, defs: list[N.Statement], cls: N.TypeInfo | None) -> None:
+        for d in defs:
+            f = d.func if isinstance(d, N.Decorator) else \
+                (d.impl.func if isinstance(d.impl, N.Decorator) else d.impl) if isinstance(d, N.OverloadedFuncDef) \
+                else d if isinstance(d, N.FuncDef) else None
+            if isinstance(d, (N.FuncDef, N.Decorator, N.OverloadedFuncDef)):
+                if f is None or f.is_mypy_only or f.name.startswith("__mypy") or f.line < 0 or \
+                        (cls is not None and f.line == cls.defn.line):
+                    continue  # synthesised by a mypy plugin (dataclass ``__mypy-replace``)
+                self.funcs[f.fullname] = f
+                self.func_module[f.fullname] = mod
+            elif isinstance(d, N.ClassDef):
+                self.classes[d.info.fullname] = d.info
+                self.func_module[d.info.fullname] = mod
+                self._collect(mod, d.defs.body, d.info)
+            elif isinstance(d, N.AssignmentStmt) and cls is None:
+                for lv in d.lvalues:
+                    if isinstance(lv, N.NameExpr) and isinstance(lv.node, N.Var):
+                        self.consts[lv.node.fullname] = (d, lv.node)
+                        self.func_module[lv.node.fullname] = mod
+            elif isinstance(d, (N.IfStmt,)) and cls is None:
+                # TYPE_CHECKING blocks and platform switches: skip; their defs stay unknown.
+                pass
+
+    # ---------------------------------------------------------------- types
+    def ty(self, t: T.Type | None, where: str = "") -> LTy:
+        lt = self._ty(t, where)
+        if self.uses is not None:
+            self.uses |= _user_types(lt)
+        return lt
+
+    def _ty(self, t: T.Type | None, where: str = "") -> LTy:
+        if t is None:
+            raise Unsupported("untyped", where)
+        p = get_proper_type(t)
+        if isinstance(p, T.NoneType):
+            return UNIT
+        if isinstance(p, T.LiteralType):
+            return self.ty(p.fallback, where)
+        if isinstance(p, T.Instance):
+            fn = p.type.fullname
+            if p.last_known_value is not None and fn in ("builtins.str", "builtins.int", "builtins.bool"):
+                pass
+            if fn == "builtins.str":
+                return STR
+            if fn == "builtins.int":
+                return INT
+            if fn == "builtins.bool":
+                return BOOL
+            if fn == "builtins.float":
+                raise Unsupported("float", where)
+            if fn in ("builtins.list", "typing.Sequence", "collections.abc.Sequence",
+                      "typing.Iterable", "collections.abc.Iterable", "builtins.tuple",
+                      "typing.Iterator", "collections.abc.Iterator", "typing.MutableSequence",
+                      "collections.abc.MutableSequence", "collections.abc.Collection",
+                      "typing.Collection"):
+                return lst(self.ty(p.args[0], where) if p.args else UNIT)
+            if fn in ("builtins.set", "builtins.frozenset", "typing.AbstractSet",
+                      "collections.abc.Set", "collections.abc.MutableSet"):
+                return LTy("list", (self.ty(p.args[0], where),), name="set")
+            if fn in ("builtins.dict", "typing.Mapping", "collections.abc.Mapping",
+                      "typing.MutableMapping", "collections.abc.MutableMapping"):
+                return LTy("dict", (self.ty(p.args[0], where), self.ty(p.args[1], where)))
+            if fn in self.classes:
+                info = self.classes[fn]
+                if info.is_enum or self.is_record(info) or self.is_exception(info):
+                    if p.args:
+                        raise Unsupported("generic-class", fn)
+                    return LTy("user", name=lean_name(fn), pyname=fn)
+                return LTy("user", name=lean_name(fn), pyname=fn)
+            raise Unsupported("type:" + fn, where)
+        if isinstance(p, T.TupleType):
+            if p.partial_fallback.type.fullname != "builtins.tuple":
+                fn = p.partial_fallback.type.fullname
+                if fn in self.classes:
+                    return LTy("user", name=lean_name(fn), pyname=fn)
+                raise Unsupported("type:" + fn, where)
+            return LTy("tuple", tuple(self.ty(i, where) for i in p.items))
+        if isinstance(p, T.UnionType):
+            items = [get_proper_type(i) for i in p.items]
+            nones = [i for i in items if isinstance(i, T.NoneType)]
+            rest = [i for i in items if not isinstance(i, T.NoneType)]
+            rtys = {self.ty(i, where) for i in rest}
+            if len(rtys) == 1:
+                (only,) = rtys
+                return opt(only) if nones else only
+            raise Unsupported("union", str(p))
+        if isinstance(p, T.AnyType):
+            raise Unsupported("Any", where)
+        if isinstance(p, T.CallableType):
+            raise Unsupported("callable-value", where)
+        if isinstance(p, T.TypedDictType):
+            raise Unsupported("TypedDict", where)
+        if isinstance(p, T.TypeVarType):
+            raise Unsupported("typevar", where)
+        if isinstance(p, T.UninhabitedType):
+            return UNIT
+        raise Unsupported("type-kind:" + type(p).__name__, where)
+
+    def is_record(self, info: N.TypeInfo) -> bool:
+        return "dataclass" in info.metadata or info.tuple_type is not None or info.is_named_tuple
+
+    def is_exception(self, info: N.TypeInfo) -> bool:
+        return any(b.fullname == "builtins.BaseException" for b in info.mro)
+
+    def class_fields(self, info: N.TypeInfo) -> list[tuple[str, T.Type | None]]:
+        if "dataclass" in info.metadata:
+            return [(a["name"], info.names[a["name"]].node.type if a["name"] in info.names else None)
+                    for a in info.metadata["dataclass"]["attributes"]]
+        if info.tuple_type is not None:
+            names = list(info.metadata.get("namedtuple", {}).get("fields", [])) or \
+                [k for k, v in info.names.items() if isinstance(v.node, N.Var) and not k.startswith("_")]
+            return list(zip(names, info.tuple_type.items, strict=False))
+        # A plain class: every attribute assigned on ``self`` anywhere, in declaration order.
+        out = []
+        for base in reversed(info.mro[:-1]):
+            if base.fullname in ("builtins.object", "builtins.BaseException", "builtins.Exception"):
+                continue
+            for k, sym in base.names.items():
+                if (isinstance(sym.node, N.Var) and not sym.node.is_classvar and not k.startswith("__") \
+                        and sym.node.is_initialized_in_class is False and all(k != o for o, _ in out)) or (isinstance(sym.node, N.Var) and sym.node.is_inferred is False and \
+                        sym.node.info is base and not sym.node.is_classvar and \
+                        sym.node.final_value is None and all(k != o for o, _ in out) and \
+                        not sym.node.is_initialized_in_class):
+                    out.append((k, sym.node.type))
+        return out
+
+    def translate_type(self, fullname: str) -> TypeResult:
+        if fullname in self.type_results:
+            return self.type_results[fullname]
+        info = self.classes[fullname]
+        mod = self.func_module[fullname]
+        res = TypeResult(fullname, mod, False)
+        self.type_results[fullname] = res
+        saved, self.uses = self.uses, res.uses_types
+        try:
+            if info.is_enum:
+                members = []
+                for k, sym in info.names.items():
+                    v = sym.node
+                    if isinstance(v, N.Var) and not k.startswith("_") and v.is_initialized_in_class:
+                        val = v.final_value
+                        members.append((k, val))
+                if not members:
+                    raise Unsupported("empty-enum", fullname)
+                vals = [v for _, v in members]
+                vty = "String" if all(isinstance(v, str) for v in vals) else \
+                    "Int" if all(isinstance(v, int) and not isinstance(v, bool) for v in vals) else None
+                if vty is None:
+                    raise Unsupported("enum-values", fullname)
+                ln = lean_name(fullname)
+                ctors = "\n".join(f"  | {ident(k)}" for k, _ in members)
+                vals_code = "\n".join(
+                    f"  | .{ident(k)} => {lean_lit(v)}" for k, v in members)
+                res.lean = (f"inductive {ln} where\n{ctors}\n  deriving Repr, DecidableEq, BEq, "
+                            f"Inhabited, Lean.ToJson, Lean.FromJson\n\n"
+                            f"def {ln}.value : {ln} → {vty}\n{vals_code}\n\n"
+                            f"instance : Py.Opaque {ln} := ⟨⟩\n")
+                res.enum_members = members
+                res.kind = "enum"
+            else:
+                if any(b.fullname == "typing.Protocol" for b in info.mro) or info.is_protocol:
+                    raise Unsupported("protocol", fullname)
+                if info.is_abstract:
+                    raise Unsupported("abstract-class", fullname)
+                if info.type_vars:
+                    raise Unsupported("generic-class", fullname)
+                fields = []
+                for k, t in self.class_fields(info):
+                    lt = self.ty(t, f"{fullname}.{k}")
+                    if lt.kind == "user":
+                        res.uses_types.add(lt.pyname)
+                    for sub in _user_types(lt):
+                        res.uses_types.add(sub)
+                    fields.append((k, lt))
+                res.fields = fields
+                ln = lean_name(fullname)
+                body = "\n".join(f"  {ident(k)} : {t.lean()}" for k, t in fields) or ""
+                res.lean = (f"structure {ln} where\n{body}\n  deriving Repr, DecidableEq, BEq, "
+                            f"Inhabited, Lean.ToJson, Lean.FromJson\n\n"
+                            f"instance : Py.Opaque {ln} := ⟨⟩\n")
+                res.kind = "exception" if self.is_exception(info) else "record"
+            res.ok = True
+        except Unsupported as e:
+            res.ok = False
+            res.reason = str(e)
+            res.reason_key = e.key
+        finally:
+            self.uses = saved
+            res.uses_types.discard(fullname)
+        return res
+
+    # ---------------------------------------------------------------- functions
+    def translate_function(self, fullname: str) -> FnResult:
+        if fullname in self.fn_results:
+            return self.fn_results[fullname]
+        f = self.funcs[fullname]
+        res = FnResult(fullname, self.func_module[fullname], f.line, f.end_line or f.line, False)
+        self.fn_results[fullname] = res
+        saved, self.uses = self.uses, res.uses_types
+        try:
+            FnTranslator(self, f, res).run()
+            res.ok = True
+        except Unsupported as e:
+            res.ok = False
+            res.reason = str(e) + (f" (line {e.line})" if e.line else "")
+            res.reason_key = e.key
+        finally:
+            self.uses = saved
+        return res
+
+
+def _user_types(t: LTy) -> set[str]:
+    out = set()
+    if t.kind == "user":
+        out.add(t.pyname)
+    for a in t.args:
+        out |= _user_types(a)
+    return out
+
+
+def lean_lit(v: object) -> str:
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, int):
+        return f"({v} : Int)" if v < 0 else str(v)
+    if isinstance(v, str):
+        return lean_str(v)
+    raise Unsupported("literal", repr(v))
+
+
+def lean_str(s: str) -> str:
+    out = []
+    for c in s:
+        o = ord(c)
+        if c == '"':
+            out.append('\\"')
+        elif c == "\\":
+            out.append("\\\\")
+        elif c == "\n":
+            out.append("\\n")
+        elif c == "\t":
+            out.append("\\t")
+        elif c == "\r":
+            out.append("\\r")
+        elif o < 0x20 or o == 0x7F:
+            out.append(f"\\x{o:02x}")
+        elif o > 0xFFFF:
+            out.append(c)
+        else:
+            out.append(c)
+    return '"' + "".join(out) + '"'
+
+
+BUILTIN_EXC = {"ValueError", "TypeError", "KeyError", "IndexError", "ZeroDivisionError",
+               "AssertionError", "RuntimeError", "LookupError", "Exception", "BaseException",
+               "NotImplementedError", "OSError", "FileNotFoundError", "PermissionError",
+               "StopIteration", "ArithmeticError", "UnicodeDecodeError", "OverflowError"}
+
+
+class FnTranslator:
+    """One function body."""
+
+    def __init__(self, tr: Translator, f: N.FuncDef, res: FnResult) -> None:
+        self.tr = tr
+        self.f = f
+        self.res = res
+        self.locals: dict[str, LTy] = {}
+        self.fresh_locals: set[str] = set()
+        self.exc_var: list[str] = []
+        self.ret: LTy = UNIT
+
+    # ---------------------------------------------------------------- driver
+    def run(self) -> None:
+        _counter[0] = 0  # fresh names restart per function, so output is stable
+        f, res = self.f, self.res
+        if f.is_generator or f.is_coroutine:
+            raise Unsupported("generator/async", f.fullname)
+        if f.is_trivial_body and _owner(f) is not None and f.info.is_protocol:
+            raise Unsupported("protocol-stub", f.fullname)
+        if not isinstance(f.type, T.CallableType):
+            raise Unsupported("unannotated-function", f.fullname)
+        ct = f.type
+        params: list[tuple[str, LTy]] = []
+        self_type = None
+        if _owner(f) is not None and f.info.fullname != "builtins.object" and not f.is_static:
+            if f.is_class:
+                raise Unsupported("classmethod", f.fullname)
+            info = f.info
+            tres = self.tr.translate_type(info.fullname)
+            if not tres.ok:
+                raise Unsupported("method-of-unsupported-class", f"{info.fullname}: {tres.reason}")
+            self_type = LTy("user", name=lean_name(info.fullname), pyname=info.fullname)
+            res.uses_types.add(info.fullname)
+            res.is_method_of = info.fullname
+        if self_type is not None:
+            res.kind = "property" if f.is_property else "method"
+        elif _owner(f) is not None and f.is_static:
+            res.kind = "staticmethod"
+        for i, arg in enumerate(f.arguments):
+            if arg.kind in (N.ARG_STAR, N.ARG_STAR2):
+                raise Unsupported("varargs", f.fullname)
+            name = arg.variable.name
+            if i == 0 and self_type is not None:
+                lt = self_type
+            else:
+                lt = self.tr.ty(ct.arg_types[i], f"{f.fullname}({name})")
+            params.append((name, lt))
+            if arg.kind in (N.ARG_NAMED, N.ARG_NAMED_OPT):
+                res.kwonly.append(name)
+            self.locals[name] = lt
+            res.uses_types |= _user_types(lt)
+        self.ret = self.tr.ty(ct.ret_type, f"{f.fullname} -> ")
+        res.uses_types |= _user_types(self.ret)
+        res.params = params
+        res.ret = self.ret
+        self._collect_locals(f.body.body)
+        for _, t in self.locals.items():
+            res.uses_types |= _user_types(t)
+        body_lines = self.block(f.body.body, 1)
+        if not self.terminates(f.body.body):
+            if self.ret.kind == "unit":
+                body_lines.append("  return ()")
+            elif self.ret.kind == "opt":
+                body_lines.append("  return none")
+            else:
+                body_lines.append('  Py.builtinRaise "RuntimeError" "fell off the end"')
+        header_params = " ".join(f"({ident(n)} : {t.lean()})" for n, t in params)
+        mut_params = [n for n, _ in params if n in self.assigned]
+        hoisted = [n for n in self.locals if n not in dict(params)]
+        pre = [f"  let mut {ident(n)} := {ident(n)}" for n in mut_params]
+        pre += [f"  let mut {ident(n)} : {self.locals[n].lean()} := default" for n in hoisted]
+        src = "\n".join(pre + body_lines)
+        res.lean = (f"def {lean_name(f.fullname)} {header_params} : Py.M {self.ret.lean()} := do\n"
+                    f"{src}\n")
+        res.source_sha = hashlib.sha256(
+            "\n".join(self.tr.prog.paths[res.module].read_text().splitlines()[
+                f.line - 1: (f.end_line or f.line)]).encode()).hexdigest()[:16]
+
+    # ---------------------------------------------------------------- locals
+    def _collect_locals(self, stmts: list[N.Statement]) -> None:
+        self.assigned: set[str] = set()
+
+        def visit_lv(lv: N.Expression) -> None:
+            if isinstance(lv, N.NameExpr):
+                self.assigned.add(lv.name)
+                if lv.name not in self.locals:
+                    if not isinstance(lv.node, N.Var):
+                        raise Unsupported("assign-non-var", lv.name)
+                    if lv.node.fullname and "." in lv.node.fullname and lv.kind == N.GDEF:
+                        raise Unsupported("global-assign", lv.name)
+                    self.locals[lv.name] = self.tr.ty(lv.node.type, f"local {lv.name}")
+            elif isinstance(lv, (N.TupleExpr, N.ListExpr)):
+                for it in lv.items:
+                    visit_lv(it)
+            elif isinstance(lv, (N.MemberExpr, N.IndexExpr)):
+                base = lv.expr if isinstance(lv, N.MemberExpr) else lv.base
+                if isinstance(base, N.NameExpr):
+                    self.assigned.add(base.name)
+
+        def walk(ss: list[N.Statement]) -> None:
+            for s in ss:
+                if isinstance(s, N.AssignmentStmt):
+                    for lv in s.lvalues:
+                        visit_lv(lv)
+                elif isinstance(s, N.OperatorAssignmentStmt):
+                    visit_lv(s.lvalue)
+                elif isinstance(s, (N.ForStmt, N.WhileStmt)):
+                    walk(s.body.body)
+                    if s.else_body:
+                        walk(s.else_body.body)
+                elif isinstance(s, N.IfStmt):
+                    for b in s.body:
+                        walk(b.body)
+                    if s.else_body:
+                        walk(s.else_body.body)
+                elif isinstance(s, N.TryStmt):
+                    walk(s.body.body)
+                    for h in s.handlers:
+                        walk(h.body)
+                    if s.else_body:
+                        walk(s.else_body.body)
+                    if s.finally_body:
+                        walk(s.finally_body.body)
+                elif isinstance(s, N.WithStmt):
+                    walk(s.body.body)
+                elif isinstance(s, N.ExpressionStmt):
+                    e = s.expr
+                    if isinstance(e, N.CallExpr) and isinstance(e.callee, N.MemberExpr) and \
+                            e.callee.name in MUTATING_METHODS and isinstance(e.callee.expr, N.NameExpr):
+                        self.assigned.add(e.callee.expr.name)
+                elif isinstance(s, N.DelStmt) and isinstance(s.expr, N.IndexExpr) and \
+                        isinstance(s.expr.base, N.NameExpr):
+                    self.assigned.add(s.expr.base.name)
+
+        walk(stmts)
+
+    # ---------------------------------------------------------------- statements
+    def terminates(self, stmts: list[N.Statement]) -> bool:
+        if not stmts:
+            return False
+        last = stmts[-1]
+        if isinstance(last, (N.ReturnStmt, N.RaiseStmt)):
+            return True
+        if isinstance(last, N.IfStmt):
+            return all(self.terminates(b.body) for b in last.body) and last.else_body is not None \
+                and self.terminates(last.else_body.body)
+        return False
+
+    def block(self, stmts: list[N.Statement], depth: int) -> list[str]:
+        out: list[str] = []
+        for s in stmts:
+            out += self.stmt(s, depth)
+        if not out:
+            out.append("  " * depth + "pure ()")
+        return out
+
+    def stmt(self, s: N.Statement, d: int) -> list[str]:
+        ind = "  " * d
+        try:
+            return self._stmt(s, d, ind)
+        except Unsupported as e:
+            if e.line is None:
+                e.line = s.line
+            raise
+
+    def _stmt(self, s: N.Statement, d: int, ind: str) -> list[str]:
+        if isinstance(s, N.PassStmt):
+            return [ind + "pure ()"]
+        if isinstance(s, N.ExpressionStmt):
+            if isinstance(s.expr, (N.StrExpr, N.EllipsisExpr)):
+                return []  # docstring
+            if isinstance(s.expr, N.CallExpr) and isinstance(s.expr.callee, N.MemberExpr) and \
+                    s.expr.callee.name in MUTATING_METHODS:
+                return self.mutating_call(s.expr, ind)
+            t = self.expr(s.expr)
+            return [ind + (f"let _ ← {t.code}" if t.mon else "pure ()")]
+        if isinstance(s, N.ReturnStmt):
+            if s.expr is None:
+                return [ind + ("return ()" if self.ret.kind == "unit" else "return none")]
+            t = self.expr_as(s.expr, self.ret)
+            return [ind + (f"return (← {t.code})" if t.mon else f"return {par(t.code)}")]
+        if isinstance(s, N.AssignmentStmt):
+            if len(s.lvalues) != 1:
+                raise Unsupported("chained-assign")
+            return self.assign(s.lvalues[0], s.rvalue, ind)
+        if isinstance(s, N.OperatorAssignmentStmt):
+            lv = s.lvalue
+            if not isinstance(lv, N.NameExpr):
+                raise Unsupported("augassign-target", type(lv).__name__)
+            cur = Tm(ident(lv.name), False, self.locals[lv.name])
+            t = self.binop(s.op, cur, self.expr(s.rvalue), self.locals[lv.name])
+            t = self.coerce(t, self.locals[lv.name])
+            return [ind + f"{ident(lv.name)} := " + (f"(← {t.code})" if t.mon else t.code)]
+        if isinstance(s, N.IfStmt):
+            return self.if_stmt(s, d)
+        if isinstance(s, N.ForStmt):
+            if s.else_body is not None:
+                raise Unsupported("for-else")
+            if s.is_async:
+                raise Unsupported("generator/async")
+            it = self.iterable(s.expr)
+            pat = self.pattern(s.index)
+            head = ind + f"for {pat} in " + (f"(← {it.code})" if it.mon else par(it.code)) + " do"
+            return [head] + self.block(s.body.body, d + 1)
+        if isinstance(s, N.WhileStmt):
+            if s.else_body is not None:
+                raise Unsupported("while-else")
+            c = self.cond(s.expr)
+            self.res.partial_loop = True
+            if c.mon:
+                return [ind + "repeat", ind + f"  if !(← {c.code}) then break"] + \
+                    self.block(s.body.body, d + 1)
+            return [ind + f"while {c.code} do"] + self.block(s.body.body, d + 1)
+        if isinstance(s, N.BreakStmt):
+            return [ind + "break"]
+        if isinstance(s, N.ContinueStmt):
+            return [ind + "continue"]
+        if isinstance(s, N.RaiseStmt):
+            return [ind + self.raise_code(s)]
+        if isinstance(s, N.AssertStmt):
+            c = self.cond(s.expr)
+            msg = self.coerce(self.expr(s.msg), STR) if s.msg is not None else Tm('""', False, STR)
+            r = bind([msg], lambda cs: cs[0], STR)
+            raise_code = (f'Py.builtinRaise "AssertionError" (← {r.code})' if r.mon
+                          else f'Py.builtinRaise "AssertionError" {par(r.code)}')
+            cc = f"(← {c.code})" if c.mon else c.code
+            return [ind + f"if !{par(cc)} then", ind + "  " + raise_code]
+        if isinstance(s, N.TryStmt):
+            return self.try_stmt(s, d)
+        if isinstance(s, N.DelStmt):
+            if isinstance(s.expr, N.IndexExpr) and isinstance(s.expr.base, N.NameExpr):
+                name = s.expr.base.name
+                self.check_fresh(name)
+                t = self.locals[name]
+                k = self.expr(s.expr.index)
+                if t.kind == "dict":
+                    kk = self.coerce(k, t.args[0])
+                    return [ind + f"if !({ident(name)}.contains {par(kk.code)}) then",
+                            ind + '  Py.builtinRaise "KeyError" ""',
+                            ind + f"{ident(name)} := {ident(name)}.erase {par(kk.code)}"] if not kk.mon \
+                        else _raise(Unsupported("del-effectful-key"))
+            raise Unsupported("del")
+        if isinstance(s, N.WithStmt):
+            raise Unsupported("with")
+        if isinstance(s, (N.FuncDef, N.Decorator, N.ClassDef)):
+            raise Unsupported("nested-def")
+        if isinstance(s, (N.GlobalDecl, N.NonlocalDecl)):
+            raise Unsupported("global/nonlocal")
+        if isinstance(s, (N.Import, N.ImportFrom, N.ImportAll)):
+            raise Unsupported("local-import")
+        if isinstance(s, N.MatchStmt):
+            raise Unsupported("match")
+        raise Unsupported("stmt:" + type(s).__name__)
+
+    def pattern(self, e: N.Expression) -> str:
+        if isinstance(e, N.NameExpr):
+            return ident(e.name) if e.name != "_" else "_"
+        if isinstance(e, (N.TupleExpr, N.ListExpr)):
+            return "(" + ", ".join(self.pattern(i) for i in e.items) + ")"
+        raise Unsupported("for-target", type(e).__name__)
+
+    def assign(self, lv: N.Expression, rv: N.Expression, ind: str) -> list[str]:
+        if isinstance(lv, N.NameExpr):
+            if lv.name == "_":
+                t = self.expr(rv)
+                return [ind + (f"let _ ← {t.code}" if t.mon else "pure ()")]
+            target = self.locals[lv.name]
+            t = self.expr_as(rv, target)
+            if self._is_fresh_container(rv):
+                self.fresh_locals.add(lv.name)
+            else:
+                self.fresh_locals.discard(lv.name)
+            return [ind + f"{ident(lv.name)} := " + (f"(← {t.code})" if t.mon else t.code)]
+        if isinstance(lv, (N.TupleExpr, N.ListExpr)):
+            t = self.expr(rv)
+            v = f"__t{_fresh()}"
+            out = [ind + (f"let {v} ← {t.code}" if t.mon else f"let {v} := {t.code}")]
+            if t.ty.kind != "tuple" or len(t.ty.args) != len(lv.items):
+                raise Unsupported("unpack-non-tuple", t.ty.kind)
+            n = len(lv.items)
+            for i, item in enumerate(lv.items):
+                proj = v + "".join([".2"] * i) + (".1" if i < n - 1 else "")
+                if not isinstance(item, N.NameExpr):
+                    raise Unsupported("unpack-target")
+                if item.name == "_":
+                    continue
+                c = self.coerce(Tm(proj, False, t.ty.args[i]), self.locals[item.name])
+                out.append(ind + f"{ident(item.name)} := {c.code}")
+                self.fresh_locals.discard(item.name)
+            return out
+        if isinstance(lv, N.IndexExpr) and isinstance(lv.base, N.NameExpr):
+            name = lv.base.name
+            self.check_fresh(name)
+            t = self.locals[name]
+            if t.kind == "dict":
+                k = self.coerce(self.expr(lv.index), t.args[0])
+                v = self.coerce(self.expr(rv), t.args[1])
+                r = bind([k, v], lambda cs: f"{ident(name)}.set {par(cs[0])} {par(cs[1])}", t)
+                return [ind + f"{ident(name)} := " + (f"(← {r.code})" if r.mon else r.code)]
+            raise Unsupported("setitem", t.kind)
+        if isinstance(lv, N.MemberExpr):
+            raise Unsupported("attribute-assign", lv.name)
+        raise Unsupported("assign-target", type(lv).__name__)
+
+    def _is_fresh_container(self, e: N.Expression) -> bool:
+        if isinstance(e, (N.ListExpr, N.DictExpr, N.SetExpr, N.ListComprehension,
+                          N.DictionaryComprehension, N.SetComprehension)):
+            return True
+        if isinstance(e, N.CallExpr) and isinstance(e.callee, N.NameExpr) and \
+                e.callee.fullname in ("builtins.list", "builtins.dict", "builtins.set", "builtins.sorted"):
+            return True
+        return bool(isinstance(e, N.OpExpr) and e.op == "+")
+
+    def check_fresh(self, name: str) -> None:
+        if name not in self.fresh_locals:
+            raise Unsupported("mutates-shared-container", name)
+
+    def mutating_call(self, e: N.CallExpr, ind: str) -> list[str]:
+        callee = e.callee
+        assert isinstance(callee, N.MemberExpr)
+        if not isinstance(callee.expr, N.NameExpr) or callee.expr.name not in self.locals:
+            raise Unsupported("mutates-shared-container", callee.name)
+        name = callee.expr.name
+        self.check_fresh(name)
+        t = self.locals[name]
+        args = [self.expr(a) for a in e.args]
+        m = callee.name
+        n = ident(name)
+        if t.kind == "list" and m == "append" and len(args) == 1:
+            a = self.coerce(args[0], t.args[0])
+            r = bind([a], lambda cs: f"{n} ++ [{cs[0]}]", t)
+        elif t.kind == "list" and m == "extend" and len(args) == 1:
+            a = self.coerce(args[0], t)
+            r = bind([a], lambda cs: f"{n} ++ {par(cs[0])}", t)
+        elif t.kind == "list" and t.name == "set" and m == "add" and len(args) == 1:
+            a = self.coerce(args[0], t.args[0])
+            r = bind([a], lambda cs: f"(if {n}.contains {par(cs[0])} then {n} else {n} ++ [{cs[0]}])", t)
+        elif t.kind == "dict" and m == "update" and len(args) == 1:
+            a = self.coerce(args[0], t)
+            r = bind([a], lambda cs: f"{n}.update {par(cs[0])}", t)
+        else:
+            raise Unsupported("method:" + m, t.kind)
+        return [ind + f"{n} := " + (f"(← {r.code})" if r.mon else r.code)]
+
+    def if_stmt(self, s: N.IfStmt, d: int) -> list[str]:
+        ind = "  " * d
+        out: list[str] = []
+        c = self.cond(s.expr[0])
+        cc = f"(← {c.code})" if c.mon else c.code
+        out.append(ind + f"if {cc} then")
+        out += self.block(s.body[0].body, d + 1)
+        if s.else_body is not None and s.else_body.body:
+            out.append(ind + "else")
+            out += self.block(s.else_body.body, d + 1)
+        return out
+
+    def try_stmt(self, s: N.TryStmt, d: int) -> list[str]:
+        ind = "  " * d
+        if s.finally_body is not None:
+            raise Unsupported("try-finally")
+        if s.else_body is not None:
+            raise Unsupported("try-else")
+        ev = f"__e{_fresh()}"
+        out = [ind + "try"]
+        out += self.block(s.body.body, d + 1)
+        out.append(ind + f"catch {ev} =>")
+        first = True
+        for typ, var, body in zip(s.types, s.vars, s.handlers, strict=False):
+            if typ is None:
+                test = "true"
+            else:
+                names = typ.items if isinstance(typ, N.TupleExpr) else [typ]
+                tests = []
+                for nm in names:
+                    if not isinstance(nm, (N.NameExpr, N.MemberExpr)) or not isinstance(nm.node, N.TypeInfo):
+                        raise Unsupported("except-type")
+                    tests.append(f'{ev}.isa {lean_str(nm.node.name)}')
+                test = " || ".join(tests)
+            kw = "if" if first else "else if"
+            first = False
+            out.append(ind + f"  {kw} {test} then")
+            if var is not None:
+                self.exc_var.append(var.name)
+                out.append(ind + f"    let {ident(var.name)} := {ev}")
+            self.exc_stack = getattr(self, "exc_stack", []) + [ev]
+            out += self.block(body.body, d + 2)
+            self.exc_stack.pop()
+            if var is not None:
+                self.exc_var.pop()
+        out.append(ind + "  else")
+        out.append(ind + f"    throw {ev}")
+        return out
+
+    def raise_code(self, s: N.RaiseStmt) -> str:
+        if s.expr is None:
+            stack = getattr(self, "exc_stack", [])
+            if not stack:
+                raise Unsupported("bare-raise")
+            return f"throw {stack[-1]}"
+        e = s.expr
+        if isinstance(e, N.NameExpr) and e.name in self.exc_var:
+            return f"throw {ident(e.name)}"
+        info = None
+        args: list[N.Expression] = []
+        if isinstance(e, N.CallExpr) and isinstance(e.callee, (N.NameExpr, N.MemberExpr)) and \
+                isinstance(e.callee.node, N.TypeInfo):
+            info = e.callee.node
+            args = e.args
+            if any(k != N.ARG_POS for k in e.arg_kinds):
+                raise Unsupported("raise-kwargs")
+        elif isinstance(e, (N.NameExpr, N.MemberExpr)) and isinstance(e.node, N.TypeInfo):
+            info = e.node
+        if info is None:
+            raise Unsupported("raise-expr")
+        if info.fullname.startswith("builtins.") or info.fullname in self.tr.classes:
+            if info.fullname in self.tr.classes:
+                init = info.get("__init__")
+                if init is not None and init.node is not None and \
+                        getattr(init.node, "info", None) is not None and init.node.info.fullname in self.tr.classes:
+                    raise Unsupported("exception-with-init", info.fullname)
+            mro = [b.name for b in info.mro if b.fullname != "builtins.object"]
+            if not args:
+                msg = Tm('""', False, STR)
+            elif len(args) == 1:
+                msg = self.to_str(self.expr(args[0]))
+            else:
+                raise Unsupported("exception-args")
+            mro_code = "[" + ", ".join(lean_str(m) for m in mro) + "]"
+            if msg.mon:
+                return f"Py.raise {lean_str(info.name)} {mro_code} (← {msg.code})"
+            return f"Py.raise {lean_str(info.name)} {mro_code} {par(msg.code)}"
+        raise Unsupported("raise-unknown", info.fullname)
+
+    # ---------------------------------------------------------------- expressions
+    def cond(self, e: N.Expression) -> Tm:
+        t = self.expr(e)
+        if t.ty.kind == "bool":
+            return t
+        return bind([t], lambda cs: f"Py.truthy {par(cs[0])}", BOOL)
+
+    def to_str(self, t: Tm) -> Tm:
+        if t.ty.kind == "str":
+            return t
+        if t.ty.kind in ("int", "bool", "unit") or (t.ty.kind == "opt" and t.ty.args[0].kind in ("str", "int", "bool")):
+            return bind([t], lambda cs: f"Py.PyStr.str {par(cs[0])}", STR)
+        if t.ty.kind == "user":
+            info = self.tr.classes.get(t.ty.pyname)
+            if info is not None and info.is_enum and any(b.fullname == "builtins.str" for b in info.mro):
+                return bind([t], lambda cs: f"{par(cs[0])}.value", STR)
+        raise Unsupported("str-of", t.ty.lean())
+
+    def iterable(self, e: N.Expression) -> Tm:
+        t = self.expr(e)
+        if t.ty.kind == "list":
+            return t
+        if t.ty.kind == "dict":
+            return bind([t], lambda cs: f"{par(cs[0])}.keys", lst(t.ty.args[0]))
+        if t.ty.kind == "str":
+            return bind([t], lambda cs: f"({par(cs[0])}.toList.map String.singleton)", lst(STR))
+        if t.ty.kind == "tuple" and len(set(t.ty.args)) == 1:
+            n = len(t.ty.args)
+            return bind([t], lambda cs: _tuple_to_list(cs[0], n), lst(t.ty.args[0]))
+        raise Unsupported("iterate", t.ty.lean())
+
+    def expr_as(self, e: N.Expression, want: LTy) -> Tm:
+        """Translate ``e`` where a ``want`` is expected (a tuple literal can be a list)."""
+        if isinstance(e, N.TupleExpr) and want.kind == "list":
+            items = [self.expr_as(i, want.args[0]) for i in e.items]
+            return bind(items, lambda cs: "[" + ", ".join(cs) + "]", want)
+        return self.coerce(self.expr(e), want)
+
+    def mtype(self, e: N.Expression) -> LTy:
+        return self.tr.ty(self.tr.types.get(e), f"expr line {e.line}")
+
+    def expr(self, e: N.Expression) -> Tm:
+        try:
+            return self._expr(e)
+        except Unsupported as ex:
+            if ex.line is None:
+                ex.line = e.line
+            raise
+
+    def _expr(self, e: N.Expression) -> Tm:
+        if isinstance(e, N.StrExpr):
+            return Tm(lean_str(e.value), False, STR)
+        if isinstance(e, N.IntExpr):
+            return Tm(lean_lit(e.value), False, INT)
+        if isinstance(e, N.FloatExpr):
+            raise Unsupported("float")
+        if isinstance(e, N.NameExpr):
+            return self.name(e)
+        if isinstance(e, N.MemberExpr):
+            return self.member(e)
+        if isinstance(e, N.CallExpr):
+            return self.call(e)
+        if isinstance(e, N.OpExpr):
+            if e.op in ("and", "or"):
+                return self.boolop(e)
+            want = self.mtype(e)
+            return self.coerce(self.binop(e.op, self.expr(e.left), self.expr(e.right), want), want)
+        if isinstance(e, N.ComparisonExpr):
+            return self.compare(e)
+        if isinstance(e, N.UnaryExpr):
+            t = self.expr(e.expr)
+            if e.op == "not":
+                c = t if t.ty.kind == "bool" else bind([t], lambda cs: f"Py.truthy {par(cs[0])}", BOOL)
+                return bind([c], lambda cs: f"!{par(cs[0])}", BOOL)
+            if e.op == "-" and t.ty.kind == "int":
+                return bind([t], lambda cs: f"(-{par(cs[0])})", INT)
+            raise Unsupported("unary:" + e.op)
+        if isinstance(e, N.ConditionalExpr):
+            want = self.mtype(e)
+            c = self.cond(e.cond)
+            a = self.coerce(self.expr(e.if_expr), want)
+            b = self.coerce(self.expr(e.else_expr), want)
+            if not (a.mon or b.mon):
+                return bind([c], lambda cs: f"(if {cs[0]} then {a.code} else {b.code})", want)
+            am = a.code if a.mon else f"pure {par(a.code)}"
+            bm = b.code if b.mon else f"pure {par(b.code)}"
+            cc = f"(← {c.code})" if c.mon else c.code
+            return Tm(f"(do if {cc} then {am} else {bm})", True, want)
+        if isinstance(e, N.TupleExpr):
+            want = self.mtype(e)
+            items = [self.expr(i) for i in e.items]
+            if want.kind == "tuple":
+                items = [self.coerce(i, w) for i, w in zip(items, want.args, strict=False)]
+                return bind(items, lambda cs: "(" + ", ".join(cs) + ")", want)
+            if want.kind == "list":
+                items = [self.coerce(i, want.args[0]) for i in items]
+                return bind(items, lambda cs: "[" + ", ".join(cs) + "]", want)
+            raise Unsupported("tuple-literal", want.lean())
+        if isinstance(e, (N.ListExpr, N.SetExpr)):
+            want = self.mtype(e)
+            items = [self.expr_as(i, want.args[0]) for i in e.items]
+            if isinstance(e, N.SetExpr):
+                return bind(items, lambda cs: "Py.dedup [" + ", ".join(cs) + "]", want)
+            return bind(items, lambda cs: "[" + ", ".join(cs) + "]", want)
+        if isinstance(e, N.DictExpr):
+            want = self.mtype(e)
+            parts = []
+            for k, v in e.items:
+                if k is None:
+                    raise Unsupported("dict-splat")
+                parts += [self.expr_as(k, want.args[0]), self.expr_as(v, want.args[1])]
+            return bind(parts, lambda cs: "(Py.Dict.ofList [" + ", ".join(
+                f"({cs[i]}, {cs[i + 1]})" for i in range(0, len(cs), 2)) + "])", want)
+        if isinstance(e, N.IndexExpr):
+            return self.index(e)
+        if isinstance(e, (N.ListComprehension, N.SetComprehension)):
+            g = e.generator
+            want = self.mtype(e)
+            r = self.comprehension(g, want.args[0])
+            if isinstance(e, N.SetComprehension):
+                return bind([r], lambda cs: f"(Py.dedup {par(cs[0])})", want)
+            return Tm(r.code, r.mon, want)
+        if isinstance(e, N.DictionaryComprehension):
+            want = self.mtype(e)
+            pair_ty = LTy("tuple", (want.args[0], want.args[1]))
+
+            def make() -> Tm:
+                k = self.coerce(self.expr(e.key), want.args[0])
+                v = self.coerce(self.expr(e.value), want.args[1])
+                return bind([k, v], lambda cs: f"({cs[0]}, {cs[1]})", pair_ty)
+            r = self.comprehension_parts(e.indices, e.sequences, e.condlists, make, pair_ty)
+            return bind([r], lambda cs: f"(Py.Dict.ofList {par(cs[0])})", want)
+        if isinstance(e, N.GeneratorExpr):
+            want = self.mtype(e)
+            r = self.comprehension(e, want.args[0])
+            return Tm(r.code, r.mon, want)
+        if isinstance(e, N.LambdaExpr):
+            raise Unsupported("lambda")
+        if isinstance(e, N.AssignmentExpr):
+            raise Unsupported("walrus")
+        if isinstance(e, N.SliceExpr):
+            raise Unsupported("slice-value")
+        if isinstance(e, N.StarExpr):
+            raise Unsupported("star-expr")
+        raise Unsupported("expr:" + type(e).__name__)
+
+    def comprehension(self, g: N.GeneratorExpr, elem: LTy) -> Tm:
+        return self.comprehension_parts(g.indices, g.sequences, g.condlists,
+                                        lambda: self.coerce(self.expr(g.left_expr), elem), elem)
+
+    def comprehension_parts(self, indices: list[N.Expression], sequences: list[N.Expression],
+                            condlists: list[list[N.Expression]], make: Callable[[], Tm], elem: LTy) -> Tm:
+        if len(sequences) != 1:
+            raise Unsupported("multi-generator")
+        seq = self.iterable(sequences[0])
+        pat = self.pattern(indices[0])
+        saved = dict(self.locals)
+        self._bind_pattern(indices[0], seq.ty.args[0])
+        try:
+            conds = [self.cond(c) for c in condlists[0]]
+            val = make()
+        finally:
+            self.locals = saved
+        if seq.mon or val.mon or any(c.mon for c in conds):
+            # One element at a time, conditions short-circuiting, as Python evaluates them.
+            inner = f"(some <$> {val.code})" if val.mon else f"pure (some {par(val.code)})"
+            for c in reversed(conds):
+                cc = f"(← {c.code})" if c.mon else c.code
+                inner = f"(do if {cc} then {inner} else pure none)"
+            sc = f"(← {seq.code})" if seq.mon else par(seq.code)
+            return Tm(f"({sc}.filterMapM (fun {pat} => {inner}))", True, lst(elem))
+        code = par(seq.code)
+        if conds:
+            code = f"({code}.filter (fun {pat} => " + " && ".join(par(c.code) for c in conds) + "))"
+        code = f"({code}.map (fun {pat} => {val.code}))"
+        return Tm(code, False, lst(elem))
+
+    def _bind_pattern(self, e: N.Expression, t: LTy) -> None:
+        if isinstance(e, N.NameExpr):
+            self.locals[e.name] = t
+        elif isinstance(e, (N.TupleExpr, N.ListExpr)):
+            if t.kind != "tuple" or len(t.args) != len(e.items):
+                raise Unsupported("unpack-non-tuple")
+            for i, a in zip(e.items, t.args, strict=False):
+                self._bind_pattern(i, a)
+
+    def name(self, e: N.NameExpr) -> Tm:
+        if (e.name in self.locals and e.kind == N.LDEF) or (e.name in self.locals and e.node is None):
+            t = Tm(ident(e.name), False, self.locals[e.name])
+            return self.coerce(t, self.mtype(e))
+        if e.name in self.locals and isinstance(e.node, N.Var) and e.kind != N.GDEF:
+            t = Tm(ident(e.name), False, self.locals[e.name])
+            return self.coerce(t, self.mtype(e))
+        if e.fullname == "builtins.True":
+            return Tm("true", False, BOOL)
+        if e.fullname == "builtins.False":
+            return Tm("false", False, BOOL)
+        if e.fullname == "builtins.None":
+            return Tm("()", False, UNIT)
+        if e.name in self.exc_var:
+            raise Unsupported("exception-object")
+        node = e.node
+        if isinstance(node, N.Var) and node.fullname in self.tr.consts:
+            return self.const_ref(node)
+        if isinstance(node, N.Var) and e.name in self.locals:
+            t = Tm(ident(e.name), False, self.locals[e.name])
+            return self.coerce(t, self.mtype(e))
+        raise Unsupported("name", e.fullname or e.name)
+
+    def const_ref(self, node: N.Var) -> Tm:
+        self.res.calls.add(node.fullname)
+        lt = self.tr.ty(node.type, node.fullname)
+        return Tm(lean_name(node.fullname), False, lt)
+
+    def member(self, e: N.MemberExpr) -> Tm:
+        # Enum members and module constants.
+        if isinstance(e.expr, N.NameExpr) and isinstance(e.expr.node, N.TypeInfo) and e.expr.node.is_enum:
+            info = e.expr.node
+            self.res.uses_types.add(info.fullname)
+            return Tm(f"{lean_name(info.fullname)}.{ident(e.name)}", False,
+                      LTy("user", name=lean_name(info.fullname), pyname=info.fullname))
+        if isinstance(e.expr, N.NameExpr) and isinstance(e.expr.node, N.MypyFile):
+            node = e.node
+            if isinstance(node, N.Var) and node.fullname in self.tr.consts:
+                return self.const_ref(node)
+            raise Unsupported("module-attr", e.fullname)
+        base = self.expr(e.expr)
+        if base.ty.kind == "user":
+            info = self.tr.classes.get(base.ty.pyname)
+            if info is not None and info.is_enum and e.name == "value":
+                return bind([base], lambda cs: f"{par(cs[0])}.value", self.mtype(e))
+            if info is not None and info.is_enum and e.name == "name":
+                raise Unsupported("enum-name")
+            tres = self.tr.translate_type(base.ty.pyname)
+            if not tres.ok:
+                raise Unsupported("class:" + base.ty.pyname, tres.reason)
+            names = [k for k, _ in tres.fields]
+            if e.name in names:
+                ft = dict(tres.fields)[e.name]
+                t = bind([base], lambda cs: f"{par(cs[0])}.{ident(e.name)}", ft)
+                return self.coerce(t, self.mtype(e))
+            sym = info.get(e.name) if info else None
+            if sym is not None and isinstance(sym.node, N.Decorator) and sym.node.func.is_property:
+                return self.call_function(sym.node.func.fullname, [base], [], e, bound=True)
+            if sym is not None and isinstance(sym.node, N.Var) and sym.node.is_initialized_in_class \
+                    and sym.node.fullname in self.tr.consts:
+                return self.const_ref(sym.node)
+            raise Unsupported("attr", f"{base.ty.pyname}.{e.name}")
+        if True:
+            raise Unsupported("attr-of", f"{base.ty.lean()}.{e.name}")
+
+    def index(self, e: N.IndexExpr) -> Tm:
+        base = self.expr(e.base)
+        want = self.mtype(e)
+        if isinstance(e.index, N.SliceExpr):
+            sl = e.index
+            if sl.stride is not None:
+                raise Unsupported("slice-step")
+            lo = self.coerce(self.expr(sl.begin_index), INT) if sl.begin_index is not None else None
+            hi = self.coerce(self.expr(sl.end_index), INT) if sl.end_index is not None else None
+            parts = [base] + [x for x in (lo, hi) if x is not None]
+
+            def build(cs: list[str]) -> str:
+                it = iter(cs[1:])
+                lc = f"(some {next(it)})" if lo is not None else "none"
+                hc = f"(some {next(it)})" if hi is not None else "none"
+                fn = "Py.Str.slice" if base.ty.kind == "str" else "Py.List.slice"
+                return f"({fn} {par(cs[0])} {lc} {hc})"
+            if base.ty.kind not in ("str", "list"):
+                raise Unsupported("slice-of", base.ty.kind)
+            return bind(parts, build, base.ty)
+        idx = self.expr(e.index)
+        if base.ty.kind == "dict":
+            k = self.coerce(idx, base.ty.args[0])
+            r = bind([base, k], lambda cs: f"Py.Dict.getItem {par(cs[0])} {par(cs[1])}", base.ty.args[1])
+            return self.coerce(Tm(_flatten_mon(r), True, base.ty.args[1]), want)
+        if base.ty.kind in ("list", "str"):
+            i = self.coerce(idx, INT)
+            fn = "Py.List.getItem" if base.ty.kind == "list" else "Py.Str.getItem"
+            ety = base.ty.args[0] if base.ty.kind == "list" else STR
+            r = bind([base, i], lambda cs: f"{fn} {par(cs[0])} {par(cs[1])}", ety)
+            return self.coerce(Tm(_flatten_mon(r), True, ety), want)
+        if base.ty.kind == "tuple" and isinstance(e.index, N.IntExpr):
+            n = len(base.ty.args)
+            i = e.index.value if e.index.value >= 0 else n + e.index.value
+            if not 0 <= i < n:
+                raise Unsupported("tuple-index")
+            return bind([base], lambda cs: _tuple_proj(cs[0], i, n), base.ty.args[i])
+        raise Unsupported("index", base.ty.lean())
+
+    def compare(self, e: N.ComparisonExpr) -> Tm:
+        terms = [self.expr(o) for o in e.operands]
+        pieces = []
+        for op, a, b, an, bn in zip(e.operators, terms, terms[1:], e.operands, e.operands[1:], strict=False):
+            pieces.append((op, a, b, an, bn))
+        allt = terms
+
+        def one(op: str, a: str, b: str, at: LTy, bt: LTy, bn: N.Expression) -> str:
+            if op in ("is", "is not"):
+                if isinstance(bn, N.NameExpr) and bn.fullname == "builtins.None":
+                    if at.kind == "opt":
+                        return f"{par(a)}.isNone" if op == "is" else f"{par(a)}.isSome"
+                    return "false" if op == "is" else "true"
+                if at.kind == "user" and at == bt:
+                    return f"({a} == {b})" if op == "is" else f"({a} != {b})"
+                raise Unsupported("is-compare", f"{at.lean()} is {bt.lean()}")
+            if op in ("in", "not in"):
+                neg = "!" if op == "not in" else ""
+                if bt.kind == "str" and at.kind == "str":
+                    return f"{neg}(Py.Str.contains {par(b)} {par(a)})"
+                if bt.kind == "list":
+                    aa = self.coerce(Tm(a, False, at), bt.args[0]).code
+                    return f"{neg}({par(b)}.contains {par(aa)})"
+                if bt.kind == "dict":
+                    aa = self.coerce(Tm(a, False, at), bt.args[0]).code
+                    return f"{neg}({par(b)}.contains {par(aa)})"
+                if bt.kind == "tuple" and len(set(bt.args)) == 1:
+                    aa = self.coerce(Tm(a, False, at), bt.args[0]).code
+                    return f"{neg}({_tuple_to_list(b, len(bt.args))}.contains {par(aa)})"
+                raise Unsupported("in", bt.lean())
+            lop = {"==": "==", "!=": "!=", "<": "<", "<=": "≤", ">": ">", ">=": "≥"}[op]
+            if at != bt:
+                if at.kind == "opt" and at.args[0] == bt:
+                    b = f"(some {par(b)})"
+                elif bt.kind == "opt" and bt.args[0] == at:
+                    a = f"(some {par(a)})"
+                elif at.kind == "unit" and bt.kind == "opt":
+                    return f"{par(b)}.isNone" if op == "==" else f"{par(b)}.isSome"
+                elif bt.kind == "unit" and at.kind == "opt":
+                    return f"{par(a)}.isNone" if op == "==" else f"{par(a)}.isSome"
+                elif {at.kind, bt.kind} <= {"list"} and at.args == bt.args:
+                    pass
+                else:
+                    raise Unsupported("compare-types", f"{at.lean()} {op} {bt.lean()}")
+            if lop in ("<", "≤", ">", "≥") and at.kind not in ("int", "str"):
+                raise Unsupported("order-compare", at.lean())
+            if lop in ("<", "≤", ">", "≥"):
+                return f"decide ({a} {lop} {b})"
+            return f"({a} {lop} {b})"
+
+        if len(pieces) == 1:
+            op, a, b, an, bn = pieces[0]
+            return bind([a, b], lambda cs: one(op, cs[0], cs[1], a.ty, b.ty, bn), BOOL)
+
+        def build(cs: list[str]) -> str:
+            return "(" + " && ".join(one(op, cs[i], cs[i + 1], allt[i].ty, allt[i + 1].ty, e.operands[i + 1])
+                                     for i, op in enumerate(e.operators)) + ")"
+        return bind(allt, build, BOOL)
+
+    def boolop(self, e: N.OpExpr) -> Tm:
+        want = self.mtype(e)
+        a = self.expr(e.left)
+        b = self.expr(e.right)
+        if want.kind == "bool" and a.ty.kind == "bool" and b.ty.kind == "bool":
+            op = "&&" if e.op == "and" else "||"
+            if not b.mon:
+                return bind([a], lambda cs: f"({cs[0]} {op} {b.code})", BOOL)
+            ac = f"(← {a.code})" if a.mon else a.code
+            if e.op == "and":
+                return Tm(f"(do if {ac} then {b.code} else pure false)", True, BOOL)
+            return Tm(f"(do if {ac} then pure true else {b.code})", True, BOOL)
+        if b.mon:
+            raise Unsupported("boolop-effect")
+        # Value-returning ``or``/``and``.
+        if e.op == "or":
+            if a.ty == want:
+                bb = self.coerce(b, want)
+                return bind([a], lambda cs: f"(if Py.truthy {par(cs[0])} then {cs[0]} else {bb.code})", want)
+            if a.ty.kind == "opt" and a.ty.args[0] == want:
+                bb = self.coerce(b, want)
+                return bind([a], lambda cs: f"(Py.optOr {par(cs[0])} {par(bb.code)})", want)
+            if a.ty.kind == "opt" and want.kind == "opt" and a.ty == want:
+                bb = self.coerce(b, want)
+                return bind([a], lambda cs: f"(if Py.truthy {par(cs[0])} then {cs[0]} else {bb.code})", want)
+        if e.op == "and" and a.ty == want:
+            bb = self.coerce(b, want)
+            return bind([a], lambda cs: f"(if Py.truthy {par(cs[0])} then {bb.code} else {cs[0]})", want)
+        raise Unsupported("boolop-value", f"{a.ty.lean()} {e.op} {b.ty.lean()} : {want.lean()}")
+
+    def binop(self, op: str, a: Tm, b: Tm, want: LTy) -> Tm:
+        k = (a.ty.kind, b.ty.kind)
+        if k == ("int", "int"):
+            if op in ("+", "-", "*"):
+                return bind([a, b], lambda cs: f"({cs[0]} {op} {cs[1]})", INT)
+            if op == "//":
+                return Tm(_flatten_mon(bind([a, b], lambda cs: f"Py.floordiv {par(cs[0])} {par(cs[1])}", INT)), True, INT)
+            if op == "%":
+                return Tm(_flatten_mon(bind([a, b], lambda cs: f"Py.mod {par(cs[0])} {par(cs[1])}", INT)), True, INT)
+        if k == ("str", "str") and op == "+":
+            return bind([a, b], lambda cs: f"({cs[0]} ++ {cs[1]})", STR)
+        if k == ("str", "int") and op == "*":
+            return bind([a, b], lambda cs: f"(Py.Str.mul {par(cs[0])} {par(cs[1])})", STR)
+        if k == ("list", "list") and op == "+":
+            return bind([a, b], lambda cs: f"({cs[0]} ++ {cs[1]})", a.ty)
+        if k == ("tuple", "tuple") and op == "+":
+            raise Unsupported("tuple-concat")
+        if (k == ("str", "tuple") and op == "%") or (k[0] == "str" and op == "%"):
+            raise Unsupported("percent-format")
+        if op == "|" and k == ("list", "list") and a.ty.name == "set":
+            return bind([a, b], lambda cs: f"(Py.dedup ({cs[0]} ++ {cs[1]}))", a.ty)
+        if op == "|" and k == ("dict", "dict"):
+            return bind([a, b], lambda cs: f"({par(cs[0])}.update {par(cs[1])})", a.ty)
+        raise Unsupported("binop", f"{a.ty.lean()} {op} {b.ty.lean()}")
+
+    # ---------------------------------------------------------------- coercions
+    def coerce(self, t: Tm, want: LTy) -> Tm:
+        have = t.ty
+        if have == want or _same_shape(have, want):
+            return Tm(t.code, t.mon, want)
+        if want.kind == "opt" and have.kind == "unit":
+            return bind([t], lambda cs: "none", want) if t.mon else Tm("none", False, want)
+        if want.kind == "opt" and (have == want.args[0] or _same_shape(have, want.args[0])):
+            return bind([t], lambda cs: f"(some {cs[0]})", want)
+        if have.kind == "opt" and (have.args[0] == want or _same_shape(have.args[0], want)):
+            return bind([t], lambda cs: f"(Py.narrow {par(cs[0])})", want)
+        if want.kind == "int" and have.kind == "bool":
+            return bind([t], lambda cs: f"(if {cs[0]} then 1 else 0)", INT)
+        if want.kind == "list" and have.kind == "list" and have.args[0].kind == "unit":
+            return Tm(t.code, t.mon, want)  # []
+        if want.kind == "dict" and have.kind == "dict" and have.args and have.args[0].kind == "unit":
+            return Tm(t.code, t.mon, want)
+        if want.kind == "list" and have.kind == "tuple" and all(
+                a == want.args[0] or _same_shape(a, want.args[0]) for a in have.args):
+            n = len(have.args)
+            return bind([t], lambda cs: _tuple_to_list(cs[0], n), want)
+        if want.kind == "opt" and have.kind == "opt" and have.args[0].kind == "unit":
+            return Tm("none", t.mon, want) if not t.mon else bind([t], lambda cs: "none", want)
+        if have.kind == "unit" and want.kind == "unit":
+            return t
+        raise Unsupported("coerce", f"{have.lean()} → {want.lean()}")
+
+    # ---------------------------------------------------------------- calls
+    def call(self, e: N.CallExpr) -> Tm:
+        callee = e.callee
+        # f-string pieces: '{:{}}'.format(value, spec) and ''.join([...]).
+        if isinstance(callee, N.MemberExpr) and isinstance(callee.expr, N.StrExpr):
+            fmt = callee.expr.value
+            if callee.name == "format" and fmt in ("{:{}}", "{!r:{}}", "{!s:{}}") and len(e.args) == 2:
+                spec = e.args[1]
+                if not (isinstance(spec, N.StrExpr) and spec.value == ""):
+                    raise Unsupported("format-spec")
+                v = self.expr(e.args[0])
+                if fmt == "{!r:{}}":
+                    if v.ty.kind != "str":
+                        raise Unsupported("repr-of", v.ty.lean())
+                    return bind([v], lambda cs: f"(Py.Str.repr {par(cs[0])})", STR)
+                return self.to_str(v)
+            if callee.name == "join" and len(e.args) == 1:
+                arg = e.args[0]
+                if fmt == "" and isinstance(arg, N.ListExpr):
+                    parts = [self.to_str(self.expr(a)) for a in arg.items]
+                    return bind(parts, lambda cs: "(" + " ++ ".join(cs) + ")" if cs else '""', STR)
+        if isinstance(callee, N.NameExpr):
+            node = callee.node
+            fn = callee.fullname
+            if fn and fn.startswith("builtins."):
+                return self.builtin_call(fn[len("builtins."):], e)
+            if isinstance(node, N.TypeInfo):
+                return self.construct(node, e)
+            if isinstance(node, (N.FuncDef, N.Decorator, N.OverloadedFuncDef)):
+                f = node.func if isinstance(node, N.Decorator) else node
+                full = f.fullname if not isinstance(node, N.OverloadedFuncDef) else node.fullname
+                return self.call_function(full, [], e.args, e, kinds=e.arg_kinds, names=e.arg_names)
+            raise Unsupported("call-name", fn or callee.name)
+        if isinstance(callee, N.MemberExpr):
+            # module.function(...)
+            if isinstance(callee.expr, N.NameExpr) and isinstance(callee.expr.node, N.MypyFile):
+                node = callee.node
+                if isinstance(node, (N.FuncDef, N.Decorator)):
+                    f = node.func if isinstance(node, N.Decorator) else node
+                    return self.call_function(f.fullname, [], e.args, e, kinds=e.arg_kinds, names=e.arg_names)
+                raise Unsupported("call-module-attr", callee.fullname or callee.name)
+            if isinstance(callee.expr, N.NameExpr) and isinstance(callee.expr.node, N.TypeInfo):
+                info = callee.expr.node
+                sym = info.get(callee.name)
+                if sym is not None and isinstance(sym.node, (N.FuncDef, N.Decorator)):
+                    f = sym.node.func if isinstance(sym.node, N.Decorator) else sym.node
+                    if f.is_static:
+                        return self.call_function(f.fullname, [], e.args, e, kinds=e.arg_kinds, names=e.arg_names)
+                raise Unsupported("call-class-attr", f"{info.fullname}.{callee.name}")
+            recv = self.expr(callee.expr)
+            if recv.ty.kind == "user":
+                info = self.tr.classes.get(recv.ty.pyname)
+                sym = info.get(callee.name) if info else None
+                if sym is not None and isinstance(sym.node, (N.FuncDef, N.Decorator)):
+                    f = sym.node.func if isinstance(sym.node, N.Decorator) else sym.node
+                    if f.is_static:
+                        return self.call_function(f.fullname, [], e.args, e, kinds=e.arg_kinds, names=e.arg_names)
+                    return self.call_function(f.fullname, [recv], e.args, e, kinds=e.arg_kinds,
+                                              names=e.arg_names, bound=True)
+                raise Unsupported("method", f"{recv.ty.pyname}.{callee.name}")
+            return self.method_call(recv, callee.name, e)
+        raise Unsupported("call-expr", type(callee).__name__)
+
+    def call_function(self, full: str, pre: list[Tm], args: list[N.Expression], e: N.Expression,
+                      kinds: list[N.ArgKind] | None = None, names: list[str | None] | None = None,
+                      bound: bool = False) -> Tm:
+        if full not in self.tr.funcs:
+            raise Unsupported("call:" + full)
+        f = self.tr.funcs[full]
+        if not isinstance(f.type, T.CallableType):
+            raise Unsupported("call-unannotated", full)
+        self.res.calls.add(full)
+        params = f.arguments
+        offset = 1 if bound or (_owner(f) is not None and f.info.fullname != "builtins.object"
+                                 and not f.is_static and pre) else 0
+        slots: list[N.Expression | Tm | None] = [None] * len(params)
+        for i, p in enumerate(pre):
+            slots[i] = p
+        kinds = kinds or [N.ARG_POS] * len(args)
+        names = names or [None] * len(args)
+        pos = len(pre)
+        for a, k, nm in zip(args, kinds, names, strict=False):
+            if k == N.ARG_POS:
+                slots[pos] = a
+                pos += 1
+            elif k == N.ARG_NAMED:
+                idx = [p.variable.name for p in params].index(nm)
+                slots[idx] = a
+            else:
+                raise Unsupported("call-star-args")
+        ct = f.type
+        tms: list[Tm] = []
+        for i, (p, s) in enumerate(zip(params, slots, strict=False)):
+            want = self.tr.ty(ct.arg_types[i], full) if not (i == 0 and offset and pre) else pre[0].ty
+            if s is None:
+                if p.initializer is None:
+                    raise Unsupported("call-missing-arg", f"{full}({p.variable.name})")
+                s = self.default_value(p.initializer, want)
+            tms.append(self.coerce(s, want) if isinstance(s, Tm) else self.expr_as(s, want))
+        ret = self.tr.ty(ct.ret_type, full)
+        r = bind(tms, lambda cs: f"{lean_name(full)} " + " ".join(par(c) for c in cs) if cs else lean_name(full), ret)
+        res = Tm(_flatten_mon(r) if r.mon else r.code, True, ret)
+        if isinstance(e, (N.CallExpr, N.MemberExpr)):
+            try:
+                return self.coerce(res, self.mtype(e))
+            except Unsupported:
+                return res
+        return res
+
+    def default_value(self, init: N.Expression, want: LTy) -> Tm:
+        t = self.expr_as(init, want)
+        if t.mon:
+            raise Unsupported("effectful-default")
+        return t
+
+    def construct(self, info: N.TypeInfo, e: N.CallExpr) -> Tm:
+        tres = self.tr.translate_type(info.fullname) if info.fullname in self.tr.classes else None
+        if tres is None:
+            raise Unsupported("construct:" + info.fullname)
+        if not tres.ok:
+            raise Unsupported("class:" + info.fullname, tres.reason)
+        if tres.kind == "enum":
+            raise Unsupported("enum-call")
+        if tres.kind != "record":
+            raise Unsupported("construct-plain-class", info.fullname)
+        self.res.uses_types.add(info.fullname)
+        fields = tres.fields
+        vals: dict[str, Tm] = {}
+        pos = 0
+        for a, k, nm in zip(e.args, e.arg_kinds, e.arg_names, strict=False):
+            if k == N.ARG_POS:
+                vals[fields[pos][0]] = a
+                pos += 1
+            elif k == N.ARG_NAMED:
+                vals[nm] = a
+            else:
+                raise Unsupported("construct-star")
+        tms = []
+        for name, ft in fields:
+            if name in vals:
+                tms.append(self.expr_as(vals[name], ft))
+            else:
+                dflt = self.field_default(info, name)
+                tms.append(self.coerce(dflt, ft))
+        ln = lean_name(info.fullname)
+        names_ = [ident(n) for n, _ in fields]
+        ty = LTy("user", name=ln, pyname=info.fullname)
+        obj = bind(tms, lambda cs: "({ " + ", ".join(f"{n} := {c}" for n, c in zip(names_, cs, strict=False)) +
+                   f" }} : {ln})", ty)
+        post = info.get("__post_init__")
+        if post is not None and isinstance(post.node, N.FuncDef) and post.node.info.fullname != "builtins.object":
+            # ``__post_init__`` runs on the new object; it may only check (raise), not assign.
+            check = self.call_function(post.node.fullname, [Tm("__o", False, ty)], [], post.node, bound=True)
+            oc = f"(← {obj.code})" if obj.mon else obj.code
+            return Tm(f"(do let __o := {oc}; let _ ← {check.code}; pure __o)", True, ty)
+        return obj
+
+    def field_default(self, info: N.TypeInfo, name: str) -> Tm:
+        for s in info.defn.defs.body:
+            if isinstance(s, N.AssignmentStmt) and any(isinstance(lv, N.NameExpr) and lv.name == name
+                                                       for lv in s.lvalues):
+                rv = s.rvalue
+                if isinstance(rv, N.TempNode):
+                    break
+                if isinstance(rv, N.CallExpr) and isinstance(rv.callee, N.NameExpr) and \
+                        rv.callee.fullname == "dataclasses.field":
+                    for a, nm in zip(rv.args, rv.arg_names, strict=False):
+                        if nm == "default":
+                            return self.expr(a)
+                        if nm == "default_factory" and isinstance(a, N.NameExpr) and \
+                                a.fullname in ("builtins.list", "builtins.dict", "builtins.tuple", "builtins.set"):
+                            return Tm("[]" if a.fullname != "builtins.dict" else "Py.Dict.empty", False,
+                                      LTy("list", (UNIT,)) if a.fullname != "builtins.dict" else LTy("dict", (UNIT, UNIT)))
+                    raise Unsupported("field-default", f"{info.fullname}.{name}")
+                return self.expr(rv)
+        raise Unsupported("missing-field", f"{info.fullname}.{name}")
+
+    # ---------------------------------------------------------------- builtins
+    def builtin_call(self, name: str, e: N.CallExpr) -> Tm:
+        if any(k not in (N.ARG_POS,) for k in e.arg_kinds) and name not in ("sorted", "enumerate", "max", "min"):
+            raise Unsupported("builtin-kwargs:" + name)
+        args = [self.expr(a) for a in e.args if True]
+
+        want_cache: list[LTy] = []
+
+        def want_() -> LTy:
+            if not want_cache:
+                want_cache.append(self.mtype(e))
+            return want_cache[0]
+        if name == "len" and len(args) == 1:
+            k = args[0].ty.kind
+            fn = {"str": "Py.Str.len", "list": "Py.List.len", "dict": "Py.Dict.len"}.get(k)
+            if k == "tuple":
+                return Tm(str(len(args[0].ty.args)), False, INT)
+            if fn is None:
+                raise Unsupported("len-of", args[0].ty.lean())
+            return bind(args, lambda cs: f"({fn} {par(cs[0])})", INT)
+        if name == "str" and len(args) == 1:
+            return self.to_str(args[0])
+        if name == "repr" and len(args) == 1 and args[0].ty.kind == "str":
+            return bind(args, lambda cs: f"(Py.Str.repr {par(cs[0])})", STR)
+        if name == "int" and len(args) == 1:
+            if args[0].ty.kind == "str":
+                return Tm(_flatten_mon(bind(args, lambda cs: f"Py.parseInt {par(cs[0])}", INT)), True, INT)
+            if args[0].ty.kind == "int":
+                return args[0]
+            if args[0].ty.kind == "bool":
+                return self.coerce(args[0], INT)
+        if name == "bool" and len(args) == 1:
+            return self.cond(e.args[0])
+        if name in ("list", "tuple") and len(args) == 1:
+            it = self.iterable(e.args[0])
+            return self.coerce(Tm(it.code, it.mon, it.ty), want_())
+        if name in ("list", "tuple") and not args:
+            return Tm("[]", False, want_())
+        if name in ("set", "frozenset") and len(args) == 1:
+            it = self.iterable(e.args[0])
+            return bind([it], lambda cs: f"(Py.dedup {par(cs[0])})", want_())
+        if name in ("set", "frozenset") and not args:
+            return Tm("[]", False, want_())
+        if name == "dict" and not args:
+            return Tm("Py.Dict.empty", False, want_())
+        if name == "sorted" and len(args) == 1:
+            if any(n not in (None,) for n in e.arg_names):
+                if e.arg_names[1:] and all(nm == "key" for nm in e.arg_names[1:]):
+                    pass
+                raise Unsupported("sorted-key")
+            it = self.iterable(e.args[0])
+            if it.ty.args[0].kind not in ("str", "int"):
+                raise Unsupported("sorted-of", it.ty.lean())
+            return bind([it], lambda cs: f"(Py.sorted {par(cs[0])})", want_())
+        if name in ("any", "all") and len(args) == 1:
+            it = args[0]
+            if it.ty.kind != "list":
+                it = self.iterable(e.args[0])
+            elt = it.ty.args[0]
+            pred = "id" if elt.kind == "bool" else "Py.truthy"
+            return bind([it], lambda cs: f"({par(cs[0])}.{name} {pred})", BOOL)
+        if name in ("min", "max") and len(args) == 2 and all(a.ty.kind == "int" for a in args) and \
+                all(k == N.ARG_POS for k in e.arg_kinds):
+            return bind(args, lambda cs: f"({name} {par(cs[0])} {par(cs[1])})", INT)
+        if name in ("min", "max") and len(args) == 1 and all(k == N.ARG_POS for k in e.arg_kinds):
+            it = self.iterable(e.args[0])
+            if it.ty.args[0].kind not in ("int", "str"):
+                raise Unsupported(f"{name}-of", it.ty.lean())
+            return Tm(_flatten_mon(bind([it], lambda cs: f"Py.{name}? {par(cs[0])}", it.ty.args[0])), True,
+                      it.ty.args[0])
+        if name == "sum" and len(args) == 1:
+            it = self.iterable(e.args[0])
+            if it.ty.args[0].kind != "int":
+                raise Unsupported("sum-of", it.ty.lean())
+            return bind([it], lambda cs: f"(Py.sum {par(cs[0])})", INT)
+        if name == "abs" and len(args) == 1 and args[0].ty.kind == "int":
+            return bind(args, lambda cs: f"(Int.natAbs {par(cs[0])} : Int)", INT)
+        if name == "range" and 1 <= len(args) <= 2:
+            if len(args) == 1:
+                return bind(args, lambda cs: f"(Py.range 0 {par(cs[0])})", lst(INT))
+            return bind(args, lambda cs: f"(Py.range {par(cs[0])} {par(cs[1])})", lst(INT))
+        if name == "enumerate" and len(args) >= 1:
+            it = self.iterable(e.args[0])
+            ety = lst(LTy("tuple", (INT, it.ty.args[0])))
+            if len(args) == 2:
+                return bind([it, args[1]], lambda cs: f"(Py.List.enumerate {par(cs[0])} {par(cs[1])})", ety)
+            return bind([it], lambda cs: f"(Py.List.enumerate {par(cs[0])})", ety)
+        if name == "zip" and len(args) == 2:
+            a = self.iterable(e.args[0])
+            b = self.iterable(e.args[1])
+            return bind([a, b], lambda cs: f"(List.zip {par(cs[0])} {par(cs[1])})",
+                        lst(LTy("tuple", (a.ty.args[0], b.ty.args[0]))))
+        if name == "reversed" and len(args) == 1:
+            it = self.iterable(e.args[0])
+            return bind([it], lambda cs: f"({par(cs[0])}.reverse)", it.ty)
+        if name == "isinstance":
+            raise Unsupported("isinstance")
+        raise Unsupported("builtin:" + name)
+
+    def method_call(self, recv: Tm, m: str, e: N.CallExpr) -> Tm:
+        if any(k != N.ARG_POS for k in e.arg_kinds):
+            raise Unsupported(f"method-kwargs:{recv.ty.kind}.{m}")
+        args = [self.expr(a) for a in e.args]
+        k = recv.ty.kind
+        want = self.mtype(e)
+        allp = [recv] + args
+
+        def pure_(code: Callable[[list[str]], str], ty: LTy) -> Tm:
+            return bind(allp, code, ty)
+
+        def mon_(code: Callable[[list[str]], str], ty: LTy) -> Tm:
+            return Tm(_flatten_mon(bind(allp, code, ty)), True, ty)
+
+        if k == "str":
+            simple = {"lower": "Py.Str.lower", "upper": "Py.Str.upper", "isdigit": "Py.Str.isdigit",
+                      "isalpha": "Py.Str.isalpha", "isspace": "Py.Str.isspace",
+                      "isalnum": "Py.Str.isalnum", "isdecimal": "Py.Str.isdecimal",
+                      "isnumeric": "Py.Str.isnumeric", "isprintable": "Py.Str.isprintable",
+                      "isupper": "Py.Str.isupper", "islower": "Py.Str.islower",
+                      "splitlines": "Py.Str.splitlines"}
+            if m in simple and not args:
+                ty = BOOL if m.startswith("is") else (lst(STR) if m == "splitlines" else STR)
+                return pure_(lambda cs: f"({simple[m]} {par(cs[0])})", ty)
+            if m in ("strip", "lstrip", "rstrip"):
+                if not args:
+                    return pure_(lambda cs: f"(Py.Str.{m} {par(cs[0])})", STR)
+                if len(args) == 1 and args[0].ty.kind == "str":
+                    return pure_(lambda cs: f"(Py.Str.{m}Chars {par(cs[0])} {par(cs[1])})", STR)
+            if m in ("startswith", "endswith") and len(args) == 1:
+                if args[0].ty.kind == "str":
+                    return pure_(lambda cs: f"(Py.Str.{m} {par(cs[0])} {par(cs[1])})", BOOL)
+                if args[0].ty.kind == "tuple" or args[0].ty.kind == "list":
+                    n = len(args[0].ty.args)
+                    conv = (lambda c: _tuple_to_list(c, n)) if args[0].ty.kind == "tuple" else (lambda c: c)
+                    return pure_(lambda cs: f"(Py.Str.{m}Any {par(cs[0])} {conv(cs[1])})", BOOL)
+            if m == "split":
+                if not args:
+                    return pure_(lambda cs: f"(Py.Str.splitWs {par(cs[0])})", lst(STR))
+                if len(args) == 1 and args[0].ty.kind == "str":
+                    return mon_(lambda cs: f"Py.Str.split {par(cs[0])} {par(cs[1])}", lst(STR))
+            if m == "join" and len(args) == 1:
+                it = self.iterable(e.args[0])
+                if it.ty.args[0].kind != "str":
+                    raise Unsupported("join-of", it.ty.lean())
+                return bind([recv, it], lambda cs: f"(Py.Str.join {par(cs[0])} {par(cs[1])})", STR)
+            if m == "replace" and len(args) == 2:
+                return pure_(lambda cs: f"(Py.Str.replace {par(cs[0])} {par(cs[1])} {par(cs[2])})", STR)
+            if m == "find" and len(args) == 1:
+                return pure_(lambda cs: f"(Py.Str.find {par(cs[0])} {par(cs[1])})", INT)
+            if m == "count" and len(args) == 1:
+                return pure_(lambda cs: f"(Py.Str.count {par(cs[0])} {par(cs[1])})", INT)
+            if m == "partition" and len(args) == 1:
+                return pure_(lambda cs: f"(Py.Str.partition {par(cs[0])} {par(cs[1])})",
+                             LTy("tuple", (STR, STR, STR)))
+        if k == "dict":
+            kt, vt = recv.ty.args
+            if m == "get" and len(args) == 1:
+                kk = self.coerce(args[0], kt)
+                return bind([recv, kk], lambda cs: f"({par(cs[0])}.get? {par(cs[1])})", opt(vt))
+            if m == "get" and len(args) == 2:
+                kk = self.coerce(args[0], kt)
+                if want == vt or _same_shape(want, vt):
+                    dd = self.coerce(args[1], vt)
+                    return bind([recv, kk, dd], lambda cs: f"({par(cs[0])}.getD {par(cs[1])} {par(cs[2])})", vt)
+                if want.kind == "opt" and want.args[0] == vt:
+                    dd = self.coerce(args[1], want)
+                    return bind([recv, kk, dd], lambda cs: f"(({par(cs[0])}.get? {par(cs[1])}).or {par(cs[2])})", want)
+            if m in ("keys", "values", "items") and not args:
+                ty = {"keys": lst(kt), "values": lst(vt), "items": lst(LTy("tuple", (kt, vt)))}[m]
+                return pure_(lambda cs: f"({par(cs[0])}.{m})", ty)
+            if m == "copy" and not args:
+                return recv
+        if k == "list":
+            if m == "index" and len(args) == 1:
+                return mon_(lambda cs: f"Py.List.index {par(cs[0])} {par(cs[1])}", INT)
+            if m == "count" and len(args) == 1:
+                return pure_(lambda cs: f"(({par(cs[0])}.filter (· == {par(cs[1])})).length : Int)", INT)
+            if m == "copy" and not args:
+                return recv
+        if m in MUTATING_METHODS:
+            raise Unsupported("mutating-method-value:" + m)
+        raise Unsupported(f"method:{k}.{m}")
+
+
+def _raise(e: Exception) -> list[str]:
+    raise e
+
+
+def par(code: str) -> str:
+    if re.fullmatch(r"[A-Za-z_«»][A-Za-z0-9_'.«»]*|\(.*\)|\[.*\]|\".*\"|-?\d+", code) and _balanced(code):
+        return code
+    return f"({code})"
+
+
+def _balanced(code: str) -> bool:
+    if not (code.startswith("(") or code.startswith("[")):
+        return True
+    depth = 0
+    for i, c in enumerate(code):
+        if c in "([":
+            depth += 1
+        elif c in ")]":
+            depth -= 1
+            if depth == 0 and i != len(code) - 1:
+                return False
+    return depth == 0
+
+
+def _flatten_mon(t: Tm) -> str:
+    """``bind`` built ``(do ...; pure (f x))`` around an ``M`` call; drop the ``pure``."""
+    if not t.mon:
+        return t.code
+    code = t.code
+    assert code.startswith("(do ") and code.endswith(")")
+    i = code.rfind("; pure (")
+    if i < 0:
+        return code
+    inner = code[i + len("; pure ("): -2]
+    return code[:i] + "; " + inner + ")"
+
+
+def _tuple_proj(v: str, i: int, n: int) -> str:
+    return par(v) + "".join([".2"] * i) + (".1" if i < n - 1 else "")
+
+
+def _tuple_to_list(v: str, n: int) -> str:
+    return "[" + ", ".join(_tuple_proj(v, i, n) for i in range(n)) + "]"
+
+
+def _same_shape(a: LTy, b: LTy) -> bool:
+    if a.kind != b.kind:
+        return False
+    if a.kind == "user":
+        return a.name == b.name
+    return len(a.args) == len(b.args) and all(_same_shape(x, y) for x, y in zip(a.args, b.args, strict=False))
+
+

@@ -1,0 +1,410 @@
+/-
+The runtime that `scripts/pyextract` translates Python into: Python's values, exceptions and the
+builtins the AutoSE sources use, each written once here so the generated code stays a direct
+transcription of the Python.
+
+Every translated function returns `Py.M α`. A Python `raise` is `throw`. Every exception carries
+its class name and its MRO, so an `except` clause tests membership by name. The `Option` layer under the `ExceptT` exists
+only so that `partial_fixpoint` can define recursive functions and `while` loops: `none` means "does
+not terminate" and never shows up for terminating Python code.
+
+What is modelled faithfully and what is not is listed in `spec/EXTRACTION.md`. The differential
+tests (`tests/model/test_extracted.py`) check each builtin against CPython on random inputs.
+-/
+import Lean
+import PyExtracted.Unicode
+
+namespace Py
+
+open Lean
+
+/-- A raised Python exception: its class, the class's MRO by name, and `str(exc)`. -/
+structure Exc where
+  cls : String
+  mro : List String
+  msg : String
+  deriving Repr, DecidableEq, Inhabited
+
+abbrev M := ExceptT Exc Option
+
+instance {ε α} [DecidableEq ε] [DecidableEq α] : DecidableEq (Except ε α) := fun a b =>
+  match a, b with
+  | .ok x, .ok y => if h : x = y then isTrue (h ▸ rfl) else isFalse (by intro e; cases e; exact h rfl)
+  | .error x, .error y => if h : x = y then isTrue (h ▸ rfl) else isFalse (by intro e; cases e; exact h rfl)
+  | .ok _, .error _ => isFalse (by intro e; cases e)
+  | .error _, .ok _ => isFalse (by intro e; cases e)
+
+/-- `isinstance(exc, cls)` by name. -/
+def Exc.isa (e : Exc) (cls : String) : Bool := e.mro.contains cls
+
+def raise {α} (cls : String) (mro : List String) (msg : String) : M α := throw ⟨cls, mro, msg⟩
+
+def builtinMro : String → List String
+  | "ValueError" => ["ValueError", "Exception", "BaseException"]
+  | "TypeError" => ["TypeError", "Exception", "BaseException"]
+  | "KeyError" => ["KeyError", "LookupError", "Exception", "BaseException"]
+  | "IndexError" => ["IndexError", "LookupError", "Exception", "BaseException"]
+  | "ZeroDivisionError" => ["ZeroDivisionError", "ArithmeticError", "Exception", "BaseException"]
+  | "AssertionError" => ["AssertionError", "Exception", "BaseException"]
+  | "StopIteration" => ["StopIteration", "Exception", "BaseException"]
+  | "RuntimeError" => ["RuntimeError", "Exception", "BaseException"]
+  | c => [c, "Exception", "BaseException"]
+
+def builtinRaise {α} (cls : String) (msg : String := "") : M α := raise cls (builtinMro cls) msg
+
+/-! ### Truthiness -/
+
+class Truthy (α : Type) where
+  truthy : α → Bool
+
+export Truthy (truthy)
+
+instance : Truthy Bool := ⟨id⟩
+instance : Truthy Int := ⟨(· != 0)⟩
+instance : Truthy Nat := ⟨(· != 0)⟩
+instance : Truthy String := ⟨(· != "")⟩
+instance : Truthy Unit := ⟨fun _ => false⟩
+instance {α} : Truthy (List α) := ⟨(!·.isEmpty)⟩
+instance {α} [Truthy α] : Truthy (Option α) := ⟨fun | some a => truthy a | none => false⟩
+instance {α β} : Truthy (α × β) := ⟨fun _ => true⟩
+
+/-- An object with no `__bool__`/`__len__`: always true. -/
+class Opaque (α : Type) : Prop
+instance (priority := low) {α} [Opaque α] : Truthy α := ⟨fun _ => true⟩
+
+/-- `a or b` with `a : Optional[T]`, `b : T`. -/
+def optOr {α} [Truthy α] (a : Option α) (b : α) : α :=
+  match a with
+  | some v => if truthy v then v else b
+  | none => b
+
+/-- mypy narrowed an `Optional[T]` to `T`. -/
+def narrow {α} [Inhabited α] : Option α → α
+  | some v => v
+  | none => default
+
+/-! ### Dictionaries: insertion-ordered association lists, as Python 3.7+ dicts are. -/
+
+structure Dict (κ ν : Type) where
+  entries : List (κ × ν)
+  deriving Repr, DecidableEq, Inhabited, BEq
+
+namespace Dict
+variable {κ ν : Type} [BEq κ]
+
+def empty : Dict κ ν := ⟨[]⟩
+
+def get? (d : Dict κ ν) (k : κ) : Option ν := (d.entries.find? (·.1 == k)).map (·.2)
+
+def contains (d : Dict κ ν) (k : κ) : Bool := d.entries.any (·.1 == k)
+
+/-- `d[k] = v`: overwrite in place, or append. -/
+def set (d : Dict κ ν) (k : κ) (v : ν) : Dict κ ν :=
+  if d.contains k then ⟨d.entries.map fun e => if e.1 == k then (k, v) else e⟩
+  else ⟨d.entries ++ [(k, v)]⟩
+
+/-- `{k1: v1, ...}`: a later duplicate keeps the first position, takes the last value. -/
+def ofList (es : List (κ × ν)) : Dict κ ν := es.foldl (fun d e => d.set e.1 e.2) empty
+
+def getItem (d : Dict κ ν) (k : κ) (repr : String := "") : M ν :=
+  match d.get? k with
+  | some v => pure v
+  | none => builtinRaise "KeyError" repr
+
+def getD (d : Dict κ ν) (k : κ) (dflt : ν) : ν := (d.get? k).getD dflt
+
+def keys (d : Dict κ ν) : List κ := d.entries.map (·.1)
+def values (d : Dict κ ν) : List ν := d.entries.map (·.2)
+def items (d : Dict κ ν) : List (κ × ν) := d.entries
+def len (d : Dict κ ν) : Int := d.entries.length
+
+def erase (d : Dict κ ν) (k : κ) : Dict κ ν := ⟨d.entries.filter (!·.1 == k)⟩
+
+/-- `d.pop(k, default)`. -/
+def pop (d : Dict κ ν) (k : κ) (dflt : ν) : ν × Dict κ ν := (d.getD k dflt, d.erase k)
+
+def update (d e : Dict κ ν) : Dict κ ν := e.entries.foldl (fun d p => d.set p.1 p.2) d
+
+end Dict
+
+instance {κ ν} : Truthy (Dict κ ν) := ⟨(!·.entries.isEmpty)⟩
+
+instance {κ ν} [ToJson κ] [ToJson ν] : ToJson (Dict κ ν) := ⟨fun d => toJson d.entries⟩
+instance {κ ν} [FromJson κ] [FromJson ν] : FromJson (Dict κ ν) :=
+  ⟨fun j => do let es : List (κ × ν) ← fromJson? j; pure ⟨es⟩⟩
+
+instance : ToJson Unit := ⟨fun _ => Json.null⟩
+instance : FromJson Unit := ⟨fun _ => pure ()⟩
+
+/-! ### Integers: Python floors. -/
+
+def floordiv (a b : Int) : M Int :=
+  if b == 0 then builtinRaise "ZeroDivisionError" "integer division or modulo by zero"
+  else pure (Int.fdiv a b)
+
+def mod (a b : Int) : M Int :=
+  if b == 0 then builtinRaise "ZeroDivisionError" "integer modulo by zero"
+  else pure (Int.fmod a b)
+
+/-- Python's sequence index: negative counts from the end. -/
+def normIndex (len i : Int) : Option Nat :=
+  let j := if i < 0 then i + len else i
+  if 0 ≤ j ∧ j < len then some j.toNat else none
+
+/-- Python's slice bounds for a positive step. -/
+def sliceBounds (len : Int) (lo hi : Option Int) : Nat × Nat :=
+  let clamp (x : Int) : Int := if x < 0 then max 0 (x + len) else min x len
+  let a := clamp (lo.getD 0)
+  let b := clamp (hi.getD len)
+  (a.toNat, (max a b).toNat)
+
+namespace List
+variable {α : Type}
+
+def getItem (xs : _root_.List α) (i : Int) : M α :=
+  match normIndex xs.length i with
+  | some j => match xs[j]? with
+    | some v => pure v
+    | none => builtinRaise "IndexError" "list index out of range"
+  | none => builtinRaise "IndexError" "list index out of range"
+
+def slice (xs : _root_.List α) (lo hi : Option Int) : _root_.List α :=
+  let (a, b) := sliceBounds xs.length lo hi
+  (xs.drop a).take (b - a)
+
+def len (xs : _root_.List α) : Int := xs.length
+
+def contains [BEq α] (xs : _root_.List α) (x : α) : Bool := xs.contains x
+
+def enumerate (xs : _root_.List α) (start : Int := 0) : _root_.List (Int × α) :=
+  (xs.zipIdx).map fun (a, i) => (start + i, a)
+
+def index [BEq α] (xs : _root_.List α) (x : α) : M Int :=
+  match xs.idxOf? x with
+  | some i => pure i
+  | none => builtinRaise "ValueError" "is not in list"
+
+end List
+
+def range (a b : Int) : List Int :=
+  if a < b then (_root_.List.range (b - a).toNat).map (fun i : Nat => a + (i : Int)) else []
+
+def sum (xs : List Int) : Int := xs.foldl (· + ·) 0
+
+def min? {α} [Min α] : List α → M α
+  | [] => builtinRaise "ValueError" "min() iterable argument is empty"
+  | x :: xs => pure (xs.foldl min x)
+
+def max? {α} [Max α] : List α → M α
+  | [] => builtinRaise "ValueError" "max() iterable argument is empty"
+  | x :: xs => pure (xs.foldl max x)
+
+/-- `sorted(xs)`: stable, ascending. -/
+def sorted {α} [Ord α] (xs : List α) : List α := xs.mergeSort (fun a b => compare a b != .gt)
+
+def sortedBy {α β} [Ord β] (key : α → β) (xs : List α) : List α :=
+  xs.mergeSort (fun a b => compare (key a) (key b) != .gt)
+
+/-- First-seen order, as `dict.fromkeys` and set-membership dedup in the sources do. -/
+def dedup {α} [BEq α] (xs : List α) : List α :=
+  xs.foldl (fun acc x => if acc.contains x then acc else acc ++ [x]) []
+
+/-! ### Strings. Unicode-aware where the sources' inputs reach; see `spec/EXTRACTION.md`. -/
+
+namespace Str
+
+/-- `str.isspace` for one character (Python's `Py_UNICODE_ISSPACE`). -/
+def isSpaceChar (c : Char) : Bool :=
+  c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\x0b' || c == '\x0c' ||
+  c == '\x1c' || c == '\x1d' || c == '\x1e' || c == '\x1f' || c == '\x85' || c == '\xa0' ||
+  c == ' ' || (' ' ≤ c && c ≤ ' ') || c == ' ' || c == ' ' ||
+  c == ' ' || c == ' ' || c == '　'
+
+def strip (s : String) : String :=
+  String.ofList ((s.toList.dropWhile isSpaceChar).reverse.dropWhile isSpaceChar).reverse
+
+def lstrip (s : String) : String := String.ofList (s.toList.dropWhile isSpaceChar)
+
+def rstrip (s : String) : String := String.ofList (s.toList.reverse.dropWhile isSpaceChar).reverse
+
+def stripChars (s chars : String) : String :=
+  let p := fun c => chars.toList.contains c
+  String.ofList ((s.toList.dropWhile p).reverse.dropWhile p).reverse
+
+def lstripChars (s chars : String) : String :=
+  String.ofList (s.toList.dropWhile fun c => chars.toList.contains c)
+
+def rstripChars (s chars : String) : String :=
+  String.ofList (s.toList.reverse.dropWhile fun c => chars.toList.contains c).reverse
+
+/-- Binary search in sorted, disjoint code point ranges. -/
+def inRanges (rs : Array (UInt32 × UInt32)) (c : Char) : Bool :=
+  let v := c.val
+  let rec go (lo hi fuel : Nat) : Bool :=
+    match fuel with
+    | 0 => false
+    | fuel + 1 =>
+      if lo ≥ hi then false else
+      let mid := (lo + hi) / 2
+      let (a, b) := rs[mid]!
+      if v < a then go lo mid fuel else if v > b then go (mid + 1) hi fuel else true
+  go 0 rs.size 64
+
+/-- One character's case mapping (possibly several characters, as `'ß'.upper()` is). -/
+def mapChar (m : Array (UInt32 × String)) (c : Char) : String :=
+  let v := c.val
+  let rec go (lo hi fuel : Nat) : String :=
+    match fuel with
+    | 0 => String.singleton c
+    | fuel + 1 =>
+      if lo ≥ hi then String.singleton c else
+      let mid := (lo + hi) / 2
+      let (a, r) := m[mid]!
+      if v < a then go lo mid fuel else if v > a then go (mid + 1) hi fuel else r
+  go 0 m.size 64
+
+/-- `str.lower`/`str.upper` with CPython's full case mapping (`Py.Unicode`); context-dependent
+final sigma is the one rule left out. -/
+def lower (s : String) : String := String.join (s.toList.map (mapChar Unicode.lowerMap))
+def upper (s : String) : String := String.join (s.toList.map (mapChar Unicode.upperMap))
+
+def startswith (s p : String) : Bool := s.toList.take p.length == p.toList
+def endswith (s p : String) : Bool := s.toList.reverse.take p.length == p.toList.reverse
+def startswithAny (s : String) (ps : List String) : Bool := ps.any (startswith s)
+def endswithAny (s : String) (ps : List String) : Bool := ps.any (endswith s)
+
+def isPrefixOfList : List Char → List Char → Bool
+  | [], _ => true
+  | _, [] => false
+  | a :: as, b :: bs => a == b && isPrefixOfList as bs
+
+/-- `p in s`. -/
+def contains (s p : String) : Bool :=
+  let rec go : List Char → Bool
+    | [] => p.isEmpty
+    | l@(_ :: rest) => isPrefixOfList p.toList l || go rest
+  go s.toList
+
+/-- `s.find(p)`, in code points. -/
+def find (s p : String) : Int :=
+  let rec go (i : Nat) : List Char → Int
+    | [] => if p.isEmpty then i else -1
+    | l@(_ :: rest) => if isPrefixOfList p.toList l then i else go (i + 1) rest
+  go 0 s.toList
+
+def splitOnList (sep : List Char) (cs : List Char) : List (List Char) :=
+  let rec go (fuel : Nat) (cur : List Char) : List Char → List (List Char)
+    | [] => [cur.reverse]
+    | l@(c :: rest) =>
+      match fuel with
+      | 0 => [cur.reverse ++ l]
+      | fuel + 1 =>
+        if isPrefixOfList sep l then cur.reverse :: go fuel [] (l.drop sep.length)
+        else go fuel (c :: cur) rest
+  go (cs.length + 1) [] cs
+
+/-- `s.split(sep)` with an explicit, non-empty separator. -/
+def split (s sep : String) : M (List String) :=
+  if sep.isEmpty then builtinRaise "ValueError" "empty separator"
+  else pure ((splitOnList sep.toList s.toList).map String.ofList)
+
+/-- `s.split()`: runs of whitespace, no empty strings. -/
+def splitWs (s : String) : List String :=
+  let rec go (cur : List Char) : List Char → List (List Char)
+    | [] => if cur.isEmpty then [] else [cur.reverse]
+    | c :: rest =>
+      if isSpaceChar c then (if cur.isEmpty then go [] rest else cur.reverse :: go [] rest)
+      else go (c :: cur) rest
+  (go [] s.toList).map String.ofList
+
+def join (sep : String) (xs : List String) : String := sep.intercalate xs
+
+def replace (s old new : String) : String :=
+  if old.isEmpty then s else new.intercalate ((splitOnList old.toList s.toList).map String.ofList)
+
+def len (s : String) : Int := s.length
+
+def getItem (s : String) (i : Int) : M String :=
+  match normIndex s.length i with
+  | some j => pure (String.singleton (s.toList.getD j ' '))
+  | none => builtinRaise "IndexError" "string index out of range"
+
+def slice (s : String) (lo hi : Option Int) : String :=
+  let (a, b) := sliceBounds s.length lo hi
+  String.ofList ((s.toList.drop a).take (b - a))
+
+def isdigit (s : String) : Bool := !s.isEmpty && s.all (inRanges Unicode.digitRanges)
+def isdecimal (s : String) : Bool := !s.isEmpty && s.all (inRanges Unicode.decimalRanges)
+def isnumeric (s : String) : Bool := !s.isEmpty && s.all (inRanges Unicode.numericRanges)
+def isalpha (s : String) : Bool := !s.isEmpty && s.all (inRanges Unicode.alphaRanges)
+def isalnum (s : String) : Bool :=
+  !s.isEmpty && s.all fun c => inRanges Unicode.alphaRanges c || inRanges Unicode.decimalRanges c ||
+    inRanges Unicode.digitRanges c || inRanges Unicode.numericRanges c
+def isprintable (s : String) : Bool := s.all (inRanges Unicode.printableRanges)
+/-- `str.isupper`: some cased character, and no lowercase one. -/
+def isupper (s : String) : Bool :=
+  s.any (fun c => inRanges Unicode.upperRanges c) && !s.any (fun c => inRanges Unicode.lowerRanges c)
+def islower (s : String) : Bool :=
+  s.any (fun c => inRanges Unicode.lowerRanges c) && !s.any (fun c => inRanges Unicode.upperRanges c)
+def isspace (s : String) : Bool := !s.isEmpty && s.all isSpaceChar
+
+def mul (s : String) (n : Int) : String := String.join (List.replicate n.toNat s)
+
+/-- `s.splitlines()` for `\n`, `\r\n` and `\r`. -/
+def splitlines (s : String) : List String :=
+  let rec go (cur : List Char) : List Char → List (List Char)
+    | [] => if cur.isEmpty then [] else [cur.reverse]
+    | '\r' :: '\n' :: rest => cur.reverse :: go [] rest
+    | '\n' :: rest => cur.reverse :: go [] rest
+    | '\r' :: rest => cur.reverse :: go [] rest
+    | c :: rest => go (c :: cur) rest
+  (go [] s.toList).map String.ofList
+
+def partition (s sep : String) : String × String × String :=
+  let i := find s sep
+  if i < 0 then (s, "", "") else
+    let n := i.toNat
+    (String.ofList (s.toList.take n), sep, String.ofList (s.toList.drop (n + sep.length)))
+
+def count (s p : String) : Int := ((splitOnList p.toList s.toList).length : Int) - 1
+
+/-- `repr(s)` for a `str`. -/
+def repr (s : String) : String :=
+  let q := if s.toList.contains '\'' && !s.toList.contains '"' then '"' else '\''
+  let esc (c : Char) : String :=
+    if c == q then "\\" ++ String.singleton c
+    else if c == '\\' then "\\\\"
+    else if c == '\n' then "\\n" else if c == '\r' then "\\r" else if c == '\t' then "\\t"
+    else if c.toNat < 0x20 || c.toNat == 0x7f then
+      "\\x" ++ String.ofList (Nat.toDigits 16 c.toNat |>.reverse.take 2 |>.reverse |> fun d =>
+        if d.length < 2 then '0' :: d else d)
+    else String.singleton c
+  String.singleton q ++ String.join (s.toList.map esc) ++ String.singleton q
+
+end Str
+
+/-- `str(x)` for the types the sources format. -/
+class PyStr (α : Type) where
+  str : α → String
+
+instance : PyStr String := ⟨id⟩
+instance : PyStr Int := ⟨toString⟩
+instance : PyStr Bool := ⟨fun b => if b then "True" else "False"⟩
+instance : PyStr Unit := ⟨fun _ => "None"⟩
+instance {α} [PyStr α] : PyStr (Option α) := ⟨fun | some a => PyStr.str a | none => "None"⟩
+
+/-- `int(s)`: optional sign, ASCII digits, surrounding whitespace and single underscores
+between digits. -/
+def parseInt (s : String) : M Int :=
+  let t := (Str.strip s).toList
+  let (neg, ds) := match t with
+    | '-' :: r => (true, r) | '+' :: r => (false, r) | r => (false, r)
+  let ok := !ds.isEmpty && ds.head? != some '_' && ds.getLast? != some '_' &&
+    ds.all (fun c => c.isDigit || c == '_') &&
+    !(Str.contains (String.ofList ds) "__")
+  if ok then
+    let n := (ds.filter Char.isDigit).foldl (fun a c => a * 10 + (c.toNat - '0'.toNat)) 0
+    pure (if neg then -(n : Int) else n)
+  else builtinRaise "ValueError" s!"invalid literal for int() with base 10: {Str.repr s}"
+
+end Py

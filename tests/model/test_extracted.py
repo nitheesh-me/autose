@@ -1,0 +1,255 @@
+"""Translation validation for ``scripts/pyextract``: every extracted function against CPython.
+
+For each function ``spec/PyExtracted/manifest.json`` lists as translated, Hypothesis draws
+arguments from the function's own signature (strings are seeded with the module's literals so
+that branches comparing against them are reached), calls the Python, asks ``py-extracted`` for
+the Lean result, and requires the two to agree: the same value, or the same exception class.
+
+    uv run --with hypothesis pytest tests/model/test_extracted.py -q
+    EXTRACTED=logic.tiers uv run --with hypothesis pytest tests/model/test_extracted.py -q
+"""
+
+from __future__ import annotations
+
+import ast
+import enum
+import functools
+import importlib
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+hypothesis = pytest.importorskip("hypothesis")
+from hypothesis import HealthCheck, given, settings  # noqa: E402
+from hypothesis import strategies as st  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
+MANIFEST = ROOT / "spec" / "PyExtracted" / "manifest.json"
+BINARY = ROOT / "spec" / ".lake" / "build" / "bin" / "py-extracted"
+
+if not MANIFEST.exists():
+    pytest.skip("no extraction manifest (uv run python -m scripts.pyextract)", allow_module_level=True)
+
+MAN = json.loads(MANIFEST.read_text())
+FUNCS = {k: v for k, v in MAN["functions"].items() if v["ok"]}
+ONLY = os.environ.get("EXTRACTED", "")
+SELECTED = sorted(k for k in FUNCS if not ONLY or any(k == p or k.startswith(p + ".") for p in ONLY.split(",")))
+
+
+class Lean:
+    def __init__(self) -> None:
+        self.proc = subprocess.Popen([str(BINARY)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+
+    def __call__(self, fn: str, args: list[Any]) -> dict:
+        assert self.proc.stdin and self.proc.stdout
+        self.proc.stdin.write(json.dumps({"fn": fn, "args": args}) + "\n")
+        self.proc.stdin.flush()
+        return json.loads(self.proc.stdout.readline())
+
+
+@pytest.fixture(scope="module")
+def lean():
+    if not BINARY.exists():
+        pytest.skip("py-extracted is not built (cd spec && lake build py-extracted)")
+    m = Lean()
+    yield m
+    m.proc.kill()
+
+
+# --------------------------------------------------------------------------- Python objects
+
+def resolve(fullname: str) -> Any:
+    """Import ``a.b.C.f`` by finding the longest importable module prefix."""
+    parts = fullname.split(".")
+    for i in range(len(parts), 0, -1):
+        try:
+            obj = importlib.import_module(".".join(parts[:i]))
+        except ImportError:
+            continue
+        for p in parts[i:]:
+            obj = obj.__dict__[p] if isinstance(obj, type) and p in obj.__dict__ else getattr(obj, p)
+        return obj
+    raise ImportError(fullname)
+
+
+@functools.cache
+def module_literals(module: str) -> tuple[str, ...]:
+    path = MAN_PATHS.get(module)
+    if path is None:
+        return ()
+    out: set[str] = set()
+    for node in ast.walk(ast.parse(path.read_text())):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str) and len(node.value) < 80:
+            out.add(node.value)
+    return tuple(sorted(out))
+
+
+def _module_paths() -> dict[str, Path]:
+    out = {}
+    for p in (ROOT / "src").rglob("*.py"):
+        rel = p.relative_to(ROOT / "src").with_suffix("")
+        parts = list(rel.parts)
+        if parts[-1] == "__init__":
+            parts.pop()
+        out[".".join(parts)] = p
+    return out
+
+
+MAN_PATHS = _module_paths()
+
+TEXT = st.text(alphabet=st.characters(exclude_categories=("Cs",)), max_size=12)
+
+
+def strategy(ty: dict, module: str, depth: int = 0) -> st.SearchStrategy:
+    k = ty["kind"]
+    if k == "str":
+        lits = module_literals(module)
+        if lits:
+            lit = st.sampled_from(lits)
+            return st.one_of(lit, lit.map(str.upper), lit.map(lambda s: f"  {s} "), TEXT,
+                             st.tuples(lit, lit).map(lambda p: p[0] + " " + p[1]))
+        return TEXT
+    if k == "int":
+        return st.one_of(st.integers(-3, 12), st.integers(-(2**40), 2**40))
+    if k == "bool":
+        return st.booleans()
+    if k == "unit":
+        return st.none()
+    if k == "opt":
+        return st.one_of(st.none(), strategy(ty["args"][0], module, depth))
+    if k in ("list", "set"):
+        inner = strategy(ty["args"][0], module, depth + 1)
+        xs = st.lists(inner, max_size=4 if depth < 2 else 1)
+        return xs.map(set) if k == "set" else xs
+    if k == "tuple":
+        return st.tuples(*(strategy(a, module, depth + 1) for a in ty["args"]))
+    if k == "dict":
+        return st.dictionaries(strategy(ty["args"][0], module, depth + 1),
+                               strategy(ty["args"][1], module, depth + 1), max_size=3 if depth < 2 else 1)
+    if k == "user":
+        name = ty["name"]
+        info = MAN["types"][name]
+        cls = resolve(name)
+        if info["kind"] == "enum":
+            return st.sampled_from(list(cls))
+        fields = info["fields"]
+        sub = [strategy(ft, info["module"], depth + 1) for _, ft in fields]
+        return st.tuples(*sub).map(lambda vals: build(cls, [f for f, _ in fields], vals))
+    raise AssertionError(k)
+
+
+def build(cls: type, names: list[str], vals: tuple) -> Any:
+    if issubclass(cls, tuple):
+        return cls(*vals)
+    obj = object.__new__(cls)
+    for n, v in zip(names, vals, strict=False):
+        object.__setattr__(obj, n, v)
+    return obj
+
+
+def encode(ty: dict, v: Any) -> Any:
+    """A Python value as the Lean side's ``ToJson`` writes the corresponding Lean value."""
+    k = ty["kind"]
+    if k in ("str", "int", "bool"):
+        return v
+    if k == "unit":
+        return None
+    if k == "opt":
+        return None if v is None else encode(ty["args"][0], v)
+    if k == "list":
+        return [encode(ty["args"][0], x) for x in v]
+    if k == "set":
+        return sorted((encode(ty["args"][0], x) for x in v), key=json.dumps)
+    if k == "tuple":
+        items = [encode(a, x) for a, x in zip(ty["args"], v, strict=False)]
+        if len(items) <= 1:
+            return items[0] if items else None
+        out = items[-1]
+        for x in reversed(items[:-1]):
+            out = [x, out]
+        return out
+    if k == "dict":
+        return [[encode(ty["args"][0], a), encode(ty["args"][1], b)] for a, b in v.items()]
+    if k == "user":
+        info = MAN["types"][ty["name"]]
+        if info["kind"] == "enum":
+            assert isinstance(v, enum.Enum)
+            return v.name
+        return {f: encode(ft, getattr(v, f)) for f, ft in info["fields"]}
+    raise AssertionError(k)
+
+
+def normalise(ty: dict | None, j: Any) -> Any:
+    """Drop ``null`` object members (Lean omits ``none`` fields) and order set results."""
+    if isinstance(j, dict):
+        return {a: normalise(None, b) for a, b in j.items() if b is not None}
+    if isinstance(j, list):
+        if ty is not None and ty.get("kind") == "set":
+            return sorted((normalise(None, x) for x in j), key=json.dumps)
+        return [normalise(None, x) for x in j]
+    return j
+
+
+def call_python(full: str, entry: dict, args: list[Any]) -> Any:
+    kind = entry.get("kind", "function")
+    owner, _, name = full.rpartition(".")
+    names = [n for n, _ in entry["params"]]
+    kw = {n: a for n, a in zip(names, args, strict=False) if n in entry.get("kwonly", [])}
+    pos = [a for n, a in zip(names, args, strict=False) if n not in kw]
+    if kind == "property":
+        return getattr(resolve(owner), name).fget(args[0])
+    if kind == "method":
+        return resolve(owner).__dict__[name](*pos, **kw)
+    if kind == "staticmethod":
+        return resolve(owner).__dict__[name].__func__(*pos, **kw)
+    return resolve(full)(*pos, **kw)
+
+
+@functools.cache
+def source_constants() -> dict[str, Any]:
+    """Every extracted constant as the source defines it, from a fresh interpreter: the test
+    suite's fixtures patch some (``tests/conftest.py`` shortens the retry delays)."""
+    code = (
+        "import json, sys; sys.path[:0] = [sys.argv[1], sys.argv[2]]\n"
+        "from tests.model.test_extracted import FUNCS, resolve, encode\n"
+        "print(json.dumps({k: encode(v['ret'], resolve(k)) for k, v in FUNCS.items() "
+        "if v.get('kind') == 'const'}))\n"
+    )
+    out = subprocess.run([sys.executable, "-c", code, str(ROOT), str(ROOT / "src")],
+                         capture_output=True, text=True, check=True, cwd=ROOT)
+    return json.loads(out.stdout)
+
+
+@pytest.mark.parametrize("full", SELECTED)
+def test_extracted_agrees_with_python(full: str, lean: Lean) -> None:
+    entry = FUNCS[full]
+    params = entry.get("params", [])
+    module = entry["module"]
+
+    @settings(max_examples=30, deadline=None, database=None,
+              suppress_health_check=list(HealthCheck), derandomize=True)
+    @given(st.data())
+    def check(data: st.DataObject) -> None:
+        args = [data.draw(strategy(t, module), label=n) for n, t in params]
+        try:
+            want = ("ok", encode(entry["ret"], call_python(full, entry, list(args))))
+        except Exception as e:
+            want = ("raise", type(e).__name__)
+        reply = lean(full, [encode(t, a) for (_, t), a in zip(params, args, strict=False)])
+        assert "error" not in reply, reply
+        got = ("ok", reply["ok"]) if "ok" in reply else ("raise", reply.get("raise"))
+        if want[0] == "ok" and got[0] == "ok":
+            assert normalise(entry["ret"], got[1]) == normalise(entry["ret"], want[1]), (full, args)
+        else:
+            assert got == want, (full, args, reply)
+
+    if entry.get("kind") == "const":
+        reply = lean(full, [])
+        assert normalise(entry["ret"], reply.get("ok")) == normalise(entry["ret"], source_constants()[full])
+        return
+    check()
