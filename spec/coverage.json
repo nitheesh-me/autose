@@ -72,6 +72,7 @@
       "logic.workflows.craft",
       "logic.workflows.forge",
       "logic.workflows.named_files",
+      "logic.workflows.review",
       "logic.workflows.run_changes",
       "logic.workflows.spark",
       "logic.workflows.staged",
@@ -85,10 +86,10 @@
       "tui.interrupt",
       "tui.keys"
     ],
-    "functions_in_modelled_modules": 716,
-    "functions_mirrored": 312,
-    "mirrors_diff_tested": 442,
-    "mirrors_total": 634,
+    "functions_in_modelled_modules": 721,
+    "functions_mirrored": 322,
+    "mirrors_diff_tested": 453,
+    "mirrors_total": 644,
     "lean_theorems": 765,
     "sorry_free": true,
     "headlines": {
@@ -16277,23 +16278,31 @@
     },
     {
       "python": "logic.requirements.Requirement.is_verified",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Pipeline.Ledger.LReq.isVerified"
+      ]
     },
     {
       "python": "logic.requirements.Requirement.render",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Pipeline.Ledger.LReq.render"
+      ]
     },
     {
       "python": "logic.requirements.as_payload",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Pipeline.Ledger.asPayload"
+      ]
     },
     {
       "python": "logic.requirements.format_requirements",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Pipeline.Ledger.formatRequirements"
+      ]
     },
     {
       "python": "logic.requirements.keep_planned_text",
@@ -16320,17 +16329,21 @@
     },
     {
       "python": "logic.requirements.strip_requirements_section",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Pipeline.Ledger.stripRequirementsSection"
+      ]
     },
     {
       "python": "logic.requirements.summarise",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Pipeline.Ledger.summarise"
+      ]
     },
     {
       "python": "logic.requirements.unverified_ids",
-      "status": "mirrored",
+      "status": "mirrored+diff-tested",
       "lean": [
         "AutoSE.unverifiedIds"
       ]
@@ -16968,6 +16981,39 @@
       "lean": [
         "AutoSE.Pipeline.Inputs.pathTokens"
       ]
+    },
+    {
+      "python": "logic.workflows.review.PlanDecision.approve",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Pipeline.Runner.PlanDecision.approve"
+      ]
+    },
+    {
+      "python": "logic.workflows.review.PlanDecision.edit",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Pipeline.Runner.PlanDecision.edit"
+      ]
+    },
+    {
+      "python": "logic.workflows.review.PlanDecision.revise",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Pipeline.Runner.PlanDecision.revise"
+      ]
+    },
+    {
+      "python": "logic.workflows.review.PlanDecision.stop",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Pipeline.Runner.PlanDecision.stop"
+      ]
+    },
+    {
+      "python": "logic.workflows.review.PlanReviewGate.review",
+      "status": "untouched",
+      "lean": []
     },
     {
       "python": "logic.workflows.run_changes.commands_section",

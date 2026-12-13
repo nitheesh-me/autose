@@ -8,6 +8,7 @@ import AutoSEModel.Pipeline.Classifier
 import AutoSEModel.Pipeline.Inputs
 import AutoSEModel.Pipeline.Facts
 import AutoSEModel.Pipeline.Runner
+import AutoSEModel.Pipeline.Review
 import AutoSEModel.Staged
 
 namespace AutoSE.Pipeline.JsonIO
@@ -111,6 +112,33 @@ def evalFn (fn : String) (j : Json) : Except String Json := do
     return match Ledger.parse allowed (← getStr j "text").toList with
       | .ok rs => Json.mkObj [("ok", Json.arr (rs.map reqJson).toArray)]
       | .error e => errJson e
+  | "pipeline_ledger_render" =>
+    let rs ← (← j.getObjValAs? (Array Json) "reqs").toList.mapM fun (r : Json) => do
+      return ({ id := (← getStr r "id").toList, description := (← getStr r "description").toList,
+                status := (← getStr r "status").toList, evidence := (← getStr r "evidence").toList } :
+        Ledger.LReq)
+    let vs : List Req := rs.map fun r =>
+      { id := String.ofList r.id, description := String.ofList r.description,
+        status := if r.status == "Verified".toList then .verified else .failed }
+    return Json.mkObj [
+      ("verified", toJson (rs.map Ledger.LReq.isVerified)),
+      ("format", str (Ledger.formatRequirements rs)),
+      ("payload", Json.arr ((Ledger.asPayload rs).map fun (a, b, c, d) =>
+        Json.arr #[str a, str b, str c, str d]).toArray),
+      ("summary", str (Ledger.summarise rs)),
+      ("unverified", toJson (unverifiedIds vs))]
+  | "pipeline_plan_decision" =>
+    let text ← getStr j "text"
+    let d := match ← getStr j "action" with
+      | "approve" => Runner.PlanDecision.approve
+      | "revise" => Runner.PlanDecision.revise text
+      | "edit" => Runner.PlanDecision.edit text
+      | "stop_default" => Runner.PlanDecision.stop
+      | _ => Runner.PlanDecision.stop text
+    return Json.mkObj [("action", toJson d.action), ("feedback", toJson d.feedback),
+      ("plan", toJson d.plan)]
+  | "pipeline_strip_section" =>
+    return str (Ledger.stripRequirementsSection (← getStr j "text").toList)
   | "pipeline_same_ids" =>
     let e := (← getStrs j "expected").map String.toList
     let a := (← getStrs j "actual").map String.toList

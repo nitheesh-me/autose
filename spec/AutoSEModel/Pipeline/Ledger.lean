@@ -574,4 +574,70 @@ theorem whitespace_is_not_a_rewrite :
     (keepPlannedText [⟨"R1".toList, "a  b".toList, [], []⟩] [⟨"R1".toList, " a\tb ".toList, [], []⟩]).2
       = [] := by decide +kernel
 
+/-! ### Rendering, payload and summary -/
+
+/-- `Requirement.is_verified`. -/
+@[py_mirror "logic.requirements.Requirement.is_verified"]
+def LReq.isVerified (r : LReq) : Bool := r.status == "Verified".toList
+
+/-- `Requirement.render`: `- ID [Status] — description`, and ` — Evidence: …` when there is
+evidence. -/
+@[py_mirror "logic.requirements.Requirement.render"]
+def LReq.render (r : LReq) : Str :=
+  let line := "- ".toList ++ r.id ++ " [".toList ++ r.status ++ "] — ".toList ++ r.description
+  if r.evidence.isEmpty then line else line ++ " — Evidence: ".toList ++ r.evidence
+
+/-- `format_requirements`: the heading, then each requirement's line. -/
+@[py_mirror "logic.requirements.format_requirements"]
+def formatRequirements (rs : List LReq) : Str :=
+  List.intercalate ['\n'] ("## REQUIREMENTS STATUS".toList :: rs.map LReq.render)
+
+/-- `as_payload`: each requirement as `(id, status, description, evidence)`, the dictionary's
+keys in that order. -/
+@[py_mirror "logic.requirements.as_payload"]
+def asPayload (rs : List LReq) : List (Str × Str × Str × Str) :=
+  rs.map fun r => (r.id, r.status, r.description, r.evidence)
+
+/-- How many requirements have each status, statuses in sorted order. -/
+def statusCounts (rs : List LReq) : List (Str × Nat) :=
+  let statuses := (rs.map (·.status)).eraseDups.mergeSort (fun a b => decide (String.ofList a ≤ String.ofList b))
+  statuses.map fun s => (s, (rs.filter (·.status == s)).length)
+
+/-- `summarise`: "no requirements", or the count and each status's count, lower-cased. -/
+@[py_mirror "logic.requirements.summarise"]
+def summarise (rs : List LReq) : Str :=
+  if rs.isEmpty then "no requirements".toList
+  else (toString rs.length).toList ++ " requirement(s): ".toList ++
+    List.intercalate ", ".toList ((statusCounts rs).map fun (s, n) =>
+      (toString n).toList ++ [' '] ++ lower s)
+
+/-- Python's `str.strip()` on the whitespace the generator writes (space, tab, newline). -/
+def pyStrip (s : Str) : Str :=
+  let sp (c : Char) := c == ' ' || c == '\t' || c == '\n'
+  ((s.dropWhile sp).reverse.dropWhile sp).reverse
+
+def pyRstrip (s : Str) : Str :=
+  let sp (c : Char) := c == ' ' || c == '\t' || c == '\n'
+  (s.reverse.dropWhile sp).reverse
+
+/-- Where each line starts in the text it was split from. -/
+def lineStarts : List Str → Nat → List Nat
+  | [], _ => []
+  | l :: ls, at_ => at_ :: lineStarts ls (at_ + l.length + 1)
+
+/-- `strip_requirements_section`: with no ledger heading, the text as it is; else the text
+before the last one, joined to the text from the next heading after it, stripped, or only
+the text before it, right-stripped. Headings are judged per line, as in `parse`. -/
+@[py_mirror "logic.requirements.strip_requirements_section"]
+def stripRequirementsSection (text : Str) : Str :=
+  let lines := text.splitOn '\n'
+  let starts := lineStarts lines 0
+  let indexed := lines.zip starts |>.zipIdx
+  match (indexed.filter fun ((l, _), _) => isLedgerHeading l).getLast? with
+  | none => text
+  | some ((_, start), i) =>
+    match (indexed.drop (i + 1)).find? (fun ((l, _), _) => isNextHeading l) with
+    | some ((_, next), _) => pyStrip (text.take start ++ text.drop next)
+    | none => pyRstrip (text.take start)
+
 end AutoSE.Pipeline.Ledger

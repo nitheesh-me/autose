@@ -18,6 +18,29 @@ inductive Decision where
   | stop (reason : String)
   deriving Repr
 
+/-- `PlanDecision`, as an adapter returns it: the action and its text (what to change or why to
+stop in `feedback`, the replacement in `plan`). `Decision` is the same answer as the runner reads
+it.
+py_state logic.workflows.review.PlanDecision: action=action, feedback=feedback, plan=plan -/
+structure PlanDecision where
+  action : String
+  feedback : String := ""
+  plan : String := ""
+  deriving DecidableEq, Repr
+
+@[py_mirror "logic.workflows.review.PlanDecision.approve"]
+def PlanDecision.approve : PlanDecision := ⟨"approve", "", ""⟩
+
+@[py_mirror "logic.workflows.review.PlanDecision.revise"]
+def PlanDecision.revise (feedback : String) : PlanDecision := ⟨"revise", feedback, ""⟩
+
+@[py_mirror "logic.workflows.review.PlanDecision.edit"]
+def PlanDecision.edit (plan : String) : PlanDecision := ⟨"edit", "", plan⟩
+
+/-- `PlanDecision.stop`: the reason, if any, goes in `feedback`. -/
+@[py_mirror "logic.workflows.review.PlanDecision.stop"]
+def PlanDecision.stop (reason : String := "") : PlanDecision := ⟨"stop", reason, ""⟩
+
 inductive ReviewOut where
   | approved (m : Mem)
   | revised (feedback : String)

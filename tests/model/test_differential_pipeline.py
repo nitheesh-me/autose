@@ -38,9 +38,14 @@ from logic.requirements import (  # noqa: E402
     VALIDATE_STATUSES,
     Requirement,
     RequirementsFormatError,
+    as_payload,
+    format_requirements,
     keep_planned_text,
     parse_requirements,
     require_same_ids,
+    strip_requirements_section,
+    summarise,
+    unverified_ids,
 )
 from logic.workflows.named_files import (  # noqa: E402
     _PATH_LIKE,
@@ -143,6 +148,62 @@ def test_parse_requirements(model, data, stage):
         assert lean.get("error") == py
     else:
         assert lean == py
+
+
+REQS = st.lists(st.builds(lambda i, d, s, e: Requirement(i, d, s, e),
+                          st.sampled_from(["R1", "R2", "R1.a"]), st.sampled_from(["add retry", "x", ""]),
+                          st.sampled_from(["Verified", "Failed", "Implemented", "Not Started", "Blocked"]),
+                          st.sampled_from(["", "ran it", "src/a.py"])), max_size=5)
+
+
+def _lean_reqs(reqs):
+    return [{"id": r.id, "description": r.description, "status": r.status, "evidence": r.evidence}
+            for r in reqs]
+
+
+@mirrors("logic.requirements.Requirement.is_verified")
+@mirrors("logic.requirements.Requirement.render")
+@mirrors("logic.requirements.format_requirements")
+@mirrors("logic.requirements.as_payload")
+@mirrors("logic.requirements.summarise")
+@mirrors("logic.requirements.unverified_ids")
+@SETTINGS
+@given(reqs=REQS)
+def test_ledger_rendering(model, reqs):
+    lean = model("pipeline_ledger_render", reqs=_lean_reqs(reqs))
+    assert lean == {
+        "verified": [r.is_verified for r in reqs],
+        "format": format_requirements(reqs),
+        "payload": [list(p.values()) for p in as_payload(reqs)],
+        "summary": summarise(reqs),
+        "unverified": unverified_ids(reqs),
+    }
+    assert all(list(p) == ["id", "status", "description", "evidence"] for p in as_payload(reqs))
+
+
+@mirrors("logic.requirements.strip_requirements_section")
+@SETTINGS
+@given(data=st.data())
+def test_strip_requirements_section(model, data):
+    text = data.draw(ledger_text(VOCABS["execute"]))
+    assert model("pipeline_strip_section", text=text) == strip_requirements_section(text)
+
+
+@mirrors("logic.workflows.review.PlanDecision.approve")
+@mirrors("logic.workflows.review.PlanDecision.revise")
+@mirrors("logic.workflows.review.PlanDecision.edit")
+@mirrors("logic.workflows.review.PlanDecision.stop")
+@SETTINGS
+@given(action=st.sampled_from(["approve", "revise", "edit", "stop", "stop_default"]),
+       text=st.text(alphabet="ab \n", max_size=5))
+def test_plan_decision(model, action, text):
+    from logic.workflows.review import PlanDecision
+
+    made = {"approve": PlanDecision.approve, "revise": lambda: PlanDecision.revise(text),
+            "edit": lambda: PlanDecision.edit(text), "stop": lambda: PlanDecision.stop(text),
+            "stop_default": PlanDecision.stop}[action]()
+    assert model("pipeline_plan_decision", action=action, text=text) == {
+        "action": made.action, "feedback": made.feedback, "plan": made.plan}
 
 
 @mirrors("logic.requirements.require_same_ids")
