@@ -81,13 +81,19 @@ theorem background_matching_superseded :
   · unfold backgroundJudgedWithoutAmp; decide +kernel
   · unfold backgroundRiskStillOnce; decide +kernel
 
-/-- DR-062 decides: Commands That Keep Running Are Started, Watched and Stopped by AutoSE. -/
-def spec : Prop := c1 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8 ∧ c9 ∧ c12 ∧ c13 ∧ c15 ∧ c18
+/-- DR-062 decides: a command ending in a lone `&`, or called with `background: true`, runs in the
+background under the session's process manager, after the workspace checks on the command as
+written, and is refused when there is no manager; a session runs at most eight, a command that
+left something holding its output still counting, keeps their last 2,000 lines readable from a
+cursor and reports each start, exit and end; reading output and stopping need no approval, and the
+manager comes from the stage's tool binding, never from the model's arguments; and closing,
+replacing or shutting down a session stops everything it started. -/
+def spec : Prop := (c5 ∧ c6 ∧ c7) ∧ (c1 ∧ c3 ∧ c4 ∧ c15) ∧ (c8 ∧ c9 ∧ c18) ∧ (c12 ∧ c13)
 
 /-- **DR-062**, the headline. -/
 @[dr_claim "DR-062"]
 theorem holds : spec :=
-  ⟨@AutoSE.Dashboard.Processes.output_tail, @AutoSE.Dashboard.Processes.at_most_eight, @AutoSE.Dashboard.Processes.leftovers_count, @AutoSE.Dashboard.Processes.background_when_asked, @AutoSE.Dashboard.Processes.only_trailing_ampersand, @AutoSE.Dashboard.Processes.checks_first, @AutoSE.Dashboard.Processes.output_and_stop_ungated, @AutoSE.Dashboard.Facts.binding_supplies_manager, @AutoSE.Dashboard.Processes.close_stops_all, @AutoSE.Dashboard.Facts.closers_stop_processes, @AutoSE.Dashboard.Processes.ended_told_once, @AutoSE.Dashboard.Facts.model_processes_dropped⟩
+  ⟨⟨@AutoSE.Dashboard.Processes.background_when_asked, @AutoSE.Dashboard.Processes.only_trailing_ampersand, @AutoSE.Dashboard.Processes.checks_first⟩, ⟨@AutoSE.Dashboard.Processes.output_tail, @AutoSE.Dashboard.Processes.at_most_eight, @AutoSE.Dashboard.Processes.leftovers_count, @AutoSE.Dashboard.Processes.ended_told_once⟩, ⟨@AutoSE.Dashboard.Processes.output_and_stop_ungated, @AutoSE.Dashboard.Facts.binding_supplies_manager, @AutoSE.Dashboard.Facts.model_processes_dropped⟩, ⟨@AutoSE.Dashboard.Processes.close_stops_all, @AutoSE.Dashboard.Facts.closers_stop_processes⟩⟩
 
 end AutoSE.DR.DR_062
 

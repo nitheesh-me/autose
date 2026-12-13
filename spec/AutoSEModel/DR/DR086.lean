@@ -7,6 +7,10 @@ the rules are independent decisions, each already conditional or universal in it
 
 Registered out of scope in `spec/claims/DR-086.toml`, with their reasons:
 * DR-086.c12: Start-up output of three front ends and the dashboard's warnings; tested by tests/test_no_sandbox_allowances.py.
+
+Amended by GHSA-29vr-ww96-qrqg: without a sandbox no standing allowance covers a command (c11).
+Item 10 as written there is `allowanceRunsUnsandboxed`; `no_sandbox_allowance_superseded` proves
+the conflict.
 -/
 import AutoSEModel.Approval.NoSandbox
 import AutoSEModel.Tools.Sandbox
@@ -47,13 +51,34 @@ def c10 : Prop := type_of% @AutoSE.Tools.SandboxRun.approved_then_checked_then_b
 /-- "Without a sandbox, no standing allowance covers a command: every `run_command` call is put to the person." (DR-086.c11) -/
 def c11 : Prop := type_of% @AutoSE.Approval.NoSandbox.every_command_asks
 
-/-- DR-086 decides: Commands Run in a Sandbox. -/
-def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8 ∧ c9 ∧ c10 ∧ c11
+open AutoSE.Approval in
+/-- DR-086 item 10 as written, before GHSA-29vr-ww96-qrqg, read where there is no sandbox:
+"An allowance still lets a command run without anyone reading it": some `run_command` call in an
+attended, unstopped session without `--yes` is answered without the person. -/
+def allowanceRunsUnsandboxed : Prop :=
+  ∃ (url : Url) (b : Bridge.Bridge) (live : Bridge.Live) (r : AutoSE.Approval.Req), url.sandboxed = false ∧
+    r.tool = "run_command" ∧ live.stopped = false ∧ b.yolo = false ∧ live.unattended = false ∧
+    Bridge.askDecide url b live r ≠ none
+
+/-- Item 10 as written and its replacement where there is no sandbox (DR-086.c11) cannot both
+hold. -/
+theorem no_sandbox_allowance_superseded : ¬ (allowanceRunsUnsandboxed ∧ c11) := by
+  rintro ⟨⟨url, b, live, r, hs, ht, h1, h2, h3, hn⟩, h11⟩
+  exact hn ((h11 url hs).2.2 b live r ht h1 h2 h3)
+
+/-- DR-086 decides: every command AutoSE runs for the agent runs in a bubblewrap sandbox where one
+is available: the workspace its only read-write entry, the last entry at or above a path deciding
+it, secrets hidden last and the home directory an empty stand-in, so the shapes the shell check
+misses no longer reach outside the workspace; the setting is never read from a workspace's config;
+without a sandbox commands run under the shell check alone, said once at start-up, or are all
+refused under `mode: require`; and approval is unchanged (approved, checked, then run), except
+that without a sandbox no standing allowance covers a command. -/
+def spec : Prop := c6 ∧ (c1 ∧ c2 ∧ c3 ∧ c4) ∧ c5 ∧ c7 ∧ (c8 ∧ c9) ∧ (c10 ∧ c11)
 
 /-- **DR-086**, the headline. -/
 @[dr_claim "DR-086"]
 theorem holds : spec :=
-  ⟨@AutoSE.Tools.Sandbox.write_persists_only_in_workspace, @AutoSE.Tools.Sandbox.later_entry_decides, @AutoSE.Tools.Sandbox.hidden_stays_hidden, @AutoSE.Tools.Sandbox.home_is_a_stand_in, @AutoSE.Tools.Sandbox.confined_whatever_the_command, @AutoSE.Tools.SandboxRun.agent_commands_are_boxed, @AutoSE.Tools.SandboxRun.workspace_file_never_sets_sandbox, @AutoSE.Tools.SandboxRun.without_backend_runs_as_before, @AutoSE.Tools.SandboxRun.require_refuses_every_command, @AutoSE.Tools.SandboxRun.approved_then_checked_then_boxed, @AutoSE.Approval.NoSandbox.every_command_asks⟩
+  ⟨@AutoSE.Tools.SandboxRun.agent_commands_are_boxed, ⟨@AutoSE.Tools.Sandbox.write_persists_only_in_workspace, @AutoSE.Tools.Sandbox.later_entry_decides, @AutoSE.Tools.Sandbox.hidden_stays_hidden, @AutoSE.Tools.Sandbox.home_is_a_stand_in⟩, @AutoSE.Tools.Sandbox.confined_whatever_the_command, @AutoSE.Tools.SandboxRun.workspace_file_never_sets_sandbox, ⟨@AutoSE.Tools.SandboxRun.without_backend_runs_as_before, @AutoSE.Tools.SandboxRun.require_refuses_every_command⟩, ⟨@AutoSE.Tools.SandboxRun.approved_then_checked_then_boxed, @AutoSE.Approval.NoSandbox.every_command_asks⟩⟩
 
 end AutoSE.DR.DR_086
 

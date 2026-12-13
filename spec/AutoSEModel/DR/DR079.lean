@@ -47,13 +47,18 @@ def c11 : Prop := type_of% @AutoSE.Providers.OllamaStream.in_stream_rate_limit_l
 /-- "Such an error is never read as a context overflow." (DR-079.c12) -/
 def c12 : Prop := type_of% @AutoSE.Retry.in_stream_rate_limit_never_overflow
 
-/-- DR-079 decides: A Rate Limit Is Never Read as a Context Overflow. -/
-def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c7 ∧ c8 ∧ c9 ∧ c10 ∧ c11 ∧ c12
+/-- DR-079 decides: a rate limit is never read as a context overflow: context hints are read only
+for a refused request (400, 413, 422), so a 429, 401, 403 or 5xx never is, and a 413 saying
+`rate_limit_exceeded` is a rate limit; an overflow under 400, 413 or 422 is still typed, one under
+another status a generic error; a transient status while streaming goes straight to the retried
+non-streaming fallback; and Ollama's client follows the same rule, retrying a streamed "rate
+limit" error like a 429 and never reading it as an overflow. -/
+def spec : Prop := (c7 ∧ c1 ∧ c2 ∧ c10 ∧ c4 ∧ c5) ∧ c3 ∧ (c8 ∧ c9 ∧ c11 ∧ c12)
 
 /-- **DR-079**, the headline. -/
 @[dr_claim "DR-079"]
 theorem holds : spec :=
-  ⟨@AutoSE.Retry.rate_limit_auth_server_never_overflow, @AutoSE.Providers.Network.only_refusals_are_read, @AutoSE.Providers.Network.stream_transient_status_falls_back, @AutoSE.Providers.Network.real_overflow_still_typed, @AutoSE.Providers.Network.other_status_is_generic, @AutoSE.Providers.Network.rate_limit_never_overflow, @AutoSE.Retry.ollama_overflow_only_on_refusal, @AutoSE.Providers.OllamaStream.stream_failures_as_openai, @AutoSE.Retry.tpm_413_is_per_minute, @AutoSE.Providers.OllamaStream.in_stream_rate_limit_like_429, @AutoSE.Retry.in_stream_rate_limit_never_overflow⟩
+  ⟨⟨@AutoSE.Providers.Network.rate_limit_never_overflow, @AutoSE.Retry.rate_limit_auth_server_never_overflow, @AutoSE.Providers.Network.only_refusals_are_read, @AutoSE.Retry.tpm_413_is_per_minute, @AutoSE.Providers.Network.real_overflow_still_typed, @AutoSE.Providers.Network.other_status_is_generic⟩, @AutoSE.Providers.Network.stream_transient_status_falls_back, ⟨@AutoSE.Retry.ollama_overflow_only_on_refusal, @AutoSE.Providers.OllamaStream.stream_failures_as_openai, @AutoSE.Providers.OllamaStream.in_stream_rate_limit_like_429, @AutoSE.Retry.in_stream_rate_limit_never_overflow⟩⟩
 
 end AutoSE.DR.DR_079
 

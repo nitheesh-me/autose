@@ -46,13 +46,18 @@ def c11 : Prop := type_of% @AutoSE.Session.FollowUps.at_most_three_distinct_none
 /-- "The request is never rewritten" (DR-063.c12) -/
 def c12 : Prop := type_of% @AutoSE.Session.FollowUps.request_never_rewritten
 
-/-- DR-063 decides: Suggested Follow-ups Are Worked Out From the Run, Not Generated. -/
-def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8 ∧ c10 ∧ c11 ∧ c12
+/-- DR-063 decides: follow-up suggestions are a pure function of a finished turn, reading only
+what its stored record holds: carry on (restating the request once) after a stop or a limit, try
+again after another failure, finish a requirement left unmet (at most two), add tests or run them
+for changed files; never more than three, no repeats, nothing empty, no decision-record number,
+the request never rewritten, and nothing rather than something vague; they are worked out for each
+payload and never stored, and `/next` offers nothing after a run that left no turn. -/
+def spec : Prop := c1 ∧ (c2 ∧ c7 ∧ c3 ∧ c4) ∧ (c5 ∧ c6 ∧ c11 ∧ c12) ∧ (c8 ∧ c10)
 
 /-- **DR-063**, the headline. -/
 @[dr_claim "DR-063"]
 theorem holds : spec :=
-  ⟨@AutoSE.Session.FollowUps.reads_only_stored_fields, @AutoSE.Session.FollowUps.stop_or_try_again_first, @AutoSE.Session.FollowUps.unchecked_run_suggests_unfinished, @AutoSE.Session.FollowUps.explain_whatever_the_ending, @AutoSE.Session.FollowUps.nothing_rather_than_vague, @AutoSE.Web.Labels.follow_ups_bounded_clean, @AutoSE.Session.FollowUps.carry_on_restates_once, @AutoSE.Session.FollowUps.follow_ups_never_stored, @AutoSE.Session.FollowUps.next_after_no_turn_offers_nothing, @AutoSE.Session.FollowUps.at_most_three_distinct_nonempty, @AutoSE.Session.FollowUps.request_never_rewritten⟩
+  ⟨@AutoSE.Session.FollowUps.reads_only_stored_fields, ⟨@AutoSE.Session.FollowUps.stop_or_try_again_first, @AutoSE.Session.FollowUps.carry_on_restates_once, @AutoSE.Session.FollowUps.unchecked_run_suggests_unfinished, @AutoSE.Session.FollowUps.explain_whatever_the_ending⟩, ⟨@AutoSE.Session.FollowUps.nothing_rather_than_vague, @AutoSE.Web.Labels.follow_ups_bounded_clean, @AutoSE.Session.FollowUps.at_most_three_distinct_nonempty, @AutoSE.Session.FollowUps.request_never_rewritten⟩, ⟨@AutoSE.Session.FollowUps.follow_ups_never_stored, @AutoSE.Session.FollowUps.next_after_no_turn_offers_nothing⟩⟩
 
 end AutoSE.DR.DR_063
 
