@@ -89,7 +89,7 @@
     "functions_mirrored": 326,
     "mirrors_diff_tested": 470,
     "mirrors_total": 654,
-    "lean_theorems": 820,
+    "lean_theorems": 823,
     "sorry_free": true,
     "headlines": {
       "missing": 1,
@@ -966,6 +966,7 @@
         "logic.classifier.TaskClassifier._scan"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_003.scan_from_hints",
         "AutoSE.Pipeline.Classifier.fallback_scan_then_mid"
       ],
       "refuted_by": [],
@@ -2343,7 +2344,8 @@
         "logic.common.execution.ToolExecutor._resolve_approval"
       ],
       "proved_by": [
-        "AutoSE.Approval.Gate.summary_is_the_call"
+        "AutoSE.Approval.Gate.summary_is_the_call",
+        "AutoSE.DR.DR_012.summary_first"
       ],
       "refuted_by": [],
       "reason": ""
@@ -5233,6 +5235,7 @@
         "logic.common.memory.RequestMemory.put"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_030.extracted_failure_reason_normalised",
         "AutoSE.Pipeline.Runner.same_reason_when"
       ],
       "refuted_by": [],

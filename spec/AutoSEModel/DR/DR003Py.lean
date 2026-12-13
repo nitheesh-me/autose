@@ -7,6 +7,9 @@ definitions too.
 import AutoSEModel.Tier
 import AutoSEModel.Pipeline.Facts
 import PyExtracted.Src.Logic.Tiers
+import PyExtracted.Src.Logic.Classifier
+import AutoSEModel.Py.Effects
+import AutoSEModel.Py.ValueLemmas
 
 namespace AutoSE.DR.DR_003
 
@@ -93,5 +96,38 @@ theorem extracted_rank_from_list (s : Py.«logic».«tiers».«TierSpec») (t : 
     Py.«logic».«tiers».«TierSpec».«rank» s = pure (t.rank : Int) ∧
     Py.«logic».«tiers».«TIERS».idxOf (tierName t) = t.rank :=
   ⟨rank_refines s t h, by cases t <;> decide⟩
+
+section
+open Py Py.Effects
+
+/-- DR-003.c2 on the extracted `TaskClassifier._scan`, the deterministic text-scan fallback: with
+the module's hint table `_TEXT_HINTS` (pattern, tier) in the constants, whatever `re.search`
+answers, the scan gives no tier or a tier the table names, the first whose pattern matched. -/
+@[dr_claim "DR-003.c2"]
+theorem scan_from_hints (hs : List (String × String)) (text : String) :
+    Triple (fun g => g.find? (·.1 == "logic.classifier._TEXT_HINTS") =
+        some ("logic.classifier._TEXT_HINTS", encodePairs hs))
+      (Py.«logic».«classifier».«TaskClassifier».«_scan» text)
+      (fun r => r = none ∨ ∃ t, r = some t ∧ ∃ p, (p, t) ∈ hs) (fun _ => True) := by
+  unfold Py.«logic».«classifier».«TaskClassifier».«_scan»
+  simp only []
+  refine triple_bind (Q := (hs = ·)) (triple_bind (triple_readGlobal _ _ (fun g h => h))
+    fun v hv => by subst hv; rw [fromValue_encodePairs]; exact triple_pure _ rfl) fun l hl => ?_
+  subst hl
+  refine triple_bind (Q := fun st : Option (Option String) × Unit =>
+      st.1 = none ∨ ∃ t, st.1 = some (some t) ∧ ∃ p, (p, t) ∈ hs)
+    (triple_weaken (triple_forIn_prefix _ hs (fun _ st => st.1 = none ∨ ∃ t, st.1 = some (some t) ∧ ∃ p, (p, t) ∈ hs) ?_ _ (Or.inl rfl)) (fun _ h => h) (fun _ h => h)) fun st hst => ?_
+  · intro done pt rest st hsplit _
+    have hmem : pt ∈ hs := by rw [← hsplit]; simp
+    refine triple_bind (triple_seq (triple_ext _ _ trivial) fun v => by simp only [Py.bool_value]; exact triple_pure (Q := fun _ => True) _ trivial)
+      fun d _ => ?_
+    split
+    · exact triple_pure _ (Or.inr ⟨pt.2, rfl, pt.1, hmem⟩)
+    · exact triple_pure _ (Or.inl rfl)
+  · rcases hst with h | ⟨t, h, p, hp⟩
+    · simp only [h]; exact triple_pure _ (Or.inl rfl)
+    · simp only [h]; exact triple_pure _ (Or.inr ⟨t, rfl, p, hp⟩)
+
+end
 
 end AutoSE.DR.DR_003
