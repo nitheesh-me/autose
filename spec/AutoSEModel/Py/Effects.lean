@@ -613,4 +613,10 @@ theorem triple_raiseObj {α} {G : List (String × Value) → Prop} {P : Call →
     · exact triple_pure _ trivial
   · split <;> exact triple_throw _
 
+/-- `mapM` over a `map` is `mapM` of the composite. -/
+theorem mapM_map' {α β γ} (f : α → β) (g : β → M γ) :
+    ∀ l : List α, (l.map f).mapM g = l.mapM (g ∘ f)
+  | [] => rfl
+  | x :: rest => by simp [List.mapM_cons, mapM_map' f g rest]
+
 end Py.Effects

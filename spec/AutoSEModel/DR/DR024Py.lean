@@ -5,6 +5,7 @@ DR-024 rules tied to the extracted Python (`spec/PyExtracted`, `scripts/pyextrac
 -/
 import AutoSEModel.Trace
 import AutoSEModel.Py.Effects
+import AutoSEModel.Py.HeapLemmas
 import PyExtracted.Src.Tui.App
 import AutoSEModel.Session.Journal
 import PyExtracted.Src.Logic.Common.Changes
@@ -88,5 +89,44 @@ theorem extracted_abort_note (kept : Bool) :
       "  aborted — this turn was kept, so /undo can revert what it changed"
     else "  aborted — this turn was not recorded, so /undo cannot reach anything it changed") := by
   cases kept <;> rfl
+
+section
+open Py Py.Effects Py.Heap
+
+abbrev FC := Py.«logic».«common».«changes».«FileChange»
+
+/-- A `FileChange` cast back from its value is itself. -/
+theorem fromValue_toValue_fc (fc : FC) : (fromValue (toValue fc) : M FC) = pure fc := by
+  cases fc; rfl
+
+/-- So is a dict of them by path. -/
+theorem fromValue_toValue_dict_fc (d : Py.Dict String FC) :
+    (fromValue (toValue d) : M (Py.Dict String FC)) = pure d := by
+  obtain ⟨es⟩ := d
+  have hd : ∀ es' : List (Value × Value), (fromValue (Value.dict es') : M (Py.Dict String FC)) =
+      (do let l ← es'.mapM (fun kv => do pure ((← (fromValue kv.1 : M String)), (← (fromValue kv.2 : M FC))))
+          pure ⟨l⟩) := fun _ => rfl
+  show (fromValue (Value.dict (es.map fun (k, v) => (toValue k, toValue v))) : M (Py.Dict String FC)) = _
+  rw [hd, mapM_map', mapM_pure_fun _ (fun x => x) (fun x => by
+    obtain ⟨k, v⟩ := x
+    show (do pure ((← (fromValue (toValue k) : M String)), (← (fromValue (toValue v) : M FC)))) = _
+    rw [fromValue_toValue_fc]; rfl)]
+  simp
+
+/-- DR-024.c9 on the extracted `ChangeJournal.from_changes`: the journal that can revert a turn is
+rebuilt from the record. When `from_changes` returns a journal, whatever its `__init__` and the
+oracle did, the journal's `changes` are the recorded changes (by path, as `dict(...)` keeps them). -/
+@[dr_claim "DR-024.c9"]
+theorem from_changes_reconstructs (ws : Py.«logic».«common».«workspace».«Workspace») (cs : List FC)
+    (kw : Py.Dict String Value) (w w' : World) (j : Value)
+    (h : Py.run (Py.«logic».«common».«changes».«ChangeJournal».«from_changes» ws cs kw) w = some (.ok j, w')) :
+    Py.run (Py.«logic».«common».«changes».«ChangeJournal».«changes» j) w' =
+      some (.ok (Py.Dict.ofList (cs.map fun c => (c.path, c))).values, w') := by
+  unfold Py.«logic».«common».«changes».«ChangeJournal».«from_changes» at h
+  obtain ⟨w1, u, hs⟩ := bind_set_pure h
+  unfold Py.«logic».«common».«changes».«ChangeJournal».«changes»
+  simp only [run_bind, getAttr_after_setAttr hs, fromValue_toValue_dict_fc, run_pure]
+
+end
 
 end AutoSE.DR.DR_024
