@@ -82,3 +82,19 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["gui.server.DashboardHandler._origin_allowed", "gui.server._port"]
+
+[[claim]]
+id = "DR-029.c11"
+quote = 'Comparing with `Host` rather than the bound port keeps a forwarded port (`ssh -L 9000:localhost:8765`) working.'
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["gui.server.DashboardHandler._origin_allowed"]
+
+[[claim]]
+id = "DR-029.c12"
+quote = 'A server bound to every interface still takes any origin, as it takes any `Host`'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.server.DashboardHandler._origin_allowed", "gui.server.DashboardHandler._host_allowed"]

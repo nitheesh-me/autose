@@ -58,3 +58,11 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.common.tools.web._public_addresses", "logic.common.tools.web._connect_checked"]
+
+[[claim]]
+id = "DR-023.c10"
+quote = 'The checks before the request and before each redirect stay'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.web.fetch_url", "logic.common.tools.web.web_search", "logic.common.tools.web._GuardedRedirectHandler.redirect_request"]

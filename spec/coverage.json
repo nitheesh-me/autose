@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 814,
-    "in_scope": 705,
+    "claims": 819,
+    "in_scope": 710,
     "by_status": {
       "out-of-scope": 109,
-      "proved": 701,
+      "proved": 706,
       "refuted": 4
     },
     "settled_pct": 100.0,
@@ -90,7 +90,7 @@
     "functions_mirrored": 325,
     "mirrors_diff_tested": 470,
     "mirrors_total": 653,
-    "lean_theorems": 772,
+    "lean_theorems": 775,
     "sorry_free": true,
     "headlines": {
       "missing": 1,
@@ -495,14 +495,14 @@
       "proved": 6
     },
     "DR-023": {
-      "proved": 6,
+      "proved": 7,
       "out-of-scope": 1
     },
     "DR-024": {
       "proved": 17
     },
     "DR-025": {
-      "proved": 10,
+      "proved": 12,
       "out-of-scope": 1
     },
     "DR-026": {
@@ -513,7 +513,7 @@
     },
     "DR-029": {
       "out-of-scope": 2,
-      "proved": 8
+      "proved": 10
     },
     "DR-030": {
       "proved": 27,
@@ -3714,6 +3714,23 @@
       "reason": ""
     },
     {
+      "id": "DR-023.c10",
+      "dr": "DR-023",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "The checks before the request and before each redirect stay",
+      "python": [
+        "logic.common.tools.web.fetch_url",
+        "logic.common.tools.web.web_search",
+        "logic.common.tools.web._GuardedRedirectHandler.redirect_request"
+      ],
+      "proved_by": [
+        "AutoSE.Web.Fetch.every_hop_checked"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
       "id": "DR-024.c1",
       "dr": "DR-024",
       "kind": "safety",
@@ -4182,6 +4199,36 @@
       ],
       "proved_by": [
         "AutoSE.Tools.GitGuard.git_reads_no_workspace_config"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-025.c12",
+      "dr": "DR-025",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "At a repository's top nothing is added, so its log is unchanged.",
+      "python": [
+        "logic.common.tools.git._scope"
+      ],
+      "proved_by": [
+        "AutoSE.Tools.Git.literal_and_scoped"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-025.c13",
+      "dr": "DR-025",
+      "kind": "architecture",
+      "status": "proved",
+      "quote": "`_read_only()` in `workflows/stages.py` now returns `READ_ONLY_TOOL_NAMES` rather than restating a list",
+      "python": [
+        "logic.workflows.stages._read_only"
+      ],
+      "proved_by": [
+        "AutoSE.DR.DR_025.read_only_is_the_catalog_list"
       ],
       "refuted_by": [],
       "reason": ""
@@ -4752,6 +4799,37 @@
       ],
       "proved_by": [
         "AutoSE.Dashboard.Server.origin_is_the_request_s_own"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-029.c11",
+      "dr": "DR-029",
+      "kind": "ux",
+      "status": "proved",
+      "quote": "Comparing with `Host` rather than the bound port keeps a forwarded port (`ssh -L 9000:localhost:8765`) working.",
+      "python": [
+        "gui.server.DashboardHandler._origin_allowed"
+      ],
+      "proved_by": [
+        "AutoSE.DR.DR_029.forwarded_port_works"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-029.c12",
+      "dr": "DR-029",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "A server bound to every interface still takes any origin, as it takes any `Host`",
+      "python": [
+        "gui.server.DashboardHandler._origin_allowed",
+        "gui.server.DashboardHandler._host_allowed"
+      ],
+      "proved_by": [
+        "AutoSE.DR.DR_029.every_interface_takes_any"
       ],
       "refuted_by": [],
       "reason": ""

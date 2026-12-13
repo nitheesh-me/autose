@@ -120,7 +120,7 @@ theorem checkedOpen_guarded (w : World) (url : List Char) :
 every fetch and every search, each connection is made only straight after the check passed on
 that very URL — the first one in `fetch_url`/`web_search`, each later one in
 `redirect_request`. -/
-@[dr_claim "DR-023.c2"]
+@[dr_claim "DR-023.c2" "DR-023.c10"]
 theorem every_hop_checked (w : World) (url query quoted : List Char) :
     guarded none (fetchUrl w url).2 = true ∧ guarded none (webSearch w query quoted).2 = true := by
   refine ⟨checkedOpen_guarded w url, ?_⟩

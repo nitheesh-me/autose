@@ -30,15 +30,18 @@ def c6 : Prop := type_of% @AutoSE.Web.Fetch.public_url_cannot_reach_private
 /-- "whose connections resolve the host they are about to connect to once (`_public_addresses`), refuse with `NonPublicAddressError` if any address is not global, and connect only to the addresses of that one answer" (DR-023.c901) -/
 def c901 : Prop := type_of% @AutoSE.Web.Fetch.connection_uses_its_own_answer
 
+/-- "The checks before the request and before each redirect stay" (DR-023.c10) -/
+def c10 : Prop := type_of% @AutoSE.Web.Fetch.every_hop_checked
+
 /-- DR-023 decides: every hop of a page fetch or web search is checked for a non-public address,
 the redirect's `Location` before it is followed and each connection's own address as it is
 made, so a public URL cannot be used to reach a private one; both tools name the refusal. -/
-def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c6 ∧ c901
+def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c6 ∧ c901 ∧ c10
 
 /-- **DR-023**, the headline. -/
 @[dr_claim "DR-023"]
 theorem holds : spec :=
-  ⟨@AutoSE.Web.Fetch.refuse_none_iff, @AutoSE.Web.Fetch.every_hop_checked, @AutoSE.Web.Fetch.failing_location_raised, @AutoSE.Web.Fetch.both_tools_translate, @AutoSE.Web.Fetch.public_url_cannot_reach_private, @AutoSE.Web.Fetch.connection_uses_its_own_answer⟩
+  ⟨@AutoSE.Web.Fetch.refuse_none_iff, @AutoSE.Web.Fetch.every_hop_checked, @AutoSE.Web.Fetch.failing_location_raised, @AutoSE.Web.Fetch.both_tools_translate, @AutoSE.Web.Fetch.public_url_cannot_reach_private, @AutoSE.Web.Fetch.connection_uses_its_own_answer, @AutoSE.Web.Fetch.every_hop_checked⟩
 
 end AutoSE.DR.DR_023
 

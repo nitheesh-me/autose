@@ -304,7 +304,7 @@ theorem pathspec_stays_inside :
 the path as a path … When the workspace is a directory inside a larger repository, or git cannot
 say where it is, a call without a path is limited to it (`-- .`)". Every argv has the flag; a call without a path ends in `-- .`
 inside a larger repository and has no pathspec at a repository's top. -/
-@[dr_claim "DR-025.c910"]
+@[dr_claim "DR-025.c910" "DR-025.c12"]
 theorem literal_and_scoped :
     (∀ (sub : Bool) (r : Request) (a : List String), request sub r = .ok a →
       a.take 3 = ["git", "--no-pager", "--literal-pathspecs"]) ∧

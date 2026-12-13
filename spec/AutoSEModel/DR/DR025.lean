@@ -15,6 +15,7 @@ import AutoSEModel.Tools.Env
 import AutoSEModel.Tools.Git
 import AutoSEModel.Tools.GitGuard
 import AutoSEModel.Tools.Stages
+import AutoSEModel.DR.DR025Py
 
 namespace AutoSE.DR.DR_025
 
@@ -57,11 +58,18 @@ def safe : Prop := c2 ∧ (c3 ∧ c910) ∧ c4
 names, and no config read from the workspace. -/
 def configSealed : Prop := c7 ∧ c912 ∧ c911
 
+/-- "At a repository's top nothing is added, so its log is unchanged." (DR-025.c12) -/
+def c12 : Prop := type_of% @AutoSE.Tools.Git.literal_and_scoped
+
+/-- "`_read_only()` in `workflows/stages.py` now returns `READ_ONLY_TOOL_NAMES` rather than
+restating a list" (DR-025.c13) -/
+def c13 : Prop := type_of% @read_only_is_the_catalog_list
+
 /-- DR-025 decides: `git_status`, `git_diff` and `git_log` are built-in read-only tools every
 observing stage gets without approval, safe because they run no shell, take no flag or
 revision from the model and run or read nothing the workspace's config names; anything else
 stays with the approved `run_command`, and a folder with no history is an answer. -/
-def spec : Prop := (safe ∧ configSealed) ∧ c1 ∧ c5 ∧ c6
+def spec : Prop := (safe ∧ configSealed) ∧ c1 ∧ c5 ∧ c6 ∧ c12 ∧ c13
 
 /-- **DR-025**, the headline. -/
 @[dr_claim "DR-025"]
@@ -72,7 +80,7 @@ theorem holds : spec :=
     ⟨@AutoSE.Tools.Env.git_hardened_every_call, @AutoSE.Tools.GitGuard.git_runs_no_configured_program,
       @AutoSE.Tools.GitGuard.git_reads_no_workspace_config⟩⟩,
    @AutoSE.Tools.Stages.git_tools_read_only_everywhere, @AutoSE.Tools.Git.only_three_subcommands,
-   @AutoSE.Tools.Git.not_a_repository_is_information⟩
+   @AutoSE.Tools.Git.not_a_repository_is_information, @AutoSE.Tools.Git.literal_and_scoped, read_only_is_the_catalog_list⟩
 
 end AutoSE.DR.DR_025
 

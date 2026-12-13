@@ -90,3 +90,19 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.common.repository._harden", "logic.common.repository.run_git", "logic.common.repository._bare_at", "logic.common.repository._carried", "logic.common.repository._read_carried", "logic.common.repository._workspace_config", "logic.common.repository._git_program", "logic.common.repository._outside_path", "logic.common.repository._filter_pins"]
+
+[[claim]]
+id = "DR-025.c12"
+quote = "At a repository's top nothing is added, so its log is unchanged."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.git._scope"]
+
+[[claim]]
+id = "DR-025.c13"
+quote = '`_read_only()` in `workflows/stages.py` now returns `READ_ONLY_TOOL_NAMES` rather than restating a list'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.workflows.stages._read_only"]
