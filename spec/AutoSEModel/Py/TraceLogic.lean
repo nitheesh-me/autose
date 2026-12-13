@@ -348,4 +348,60 @@ theorem tt_raiseObj {α} {G : List (String × Value) → Prop} (cls : String) (m
       · exact tt_pure _ trivial
   · split <;> exact tt_throw _ fun _ h => (by cases h)
 
+/-- `TT` is admissible, so the `fixpoint_induct` of a `partial_fixpoint` function proves `TT`s. -/
+theorem tt_admissible {α} (G : List (String × Value) → Prop) (R : Except Exc α → List Ev → Prop) :
+    Lean.Order.admissible (fun m : M α => TT G m R) := by
+  unfold TT
+  apply Lean.Order.admissible_pi; intro w
+  apply Lean.Order.admissible_pi; intro hw
+  apply Lean.Order.admissible_pi; intro r
+  apply Lean.Order.admissible_pi; intro w'
+  exact Lean.Order.admissible_apply (fun w (o : Option (Except Exc α × World)) =>
+      o = some (r, w') → G w'.globals ∧ ∃ evs, Did w w' evs ∧ R r evs) w
+    (Lean.Order.Option.admissible_eq_some _ _)
+
+/-- `while` (`Py.foreverLoop`) with an invariant over the loop state and the events so far. -/
+theorem tt_foreverLoop {β} {G : List (String × Value) → Prop} (body : Unit → β → M (ForInStep β))
+    (Inv : β → List Ev → Prop) (R : Except Exc β → List Ev → Prop)
+    (hstep : ∀ b evs, Inv b evs → TT G (body () b) (fun r e2 => match r with
+      | .ok (.yield b') => Inv b' (evs ++ e2)
+      | .ok (.done b') => R (.ok b') (evs ++ e2)
+      | .error e => R (.error e) (evs ++ e2))) :
+    ∀ b, Inv b [] → TT G (Py.foreverLoop body b) R := by
+  suffices h : ∀ b evs, Inv b evs → TT G (Py.foreverLoop body b) (fun r e2 => R r (evs ++ e2)) by
+    intro b hb; simpa using h b [] hb
+  refine Py.foreverLoop.fixpoint_induct body
+    (fun f => ∀ b evs, Inv b evs → TT G (f b) (fun r e2 => R r (evs ++ e2))) ?_ ?_
+  · apply Lean.Order.admissible_pi; intro b
+    apply Lean.Order.admissible_pi; intro evs
+    apply Lean.Order.admissible_pi; intro _
+    exact Lean.Order.admissible_apply (fun b (m : M β) => TT G m (fun r e2 => R r (evs ++ e2))) b
+      (tt_admissible G _)
+  · intro f ih b evs hb
+    refine tt_bind (hstep b evs hb) (fun e e1 h => h) fun s e1 hs => ?_
+    cases s with
+    | done b' => exact tt_pure b' (by simpa using hs)
+    | yield b' => exact tt_weaken (ih b' (evs ++ e1) hs) fun r e2 h => by simpa using h
+
+/-- `mapM` with a condition on each element's result and events, collected in order. -/
+theorem tt_mapM {α β} {G : List (String × Value) → Prop} (f : α → M β)
+    (S : α → Except Exc β → List Ev → Prop) :
+    ∀ l : List α, (∀ a ∈ l, TT G (f a) (S a)) →
+      TT G (l.mapM f) (fun r evs => ∀ bs, r = .ok bs →
+        ∃ parts : List (List Ev), evs = parts.flatten ∧ parts.length = l.length ∧
+          ∀ i (h1 : i < l.length) (h2 : i < bs.length) (h3 : i < parts.length),
+            S l[i] (.ok bs[i]) parts[i])
+  | [], _ => tt_pure [] fun bs h => by cases h; exact ⟨[], rfl, rfl, fun i h1 => absurd h1 (by simp)⟩
+  | a :: rest, hf => by
+    simp only [List.mapM_cons]
+    refine tt_bind (hf a List.mem_cons_self) (fun _ _ _ _ h => (by cases h)) fun b e1 hb => ?_
+    refine tt_bind (tt_mapM f S rest fun x hx => hf x (List.mem_cons_of_mem a hx))
+      (fun _ _ _ _ h => (by cases h)) fun bs e2 hbs => tt_pure _ fun bs' h => ?_
+    cases h
+    obtain ⟨parts, hp, hl, hi⟩ := hbs bs rfl
+    refine ⟨e1 :: parts, by simp [hp], by simp [hl], fun i h1 h2 h3 => ?_⟩
+    cases i with
+    | zero => simpa using hb
+    | succ i => simpa using hi i (by simpa using h1) (by simpa using h2) (by simpa using h3)
+
 end Py.Trace
