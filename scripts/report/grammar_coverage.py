@@ -214,37 +214,39 @@ def railroad_svg(rule: Any, counts: dict[int, list[int]], rules: set[str]) -> st
 
 # ------------------------------------------------------------------------------- compute
 
-def compute(root: Path, man: dict[str, Any], cache: Path) -> dict[str, Any]:
-    fns: dict[str, dict[str, Any]] = man["functions"]
-    files: dict[str, Path] = {}
-    for f in fns.values():
-        rel = f["module"].replace(".", "/")
-        p = root / "src" / f"{rel}.py"
-        files[f["module"]] = p if p.exists() else root / "src" / rel / "__init__.py"
+def src_files(root: Path) -> dict[str, Path]:
+    """Every `src/...` file by its repository-relative path."""
+    return {str(p.relative_to(root)): p for p in sorted((root / "src").rglob("*.py"))}
+
+
+def alt_hits(root: Path, cache: Path) -> dict[str, list[tuple[str, int, int]]]:
+    """(rule, alternative, line) for every alternative matched in each `src/` file, cached by the
+    grammar and the sources."""
+    files = src_files(root)
     h = hashlib.sha256(GRAMMAR.read_bytes() + VERSION.encode())
-    for m in sorted(files):
-        if files[m].exists():
-            h.update(files[m].read_bytes())
-    h.update(json.dumps({k: [v.get("line"), v.get("end_line"), v["ok"]] for k, v in sorted(fns.items())}).encode())
-    key = h.hexdigest()[:16]
-    cached = cache / f"grammar_coverage_{key}.json"
+    for rel, p in files.items():
+        h.update(rel.encode() + p.read_bytes())
+    cached = cache / f"grammar_hits_{h.hexdigest()[:16]}.json"
     if cached.exists():
-        return json.loads(cached.read_text(encoding="utf-8"))
-
-    spans: dict[str, list[tuple[int, int, str]]] = defaultdict(list)
-    for name, f in fns.items():
-        if f.get("line"):
-            spans[f["module"]].append((f["line"], f.get("end_line") or f["line"], name))
+        raw = json.loads(cached.read_text(encoding="utf-8"))
+        return {k: [tuple(x) for x in v] for k, v in raw.items()}
     mod = parser_module(cache)
-    counts: dict[str, dict[int, list[int]]] = defaultdict(lambda: defaultdict(lambda: [0, 0]))
-    for module, path in sorted(files.items()):
-        if not path.exists():
-            continue
-        for rule, alt, line in hits(mod, path):
-            owner = _owner(spans[module], line)
-            if owner is not None:
-                counts[rule][alt][0 if fns[owner]["ok"] else 1] += 1
+    out = {rel: hits(mod, p) for rel, p in files.items()}
+    cache.mkdir(parents=True, exist_ok=True)
+    cached.write_text(json.dumps(out), encoding="utf-8")
+    return out
 
+
+def rules_view(hit_map: dict[str, list[tuple[str, int, int]]],
+               classify: Any) -> dict[str, Any]:
+    """Every rule with its alternatives' counts and a railroad diagram for the used ones.
+    `classify(rel, line)` says whether a match is good (0), not (1), or not counted (None)."""
+    counts: dict[str, dict[int, list[int]]] = defaultdict(lambda: defaultdict(lambda: [0, 0]))
+    for rel, hs in hit_map.items():
+        for rule, alt, line in hs:
+            c = classify(rel, line)
+            if c is not None:
+                counts[rule][alt][c] += 1
     g = load_grammar()
     names = [n for n in g.rules if n != "start" and not n.startswith("invalid_")]
     used = {n for n in names if counts.get(n)}
@@ -260,16 +262,39 @@ def compute(root: Path, man: dict[str, Any], cache: Path) -> dict[str, Any]:
             "total": sum(a["total"] for a in alts),
             "svg": railroad_svg(rule, c, set(names)) if n in used else "",
         })
-    alt_total = sum(len(r["alts"]) for r in rules_out)
-    out = {
+    return {
         "grammar": "CPython 3.11 Grammar/python.gram",
         "rules": rules_out,
         "rules_total": len(rules_out), "rules_used": len(used),
         "rules_supported": sum(1 for r in rules_out if r["translated"]),
-        "alts_total": alt_total,
+        "alts_total": sum(len(r["alts"]) for r in rules_out),
         "alts_used": sum(1 for r in rules_out for a in r["alts"] if a["total"]),
         "alts_supported": sum(1 for r in rules_out for a in r["alts"] if a["translated"]),
     }
+
+
+def compute(root: Path, man: dict[str, Any], cache: Path) -> dict[str, Any]:
+    """The extraction view: a match is good when the definition holding it translated."""
+    fns: dict[str, dict[str, Any]] = man["functions"]
+    hit_map = alt_hits(root, cache)
+    h = hashlib.sha256(json.dumps(sorted(hit_map)).encode() + VERSION.encode())
+    h.update(json.dumps({k: [v.get("line"), v.get("end_line"), v["ok"]] for k, v in sorted(fns.items())}).encode())
+    h.update(json.dumps({k: len(v) for k, v in sorted(hit_map.items())}).encode())
+    cached = cache / f"grammar_coverage_{h.hexdigest()[:16]}.json"
+    if cached.exists():
+        return json.loads(cached.read_text(encoding="utf-8"))
+    spans: dict[str, list[tuple[int, int, str]]] = defaultdict(list)
+    for name, f in fns.items():
+        if f.get("line"):
+            rel = f["module"].replace(".", "/")
+            path = f"src/{rel}.py" if f"src/{rel}.py" in hit_map else f"src/{rel}/__init__.py"
+            spans[path].append((f["line"], f.get("end_line") or f["line"], name))
+
+    def classify(rel: str, line: int) -> int | None:
+        owner = _owner(spans.get(rel, []), line)
+        return None if owner is None else (0 if fns[owner]["ok"] else 1)
+
+    out = rules_view(hit_map, classify)
     cache.mkdir(parents=True, exist_ok=True)
     cached.write_text(json.dumps(out), encoding="utf-8")
     return out

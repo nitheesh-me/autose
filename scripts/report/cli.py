@@ -15,7 +15,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from . import assemble, covdata, extraction, inputs
+from . import assemble, astcov, covdata, extraction, inputs
 from .models import Models
 from .render import Site
 
@@ -274,6 +274,14 @@ def main(argv: list[str] | None = None) -> int:
     models = Models(cache / "models.json", args.models)
     model = assemble.build(inp, models)
     model["extraction"] = extraction.load(root, model["meta"]["commit"], model["meta"]["repo"])
+    man_path = root / "spec" / "PyExtracted" / "manifest.json"
+    try:
+        model["astcov"] = astcov.compute(
+            root, inp.filecov, json.loads(man_path.read_text(encoding="utf-8")) if man_path.exists() else None,
+            cache, inp.coverage_source)
+    except Exception as exc:  # noqa: BLE001 - the report still renders without this tab
+        print(f"report: AST coverage skipped: {type(exc).__name__}: {exc}", file=sys.stderr)
+        model["astcov"] = None
     models.save()
     t2 = time.time()
     if out.exists():

@@ -9,6 +9,7 @@ CUR = ' aria-current="page"'
 
 NAV = [("index.html", "Overview", "overview"), ("dr/index.html", "Decision Records", "drs"),
        ("corr/index.html", "Correspondence", "corr"), ("extract/index.html", "Extraction", "extract"),
+       ("astcov/index.html", "AST coverage", "astcov"),
        ("links/index.html", "Correlation", "links"), ("scope.html", "Scope", "scope")]
 
 STATUS = {  # status -> (icon, label)

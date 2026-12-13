@@ -847,26 +847,8 @@ class Site:
             f'<span class="muted"> · {r["total"] - r["translated"]} untranslated</span></span></li>'
             for r in gaps)
 
-        # -- railroad diagrams, one per grammar rule
         rr_html, rr_tiles = "", ""
         if gr:
-            items = []
-            for r in gr["rules"]:
-                used = sum(1 for al in r["alts"] if al["total"])
-                gap = any(al["total"] and al["translated"] < al["total"] for al in r["alts"])
-                body = (r["svg"] or '<p class="small muted">Not used in <code>src/</code>.</p>')
-                items.append(
-                    f'<details class="rule" id="rule-{e(r["name"])}" data-name="{e(r["name"])}" '
-                    f'data-used="{int(bool(r["total"]))}" data-gap="{int(gap)}">'
-                    f'<summary><code class="rn">{e(r["name"])}</code>{meter(r["translated"], r["total"])}'
-                    f'<span class="num">{r["translated"]:,} / {r["total"]:,}</span>'
-                    f'<span class="num">{pct(r["translated"], r["total"])}</span>'
-                    f'<span class="small muted">{used} of {len(r["alts"])} alternatives used</span></summary>'
-                    f'<div class="rrwrap">{body}</div>'
-                    f'<details class="gtext"><summary class="small muted">grammar text</summary>'
-                    f'<pre>{e(r["text"])}</pre></details></details>')
-            legend = "".join(f'<span class="sw q{i}"></span><span class="lt">{20 * i}–{20 * i + 20}%</span>'
-                             for i in range(5))
             rr_tiles = f"""
   <div class="tile"><span class="lbl">Grammar rules supported</span>
     <span class="big">{gr["rules_supported"]}<span class="of">/ {gr["rules_used"]}</span></span>
@@ -874,22 +856,15 @@ class Site:
   <div class="tile"><span class="lbl">Alternatives supported</span>
     <span class="big">{gr["alts_supported"]}<span class="of">/ {gr["alts_used"]}</span></span>
     <span class="small muted">used in <code>src/</code>; {gr["alts_total"]} in the grammar</span></div>"""
-            rr_html = f"""
-<h3>Rule by rule</h3>
-<p class="small muted">Each rule of the grammar as a railroad diagram: one track per alternative, shaded by the
-share of its matches in <code>src/</code> that lie in translated definitions, with the counts on the track; a
-dashed track is not used in <code>src/</code>. Click a rule name inside a diagram to go to that rule.</p>
-<div class="controls">
-  <input type="search" id="rrq" placeholder="Find a rule…" aria-label="Find a grammar rule">
-  <label><input type="checkbox" id="rrgap"> Only rules with untranslated matches</label>
-  <label><input type="checkbox" id="rrunused"> Show rules unused in src/</label>
-  <button type="button" id="rropen">Expand all</button> <button type="button" id="rrclose">Collapse all</button>
-</div>
-<div class="legend" aria-hidden="true">{legend}<span class="sw dash"></span><span class="lt">unused in src/</span></div>
-<div class="rules" id="rrlist">{"".join(items)}</div>"""
+            rr_html = self.rules_html(gr, "lie in translated definitions")
 
         # -- treemap: packages > modules > definitions, area = AST nodes
-        tm = self.treemap_svg(x)
+        sizes = a.get("def_nodes", {})
+        tm = self.treemap_svg([
+            {"name": n, "module": r["module"], "weight": max(1, sizes.get(n, 1)), "cls": "on" if r["ok"] else "off",
+             "tip": f'{n} · {max(1, sizes.get(n, 1)):,} AST nodes · '
+                    + ("translated" if r["ok"] else f'refused: {r.get("root") or r.get("reason", "")}')}
+            for n, r in x["functions"].items()], "Treemap of src/ definitions by size, translated or refused")
 
         # -- the table view: every AST node kind
         groups = []
@@ -916,56 +891,7 @@ dashed track is not used in <code>src/</code>. Click a rule name inside a diagra
                           f'{"".join(rows)}{note}</tbody>')
 
         return f"""
-<style>
-.gx {{ --q0:#84b9f3; --q1:#519ced; --q2:#2370cd; --q3:#1757ac; --q4:#0e3d7e; --qt:#e3eefb; --qf:#2370cd;
-      --off:#c3c8d0; --offi:#333; }}
-:root[data-theme="dark"] .gx {{ --q0:#1757ac; --q1:#2370cd; --q2:#338ced; --q3:#6aabf1; --q4:#b6d5f8;
-      --qt:#22324a; --qf:#6aabf1; --off:#4b505c; --offi:#ddd; }}
-.gx .gaps {{ list-style:none; padding:0; margin:.5em 0; max-width:820px; }}
-.gx .gaps li {{ display:grid; grid-template-columns:minmax(12em,16em) 1fr minmax(11em,auto); gap:.75em; align-items:center; padding:3px 0; }}
-.gx .gaps li:focus {{ outline:2px solid var(--qf); outline-offset:2px; }}
-.gx .gbar {{ height:12px; }} .gx .gbar span {{ display:block; height:100%; background:var(--qf); border-radius:0 4px 4px 0; min-width:2px; }}
-.gx .gval, .gx .num {{ font-variant-numeric:tabular-nums; }}
-.gx .qm {{ display:inline-block; width:120px; height:8px; border-radius:4px; background:var(--qt); vertical-align:middle; overflow:hidden;
-      box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--qf) 25%, transparent); }}
-.gx .qm span {{ display:block; height:100%; background:var(--qf); border-radius:4px; }}
-.gx .controls {{ display:flex; gap:1em; align-items:center; flex-wrap:wrap; margin:.6em 0; }}
-.gx .legend {{ display:flex; align-items:center; gap:4px; font-size:.8em; margin:.3em 0 .8em; flex-wrap:wrap; }}
-.gx .legend .sw {{ display:inline-block; width:2.2em; height:.7em; border-radius:2px; }}
-.gx .legend .lt {{ margin-right:.7em; color:var(--text-2,#666); }}
-.gx .sw.q0 {{ background:var(--q0); }} .gx .sw.q1 {{ background:var(--q1); }} .gx .sw.q2 {{ background:var(--q2); }}
-.gx .sw.q3 {{ background:var(--q3); }} .gx .sw.q4 {{ background:var(--q4); }}
-.gx .sw.dash {{ background:repeating-linear-gradient(90deg, var(--text-2,#888) 0 5px, transparent 5px 9px); height:2px; }}
-.gx .sw.on {{ background:var(--qf); }} .gx .sw.off {{ background:var(--off); }}
-.gx details.rule {{ border-top:1px solid var(--edge,#ddd); padding:.25em 0; }}
-.gx details.rule > summary {{ display:grid; grid-template-columns:minmax(14em,20em) 130px 8em 4em 1fr; gap:.6em; align-items:center; cursor:pointer; }}
-.gx details.rule[open] > summary {{ font-weight:600; }}
-.gx details.rule:target {{ background:color-mix(in srgb, var(--qf) 8%, transparent); }}
-.gx .rrwrap {{ overflow-x:auto; padding:.4em 0; }}
-.gx svg.railroad-diagram {{ background:transparent; }}
-.gx svg.railroad-diagram path {{ stroke-width:2; stroke:var(--text-2,#777); fill:none; }}
-.gx svg.railroad-diagram rect {{ stroke-width:1.5; stroke:var(--text-2,#777); fill:var(--sheet,#fff); }}
-.gx svg.railroad-diagram text {{ font:12px ui-monospace, monospace; fill:var(--text,#222); text-anchor:middle; }}
-.gx svg.railroad-diagram text.comment {{ font:italic 11px system-ui, sans-serif; fill:var(--text-2,#666); }}
-.gx svg.railroad-diagram g.non-terminal a text {{ text-decoration:underline; fill:var(--pen, var(--qf)); }}
-.gx g.alt.alt-q0 path, .gx g.alt.alt-q0 rect {{ stroke:var(--q0); }} .gx g.alt.alt-q1 path, .gx g.alt.alt-q1 rect {{ stroke:var(--q1); }}
-.gx g.alt.alt-q2 path, .gx g.alt.alt-q2 rect {{ stroke:var(--q2); }} .gx g.alt.alt-q3 path, .gx g.alt.alt-q3 rect {{ stroke:var(--q3); }}
-.gx g.alt.alt-q4 path, .gx g.alt.alt-q4 rect {{ stroke:var(--q4); }}
-.gx g.alt[class*="alt-q"] path {{ stroke-width:3; }}
-.gx g.alt.alt-none path, .gx g.alt.alt-none rect {{ stroke-dasharray:4 3; opacity:.6; }}
-.gx details.gtext pre {{ font-size:.8em; white-space:pre-wrap; margin:.3em 0; }}
-.gx .tm {{ width:100%; max-width:1180px; height:auto; display:block; }}
-.gx .tm rect.d {{ stroke:var(--sheet,#fff); stroke-width:1; }}
-.gx .tm rect.d.on {{ fill:var(--qf); }} .gx .tm rect.d.off {{ fill:var(--off); }}
-.gx .tm a:focus rect.d, .gx .tm rect.d:hover {{ stroke:var(--text,#000); stroke-width:2; }}
-.gx .tm rect.m {{ fill:none; stroke:var(--sheet,#fff); stroke-width:2; }}
-.gx .tm rect.p {{ fill:none; stroke:var(--text-2,#888); stroke-width:1; }}
-.gx .tm text {{ font:11px system-ui, sans-serif; pointer-events:none; }}
-.gx .tm text.pl {{ font-weight:600; fill:var(--text,#222); }}
-.gx .tm text.ml {{ fill:#fff; font-size:10px; }} .gx .tm text.ml.off {{ fill:var(--offi); }}
-.gx table.prods tr.gh th {{ text-align:left; padding-top:1em; border-bottom:1px solid var(--edge,#ccc); }}
-.gx th.sort {{ cursor:pointer; user-select:none; }} .gx th.sort::after {{ content:" ↕"; color:var(--text-2,#888); }}
-</style>
+{self.gx_css()}
 <div class="gx" id="gx">
 <section><h2 id="python-grammar-coverage">Python grammar coverage</h2>
 <p class="doc">How much of Python's grammar the translator handles, measured on the grammar itself: CPython's PEG
@@ -999,64 +925,113 @@ definitions and how many are translated: the table view behind the charts above.
 <th class="sort num" data-key="total">Occurrences</th><th class="sort num" data-key="pct">Share</th>
 <th class="sort num" data-key="refused">Refused directly</th></tr></thead>{"".join(groups)}</table>
 </details></section>
-<script>
-(function () {{
-  var root = document.getElementById("gx");
-  function $(id) {{ return document.getElementById(id); }}
-  var rrq = $("rrq"), rrgap = $("rrgap"), rrunused = $("rrunused");
-  function rr() {{
-    if (!rrq) return;
-    var t = rrq.value.toLowerCase();
-    root.querySelectorAll("details.rule").forEach(function (d) {{
-      d.hidden = (t && d.dataset.name.indexOf(t) < 0) || (rrgap.checked && d.dataset.gap !== "1")
-        || (!rrunused.checked && d.dataset.used !== "1" && !t);
-    }});
-  }}
-  if (rrq) {{
-    rrq.addEventListener("input", rr); rrgap.addEventListener("change", rr); rrunused.addEventListener("change", rr);
-    $("rropen").addEventListener("click", function () {{ root.querySelectorAll("details.rule:not([hidden])").forEach(function (d) {{ d.open = true; }}); }});
-    $("rrclose").addEventListener("click", function () {{ root.querySelectorAll("details.rule").forEach(function (d) {{ d.open = false; }}); }});
-    rr();
-  }}
-  function openTarget() {{
-    var id = decodeURIComponent(location.hash.slice(1)), d = id && document.getElementById(id);
-    if (d && d.tagName === "DETAILS") {{ d.hidden = false; d.open = true; d.scrollIntoView({{block: "start"}}); }}
-  }}
-  window.addEventListener("hashchange", openTarget); openTarget();
-  var q = $("gxq");
-  if (q) q.addEventListener("input", function () {{
-    var t = q.value.toLowerCase();
-    root.querySelectorAll("#gxt tbody tr[data-name]").forEach(function (r) {{ r.hidden = t && r.dataset.name.indexOf(t) < 0; }});
-  }});
-  var dir = {{}};
-  root.querySelectorAll("#gxt th.sort").forEach(function (th) {{
-    th.addEventListener("click", function () {{
-      var k = th.dataset.key, d = dir[k] = -(dir[k] || (k === "name" ? -1 : 1));
-      root.querySelectorAll("#gxt tbody.grp").forEach(function (tb) {{
-        var rows = Array.prototype.slice.call(tb.querySelectorAll("tr[data-name]")), tail = tb.querySelector("tr.unused");
-        rows.sort(function (a, b) {{ var x = a.dataset[k], y = b.dataset[k];
-          return k === "name" ? d * x.localeCompare(y) : d * (parseFloat(x) - parseFloat(y)); }});
-        rows.forEach(function (r) {{ tb.insertBefore(r, tail); }});
-      }});
-    }});
-  }});
-}})();
-</script>
+{self.gx_script()}
 </div>"""
 
-    def treemap_svg(self, x: dict) -> str:
-        """Packages > modules > definitions, tiles sized by AST nodes, translated in the accent hue
-        and refused in gray (emphasis: the translated code is the subject)."""
+    def gx_css(self) -> str:
+        """The charts' stylesheet: one validated sequential blue ramp, stepped for each theme."""
+        return """<style>
+.gx { --q0:#84b9f3; --q1:#519ced; --q2:#2370cd; --q3:#1757ac; --q4:#0e3d7e; --qt:#e3eefb; --qf:#2370cd;
+      --off:#c3c8d0; --offi:#333; }
+:root[data-theme="dark"] .gx { --q0:#1757ac; --q1:#2370cd; --q2:#338ced; --q3:#6aabf1; --q4:#b6d5f8;
+      --qt:#22324a; --qf:#6aabf1; --off:#4b505c; --offi:#ddd; }
+.gx .gaps { list-style:none; padding:0; margin:.5em 0; max-width:820px; }
+.gx .gaps li { display:grid; grid-template-columns:minmax(12em,16em) 1fr minmax(11em,auto); gap:.75em; align-items:center; padding:3px 0; }
+.gx .gaps li:focus { outline:2px solid var(--qf); outline-offset:2px; }
+.gx .gbar { height:12px; } .gx .gbar span { display:block; height:100%; background:var(--qf); border-radius:0 4px 4px 0; min-width:2px; }
+.gx .gval, .gx .num { font-variant-numeric:tabular-nums; }
+.gx .qm { display:inline-block; width:120px; height:8px; border-radius:4px; background:var(--qt); vertical-align:middle; overflow:hidden;
+      box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--qf) 25%, transparent); }
+.gx .qm span { display:block; height:100%; background:var(--qf); border-radius:4px; }
+.gx .controls { display:flex; gap:1em; align-items:center; flex-wrap:wrap; margin:.6em 0; }
+.gx .legend { display:flex; align-items:center; gap:4px; font-size:.8em; margin:.3em 0 .8em; flex-wrap:wrap; }
+.gx .legend .sw { display:inline-block; width:2.2em; height:.7em; border-radius:2px; }
+.gx .legend .lt { margin-right:.7em; color:var(--text-2,#666); }
+.gx .sw.q0 { background:var(--q0); } .gx .sw.q1 { background:var(--q1); } .gx .sw.q2 { background:var(--q2); }
+.gx .sw.q3 { background:var(--q3); } .gx .sw.q4 { background:var(--q4); }
+.gx .sw.dash { background:repeating-linear-gradient(90deg, var(--text-2,#888) 0 5px, transparent 5px 9px); height:2px; }
+.gx .sw.on { background:var(--qf); } .gx .sw.off { background:var(--off); }
+.gx details.rule { border-top:1px solid var(--edge,#ddd); padding:.25em 0; }
+.gx details.rule > summary { display:grid; grid-template-columns:minmax(14em,20em) 130px 8em 4em 1fr; gap:.6em; align-items:center; cursor:pointer; }
+.gx details.rule[open] > summary { font-weight:600; }
+.gx details.rule:target { background:color-mix(in srgb, var(--qf) 8%, transparent); }
+.gx .rrwrap { overflow-x:auto; padding:.4em 0; }
+.gx svg.railroad-diagram { background:transparent; }
+.gx svg.railroad-diagram path { stroke-width:2; stroke:var(--text-2,#777); fill:none; }
+.gx svg.railroad-diagram rect { stroke-width:1.5; stroke:var(--text-2,#777); fill:var(--sheet,#fff); }
+.gx svg.railroad-diagram text { font:12px ui-monospace, monospace; fill:var(--text,#222); text-anchor:middle; }
+.gx svg.railroad-diagram text.comment { font:italic 11px system-ui, sans-serif; fill:var(--text-2,#666); }
+.gx svg.railroad-diagram g.non-terminal a text { text-decoration:underline; fill:var(--pen, var(--qf)); }
+.gx g.alt.alt-q0 path, .gx g.alt.alt-q0 rect { stroke:var(--q0); } .gx g.alt.alt-q1 path, .gx g.alt.alt-q1 rect { stroke:var(--q1); }
+.gx g.alt.alt-q2 path, .gx g.alt.alt-q2 rect { stroke:var(--q2); } .gx g.alt.alt-q3 path, .gx g.alt.alt-q3 rect { stroke:var(--q3); }
+.gx g.alt.alt-q4 path, .gx g.alt.alt-q4 rect { stroke:var(--q4); }
+.gx g.alt[class*="alt-q"] path { stroke-width:3; }
+.gx g.alt.alt-none path, .gx g.alt.alt-none rect { stroke-dasharray:4 3; opacity:.6; }
+.gx details.gtext pre { font-size:.8em; white-space:pre-wrap; margin:.3em 0; }
+.gx .tm { width:100%; max-width:1180px; height:auto; display:block; }
+.gx .tm rect.d { stroke:var(--sheet,#fff); stroke-width:1; }
+.gx .tm rect.d.on { fill:var(--qf); } .gx .tm rect.d.off { fill:var(--off); }
+.gx .tm a:focus rect.d, .gx .tm rect.d:hover { stroke:var(--text,#000); stroke-width:2; }
+.gx .tm rect.m { fill:none; stroke:var(--sheet,#fff); stroke-width:2; }
+.gx .tm rect.p { fill:none; stroke:var(--text-2,#888); stroke-width:1; }
+.gx .tm text { font:11px system-ui, sans-serif; pointer-events:none; }
+.gx .tm text.pl { font-weight:600; fill:var(--text,#222); }
+.gx .tm text.ml { fill:#fff; font-size:10px; } .gx .tm text.ml.off { fill:var(--offi); }
+.gx table.prods tr.gh th { text-align:left; padding-top:1em; border-bottom:1px solid var(--edge,#ccc); }
+.gx th.sort { cursor:pointer; user-select:none; } .gx th.sort::after { content:" ↕"; color:var(--text-2,#888); }
+</style>"""
+
+    def rules_html(self, gr: dict, good: str) -> str:
+        """Every grammar rule as a collapsible railroad diagram; `good` says what a shaded track
+        counts ("lie in translated definitions", "the tests execute")."""
+        def pct(t: int, n: int) -> str:
+            return f"{round(100 * t / n)}%" if n else "–"
+
+        def meter(t: int, n: int) -> str:
+            w = 100 * t / n if n else 0
+            return f'<span class="qm" aria-hidden="true"><span style="width:{w:.1f}%"></span></span>'
+
+        items = []
+        for r in gr["rules"]:
+            used = sum(1 for al in r["alts"] if al["total"])
+            gap = any(al["total"] and al["translated"] < al["total"] for al in r["alts"])
+            body = (r["svg"] or '<p class="small muted">Not used in <code>src/</code>.</p>')
+            items.append(
+                f'<details class="rule" id="rule-{e(r["name"])}" data-name="{e(r["name"])}" '
+                f'data-used="{int(bool(r["total"]))}" data-gap="{int(gap)}">'
+                f'<summary><code class="rn">{e(r["name"])}</code>{meter(r["translated"], r["total"])}'
+                f'<span class="num">{r["translated"]:,} / {r["total"]:,}</span>'
+                f'<span class="num">{pct(r["translated"], r["total"])}</span>'
+                f'<span class="small muted">{used} of {len(r["alts"])} alternatives used</span></summary>'
+                f'<div class="rrwrap">{body}</div>'
+                f'<details class="gtext"><summary class="small muted">grammar text</summary>'
+                f'<pre>{e(r["text"])}</pre></details></details>')
+        legend = "".join(f'<span class="sw q{i}"></span><span class="lt">{20 * i}–{20 * i + 20}%</span>'
+                         for i in range(5))
+        return f"""
+<h3>Rule by rule</h3>
+<p class="small muted">Each rule of the grammar as a railroad diagram: one track per alternative, shaded by the
+share of its matches in <code>src/</code> that {e(good)}, with the counts on the track; a dashed track is not
+used in <code>src/</code>. Click a rule name inside a diagram to go to that rule.</p>
+<div class="controls">
+  <input type="search" id="rrq" placeholder="Find a rule…" aria-label="Find a grammar rule">
+  <label><input type="checkbox" id="rrgap"> Only rules with gaps</label>
+  <label><input type="checkbox" id="rrunused"> Show rules unused in src/</label>
+  <button type="button" id="rropen">Expand all</button> <button type="button" id="rrclose">Collapse all</button>
+</div>
+<div class="legend" aria-hidden="true">{legend}<span class="sw dash"></span><span class="lt">unused in src/</span></div>
+<div class="rules" id="rrlist">{"".join(items)}</div>"""
+
+    def treemap_svg(self, entries: list[dict], aria: str) -> str:
+        """Packages > modules > definitions; each entry has name, module, weight, cls (its fill
+        class) and tip (hover text)."""
         from .treemap import layout
 
-        sizes = (x.get("ast") or {}).get("def_nodes", {})
         pkgs: dict[str, dict[str, list[dict]]] = {}
-        for name, r in x["functions"].items():
-            mod = r["module"]
+        for d in entries:
+            mod = d["module"]
             pkg = mod.rsplit(".", 1)[0] if "." in mod else mod
-            pkgs.setdefault(pkg, {}).setdefault(mod, []).append(
-                {"name": name, "weight": max(1, sizes.get(name, 1)), "ok": r["ok"],
-                 "why": r.get("root") or r.get("reason", "")})
+            pkgs.setdefault(pkg, {}).setdefault(mod, []).append(dict(d))
         tree = {"children": [{"name": p, "children": [
             {"name": m, "children": ds, "weight": sum(d["weight"] for d in ds)} for m, ds in mods.items()]}
             for p, mods in pkgs.items()]}
@@ -1073,25 +1048,195 @@ definitions and how many are translated: the table view behind the charts above.
                     dx, dy, dw, dh = d["rect"]
                     if dw < 0.5 or dh < 0.5:
                         continue
-                    state = "on" if d["ok"] else "off"
-                    tip = f'{d["name"]} · {d["weight"]:,} AST nodes · ' + (
-                        "translated" if d["ok"] else f'refused: {d["why"]}')
-                    rect = (f'<rect class="d {state}" x="{dx:.1f}" y="{dy:.1f}" width="{dw:.1f}" height="{dh:.1f}">'
-                            f'<title>{e(tip)}</title></rect>')
+                    rect = (f'<rect class="d {d["cls"]}" x="{dx:.1f}" y="{dy:.1f}" width="{dw:.1f}" height="{dh:.1f}">'
+                            f'<title>{e(d["tip"])}</title></rect>')
                     if d["name"] in have:
-                        rect = f'<a href="../{function_page(d["name"])}" aria-label="{e(tip)}">{rect}</a>'
+                        rect = f'<a href="../{function_page(d["name"])}" aria-label="{e(d["tip"])}">{rect}</a>'
                     out.append(rect)
                     if dw > 70 and dh > 14:
                         short = d["name"].rsplit(".", 1)[-1]
-                        out.append(f'<text class="ml {state}" x="{dx + 3:.1f}" y="{dy + 11:.1f}">'
+                        out.append(f'<text class="ml {d["cls"]}" x="{dx + 3:.1f}" y="{dy + 11:.1f}">'
                                    f'{e(short[: int(dw / 6)])}</text>')
                 mx, my, mw, mh = m["rect"]
                 out.append(f'<rect class="m" x="{mx:.1f}" y="{my:.1f}" width="{mw:.1f}" height="{mh:.1f}"/>')
             out.append(f'<rect class="p" x="{px + .5:.1f}" y="{py + .5:.1f}" width="{max(0, pw - 1):.1f}" height="{max(0, ph - 1):.1f}"/>')
             if pw > 60:
                 out.append(f'<text class="pl" x="{px + 4:.1f}" y="{py + 13:.1f}">{e(p["name"][: int(pw / 7)])}</text>')
-        return (f'<svg class="tm" viewBox="0 0 {W} {H}" role="img" aria-label="Treemap of src/ definitions by size, '
-                f'translated or refused">{"".join(out)}</svg>')
+        return f'<svg class="tm" viewBox="0 0 {W} {H}" role="img" aria-label="{e(aria)}">{"".join(out)}</svg>'
+
+    def gx_script(self) -> str:
+        """Find/filter/expand for the rule list, opening a rule a link targets, and sorting and
+        filtering the node table."""
+        return """<script>
+(function () {
+  var root = document.getElementById("gx");
+  function $(id) { return document.getElementById(id); }
+  var rrq = $("rrq"), rrgap = $("rrgap"), rrunused = $("rrunused");
+  function rr() {
+    if (!rrq) return;
+    var t = rrq.value.toLowerCase();
+    root.querySelectorAll("details.rule").forEach(function (d) {
+      d.hidden = (t && d.dataset.name.indexOf(t) < 0) || (rrgap.checked && d.dataset.gap !== "1")
+        || (!rrunused.checked && d.dataset.used !== "1" && !t);
+    });
+  }
+  if (rrq) {
+    rrq.addEventListener("input", rr); rrgap.addEventListener("change", rr); rrunused.addEventListener("change", rr);
+    $("rropen").addEventListener("click", function () { root.querySelectorAll("details.rule:not([hidden])").forEach(function (d) { d.open = true; }); });
+    $("rrclose").addEventListener("click", function () { root.querySelectorAll("details.rule").forEach(function (d) { d.open = false; }); });
+    rr();
+  }
+  function openTarget() {
+    var id = decodeURIComponent(location.hash.slice(1)), d = id && document.getElementById(id);
+    if (d && d.tagName === "DETAILS") { d.hidden = false; d.open = true; setTimeout(function () { d.scrollIntoView({block: "start"}); }, 0); }
+  }
+  window.addEventListener("hashchange", openTarget); openTarget();
+  var q = $("gxq");
+  if (q) q.addEventListener("input", function () {
+    var t = q.value.toLowerCase();
+    root.querySelectorAll("#gxt tbody tr[data-name]").forEach(function (r) { r.hidden = t && r.dataset.name.indexOf(t) < 0; });
+  });
+  var dir = {};
+  root.querySelectorAll("#gxt th.sort").forEach(function (th) {
+    th.addEventListener("click", function () {
+      var k = th.dataset.key, d = dir[k] = -(dir[k] || (k === "name" ? -1 : 1));
+      root.querySelectorAll("#gxt tbody.grp").forEach(function (tb) {
+        var rows = Array.prototype.slice.call(tb.querySelectorAll("tr[data-name]")), tail = tb.querySelector("tr.unused");
+        rows.sort(function (a, b) { var x = a.dataset[k], y = b.dataset[k];
+          return k === "name" ? d * x.localeCompare(y) : d * (parseFloat(x) - parseFloat(y)); });
+        rows.forEach(function (r) { tb.insertBefore(r, tail); });
+      });
+    });
+  });
+})();
+</script>"""
+
+    def ast_coverage(self) -> None:
+        """The AST coverage tab: Python's AST and grammar as covered by the coverage tool."""
+        c = self.m.get("astcov")
+        crumbs = [("Overview", "index.html"), ("AST coverage", "")]
+        if not c:
+            self.page("astcov/index.html", "AST coverage", "astcov",
+                      '<header class="page-head"><h1>Python AST coverage</h1><p class="doc">No coverage data: '
+                      'build the report with <code>--run-coverage</code> (or point <code>--coverage-data</code> at a '
+                      '<code>.coverage</code> file) to see which parts of Python\'s grammar the tests execute.</p></header>',
+                      crumbs)
+            return
+
+        def pct(t: int, n: int) -> str:
+            return f"{round(100 * t / n)}%" if n else "–"
+
+        ex, pa, mi = c["nodes"]
+        n = ex + pa + mi
+        gr = c["grammar"]
+
+        def bin_cls(d: list[int]) -> str:
+            run = d[0] + d[1]
+            tot = sum(d)
+            if not tot or not run:
+                return "off"
+            f = run / tot
+            return f"q{min(4, int(5 * f)) if f < 1 else 4}"
+
+        sizes = (self.m.get("extraction") or {}).get("ast", {}).get("def_nodes", {})
+        fns = (self.m.get("extraction") or {}).get("functions", {})
+        entries = []
+        for name, d in c["defs"].items():
+            r = fns.get(name)
+            if r is None:
+                continue
+            tot = sum(d)
+            entries.append({"name": name, "module": r["module"], "weight": max(1, sizes.get(name, tot)),
+                            "cls": bin_cls(d),
+                            "tip": f"{name} · {d[0] + d[1]} of {tot} statements executed"
+                                   + (f" ({d[1]} with a branch missed)" if d[1] else "")})
+        tm = self.treemap_svg(entries, "Treemap of src/ definitions by size, shaded by the share of statements executed")
+        legend = ('<span class="sw off"></span><span class="lt">not executed</span>'
+                  + "".join(f'<span class="sw q{i}"></span><span class="lt">{20 * i}–{20 * i + 20}%</span>'
+                            for i in range(5)))
+
+        def stack(r: dict) -> str:
+            t = r["total"] or 1
+            return ('<span class="stk" aria-hidden="true">'
+                    f'<span class="s-ex" style="width:{100 * r["executed"] / t:.1f}%"></span>'
+                    f'<span class="s-pa" style="width:{100 * r["partial"] / t:.1f}%"></span></span>')
+
+        groups = []
+        for g in c["groups"]:
+            used = [r for r in g["rows"] if r["total"]]
+            unused = [r["production"] for r in g["rows"] if not r["variant"] and not r["total"]]
+            if not used and not unused:
+                continue
+            rows = []
+            for r in sorted(used, key=lambda r: -r["total"]):
+                name = (f'<span class="muted">↳ </span><code>{e(r["production"])}</code>' if r["variant"]
+                        else f'<code>{e(r["production"])}</code>')
+                rows.append(
+                    f'<tr data-name="{e(r["production"].lower())}" data-total="{r["total"]}" '
+                    f'data-pct="{(r["executed"] + r["partial"]) / r["total"]:.4f}" data-missed="{r["missed"]}">'
+                    f'<td>{name}</td><td>{stack(r)}</td>'
+                    f'<td class="num">{r["executed"]:,}</td><td class="num">{r["partial"]:,}</td>'
+                    f'<td class="num">{r["missed"]:,}</td>'
+                    f'<td class="num">{pct(r["executed"] + r["partial"], r["total"])}</td></tr>')
+            note = ('<tr class="unused"><td colspan="6" class="small muted">Not used in <code>src/</code>: '
+                    + ", ".join(f"<code>{e(u)}</code>" for u in unused) + "</td></tr>") if unused else ""
+            groups.append(f'<tbody class="grp"><tr class="gh"><th colspan="6"><code>{e(g["asdl"])}</code></th></tr>'
+                          f'{"".join(rows)}{note}</tbody>')
+
+        body = f"""{self.gx_css()}
+<style>
+.gx .stk {{ display:inline-flex; width:140px; height:8px; border-radius:4px; background:var(--qt); overflow:hidden; vertical-align:middle;
+      box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--qf) 25%, transparent); }}
+.gx .stk .s-ex {{ background:var(--qf); }} .gx .stk .s-pa {{ background:var(--q0); }}
+.gx .tm rect.d.q0 {{ fill:var(--q0); }} .gx .tm rect.d.q1 {{ fill:var(--q1); }} .gx .tm rect.d.q2 {{ fill:var(--q2); }}
+.gx .tm rect.d.q3 {{ fill:var(--q3); }} .gx .tm rect.d.q4 {{ fill:var(--q4); }} .gx .tm rect.d.off {{ fill:var(--off); }}
+.gx .tm text.ml.q0, .gx .tm text.ml.q1 {{ fill:#111; }}
+:root[data-theme="dark"] .gx .tm text.ml.q3, :root[data-theme="dark"] .gx .tm text.ml.q4 {{ fill:#111; }}
+</style>
+<div class="gx" id="gx">
+<header class="page-head">
+  <p class="eyebrow">What the tests execute, node by node</p>
+  <h1>Python AST coverage</h1>
+  <p class="doc">The coverage tool (coverage.py, recording the differential tests that compare <code>src/</code> with the
+  Lean model) at the level of Python's own syntax: every node of the <code>ast</code> module and every alternative of
+  CPython's grammar (<code>Grammar/python.gram</code>, 3.11, the source of the
+  <a href="https://docs.python.org/3.11/reference/grammar.html">Full Grammar specification</a>) found in
+  <code>src/</code>, with the coverage state of the statement holding it: <em>executed</em>, <em>partial</em> (a branch
+  ran but missed an arm) or <em>missed</em>.</p>
+  <p class="small muted">Coverage data: {e(c["source"] or "unknown")}; {c["files_measured"]} of {c["files"]} files measured
+  (a file the tests never import counts as missed).</p>
+</header>
+<div class="tiles">
+  <div class="tile"><span class="lbl">AST nodes executed</span><span class="big">{pct(ex + pa, n)}</span>
+    <span class="small muted">{ex + pa:,} of {n:,}; {pa:,} in a branch with an arm missed</span></div>
+  <div class="tile"><span class="lbl">Grammar rules exercised</span>
+    <span class="big">{gr["rules_supported"]}<span class="of">/ {gr["rules_used"]}</span></span>
+    <span class="small muted">used in <code>src/</code>; {gr["rules_total"]} in the grammar</span></div>
+  <div class="tile"><span class="lbl">Alternatives exercised</span>
+    <span class="big">{gr["alts_supported"]}<span class="of">/ {gr["alts_used"]}</span></span>
+    <span class="small muted">used in <code>src/</code>; {gr["alts_total"]} in the grammar</span></div>
+</div>
+<section><h2 id="grammar">Grammar production coverage</h2>
+{self.rules_html(gr, "the tests execute")}
+</section>
+<section><h2 id="treemap">Where the code is executed</h2>
+<p class="doc">Every definition in <code>src/</code> as a tile sized by its AST nodes, grouped by package and module, shaded by
+the share of its statements the tests execute; gray ones never run. Hover or focus a tile for its counts; click to open its page.</p>
+<div class="legend" aria-hidden="true">{legend}</div>
+{tm}
+</section>
+<section><h2 id="ast-nodes">AST node coverage</h2>
+<p class="small muted">Every node kind of Python's <code>ast</code> found in <code>src/</code>: occurrences executed, partial and
+missed. Sort by a column; filter by name. The bar shows executed (dark) and partial (light).</p>
+<div class="controls"><input type="search" id="gxq" placeholder="Filter node kinds…" aria-label="Filter node kinds"></div>
+<table class="data prods" id="gxt"><thead><tr>
+<th class="sort" data-key="name">Node kind</th><th>Executed</th><th class="num">Executed</th><th class="num">Partial</th>
+<th class="sort num" data-key="missed">Missed</th><th class="sort num" data-key="pct">Share run</th></tr></thead>
+{"".join(groups)}</table>
+</section>
+{self.gx_script()}
+</div>"""
+        self.page("astcov/index.html", "AST coverage", "astcov", body, crumbs, wide=True)
 
     def extraction(self) -> None:
         x = self.m.get("extraction")
@@ -1202,6 +1347,7 @@ refused functions. Fixing from the top brings in the most code.</p>
         self.scope()
         self.about()
         self.extraction()
+        self.ast_coverage()
         self.data()
 
 
