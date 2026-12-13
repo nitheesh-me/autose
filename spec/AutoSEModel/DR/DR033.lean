@@ -13,6 +13,7 @@ Registered out of scope in `spec/claims/DR-033.toml`, with their reasons:
 -/
 import AutoSEModel.Dashboard.Facts
 import AutoSEModel.Dashboard.Live
+import AutoSEModel.DR.DR033Py
 
 namespace AutoSE.DR.DR_033
 

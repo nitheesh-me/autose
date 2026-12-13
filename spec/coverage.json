@@ -89,7 +89,7 @@
     "functions_mirrored": 326,
     "mirrors_diff_tested": 470,
     "mirrors_total": 654,
-    "lean_theorems": 823,
+    "lean_theorems": 825,
     "sorry_free": true,
     "headlines": {
       "missing": 1,
@@ -5749,6 +5749,7 @@
         "gui.bridge._Bus.subscribe"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_033.subscribe_replays_newer",
         "AutoSE.Dashboard.Live.each_event_once"
       ],
       "refuted_by": [],
@@ -13865,7 +13866,8 @@
         "logic.common.sandbox._flags"
       ],
       "proved_by": [
-        "AutoSE.DR.DR_086.cache_is_a_throwaway_overlay"
+        "AutoSE.DR.DR_086.cache_is_a_throwaway_overlay",
+        "AutoSE.DR.DR_086.flags_segments"
       ],
       "refuted_by": [],
       "reason": ""
@@ -13881,6 +13883,7 @@
         "logic.common.sandbox._flags"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_086.flags_segments",
         "AutoSE.DR.DR_086.fresh_tmp_dev_proc"
       ],
       "refuted_by": [],

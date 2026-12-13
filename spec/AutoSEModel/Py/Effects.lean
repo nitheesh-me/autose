@@ -554,4 +554,63 @@ theorem triple_iter {G : List (String × Value) → Prop} {P : Call → Prop} (v
   split <;> first | exact triple_pure _ trivial |
     (unfold Py.Value.typeError Py.builtinRaise Py.raise; exact triple_throw _)
 
+/-- `Py.alloc`, `Py.token`, `Py.markExited`, `Py.exitedQ` touch neither the constants nor the
+trace. -/
+theorem silent_alloc (cls : String) : Silent (Py.alloc cls) := by
+  intro w r w' h
+  unfold Py.alloc at h
+  simp only [run_bind, run_get, run_set, run_pure] at h
+  cases h; exact ⟨rfl, rfl⟩
+theorem silent_token : Silent Py.token := by
+  intro w r w' h
+  unfold Py.token at h
+  simp only [run_bind, run_get, run_set, run_pure] at h
+  cases h; exact ⟨rfl, rfl⟩
+theorem silent_markExited (t : Nat) : Silent (Py.markExited t) := by
+  intro w r w' h
+  unfold Py.markExited at h
+  rw [run_modify] at h
+  cases h; exact ⟨rfl, rfl⟩
+theorem silent_exitedQ (t : Nat) : Silent (Py.exitedQ t) := by
+  intro w r w' h
+  unfold Py.exitedQ at h
+  simp only [run_bind, run_get, run_pure] at h
+  cases h; exact ⟨rfl, rfl⟩
+theorem quiet_unit : Quiet Unit := fun v _ _ => by
+  cases v <;> first | exact triple_pure _ trivial | exact triple_castError _ _
+
+/-- `str(v)`, for any condition on calls that a `__str__` call meets. -/
+theorem triple_strM_of {G : List (String × Value) → Prop} {P : Call → Prop} (v : Value)
+    (hP : ∀ cls args, P ⟨cls ++ ".__str__", args⟩) :
+    Triple G (Py.Value.strM v) (fun _ => True) P := by
+  unfold Py.Value.strM
+  split
+  · refine triple_bind (triple_ext _ _ (hP _ _)) fun r _ => ?_
+    split
+    · exact triple_pure _ trivial
+    · unfold Py.Value.typeError Py.builtinRaise Py.raise; exact triple_throw _
+  · exact triple_pure _ trivial
+
+/-- `getattr(o, a, d)`: no outside call. -/
+theorem triple_getAttrOr {G : List (String × Value) → Prop} {P : Call → Prop} (r : Value)
+    (a : String) (d : Value) : Triple G (Py.getAttrOr r a d) (fun _ => True) P := by
+  unfold Py.getAttrOr
+  refine triple_tryCatch (triple_of_silent (silent_getAttr r a)) fun e => ?_
+  split
+  · exact triple_pure _ trivial
+  · exact triple_throw _
+
+/-- `raise o` for a heap exception: its message may ask an outside object's `__str__`. -/
+theorem triple_raiseObj {α} {G : List (String × Value) → Prop} {P : Call → Prop} {Q : α → Prop}
+    (cls : String) (mro : List String) (o : Value)
+    (hP : ∀ c args, P ⟨c ++ ".__str__", args⟩) : Triple G (Py.raiseObj cls mro o : M α) Q P := by
+  unfold Py.raiseObj Py.excMessage
+  refine triple_bind (Q := fun _ => True) (triple_bind (triple_getAttrOr o "args" _) fun v _ => ?_)
+    fun _ _ => ?_
+  · split
+    · exact triple_pure _ trivial
+    · exact triple_strM_of _ hP
+    · exact triple_pure _ trivial
+  · split <;> exact triple_throw _
+
 end Py.Effects
