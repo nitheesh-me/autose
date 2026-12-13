@@ -12,6 +12,7 @@ stage that exists, is `earliestStageBefore`, and `earliest_stage_superseded` pro
 import AutoSEModel.Pipeline.Facts
 import AutoSEModel.Pipeline.Ledger
 import AutoSEModel.Verdict
+import AutoSEModel.DR.DR017Py
 
 namespace AutoSE.DR.DR_017
 

@@ -90,7 +90,7 @@
     "functions_mirrored": 325,
     "mirrors_diff_tested": 470,
     "mirrors_total": 653,
-    "lean_theorems": 795,
+    "lean_theorems": 798,
     "sorry_free": true,
     "headlines": {
       "missing": 1,
@@ -992,6 +992,7 @@
         "logic.session.Session._set_tier"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_003.extracted_ratchet_never_lowers",
         "AutoSE.classified_never_lowers"
       ],
       "refuted_by": [],
@@ -1119,6 +1120,7 @@
         "logic.session.Session.choose_tier"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_003.extracted_choice_is_used",
         "AutoSE.chosen_is_used"
       ],
       "refuted_by": [],
@@ -1136,6 +1138,7 @@
         "logic.tiers.ratchet"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_003.extracted_ratchet_never_lowers",
         "AutoSE.DR.DR_003.ratchet_for_classifier_and_restore"
       ],
       "refuted_by": [],
@@ -3182,6 +3185,7 @@
         "logic.workflows.staged.StagedWorkflow._index_of"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_017.extracted_missing_stage_goes_to_execute",
         "AutoSE.missing_stage_goes_to_execute"
       ],
       "refuted_by": [],
@@ -8467,6 +8471,7 @@
         "tui.commands._tier"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_003.extracted_choice_is_used",
         "AutoSE.chosen_is_used"
       ],
       "refuted_by": [],

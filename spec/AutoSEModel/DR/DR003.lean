@@ -14,6 +14,7 @@ import AutoSEModel.Pipeline.Facts
 import AutoSEModel.Pipeline.Review
 import AutoSEModel.Pipeline.SparkGate
 import AutoSEModel.Tier
+import AutoSEModel.DR.DR003Py
 
 namespace AutoSE.DR.DR_003
 

@@ -9,6 +9,7 @@ Not about code: the Context, the "Positive"/"Negative" consequences as statement
 -/
 import AutoSEModel.Tier
 import AutoSEModel.Pipeline.Facts
+import AutoSEModel.DR.DR003Py
 
 namespace AutoSE.DR.DR_049
 open AutoSE
