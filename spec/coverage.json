@@ -89,7 +89,7 @@
     "functions_mirrored": 326,
     "mirrors_diff_tested": 470,
     "mirrors_total": 654,
-    "lean_theorems": 804,
+    "lean_theorems": 805,
     "sorry_free": true,
     "headlines": {
       "missing": 1,
@@ -4608,6 +4608,7 @@
         "tui.headless._event"
       ],
       "proved_by": [
+        "AutoSE.DR.DR_027.extracted_event_passes_through",
         "AutoSE.Dashboard.Facts.events_pass_through"
       ],
       "refuted_by": [],

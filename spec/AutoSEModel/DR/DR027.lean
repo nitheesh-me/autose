@@ -8,6 +8,7 @@ the rules are independent decisions, each already conditional or universal in it
 -/
 import AutoSEModel.Dashboard.Facts
 import AutoSEModel.Dashboard.Headless
+import AutoSEModel.DR.DR027Py
 
 namespace AutoSE.DR.DR_027
 
