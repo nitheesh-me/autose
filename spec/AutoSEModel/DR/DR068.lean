@@ -33,7 +33,7 @@ def c5 : Prop := type_of% @AutoSE.Staged.checked_nothing_from_ledger
 
 /-- "When such a pass wrote `VERDICT: FAIL` with a reason, the pass run again is told that reason along with the requirements it has to check." (DR-068.c6) -/
 def c6 : Prop :=
-  type_of% @AutoSE.Staged.recheck_handed_reason ∧ type_of% @AutoSE.Staged.recheck_told_reason
+  type_of% @AutoSE.Staged.recheck_told_its_reason
 
 /-- DR-068 decides: one approving Validate pass ends the run, with no confirming pass, and a
 pass may approve without running anything; a failing pass sends the work back, and a pass that
@@ -47,7 +47,7 @@ theorem holds : spec :=
   ⟨⟨@Pipeline.Runner.approving_pass_ends_run, @Pipeline.Runner.verified_without_running⟩,
    ⟨@Staged.failing_pass_sent_back, @Staged.earlier_checks_handed_on⟩,
    ⟨@Staged.checked_nothing_from_ledger,
-    ⟨@Staged.recheck_handed_reason, @Staged.recheck_told_reason⟩⟩⟩
+    @Staged.recheck_told_its_reason⟩⟩
 
 /-- DR-068 and DR-083 hold together: no tier runs Validate now, and what DR-068 says about a
 Validate stage still holds of the code that runs one. -/

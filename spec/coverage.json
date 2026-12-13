@@ -10811,7 +10811,7 @@
         "logic.workflows.verdict.derive_verdict"
       ],
       "proved_by": [
-        "AutoSE.Staged.recheck_handed_reason"
+        "AutoSE.Staged.recheck_told_its_reason"
       ],
       "refuted_by": [],
       "reason": ""

@@ -64,7 +64,9 @@ structure Obs where
   /-- The check scripts a Validate pass left that `_keep_checks` may keep, in name order. -/
   wrote : List String := []
   /-- The rest of the verdict: `Verdict.unmet`, `Verdict.reason`, and `Verdict.feedback` as the
-  runner sends it back when the pass is not a first one that checked nothing. -/
+  runner sends it back when the pass is not a first one that checked nothing. That last one is
+  an oracle: for a re-check that also checked nothing it is `_with_unconfirmed`'s (#159), which
+  the model does not decide. `recheck_told_its_reason` ties the first two to `deriveVerdict`. -/
   unmet : List String := []
   reason : List Word := []
   feedback : Feedback := .rejected
@@ -525,10 +527,10 @@ theorem checked_nothing_from_ledger (line : Option (Bool × List Word)) (rs : Li
     rcases (readVerdictLine line) with ⟨c, t, w⟩
     rcases c with _ | _ | _ <;> simp
 
-/-- Part of DR-068.c6, so untagged (`recheck_handed_reason` carries the tag): for a
+/-- Part of DR-068.c6, so untagged (`recheck_told_its_reason` carries the tag): for a
 `VERDICT: FAIL` line and a ledger with something unmet, `_recheck` sends the verdict to Validate
 with feedback naming the unmet IDs and the reason (the words after the stage slot);
-`recheck_handed_reason` shows `run` hands that feedback to the pass run next. -/
+`recheck_told_its_reason` shows `run` hands that feedback to the pass run next. -/
 theorem recheck_told_reason (ws : List Word) (rs : List Req) (av : List Stage)
     (h : unverifiedIds rs ≠ []) :
     (recheck (deriveVerdict (some (false, ws)) rs av)).target = .validate ∧
@@ -733,7 +735,6 @@ theorem run_step_handed (st : List Stage) (b : Bounds) (o : Obs) (os : List Obs)
 stop asked for), the pass run next is Validate, handed `_recheck`'s feedback: the requirements
 it has to check and the reason the pass gave. With `recheck_told_reason`, for a `VERDICT: FAIL`
 line those are the unmet IDs and the words after the stage. -/
-@[dr_claim "DR-068.c6"]
 theorem recheck_handed_reason (st : List Stage) (b : Bounds) (o o' : Obs) (os : List Obs)
     (s : St) (hi : s.index < st.length) (hv : st[s.index]! = .validate)
     (hb : overBudget b s.elapsed = false) (hc : s.cancel = false)
@@ -755,5 +756,33 @@ theorem recheck_handed_reason (st : List Stage) (b : Bounds) (o o' : Obs) (os : 
       feedback := some (.recheck o.unmet o.reason), handed := (s.enter .validate o).handed }
     hvi (by simpa using hb') (by simp [hc, hs])
   exact ⟨r, by rw [hr']; simp [St.enter, hvv, restoreChecks]⟩
+
+/-- **DR-068.c6.** A first pass that wrote `VERDICT: FAIL` with something unmet, all of it
+`Unverified`, checked nothing; when the pass's verdict is `deriveVerdict` of its line and ledger
+(`o` carries its unmet IDs and reason), the pass run next is Validate, handed `_recheck`'s
+feedback: the requirements left unmet and the words the pass gave after the stage. -/
+@[dr_claim "DR-068.c6"]
+theorem recheck_told_its_reason (st : List Stage) (b : Bounds) (o o' : Obs) (os : List Obs)
+    (s : St) (ws : List Word) (rs : List Req) (av : List Stage)
+    (hi : s.index < st.length) (hv : st[s.index]! = .validate)
+    (hb : overBudget b s.elapsed = false) (hc : s.cancel = false)
+    (hb' : overBudget b (s.elapsed + o.duration) = false)
+    (hs : o.stopRequested = false) (hp : o.judged.passed = false)
+    (hcap : capReached b (s.loopbacks + 1) = false)
+    (hu : o.judged.uncheckedOnly = true) (hr : s.rechecked = false)
+    (hvi : indexOf st .validate < st.length) (hvv : st[indexOf st .validate]! = .validate)
+    (hne : unverifiedIds rs ≠ [])
+    (hunmet : o.unmet = (deriveVerdict (some (false, ws)) rs av).unmet)
+    (hreason : o.reason = (deriveVerdict (some (false, ws)) rs av).reason) :
+    ∃ rest, (run st b (o :: o' :: os) s).2.handed =
+      s.handed ++ [⟨.validate, s.kept, s.feedback, o.wrote⟩,
+        ⟨.validate, keepNames s.kept o.wrote,
+          some (.recheck (unverifiedIds rs) (readVerdictLine (some (false, ws))).2.2), o'.wrote⟩] ++
+        rest := by
+  obtain ⟨rest, h⟩ := recheck_handed_reason st b o o' os s hi hv hb hc hb' hs hp hcap hu hr hvi hvv
+  have ht := (recheck_told_reason ws rs av hne).2
+  simp only [recheck] at ht
+  refine ⟨rest, ?_⟩
+  rw [h, hunmet, hreason, ht]
 
 end AutoSE.Staged

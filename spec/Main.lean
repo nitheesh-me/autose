@@ -247,6 +247,7 @@ def eval (j : Json) : Except String Json := do
       | some (.recheck _ (_ :: _)) => true
       | _ => false
     return Json.mkObj [("outcome", toJson outcome),
+      ("stages", toJson (r.2.handed.map (stageName ·.stage))),
       ("validate", toJson ((r.2.handed.filter (·.stage == .validate)).map fun h =>
         Json.mkObj [("checks", toJson h.checks), ("told_reason", toJson (told h.feedback))]))]
   | "count" =>

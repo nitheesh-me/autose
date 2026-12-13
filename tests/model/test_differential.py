@@ -307,6 +307,7 @@ def _staged_checks_run(tmp_path, obs):
     replies = list(obs)
     scratch = tmp_path / VALIDATE_SCRATCH_DIRECTORY
     seen = []
+    stages = []
 
     class Checking(ScriptedChatModel):
         def _next(self, messages, tools, max_output_tokens, reasoning_effort=None):
@@ -314,6 +315,7 @@ def _staged_checks_run(tmp_path, obs):
                 raise _OutOfScript
             stage = next(name for name in ("PLAN", "EXECUTE", "VALIDATE")
                          if f"You are the {name} stage" in str(messages[1]["content"]))
+            stages.append(stage.lower())
             if stage == "VALIDATE":
                 kind, wrote = replies.pop(0)
                 put_back = sorted(p.name[len(EARLIER_CHECK_PREFIX):]
@@ -336,8 +338,8 @@ def _staged_checks_run(tmp_path, obs):
     try:
         outcome = StagedWorkflow(CRAFT, (PLAN, EXECUTE, VALIDATE)).run(request)
     except _OutOfScript:
-        return {"outcome": "out", "validate": seen}
-    return {"outcome": outcome.stop_reason, "validate": seen}
+        return {"outcome": "out", "validate": seen, "stages": stages}
+    return {"outcome": outcome.stop_reason, "validate": seen, "stages": stages}
 
 
 @mirrors("logic.workflows.staged.StagedWorkflow.stream")
@@ -368,6 +370,14 @@ def test_staged_run_checks_and_recheck(model, tmp_path_factory, obs):
             steps.append({})
     lean = model("staged_checks_run", obs=steps)
     assert lean["outcome"] == py["outcome"]
+    # Every stage the code ran, the model ran, in order: Execute too. When the script runs out,
+    # the code's last call raises before it is recorded, where the model ran that stage on a
+    # filler step.
+    if py["outcome"] == "out":
+        assert lean["stages"][: len(py["stages"])] == py["stages"]
+        assert len(lean["stages"]) - len(py["stages"]) <= 1
+    else:
+        assert lean["stages"] == py["stages"]
     assert [{"checks": sorted(v["checks"]), "told_reason": v["told_reason"]}
             for v in lean["validate"]] == py["validate"]
 
