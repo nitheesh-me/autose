@@ -28,7 +28,7 @@ from urllib.parse import urlsplit
 import pytest
 
 pytest.importorskip("hypothesis")
-from hypothesis import HealthCheck, given, settings
+from hypothesis import HealthCheck, example, given, settings
 from hypothesis import strategies as st
 
 from gui import bridge as bridge_module
@@ -1347,7 +1347,9 @@ def test_providers_prompt_sites(model):
 
 PYVALS = st.one_of(
     st.just({"t": "none"}), st.builds(lambda b: {"t": "bool", "v": b}, st.booleans()),
-    st.builds(lambda i: {"t": "int", "v": i}, st.integers(-5, 50)),
+    st.builds(lambda i: {"t": "int", "v": i}, st.one_of(st.integers(-5, 50), st.sampled_from(
+        # around the least integer float() refuses (OverflowError)
+        [2**1024 - 2**970, 2**1024 - 2**970 - 1, 10**400, -(10**400)]))),
     st.builds(lambda t: {"t": "float", "tenths": t}, st.integers(-30, 30)),
     st.builds(lambda s: {"t": "str", "v": s}, st.sampled_from(["12", "-3", "abc", "", " 7", "1.5"])),
     st.just({"t": "list"}), st.just({"t": "dict"}))
@@ -1371,11 +1373,25 @@ def _tag(value) -> dict:
 
 @mirrors("logic.tuning._merged")
 @mirrors("logic.tuning.Tuning.from_mapping")
+@mirrors("logic.tuning._typed")
 @PSETTINGS
 @given(fields=st.dictionaries(st.sampled_from(["a", "b", "c"]),
                               st.sampled_from(["int", "float", "str"]), min_size=1),
        override=st.one_of(st.just("absent"), st.just("not_mapping"),
                           st.dictionaries(st.sampled_from(["a", "b", "c", "z"]), PYVALS)))
+# Each of _typed's branches, and the OverflowError of a float field.
+@example(fields={"a": "str"}, override={"a": {"t": "none"}})
+@example(fields={"a": "str"}, override={"a": {"t": "str", "v": "abc"}})
+@example(fields={"a": "str"}, override={"a": {"t": "int", "v": 3}})
+@example(fields={"a": "int"}, override={"a": {"t": "bool", "v": True}})
+@example(fields={"a": "int"}, override={"a": {"t": "float", "tenths": 20}})
+@example(fields={"a": "int"}, override={"a": {"t": "float", "tenths": 27}})
+@example(fields={"a": "int"}, override={"a": {"t": "list"}})
+@example(fields={"a": "int"}, override={"a": {"t": "str", "v": "12"}})
+@example(fields={"a": "float"}, override={"a": {"t": "list"}})
+@example(fields={"a": "float"}, override={"a": {"t": "int", "v": 10**400}})
+@example(fields={"a": "float"}, override={"a": {"t": "int", "v": 2**1024 - 2**970 - 1}})
+@example(fields={"a": "float"}, override={"a": {"t": "str", "v": "1.5"}})
 def test_providers_merged(model, fields, override):
     default = {"int": 0, "float": 0.0, "str": ""}
     cls = dataclasses.make_dataclass(
@@ -1406,13 +1422,50 @@ def test_providers_merged(model, fields, override):
             assert lean["ok"][name] is None
             continue
         value = getattr(got, name)
-        expected = _tag(value)
         got_lean = lean["ok"][name]
+        if isinstance(value, float) and abs(value) > 1e300:
+            # an integer near the float range: the model keeps it exactly, Python rounds it
+            assert got_lean["t"] == "float" and float(got_lean["tenths"] // 10) == value
+            continue
+        expected = _tag(value)
         assert got_lean["t"] == expected["t"]
         if expected["t"] != "str":
             assert got_lean == expected
         elif override[name]["t"] == "str":
             assert got_lean["v"] == value
+
+
+@mirrors("logic.tuning.Tuning.from_mapping")
+@pytest.mark.parametrize("doc", [None, {}, ["x"], 3, "text"])
+def test_tuning_document(model, doc):
+    """A `tuning:` document that is not a mapping is refused before any section is read."""
+    kind = "absent" if doc is None else "mapping" if isinstance(doc, dict) else "other"
+    try:
+        Tuning.from_mapping(doc)
+        refused = False
+    except ConfigurationError:
+        refused = True
+    assert model("tuning_doc", doc=kind) == refused
+
+
+@mirrors("logic.tuning.Tuning.__post_init__")
+@pytest.mark.parametrize("given", [[], ["craft"], ["zzz"], ["zzz", "craft", "aaa"]])
+def test_tuning_unknown_tiers(model, given):
+    expected = model("tuning_unknown_tiers", given=given)
+    try:
+        Tuning(tiers={name: TierBounds() for name in given})
+        assert expected == []
+    except ValueError as exc:
+        assert str(exc) == f"unknown tier(s) in Tuning.tiers: {', '.join(expected)}"
+
+
+@mirrors("logic.tuning.ContextTuning.usable_floor")
+@pytest.mark.parametrize("value", [-5, -1, 0, 1, 7, 2048])
+def test_usable_floor(model, value):
+    from logic.tuning import ContextTuning
+
+    assert model("tuning_usable_floor", min_usable=value) == \
+        ContextTuning(min_usable_context_tokens=value).usable_floor()
 
 
 def test_providers_tuning_sections(model):

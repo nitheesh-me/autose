@@ -882,6 +882,8 @@ def test_fact_followups_reads():
                        "requirements", "session"}
 
 
+@mirrors("logic.tuning.ClassifierTuning")
+@mirrors("logic.tuning.EditingTuning")
 def test_fact_defaults():
     """`AutoSE.Session.Limits.tierBoundDefaults`, `refusingCapDefaults`, `cancelAssignments`
     (DR-030.c5, c6, c8)."""

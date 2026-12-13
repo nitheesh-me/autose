@@ -466,6 +466,50 @@ def eval (j : Json) : Except String Json := do
       ("bad_titles", toJson Records.badTitles), ("missing_metadata", toJson Records.missingMetadata),
       ("required_sections", toJson Records.requiredSections),
       ("missing_sections", toJson Records.missingSections)]
+  | "discovery_runtime" =>
+    let ms ← (← j.getObjValAs? (Array Json) "models").toList.mapM fun m => do
+      let a ← m.getArr?
+      return ((← (a.getD 0 Json.null).getStr?), (a.getD 1 Json.null).getNat?.toOption)
+    let provider ← j.getObjValAs? String "provider"
+    let baseUrl ← j.getObjValAs? String "base_url"
+    let reachable ← j.getObjValAs? Bool "reachable"
+    let r : Providers.Config.DetectedRuntime :=
+      { provider := provider, baseUrl := baseUrl, reachable := reachable, models := ms }
+    let ask ← j.getObjValAs? String "ask"
+    return Json.mkObj [("has_models", toJson r.hasModels), ("usable", toJson r.usable),
+      ("model", match r.model ask with
+        | some (n, c) => Json.arr #[toJson n, toJson c] | none => Json.null),
+      ("settings", match r.settings ask with
+        | .ok (u, m, p, c) => Json.arr #[toJson u, toJson m, toJson p, toJson c]
+        | .error e => Json.mkObj [("error", toJson e)]),
+      ("summary", toJson r.summary)]
+  | "browse_list" =>
+    let fs ← (← j.getObjValAs? (Array Json) "files").toList.mapM fun f => do
+      return ({ parts := ← f.getObjValAs? (List String) "parts",
+                inside := ← f.getObjValAs? Bool "inside", stats := ← f.getObjValAs? Bool "stats" } :
+        Dashboard.Facts.WalkedFile)
+    let (ps, stopped) := Dashboard.Facts.listWorkspace fs
+    return Json.mkObj [("paths", toJson (ps.map ("/".intercalate ·))), ("stopped", toJson stopped)]
+  | "browse_read" =>
+    let r : Dashboard.Facts.Resolved := match (j.getObjValAs? (List String) "parts").toOption with
+      | none => .escapes
+      | some ps => .inside ps ((j.getObjValAs? Bool "is_file").toOption.getD false)
+    match Dashboard.Facts.readFile r with
+    | .error code => return Json.mkObj [("status", toJson code)]
+    | .ok ps =>
+      let sh := Dashboard.Facts.show_ (← j.getObjValAs? Nat "size") (← j.getObjValAs? (List Nat) "data")
+      return Json.mkObj [("status", toJson 200), ("path", toJson ("/".intercalate ps)),
+        ("text", toJson sh.text), ("binary", toJson sh.binary), ("truncated", toJson sh.truncated)]
+  | "browse_file_text_keys" => return toJson Dashboard.Facts.fileTextKeys
+  | "tuning_doc" =>
+    let ov : Providers.Config.Override := match ← j.getObjValAs? String "doc" with
+      | "absent" => .absent | "mapping" => .mapping [] | _ => .notMapping
+    return toJson (Providers.Config.fromMappingDoc ov).isSome
+  | "tuning_unknown_tiers" =>
+    return toJson (Providers.Config.unknownTiers Providers.Config.tierNames
+      (← j.getObjValAs? (List String) "given"))
+  | "tuning_usable_floor" =>
+    return toJson (Session.Limits.usableFloor (← j.getObjValAs? Int "min_usable"))
   | "tier_str" =>
     let s ← j.getObjValAs? String "value"
     return Json.mkObj [("is_tier", toJson (Pipeline.Facts.isTierStr s)),

@@ -129,7 +129,9 @@ theorem tiers_unlimited_by_default :
   decide +kernel
 
 /-- `EditingTuning().max_edits_per_call`, `ClassifierTuning().max_output_tokens`; each is
-read through `count_limit` where it is enforced. -/
+read through `count_limit` where it is enforced.
+py_state logic.tuning.EditingTuning: max_edits_per_call=-(its default is the first row; `edit_file` reads it through `count_limit`, Tools/Edit)
+py_state logic.tuning.ClassifierTuning: max_output_tokens=-(its default is the second row; read through `count_limit`), reasoning_effort=-(sent with the classification call, AgentLoop's DR-020 model), max_history_messages=-(how much history the classifier sees, a prompt-size knob no rule decides on) -/
 @[py_mirror "logic.tuning.EditingTuning" "logic.tuning.ClassifierTuning"]
 def refusingCapDefaults : List (String × Int) :=
   [("max_edits_per_call", 20), ("max_output_tokens", 200)]
@@ -140,6 +142,11 @@ theorem refusing_caps_small_but_liftable :
     ∀ row ∈ refusingCapDefaults, 0 < row.2 ∧ row.2 ≤ 200 ∧
       countLimit (some row.2) = some row.2 ∧ countLimit (some (-1)) = none := by
   decide +kernel
+
+/-- `ContextTuning.usable_floor`: the floor a turn is refused below, `0` when it is off (#180).
+py_state logic.tuning.ContextTuning: min_usable_context_tokens=minUsable, safety_factor=-(the budget's margin, Context/Budget), reserved_output_fraction=-(the output reserve, Context/Budget), reserved_output_min=-(the output reserve, Context/Budget), reserved_output_max=-(the output reserve, Context/Budget), max_history_rounds=-(rounds kept with no known window, Context/Budget) -/
+@[py_mirror "logic.tuning.ContextTuning.usable_floor"]
+def usableFloor (minUsable : Int) : Int := (countLimit (some minUsable)).getD 0
 
 /-! ### The stop: one token per session, cleared per turn (DR-030.c8) -/
 

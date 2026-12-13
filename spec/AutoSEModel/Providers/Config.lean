@@ -51,6 +51,8 @@ def requiresKey (p : String) : Bool :=
   | some (_, _, k, _) => k
   | none => false
 
+/-- The inference settings `load_config` produces.
+py_model_only model apiKey: the configured model and key, not attributes of a discovered runtime -/
 structure Inf where
   provider : String
   baseUrl : String
@@ -58,7 +60,8 @@ structure Inf where
   apiKey : String
   deriving DecidableEq, Repr, Inhabited
 
-/-- The `inference:` section; `""` stands for absent or empty (the code reads `get(k) or …`). -/
+/-- The `inference:` section; `""` stands for absent or empty (the code reads `get(k) or …`).
+py_model_only model apiKey: keys of the config document, not attributes of a discovered runtime -/
 structure Section where
   provider : String := ""
   baseUrl : String := ""
@@ -67,7 +70,8 @@ structure Section where
   deriving DecidableEq, Repr, Inhabited
 
 /-- `AUTOSE_*` variables; `""` is unset. `AUTOSE_API_KEY` is read after `.strip()`: unset (`none`)
-and empty or blank (`some ""`) both supply no key, since #47. -/
+and empty or blank (`some ""`) both supply no key, since #47.
+py_model_only model apiKey: environment variables, not attributes of a discovered runtime -/
 structure Env where
   baseUrl : String := ""
   model : String := ""
@@ -310,6 +314,8 @@ inductive ProbeOutcome
   | otherError
   deriving DecidableEq, Repr, Inhabited
 
+/-- What `discover` keeps of a probe.
+py_model_only hasError: whether the probe's `error` is set; `DetectedRuntime` keeps the text -/
 structure Detected where
   provider : String
   reachable : Bool
@@ -323,6 +329,57 @@ def probeRuntime (name url : String) (out : ProbeOutcome) : Detected :=
   else match out with
     | .models n => ⟨name, true, n, false⟩
     | _ => ⟨name, false, 0, true⟩
+
+/-- `DetectedRuntime`, with each model as its name and published context length.
+py_state logic.inference.discovery.DetectedRuntime: provider=provider, base_url=baseUrl, reachable=reachable, models=models, error=error, description=description -/
+structure DetectedRuntime where
+  provider : String
+  baseUrl : String
+  reachable : Bool
+  models : List (String × Option Nat) := []
+  error : String := ""
+  description : String := ""
+  deriving DecidableEq, Repr
+
+/-- `DetectedRuntime.has_models`. -/
+@[py_mirror "logic.inference.discovery.DetectedRuntime.has_models"]
+def DetectedRuntime.hasModels (r : DetectedRuntime) : Bool := !r.models.isEmpty
+
+/-- `DetectedRuntime.usable`: reachable and serving a model. -/
+@[py_mirror "logic.inference.discovery.DetectedRuntime.usable"]
+def DetectedRuntime.usable (r : DetectedRuntime) : Bool := r.reachable && r.hasModels
+
+/-- `DetectedRuntime.model(name)`: the first model of that name, with its context length. -/
+@[py_mirror "logic.inference.discovery.DetectedRuntime.model"]
+def DetectedRuntime.model (r : DetectedRuntime) (name : String) : Option (String × Option Nat) :=
+  r.models.find? (·.1 == name)
+
+/-- Python's `str.strip()` on ASCII text. -/
+def stripStr (s : String) : String := String.ofList (trimL s.toList)
+
+/-- `DetectedRuntime.settings(model)`: `(base_url, model, provider, context_limit)`, the model
+defaulting to the first one served, and its context length riding along (DR-010), as
+`InferenceSettings.__post_init__` leaves them: no address is refused, and the address loses its
+spaces and trailing `/`, the model its spaces, and an empty provider becomes `ollama`. -/
+@[py_mirror "logic.inference.discovery.DetectedRuntime.settings"]
+def DetectedRuntime.settings (r : DetectedRuntime) (model : String := "") :
+    Except String (String × String × String × Option Nat) :=
+  let chosen := if model != "" then model else (r.models.head?.map (·.1)).getD ""
+  if stripStr r.baseUrl = "" then .error "inference.base_url is required"
+  else
+    let provider := stripStr r.provider
+    .ok (String.ofList ((stripStr r.baseUrl).toList.reverse.dropWhile (· == '/')).reverse,
+      stripStr chosen, if provider = "" then "ollama" else provider,
+      ((r.model chosen).map (·.2)).getD none)
+
+/-- `DetectedRuntime.summary`. -/
+@[py_mirror "logic.inference.discovery.DetectedRuntime.summary"]
+def DetectedRuntime.summary (r : DetectedRuntime) : String :=
+  let at_ := r.provider ++ " at " ++ r.baseUrl ++ ": "
+  if !r.reachable then at_ ++ "not reachable"
+  else if r.models.isEmpty then at_ ++ "running, but no models available"
+  else at_ ++ toString r.models.length ++ " model(s) — " ++
+    ", ".intercalate ((r.models.take 3).map (·.1)) ++ (if r.models.length > 3 then " …" else "")
 
 /-- `discover_local_runtimes` up to its ordering (a sort, so a permutation): every local
 provider is probed at its conventional address; unreachable ones are dropped unless asked for. -/
@@ -407,6 +464,9 @@ inductive PyVal
   | dict
   deriving DecidableEq, Repr, Inhabited
 
+/-- The least integer `float()` refuses (`OverflowError`): it rounds to `2 ** 1024`. -/
+def floatOverflow : Nat := 2 ^ 1024 - 2 ^ 970
+
 /-- The type of a field's default value. -/
 inductive FieldTy
   | int | float | str
@@ -448,7 +508,7 @@ def coerce : FieldTy → PyVal → Option PyVal
   | .int, .str s => (parseInt s).map .int
   | .int, _ => none
   | .float, .bool _ => none
-  | .float, .int i => some (.float (i * 10))
+  | .float, .int i => if i.natAbs ≥ floatOverflow then none else some (.float (i * 10))
   | .float, .float t => some (.float t)
   | .float, .str s => (parseTenths s).map .float
   | .float, _ => none
@@ -504,6 +564,12 @@ def mergedWith (co : FieldTy → PyVal → Option PyVal) (fields : List (String 
     else (coerceAllWith co fields kvs).map fun c => fields.map fun (f, _) => (f, c.lookup f)
 
 def coerceAll (fields : List (String × FieldTy)) := coerceAllWith coerce fields
+
+/-- `Tuning.from_mapping`'s check on the whole `tuning:` document: absent or a mapping is read
+section by section, anything else is refused. -/
+def fromMappingDoc : Override → Option MergeErr
+  | .notMapping => some .notMapping
+  | _ => none
 
 /-- `_merged`: each field is `none` (its default kept) or the coerced override. -/
 @[py_mirror "logic.tuning._merged" "logic.tuning.Tuning.from_mapping" "logic.tuning._typed"]
@@ -855,6 +921,8 @@ theorem network_bounds_not_tunable :
 
 /-! ## DR-021.c5: craft and forge have separate sections -/
 
+/-- `TierBounds`.
+py_state logic.tuning.TierBounds: max_tool_rounds=rounds, max_validation_iterations=iterations, time_budget_seconds=budget, max_format_retries=retries -/
 structure Bounds where
   rounds : Int
   iterations : Int
@@ -870,11 +938,17 @@ def defaultBounds : Bounds := ⟨-1, -1, -1, -1⟩
 
 /-- `Tuning.tiers`: one section per name in `tiers`, in that order: the one `given` for it, or
 the default. `from_mapping` builds `given` by merging `tuning.<tier>` over the default, and the
-constructor fills in the rest (#35). A name in `given` that is not in `tiers` is left out here;
-Python's constructor raises `ValueError` for it instead (a test covers that). -/
+constructor fills in the rest (#35). A name in `given` that is not in `tiers` is refused
+(`unknownTiers`).
+py_state logic.tuning.Tuning: tiers=tiers, context=-(a section merged by `merged` over its defaults; its keys are modelled where they are read), tool_output=-(a section merged by `merged`; read in Tools/Output), shell=-(a section merged by `merged`; read where commands run), editing=-(a section merged by `merged`; its cap is `refusingCapDefaults`), classifier=-(a section merged by `merged`; its cap is `refusingCapDefaults`), session=-(a section merged by `merged`; read by Session/Store) -/
 @[py_mirror "logic.tuning.Tuning.__post_init__"]
 def tierTuning (tiers : List String) (given : String → Option Bounds) : List (String × Bounds) :=
   tiers.map fun t => (t, (given t).getD defaultBounds)
+
+/-- `Tuning.__post_init__`'s refusal: the names given that are not tiers, sorted
+(`ValueError` when there are any). -/
+def unknownTiers (tiers given : List String) : List String :=
+  (given.filter (· ∉ tiers)).mergeSort (fun a b => decide (a ≤ b))
 
 /-- `_bounds_from_tuning`: `tuning.bounds(tier)`, which is `tuning.tiers[tier]` (#35). Before
 #35 it was `getattr(tuning, tier)` over three named fields. -/

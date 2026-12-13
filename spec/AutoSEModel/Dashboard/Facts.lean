@@ -319,9 +319,31 @@ is refused with 403. -/
 theorem outside_refused : readFile .escapes = .error 403 ∧ "resolve" ∈ browseCalls := ⟨rfl, by decide⟩
 
 /-- `list_workspace`'s walk: a file is listed unless a directory on its way is skipped. -/
-@[py_mirror "logic.common.browse.list_workspace"]
 def listed (files : List (List String)) : List (List String) :=
   (files.filter fun p => !p.dropLast.any (· ∈ skipDirectories)).take 5000
+
+/-- A file `list_workspace`'s walk meets: its path's parts, whether it is inside the workspace
+(`Workspace.contains`; a link can lead out), and whether `stat` answers. -/
+structure WalkedFile where
+  parts : List String
+  inside : Bool := true
+  stats : Bool := true
+  deriving DecidableEq, Repr
+
+/-- `list_workspace`: the files in walk order that are not under a skipped folder, inside the
+workspace, and whose size could be read, up to `MAX_LISTED`, and whether it stopped there. -/
+@[py_mirror "logic.common.browse.list_workspace"]
+def listWorkspace (files : List WalkedFile) : List (List String) × Bool :=
+  let kept := (files.filter fun f =>
+    !f.parts.dropLast.any (· ∈ skipDirectories) && f.inside && f.stats).map (·.parts)
+  (kept.take 5000, decide (kept.length ≥ 5000))
+
+/-- With every file inside and readable, `list_workspace` lists what `listed` does. -/
+theorem listWorkspace_listed (ps : List (List String)) :
+    (listWorkspace (ps.map fun p => { parts := p })).1 = listed ps := by
+  simp only [listWorkspace, listed, Bool.and_true, List.filter_map, List.map_map]
+  congr 1
+  simp [Function.comp_def]
 
 /-- DR-051: the folders the tools never walk are neither listed nor read. -/
 @[dr_claim "DR-051.c3"]
@@ -345,6 +367,20 @@ structure Shown where
   binary : Bool
   truncated : Bool
   deriving DecidableEq, Repr
+
+/-- `FileText`: a file read for showing.
+py_state logic.common.browse.FileText: path=path, size=size, text=text, binary=binary, truncated=truncated -/
+structure FileText where
+  path : String
+  size : Nat
+  text : List Nat
+  binary : Bool
+  truncated : Bool
+  deriving DecidableEq, Repr
+
+/-- `FileText.to_dict`'s keys, in order. -/
+@[py_mirror "logic.common.browse.FileText.to_dict"]
+def fileTextKeys : List String := ["path", "size", "text", "binary", "truncated"]
 
 def show_ (size : Nat) (data : List Nat) : Shown :=
   let data := data.take maxShown

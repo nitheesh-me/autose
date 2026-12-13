@@ -86,9 +86,9 @@
       "tui.keys"
     ],
     "functions_in_modelled_modules": 716,
-    "functions_mirrored": 305,
-    "mirrors_diff_tested": 429,
-    "mirrors_total": 627,
+    "functions_mirrored": 312,
+    "mirrors_diff_tested": 442,
+    "mirrors_total": 634,
     "lean_theorems": 765,
     "sorry_free": true,
     "headlines": {
@@ -14333,19 +14333,21 @@
     },
     {
       "python": "logic.common.browse.FileText.to_dict",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Dashboard.Facts.fileTextKeys"
+      ]
     },
     {
       "python": "logic.common.browse.list_workspace",
-      "status": "mirrored",
+      "status": "mirrored+diff-tested",
       "lean": [
-        "AutoSE.Dashboard.Facts.listed"
+        "AutoSE.Dashboard.Facts.listWorkspace"
       ]
     },
     {
       "python": "logic.common.browse.read_workspace_file",
-      "status": "mirrored",
+      "status": "mirrored+diff-tested",
       "lean": [
         "AutoSE.Dashboard.Facts.readFile"
       ]
@@ -15728,28 +15730,38 @@
     },
     {
       "python": "logic.inference.discovery.DetectedRuntime.has_models",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Providers.Config.DetectedRuntime.hasModels"
+      ]
     },
     {
       "python": "logic.inference.discovery.DetectedRuntime.model",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Providers.Config.DetectedRuntime.model"
+      ]
     },
     {
       "python": "logic.inference.discovery.DetectedRuntime.settings",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Providers.Config.DetectedRuntime.settings"
+      ]
     },
     {
       "python": "logic.inference.discovery.DetectedRuntime.summary",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Providers.Config.DetectedRuntime.summary"
+      ]
     },
     {
       "python": "logic.inference.discovery.DetectedRuntime.usable",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Providers.Config.DetectedRuntime.usable"
+      ]
     },
     {
       "python": "logic.inference.discovery.discover_local_runtimes",
@@ -16825,8 +16837,10 @@
     },
     {
       "python": "logic.tuning.ContextTuning.usable_floor",
-      "status": "untouched",
-      "lean": []
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Session.Limits.usableFloor"
+      ]
     },
     {
       "python": "logic.tuning.Tuning.bounds",
@@ -17921,7 +17935,7 @@
       "lean": [
         "AutoSE.Dashboard.Facts.maxShown"
       ],
-      "status": "mirrored"
+      "status": "mirrored+diff-tested"
     },
     {
       "python": "logic.common.changes.ChangeJournal._read",
@@ -19301,14 +19315,14 @@
       "lean": [
         "AutoSE.Session.Limits.refusingCapDefaults"
       ],
-      "status": "mirrored"
+      "status": "mirrored+diff-tested"
     },
     {
       "python": "logic.tuning.EditingTuning",
       "lean": [
         "AutoSE.Session.Limits.refusingCapDefaults"
       ],
-      "status": "mirrored"
+      "status": "mirrored+diff-tested"
     },
     {
       "python": "logic.tuning.TierBounds",
@@ -19337,7 +19351,7 @@
       "lean": [
         "AutoSE.Providers.Config.merged"
       ],
-      "status": "mirrored"
+      "status": "mirrored+diff-tested"
     },
     {
       "python": "logic.user_config._with_updates",
