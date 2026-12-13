@@ -89,9 +89,9 @@ Character classes and case mapping follow the Unicode version recorded in
 versions, which disagree outside the Basic Multilingual Plane, so Python's own answers there depend
 on the interpreter; the tests draw such characters only when the interpreter matches.
 
-Known approximations of the prelude, each one caught by the differential tests when inputs reach
-it: case mapping (`lower`/`upper`) is ASCII only, and `repr` follows CPython's rules for
-printable ASCII and the common escapes only.
+Known approximations of the prelude: `lower`/`upper` map character by character, so the one
+context-dependent rule (Greek final sigma) is left out; `str(float)` is refused rather than
+approximated.
 
 ## Making the prelude fast without losing the trust chain
 
