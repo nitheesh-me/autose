@@ -208,6 +208,8 @@ class FnResult:
     reason_key: str = ""
     calls: set[str] = field(default_factory=set)
     uses_types: set[str] = field(default_factory=set)
+    #: ``src/`` classes whose ``Py.PyObject`` instance the code calls through.
+    uses_instances: set[str] = field(default_factory=set)
     params: list[tuple[str, LTy]] = field(default_factory=list)
     ret: LTy | None = None
     source_sha: str = ""
@@ -1364,17 +1366,65 @@ class FnTranslator:
         return "(do " + "; ".join(steps) + " : Py.M Unit)"
 
     # ---------------------------------------------------------------- expressions
+    # ---------------------------------------------------------------- the data model
+    def has_instance(self, t: LTy, _seen: frozenset[str] = frozenset()) -> bool:
+        """Whether values of ``t`` have a ``Py.PyObject`` instance (spec/PyExtracted/Object.lean):
+        the builtins, dynamic values, containers of such, and ``src/`` records and enums (whose
+        instance is generated; using one makes it a dependency, checked by the closure)."""
+        k = t.kind
+        if k in ("str", "int", "bool", "float", "unit", "any", "ext", "ref"):
+            return True
+        if k == "opt":
+            return self.has_instance(t.args[0], _seen)
+        if k == "list":
+            return t.name != "set" and self.has_instance(t.args[0], _seen)
+        if k == "tuple":
+            return len(t.args) == 2 and all(self.has_instance(a, _seen) for a in t.args)
+        if k == "dict":
+            return all(self.has_instance(a, _seen) for a in t.args)
+        if k == "user" and t.pyname in self.tr.classes:
+            if t.pyname in _seen:
+                return False  # a recursive record: no instance generated for it
+            info = self.tr.classes[t.pyname]
+            if self.tr.is_exception(info) or not (info.is_enum or self.tr.is_record(info)):
+                return False
+            seen = _seen | {t.pyname}
+            if not all(self.has_instance(ft, seen) for _, ft in (self.tr.translate_type(t.pyname).fields or [])):
+                return False
+            self.res.uses_instances.add(t.pyname)
+            return True
+        return False
+
+    def dunder(self, fn: str, args: list[Tm], ret: LTy) -> Tm:
+        """A call through the class: ``Py.__repr__ x``, ``Py.__eq__ a b``, ``Py.len x``…"""
+        return Tm(_flatten_mon(bind(args, lambda cs: f"{fn} " + " ".join(par(c) for c in cs), ret)), True, ret)
+
     def cond(self, e: N.Expression) -> Tm:
-        t = self.expr(e)
-        if t.ty.kind == "bool":
-            return t
-        return bind([t], lambda cs: f"Py.truthy {par(cs[0])}", BOOL)
+        return self.cond_of(self.expr(e))
 
     def cond_of(self, t: Tm) -> Tm:
-        """Python's truthiness of an already-translated value."""
+        """Python's truthiness: ``Py.__bool__`` through the value's class."""
         if t.ty.kind == "bool":
             return t
+        if self.has_instance(t.ty):
+            return self.dunder("Py.__bool__", [t], BOOL)
         return bind([t], lambda cs: f"Py.truthy {par(cs[0])}", BOOL)
+
+    def str_call(self, t: Tm) -> Tm:
+        """``str(x)``: ``Py.__str__`` through the value's class."""
+        if t.ty.kind in ("str", "any", "ext", "exc"):
+            return self.to_str(t)  # a str is itself; dynamic and outside values have their own
+        if self.has_instance(t.ty):
+            return self.dunder("Py.__str__", [t], STR)
+        return self.to_str(t)
+
+    def repr_call(self, t: Tm) -> Tm:
+        """``repr(x)``: ``Py.__repr__`` through the value's class."""
+        if t.ty.kind == "ext":
+            return self.ext(f"{t.ty.name}.__repr__", "method", [t], STR)
+        if self.has_instance(t.ty):
+            return self.dunder("Py.__repr__", [t], STR)
+        raise Unsupported("repr-of", t.ty.lean())
 
     def to_str(self, t: Tm) -> Tm:
         if t.ty.kind == "str":
@@ -1392,6 +1442,10 @@ class FnTranslator:
             info = self.tr.classes.get(t.ty.pyname)
             if info is not None and info.is_enum and any(b.fullname == "builtins.str" for b in info.mro):
                 return bind([t], lambda cs: f"{par(cs[0])}.value", STR)
+        if self.has_instance(t.ty) and not (t.ty.kind == "user" and self.tr.classes[t.ty.pyname].is_enum):
+            # `format(x, "")` is `str(x)` for everything but enums with a mixed-in type, whose
+            # `__format__` differs between Python versions.
+            return self.dunder("Py.__str__", [t], STR)
         raise Unsupported("str-of", t.ty.lean())
 
     def iterable(self, e: N.Expression) -> Tm:
@@ -1857,8 +1911,10 @@ class FnTranslator:
             if at != bt:
                 if at.kind == "opt" and at.args[0] == bt:
                     b = f"(some {par(b)})"
+                    bt = at
                 elif bt.kind == "opt" and bt.args[0] == at:
                     a = f"(some {par(a)})"
+                    at = bt
                 elif at.kind == "unit" and bt.kind == "opt":
                     return f"{par(b)}.isNone" if op == "==" else f"{par(b)}.isSome"
                 elif bt.kind == "unit" and at.kind == "opt":
@@ -1867,10 +1923,18 @@ class FnTranslator:
                     pass
                 else:
                     raise Unsupported("compare-types", f"{at.lean()} {op} {bt.lean()}")
-            if lop in ("<", "≤", ">", "≥") and at.kind not in ("int", "str", "float"):
-                raise Unsupported("order-compare", at.lean())
-            if lop in ("<", "≤", ">", "≥"):
+            if lop in ("<", "≤", ">", "≥") and at.kind in ("int", "str", "float"):
                 return f"decide ({a} {lop} {b})"
+            if at == bt and self.has_instance(at) and at.kind not in ("unit", "any"):
+                # Through the class: `__eq__`, `__lt__` (Python's `<=` on these types is `<` or `==`).
+                dyn[0] = True
+                pa, pb = par(a), par(b)
+                return {"==": f"(← Py.__eq__ {pa} {pb})", "!=": f"!(← Py.__eq__ {pa} {pb})",
+                        "<": f"(← Py.__lt__ {pa} {pb})", ">": f"(← Py.__lt__ {pb} {pa})",
+                        "≤": f"((← Py.__lt__ {pa} {pb}) || (← Py.__eq__ {pa} {pb}))",
+                        "≥": f"((← Py.__lt__ {pb} {pa}) || (← Py.__eq__ {pa} {pb}))"}[lop]
+            if lop in ("<", "≤", ">", "≥"):
+                raise Unsupported("order-compare", at.lean())
             return f"({a} {lop} {b})"
 
         if len(pieces) == 1:
@@ -1882,7 +1946,10 @@ class FnTranslator:
                                          for i, op in enumerate(e.operators)) + ")"
             r = bind(allt, build, BOOL)
         if dyn[0] and not r.mon:
-            return Tm(f"(do pure {par(r.code)})", True, BOOL)
+            c = r.code
+            if c.startswith("(← ") and c.endswith(")") and _balanced(c[3:-1]):
+                return Tm(c[3:-1], True, BOOL)  # one call through the class: the call itself
+            return Tm(f"(do pure {par(c)})", True, BOOL)
         return r
 
     def boolop(self, e: N.OpExpr) -> Tm:
@@ -1898,12 +1965,15 @@ class FnTranslator:
                 return Tm(f"(do if {ac} then {b.code} else pure false)", True, BOOL)
             return Tm(f"(do if {ac} then pure true else {b.code})", True, BOOL)
         # Value-returning ``or``/``and``: the right side runs only when Python would run it.
-        def lazy(cond: str, then_: Tm, else_: Tm) -> Tm:
-            if not (then_.mon or else_.mon):
-                return Tm(f"(if {cond} then {then_.code} else {else_.code})", False, want)
+        def lazy(cond: Tm, then_: Tm, else_: Tm) -> Tm:
+            """``then_`` or ``else_`` by Python's truthiness ``cond`` (an action through
+            ``__bool__`` when the value has a class)."""
+            if not (then_.mon or else_.mon or cond.mon):
+                return Tm(f"(if {cond.code} then {then_.code} else {else_.code})", False, want)
             tm = then_.code if then_.mon else f"pure {par(then_.code)}"
             em = else_.code if else_.mon else f"pure {par(else_.code)}"
-            return Tm(f"(do if {cond} then {tm} else {em})", True, want)
+            c = f"(← {cond.code})" if cond.mon else cond.code
+            return Tm(f"(do if {c} then {tm} else {em})", True, want)
 
         def with_a(build: Callable[[str], Tm]) -> Tm:
             if not a.mon:
@@ -1920,21 +1990,22 @@ class FnTranslator:
                 xa = Tm(x, False, a.ty)
                 a_dyn = self.coerce(xa, want)
                 truth = self.cond_of(xa)
-                if a_dyn.mon or truth.mon:
+                if a_dyn.mon:
                     raise Unsupported("boolop-value", "effectful conversion into a union")
                 then_, else_ = (a_dyn, bb) if e.op == "or" else (bb, a_dyn)
-                return lazy(truth.code, then_, else_)
+                return lazy(truth, then_, else_)
             return with_a(union)
         if e.op == "or":
             if a.ty == want or _same_shape(a.ty, want):
                 bb = self.coerce(b, want)
-                return with_a(lambda x: lazy(f"Py.truthy {par(x)}", Tm(x, False, want), bb))
+                return with_a(lambda x: lazy(self.cond_of(Tm(x, False, a.ty)), Tm(x, False, want), bb))
             if a.ty.kind == "opt" and (a.ty.args[0] == want or _same_shape(a.ty.args[0], want)):
                 bb = self.coerce(b, want)
-                return with_a(lambda x: lazy(f"Py.truthy {par(x)}", Tm(f"(Py.narrow {par(x)})", False, want), bb))
+                return with_a(lambda x: lazy(self.cond_of(Tm(x, False, a.ty)),
+                                             Tm(f"(Py.narrow {par(x)})", False, want), bb))
         if e.op == "and" and (a.ty == want or _same_shape(a.ty, want)):
             bb = self.coerce(b, want)
-            return with_a(lambda x: lazy(f"Py.truthy {par(x)}", bb, Tm(x, False, want)))
+            return with_a(lambda x: lazy(self.cond_of(Tm(x, False, a.ty)), bb, Tm(x, False, want)))
         raise Unsupported("boolop-value", f"{a.ty.lean()} {e.op} {b.ty.lean()} : {want.lean()}")
 
     def binop(self, op: str, a: Tm, b: Tm, want: LTy) -> Tm:
@@ -2042,9 +2113,9 @@ class FnTranslator:
                     raise Unsupported("format-spec")
                 v = self.expr(e.args[0])
                 if fmt == "{!r:{}}":
-                    if v.ty.kind != "str":
-                        raise Unsupported("repr-of", v.ty.lean())
-                    return bind([v], lambda cs: f"(Py.Str.repr {par(cs[0])})", STR)
+                    return self.repr_call(v)
+                if fmt == "{!s:{}}":
+                    return self.str_call(v)
                 return self.to_str(v)
             if callee.name == "join" and len(e.args) == 1:
                 arg = e.args[0]
@@ -2414,20 +2485,19 @@ class FnTranslator:
             return want_cache[0]
         if name == "len" and len(args) == 1:
             k = args[0].ty.kind
-            fn = {"str": "Py.Str.len", "list": "Py.List.len", "dict": "Py.Dict.len"}.get(k)
             if k == "tuple":
                 return Tm(str(len(args[0].ty.args)), False, INT)
-            if k == "any":
-                return Tm(_flatten_mon(bind(args, lambda cs: f"Py.Value.len {par(cs[0])}", INT)), True, INT)
             if k == "ext":
                 return self.ext(f"{args[0].ty.name}.__len__", "method", args, INT)
-            if fn is None:
-                raise Unsupported("len-of", args[0].ty.lean())
-            return bind(args, lambda cs: f"({fn} {par(cs[0])})", INT)
+            if k == "list" and args[0].ty.name == "set":
+                return bind(args, lambda cs: f"(Py.List.len {par(cs[0])})", INT)
+            if self.has_instance(args[0].ty):
+                return self.dunder("Py.len", args, INT)
+            raise Unsupported("len-of", args[0].ty.lean())
         if name == "str" and len(args) == 1:
-            return self.to_str(args[0])
-        if name == "repr" and len(args) == 1 and args[0].ty.kind == "str":
-            return bind(args, lambda cs: f"(Py.Str.repr {par(cs[0])})", STR)
+            return self.str_call(args[0])
+        if name == "repr" and len(args) == 1:
+            return self.repr_call(args[0])
         if name == "int" and len(args) == 1:
             if args[0].ty.kind == "str":
                 return Tm(_flatten_mon(bind(args, lambda cs: f"Py.parseInt {par(cs[0])}", INT)), True, INT)
@@ -2705,6 +2775,16 @@ def _escapes(stmts: list[N.Statement], in_loop: bool = False) -> bool:
             if _escapes(blk.body, in_loop or loop):
                 return True
     return False
+
+
+def _balanced(code: str) -> bool:
+    """No parenthesis closes before it opens: ``code`` is one expression, not ``a) (b``."""
+    depth = 0
+    for ch in code:
+        depth += {"(": 1, ")": -1}.get(ch, 0)
+        if depth < 0:
+            return False
+    return depth == 0
 
 
 def _children(e: N.Expression) -> list[N.Expression]:

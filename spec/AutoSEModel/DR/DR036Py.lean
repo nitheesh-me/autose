@@ -15,7 +15,8 @@ theorem mask_key_refines (k : List Char) :
   rw [Py.Str.truthy_ofList]
   cases hk : k.isEmpty
   · have hne : k ≠ [] := by simpa using hk
-    simp only [Bool.not_false, Bool.not_true, Bool.false_eq_true, ↓reduceIte, Py.Str.len_ofList]
+    simp only [Bool.not_false, Bool.not_true, Bool.false_eq_true, ↓reduceIte, Py.len_string,
+      String.length_ofList, pure_bind]
     by_cases h12 : 12 ≤ k.length
     · have : ((k.length : Int) ≥ 12) := by omega
       simp only [this, decide_true, ↓reduceIte, h12]

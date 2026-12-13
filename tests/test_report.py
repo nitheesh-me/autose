@@ -408,3 +408,31 @@ def test_the_link_checker_finds_a_missing_page_and_anchor(tmp_path):
     (tmp_path / "b.html").write_text('<p id="w">', encoding="utf-8")
     problems = cli.check_links(tmp_path)
     assert len(problems) == 2
+
+
+def test_grammar_coverage_charges_nodes_to_the_innermost_definition(tmp_path):
+    """A node counts as translated when the innermost manifest definition holding it translated;
+    classes count by their own translation, and a direct refusal is charged to its production."""
+    from scripts.report import ast_coverage
+
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "m.py").write_text(
+        "class C:\n"                      # 1
+        "    pass\n"                      # 2
+        "def ok(x):\n"                    # 3
+        "    return x + 1\n"              # 4
+        "def bad(xs):\n"                  # 5
+        "    return sorted(xs, key=lambda v: -v)\n")  # 6
+    man = {"functions": {
+        "m.ok": {"module": "m", "line": 3, "end_line": 4, "ok": True},
+        "m.bad": {"module": "m", "line": 5, "end_line": 6, "ok": False, "reason_key": "lambda",
+                  "reason": "lambda (line 6)"},
+    }, "types": {"m.C": {"module": "m", "ok": True}}}
+    cov = ast_coverage.compute(tmp_path, man)
+    rows = {r["production"]: r for g in cov["groups"] for r in g["rows"]}
+    assert (rows["BinOp"]["translated"], rows["BinOp"]["total"]) == (1, 1)
+    assert (rows["Lambda"]["translated"], rows["Lambda"]["total"], rows["Lambda"]["refused_directly"]) == (0, 1, 1)
+    assert (rows["Return"]["translated"], rows["Return"]["total"]) == (1, 2)
+    assert (rows["ClassDef"]["translated"], rows["ClassDef"]["total"]) == (1, 1)
+    assert rows["Lambda"]["total"] and not rows["Lambda"]["translated"]
+    assert cov["productions_supported"] >= 3

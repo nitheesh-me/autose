@@ -24,7 +24,7 @@ theorem safe_id_refines (s : String) :
       String.ofList (s.toList.filter AutoSE.Session.Store.safeChar) :=
     Py.Str.join_empty_singletons _
   unfold Py.«logic».«persistence».«_safe_id» AutoSE.Session.Store.safeId
-  simp only [List.map_id', hf, hj, Py.Str.truthy_ofList]
+  simp only [List.map_id', hf, hj, Py.bool_string, pure_bind, Py.Str.truthy_ofList]
   cases h : (s.toList.filter AutoSE.Session.Store.safeChar).isEmpty <;> rfl
 
 /-- DR-026.c5 on the extracted `_safe_id`: what it gives is one non-empty path component with no

@@ -29,7 +29,7 @@ from typing import Any
 import pytest
 
 hypothesis = pytest.importorskip("hypothesis")
-from hypothesis import HealthCheck, assume, given, settings  # noqa: E402
+from hypothesis import HealthCheck, Phase, assume, given, settings  # noqa: E402
 from hypothesis import strategies as st  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -674,17 +674,18 @@ DATA_MODEL_VALUES: dict[str, st.SearchStrategy] = {
     "list_int": st.lists(_INT, max_size=4), "list_str": st.lists(TEXT, max_size=4),
     "opt_str": st.none() | TEXT, "pair": st.tuples(_INT, TEXT),
     "list_opt_int": st.lists(st.none() | st.integers(-3, 3), max_size=4),
+    "dict_str_int": st.dictionaries(st.sampled_from(["a", "b", "c"]), st.integers(-2, 2), max_size=3),
 }
 _ENC_TY = {"str": {"kind": "str"}, "int": {"kind": "int"}, "bool": {"kind": "bool"}, "float": {"kind": "float"},
            "list_int": {"kind": "list", "args": [{"kind": "int"}]},
            "list_str": {"kind": "list", "args": [{"kind": "str"}]},
            "opt_str": {"kind": "opt", "args": [{"kind": "str"}]},
            "pair": {"kind": "tuple", "args": [{"kind": "int"}, {"kind": "str"}]},
-           "list_opt_int": {"kind": "list", "args": [{"kind": "opt", "args": [{"kind": "int"}]}]}}
+           "list_opt_int": {"kind": "list", "args": [{"kind": "opt", "args": [{"kind": "int"}]}]},
+           "dict_str_int": {"kind": "dict", "args": [{"kind": "str"}, {"kind": "int"}]}}
 _OPS = {"repr": (1, repr), "str": (1, str), "bool": (1, bool), "len": (1, len),
         "eq": (2, lambda a, b: a == b), "lt": (2, lambda a, b: a < b)}
-#: Not modelled on purpose: CPython's shortest round-trip float repr.
-_SKIP = {("repr", "float"), ("str", "float"), ("repr", "list_float")}
+_SKIP: set[tuple[str, str]] = set()
 
 
 @pytest.mark.parametrize("op", sorted(_OPS))
@@ -703,3 +704,47 @@ def test_data_model_agrees_with_cpython(op: str, ty: str, lean: Lean, data: st.D
     reply = lean(f"obj.{op}.{ty}", [encode(_ENC_TY[ty], v) for v in vals])
     got = ("ok", reply["ok"]) if "ok" in reply else ("raise", reply.get("raise"))
     assert got == want, (op, ty, vals, reply)
+
+
+# Each generated `Py.PyObject` instance of a `src/` class against the class itself.
+def _outside_inside(ty: dict | None, seen: frozenset[str] = frozenset()) -> bool:
+    """The type holds an outside or heap object somewhere: its dunders answer through the oracle,
+    which the functions using the class exercise (test_extracted_agrees_with_python)."""
+    if not ty:
+        return False
+    k = ty.get("kind")
+    if k in ("ext", "ref", "any"):
+        return True
+    if k == "user":
+        name = ty["name"]
+        if name in seen:
+            return False
+        return any(_outside_inside(ft, seen | {name}) for _, ft in MAN["types"].get(name, {}).get("fields", []))
+    return any(_outside_inside(a, seen) for a in ty.get("args", []))
+
+
+CLASS_INSTANCES = sorted(c for c in MAN.get("instances", [])
+                         if not _outside_inside({"kind": "user", "name": c}))
+_CLASS_OPS = {"repr": repr, "str": str, "bool": bool, "len": len, "eq": lambda a, b: a == b}
+
+
+@pytest.mark.parametrize("op", sorted(_CLASS_OPS))
+@pytest.mark.parametrize("cls", CLASS_INSTANCES)
+@settings(max_examples=12, deadline=None, database=None, derandomize=True,
+          suppress_health_check=list(HealthCheck),
+          phases=[Phase.explicit, Phase.reuse, Phase.generate])  # no shrinking: records are big
+@given(data=st.data())
+def test_class_instance_agrees_with_cpython(op: str, cls: str, lean: Lean, data: st.DataObject) -> None:
+    ty = {"kind": "user", "name": cls}
+    module = MAN["types"][cls]["module"]
+    n = 2 if op == "eq" else 1
+    vals = [data.draw(strategy(ty, module)) for _ in range(n)]
+    if n == 2 and data.draw(st.booleans()):
+        vals[1] = vals[0]  # equal values too, not only (almost always) different ones
+    try:
+        want: tuple = ("ok", _CLASS_OPS[op](*vals))
+    except Exception as exc:
+        want = ("raise", type(exc).__name__)
+    reply = lean(f"obj.{op}.{cls}", [encode(ty, v) for v in vals])
+    got = ("ok", reply["ok"]) if "ok" in reply else ("raise", reply.get("raise"))
+    assert got == want, (op, cls, vals, reply)

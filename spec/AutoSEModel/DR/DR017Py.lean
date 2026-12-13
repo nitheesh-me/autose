@@ -27,11 +27,11 @@ theorem contains_map (av : List Stage) (s : Stage) : (av.map sname).contains (sn
 theorem resolve_target_refines (s : Stage) (av : List Stage) :
     Py.«logic».«workflows».«verdict».«_resolve_target» (sname s) (av.map sname) = pure (sname (resolveTarget (some s) av)) := by
   have hs : Py.truthy (sname s) = true := by cases s <;> decide
-  have tv : ∀ b : Bool, Py.truthy (Py.toValue b) = b := fun _ => rfl
+  have tv : ∀ b : Bool, Py.Value.truthy (Py.toValue b) = b := fun _ => rfl
   have d1 := contains_map av s
   have d2 : (av.map sname).contains "execute" = decide (Stage.execute ∈ av) := contains_map av .execute
   unfold Py.«logic».«workflows».«verdict».«_resolve_target» resolveTarget
-  rw [if_pos hs, tv, d1, d2]
+  simp only [Py.bool_string, Py.bool_list, Py.bool_value, pure_bind, hs, ite_true, tv, d1, d2]
   by_cases h1 : s ∈ av
   · simp only [h1, decide_true, ite_true]
   · simp only [h1, decide_false, Bool.false_eq_true, ite_false]
@@ -42,7 +42,7 @@ theorem resolve_target_refines (s : Stage) (av : List Stage) :
       | nil => rfl
       | cons x xs =>
         have ht : Py.truthy (List.map sname (x :: xs)) = true := rfl
-        rw [if_pos ht]
+        simp only [ht, ite_true]
         simp [Py.List.getItem, Py.normIndex]
 
 /-- DR-017.c12 on the extracted definition: a loopback naming a stage the tier does not have goes

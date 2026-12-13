@@ -269,6 +269,89 @@ def floatToInt (x : Float) : M Int :=
     let n : Nat := if sh ≥ 0 then mant * 2 ^ sh.toNat else mant / 2 ^ (-sh).toNat
     pure (if x < 0 then -(n : Int) else n)
 
+/-! ### `repr(float)`: CPython's shortest round-trip form -/
+
+/-- The exact value of a finite `|x|`, as `num / den`. -/
+def floatExact (x : Float) : Nat × Nat :=
+  let (m, e) := (Float.abs x).frExp
+  let mant : Nat := (m.scaleB 53).toUInt64.toNat
+  let sh : Int := e - 53
+  if sh ≥ 0 then (mant * 2 ^ sh.toNat, 1) else (mant, 2 ^ (-sh).toNat)
+
+/-- `n / d` to the nearest integer, ties to even. -/
+def divRoundEven (n d : Nat) : Nat :=
+  let q := n / d
+  let r := n % d
+  if 2 * r > d then q + 1 else if 2 * r < d then q else if q % 2 == 0 then q else q + 1
+
+/-- The decimal point's position `k` for `0 < n / d`: `10 ^ (k - 1) ≤ n / d < 10 ^ k`. -/
+def decPoint (n d : Nat) : Int :=
+  if n ≥ d then (toString (n / d)).length
+  else go 0 400
+where
+  go (j : Nat) : Nat → Int
+    | 0 => -(j : Int)
+    | fuel + 1 => if n * 10 ^ (j + 1) ≥ d then -(j : Int) else go (j + 1) fuel
+
+/-- The shortest decimal digits that read back as `x` (finite, positive), with the decimal
+point's position: `x = 0.d₁d₂… × 10 ^ point`. Among the shortest, the nearest to `x`. -/
+def shortestDigits (x : Float) : String × Int :=
+  let (n, d) := floatExact x
+  let k := decPoint n d
+  let rec go (p : Nat) : Nat → String × Int
+    | 0 => ("0", 0)
+    | fuel + 1 =>
+      let sh : Int := (p : Int) - k
+      -- x · 10^sh = num / den exactly; the p-digit candidates are its floor and ceiling.
+      let (num, den) := if sh ≥ 0 then (n * 10 ^ sh.toNat, d) else (n, d * 10 ^ (-sh).toNat)
+      let lo := num / den
+      let hi := if num % den == 0 then lo else lo + 1
+      let back (q : Nat) : Bool :=
+        let (q, k') := if q == 10 ^ p then (10 ^ (p - 1), k + 1) else (q, k)
+        let ex : Int := k' - (p : Int)
+        Float.ofScientific q (ex < 0) ex.natAbs == x
+      -- The nearer of the two that reads back as x (a float next to a power of two has a
+      -- narrower gap below it, so the nearer one may not); ties to even.
+      let dLo := num - lo * den
+      let dHi := hi * den - num
+      let pick : Option Nat :=
+        match back lo, back hi with
+        | true, true => some (if dLo < dHi then lo else if dHi < dLo then hi else if lo % 2 == 0 then lo else hi)
+        | true, false => some lo
+        | false, true => some hi
+        | false, false => none
+      match pick with
+      | some q =>
+        let (q, k') := if q == 10 ^ p then (10 ^ (p - 1), k + 1) else (q, k)
+        (String.ofList ((toString q).toList.reverse.dropWhile (· == '0')).reverse, k')
+      | none =>
+        if p ≥ 17 then
+          let q := divRoundEven num den
+          let (q, k') := if q == 10 ^ p then (10 ^ (p - 1), k + 1) else (q, k)
+          (String.ofList ((toString q).toList.reverse.dropWhile (· == '0')).reverse, k')
+        else go (p + 1) fuel
+  go 1 17
+
+/-- `repr(x)` (and `str(x)`) for a float, as CPython writes it. -/
+def floatRepr (x : Float) : String :=
+  if x.isNaN then "nan"
+  else if x.isInf then (if x > 0 then "inf" else "-inf")
+  else if x == 0 then (if 1 / x < 0 then "-0.0" else "0.0")
+  else
+    let sign := if x < 0 then "-" else ""
+    let (ds, dp) := shortestDigits x.abs
+    let cs := ds.toList
+    let n := cs.length
+    let zeros (k : Nat) := String.ofList (List.replicate k '0')
+    if dp > 16 || dp ≤ -4 then
+      let e := dp - 1
+      let mant := if n == 1 then ds else String.ofList (cs.take 1) ++ "." ++ String.ofList (cs.drop 1)
+      let es := toString e.natAbs
+      sign ++ mant ++ "e" ++ (if e < 0 then "-" else "+") ++ (if es.length < 2 then "0" ++ es else es)
+    else if dp ≤ 0 then sign ++ "0." ++ zeros dp.natAbs ++ ds
+    else if dp.toNat < n then sign ++ String.ofList (cs.take dp.toNat) ++ "." ++ String.ofList (cs.drop dp.toNat)
+    else sign ++ ds ++ zeros (dp.toNat - n) ++ ".0"
+
 /-- `round(x)`: to the nearest integer, ties to even. -/
 def roundHalfEven (x : Float) : M Int := do
   let f := x.floor
@@ -650,7 +733,7 @@ def truthy : Value → Bool
 /-- `repr(v)`, as CPython writes these builtin values. -/
 partial def pyRepr : Value → String
   | none => "None" | bool b => if b then "True" else "False" | int i => toString i
-  | float f => toString f
+  | float f => floatRepr f
   | str s => Str.repr s
   | list xs => "[" ++ ", ".intercalate (xs.map pyRepr) ++ "]"
   | tuple [x] => "(" ++ pyRepr x ++ ",)"

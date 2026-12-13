@@ -11,6 +11,8 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
+from . import ast_coverage
+
 
 def _root_blocker(name: str, fns: dict[str, dict[str, Any]], types: dict[str, dict[str, Any]],
                   memo: dict[str, str], seen: frozenset[str] = frozenset()) -> str:
@@ -83,4 +85,5 @@ def load(root: Path, commit: str, repo: str) -> dict[str, Any] | None:
         "blockers": [{"key": k, "kept": n, "direct": direct.get(k, 0)} for k, n in kept.most_common(40)],
         "modules": [{"module": m, "ok": a, "total": t} for m, (a, t) in sorted(by_mod.items())],
         "functions": {r["name"]: r for r in rows},
+        "ast": ast_coverage.compute(root, man),
     }

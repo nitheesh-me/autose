@@ -91,6 +91,8 @@ instance : PyObject String where
   __str__ s := pure s
   __eq__ a b := pure (a == b)
   __len__ := some fun s => pure s.length
+  -- `len(s) != 0`, stated as the prelude's `Py.truthy` states it.
+  __bool__ s := pure (s != "")
   __lt__ a b := pure (decide (a < b))
 
 instance {α} [PyObject α] : PyObject (List α) where
@@ -102,6 +104,7 @@ instance {α} [PyObject α] : PyObject (List α) where
       if !(← __eq__ x y) then return false
     return true
   __len__ := some fun xs => pure xs.length
+  __bool__ xs := pure (!xs.isEmpty)
   __lt__ xs ys := do
     -- Lexicographic, skipping equal items, as `list.__lt__` does.
     for (x, y) in xs.zip ys do
@@ -134,11 +137,32 @@ instance {α β} [PyObject α] [PyObject β] : PyObject (α × β) where
   __lt__ p q := do
     if !(← __eq__ p.1 q.1) then __lt__ p.1 q.1 else __lt__ p.2 q.2
 
+/-- `dict`: insertion-ordered; equal when the keys match and their values are equal, in any order. -/
+instance {κ ν} [PyObject κ] [PyObject ν] : PyObject (Dict κ ν) where
+  typeName := "dict"
+  __repr__ d := do
+    let items ← d.entries.mapM fun (k, v) => do return (← __repr__ k) ++ ": " ++ (← __repr__ v)
+    return "{" ++ ", ".intercalate items ++ "}"
+  __eq__ a b := do
+    if a.entries.length != b.entries.length then return false
+    for (k, v) in a.entries do
+      match ← b.entries.findM? (fun (k', _) => __eq__ k k') with
+      | some (_, v') => if !(← __eq__ v v') then return false
+      | none => return false
+    return true
+  __len__ := some fun d => pure d.entries.length
+
 /-- A value whose class is known only at run time: dispatch on what it is. -/
 instance : PyObject Value where
   typeName := "object"
-  __repr__ v := pure (Value.pyRepr v)
-  __str__ v := pure (Value.pyStr v)
+  -- An outside object answers for itself (through the oracle); the rest are builtin values.
+  __repr__
+    | .handle cls id => do
+      match ← ext (cls ++ ".__repr__") [.handle cls id] with
+      | .str s => pure s
+      | v => v.typeError "__repr__ returned non-string"
+    | v => pure (Value.pyRepr v)
+  __str__ v := Value.strM v
   __eq__ a b := pure (Value.pyEq a b)
   __len__ := some fun
     | .str s => pure s.length
@@ -162,7 +186,11 @@ What the translator used to emit inline is what the class computes; proofs rewri
 @[simp] theorem bool_int (i : Int) : __bool__ i = pure (i != 0) := rfl
 @[simp] theorem bool_bool (b : Bool) : __bool__ b = pure b := rfl
 @[simp] theorem bool_value (v : Value) : __bool__ v = pure (Value.truthy v) := rfl
-@[simp] theorem bool_string (s : String) : __bool__ s = pure ((s.length : Int) != 0) := rfl
-@[simp] theorem bool_list {α} [PyObject α] (xs : List α) : __bool__ xs = pure ((xs.length : Int) != 0) := rfl
+/-- For the builtins `__bool__` is the prelude's `Py.truthy`, so proofs written against
+`Py.truthy` carry over. -/
+@[simp] theorem bool_string (s : String) : __bool__ s = pure (truthy s) := rfl
+@[simp] theorem bool_list {α} [PyObject α] (xs : List α) : __bool__ xs = pure (truthy xs) := rfl
+@[simp] theorem bool_int' (i : Int) : __bool__ i = pure (truthy i) := rfl
+@[simp] theorem ne_eq_bne {α} [PyObject α] (a b : α) : ne a b = (do return !(← __eq__ a b)) := rfl
 
 end Py

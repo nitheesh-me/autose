@@ -71,7 +71,22 @@ theorem mount_table_spelled (root : String) (homes tools caches shown prot hid :
        ⟨"dev", "/dev"⟩, ⟨"proc", "/proc"⟩] ++
       shown.map (fun p => ⟨"ro", p⟩) ++ [⟨"rw", root⟩] ++ prot.map (fun p => ⟨"ro", p⟩) ++
       hid.map (fun p => ⟨"hide", p⟩) : List Mount) := by
-  simp [mount_table, RUN_KEEP, RO, TMPFS, OVERLAY, DEV, PROC, RW, HIDE]
+  -- The home directories: `/` dropped, the rest tmpfs mounts (a `mapM` of pure steps).
+  have flat : ∀ hs : List String,
+      (hs.map (fun home => if home = "/" then ([] : List Mount) else [⟨"tmpfs", home⟩])).flatten =
+      (hs.filter (· != "/")).map (fun h => (⟨"tmpfs", h⟩ : Mount)) := by
+    intro hs
+    induction hs with
+    | nil => rfl
+    | cons x xs ih => by_cases hx : x = "/" <;> simp [hx, ih]
+  have pureMap : ∀ hs : List String,
+      hs.mapM (fun home => if home = "/" then (pure [] : Py.M (List Mount)) else pure [⟨"tmpfs", home⟩]) =
+      pure (hs.map (fun home => if home = "/" then ([] : List Mount) else [⟨"tmpfs", home⟩])) := by
+    intro hs
+    induction hs with
+    | nil => rfl
+    | cons x xs ih => by_cases hx : x = "/" <;> simp [hx, ih, List.mapM_cons]
+  simp [mount_table, RUN_KEEP, RO, TMPFS, OVERLAY, DEV, PROC, RW, HIDE, pureMap, flat]
 
 open Py.«logic».«common».«sandbox» in
 /-- "`/run` replaced by an empty directory, with `/run/systemd/resolve` shown again read-only so

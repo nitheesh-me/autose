@@ -817,6 +817,90 @@ class Site:
         return (f'<a class="tag t-xfail" href="../extract/index.html" title="{e(x["reason"])}">'
                 f'not extracted: {e(x["root"] or x["reason"].split(":")[0])}</a>')
 
+    def grammar_sections(self, a: dict | None) -> str:
+        """Python grammar production coverage, and the module × node-kind heatmap."""
+        if not a:
+            return ""
+
+        def status(r: dict) -> str:
+            if not r["total"]:
+                return '<span class="tag">unused in src/</span>'
+            if r["translated"]:
+                return '<span class="tag t-ok">supported</span>'
+            return '<span class="tag t-xfail">not yet</span>'
+
+        groups = []
+        for g in a["groups"]:
+            rows = []
+            for r in g["rows"]:
+                if r["variant"] and not r["total"] and not r["refused_directly"]:
+                    continue
+                name = (f'<span class="muted">↳</span> <code>{e(r["production"])}</code>' if r["variant"]
+                        else f'<code>{e(r["production"])}</code>')
+                rows.append(
+                    f'<tr data-unused="{int(not r["total"])}"><td>{name}</td><td>{status(r)}</td>'
+                    f'<td>{ratio_bar(r["translated"], r["total"], r["production"])}</td>'
+                    f'<td class="num">{r["refused_directly"] or ""}</td></tr>')
+            seen = sum(1 for r in g["rows"] if not r["variant"] and r["total"])
+            sup = sum(1 for r in g["rows"] if not r["variant"] and r["translated"])
+            cons = sum(1 for r in g["rows"] if not r["variant"])
+            groups.append(
+                f'<tbody><tr class="group"><th colspan="4"><code>{e(g["asdl"])}</code> '
+                f'<span class="small muted">{sup} supported · {seen} used in src/ · {cons} in the grammar'
+                f'</span></th></tr>{"".join(rows)}</tbody>')
+
+        def cell(t: int, n: int) -> str:
+            if not n:
+                return '<td class="heat na" title="none">·</td>'
+            f = t / n
+            return (f'<td class="heat" style="background:hsl({int(120 * f)},65%,{88 - 18 * f:.0f}%)" '
+                    f'title="{t} of {n} occurrences in translated definitions">{round(100 * f)}</td>')
+
+        head = "".join(f'<th class="rot"><span>{e(c)}</span></th>' for c in a["columns"])
+        heat_rows = "".join(
+            f'<tr><td><code>{e(h["module"])}</code></td>{cell(*h["all"])}'
+            + "".join(cell(t, n) for t, n in h["cells"]) + "</tr>" for h in a["heatmap"])
+        return f"""
+<style>
+table.grammar tr.group th {{ text-align:left; padding-top:1em; border-bottom:1px solid var(--line, #ccc); }}
+table.heatmap td.heat {{ text-align:center; font-size:.75em; color:#222; min-width:2.2em; }}
+table.heatmap td.na {{ color:#aaa; }}
+table.heatmap th.rot {{ height:9em; white-space:nowrap; vertical-align:bottom; }}
+table.heatmap th.rot span {{ display:inline-block; transform:rotate(-60deg); transform-origin:left bottom;
+  width:1.6em; font-weight:normal; font-size:.8em; }}
+</style>
+<section><h2>Python grammar coverage</h2>
+<p class="small muted">Every production of Python's own grammar (the ASDL behind <code>ast</code>, Python
+{e(a["python"])}), with how many of its occurrences in <code>src/</code> lie in translated definitions. A
+production is <em>supported</em> once some occurrence translates; the bar counts occurrences, so it also
+reflects definitions refused for other reasons. <em>Refused directly</em> counts definitions whose own
+refusal names the production. Variants (↳) are forms the translator treats differently.</p>
+<div class="tiles">
+  <div class="tile"><span class="lbl">Productions supported</span>
+    <span class="big">{a["productions_supported"]}<span class="of">/ {a["productions_seen"]}</span></span>
+    <span class="small muted">of those used in <code>src/</code> ({a["productions"]} in the grammar)</span></div>
+  <div class="tile"><span class="lbl">AST nodes in translated definitions</span>
+    <span class="big">{a["nodes"][0]}<span class="of">/ {a["nodes"][1]}</span></span>
+    <span class="small muted">{round(100 * a["nodes"][0] / max(1, a["nodes"][1]))}% of the nodes inside definitions</span></div>
+</div>
+<p><label><input type="checkbox" id="gunused"> hide productions unused in src/</label></p>
+<table class="data grammar" id="gtable"><thead><tr><th>Production</th><th>Status</th>
+<th>Occurrences translated</th><th class="num">Refused directly</th></tr></thead>{"".join(groups)}</table>
+<script>
+(function () {{
+  var box = document.getElementById("gunused");
+  box.addEventListener("change", function () {{
+    document.querySelectorAll('#gtable tr[data-unused="1"]').forEach(function (r) {{ r.hidden = box.checked; }});
+  }});
+}})();
+</script></section>
+<section><h2>AST heatmap</h2>
+<p class="small muted">Per module, the share of each node kind's occurrences that lie in translated definitions
+(the {len(a["columns"])} most frequent kinds; <em>all</em> is every node). Green is translated, red is not;
+hover for counts.</p>
+<div style="overflow-x:auto"><table class="data heatmap"><thead><tr><th>Module</th><th class="rot"><span>all</span></th>{head}</tr></thead>
+<tbody>{heat_rows}</tbody></table></div></section>"""
+
     def extraction(self) -> None:
         x = self.m.get("extraction")
         if not x:
@@ -880,6 +964,7 @@ class Site:
   See <code>spec/EXTRACTION.md</code>.</p>
 </header>
 {tiles}
+{self.grammar_sections(x.get("ast"))}
 <section><h2>What blocks the rest</h2>
 <p class="small muted">Each refused definition is charged to the root construct that keeps it out, following calls to
 refused functions. Fixing from the top brings in the most code.</p>
