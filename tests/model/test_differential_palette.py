@@ -108,41 +108,42 @@ def test_recent(model, steps):
 
 
 def _key(call: list) -> list:
-    """`(function, what it is given)` for a recorded call."""
+    """`(function, what it is given)` for a recorded call: a decision, an endpoint and action,
+    the control clicked, a string argument, `bool` for a boolean, or nothing."""
     name, *args = call
     if name == "post":
         return [name, f"{args[0]} {args[1].get('action', '')}"]
     if name == "decide":
         return [name, args[1]]
     if name == "click":
-        return [name, args[0]]
-    return [name, json.dumps(args[0]) if args and not isinstance(args[0], str) else (args[0] if args else "")]
+        return [name, "[data-tier]" if args[0].startswith("[data-tier") else args[0]]
+    if args and isinstance(args[0], bool):
+        return [name, "bool"]
+    return [name, args[0] if args and isinstance(args[0], str) else ""]
 
 
-def _justified(control: list) -> bool:
-    """Whether the page's own sources do this: the same call or a click on that control."""
-    name, given = control
-    app = (STATIC / "app.js").read_text(encoding="utf-8")
-    page = (STATIC / "index.html").read_text(encoding="utf-8")
-    others = "".join(p.read_text(encoding="utf-8") for p in STATIC.glob("*.js") if p.name != "palette.js")
-    if name == "decide":
-        return f'data-decide="{given}"' in app
-    if name == "post":
-        endpoint, action = given.split(" ")
-        if endpoint == "/api/plan":
-            return f'data-plan-action="{action}"' in app and 'post("/api/plan"' in app
-        return re.search(rf'post\("{re.escape(endpoint)}", {{ action: "{action}"', app) is not None
-    if name == "click":
-        if given.startswith("[data-tier="):
-            return "data-tier=" in app
-        return f'id="{given}"' in page
-    defined = re.search(rf"\bfunction {name}\(", others) is not None
-    # Called, or handed to a control as its handler, somewhere besides its definition.
-    # A toggle the menu sends as its new value, the page's control as `!current`.
-    forms = [given, json.dumps(given)] + (["!"] if given in ("true", "false") else [])
-    called = (len(re.findall(rf"\b{name}\b", others)) >= 2 if not given
-              else any(re.search(rf"\b{name}\({re.escape(form)}", others) for form in forms))
-    return defined and called
+def _page_controls(static: Path) -> list[tuple[str, str]]:
+    """What the page's own controls do, read from its sources (the model's `pageControls`)."""
+    app = (static / "app.js").read_text(encoding="utf-8")
+    page = (static / "index.html").read_text(encoding="utf-8")
+    others = "".join(p.read_text(encoding="utf-8") for p in sorted(static.glob("*.js"))
+                     if p.name != "palette.js")
+    found = set()
+    found |= {("decide", m) for m in re.findall(r'data-decide="(\w+)"', app)}
+    found |= {("post", f"{e} {a}") for e, a in re.findall(r'post\("(/api/[\w-]+)", \{ action: "(\w+)"', app)}
+    found |= {("post", f"/api/plan {a}") for a in re.findall(r'data-plan-action="(\w+)"', app)}
+    found |= {("click", i) for i in re.findall(r'<(?:button|input)[^>]*\bid="([\w-]+)"', page)}
+    if 'data-tier="${' in app:
+        found.add(("click", "[data-tier]"))
+    for name, arg in re.findall(r'addEventListener\("click", \(\) => (\w+)\((!|true|"[\w-]+")?', others):
+        found.add((name, "bool" if arg in ("!", "true") else arg.strip('"')))
+    found |= {(name, "") for name in re.findall(r'addEventListener\("click", (\w+)\)', others)}
+    found |= {(name, "bool") for name in re.findall(r"\b(\w+)\(!", others)}
+    # Calls in a click handler's body.
+    for body in re.findall(r'addEventListener\("click", \((?:event)?\) => \{(.*?)\n\}\);', others, re.S):
+        for name, arg in re.findall(r'\b([a-z]\w*)\((!|true|"[\w-]+"|\))?', body):
+            found.add((name, "bool" if arg in ("!", "true") else "" if arg in ("", ")") else arg.strip('"')))
+    return sorted(found)
 
 
 def test_commands_call_page_functions(model):
@@ -178,5 +179,4 @@ out.calls = seen;
     observed = sorted({tuple(_key(call)) for call in out["calls"]})
     lean = model("palette_calls")
     assert sorted(tuple(c) for c in lean["calls"]) == observed
-    for control in lean["controls"]:
-        assert _justified(control), control
+    assert [tuple(c) for c in lean["controls"]] == _page_controls(STATIC)

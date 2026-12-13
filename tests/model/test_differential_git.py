@@ -150,7 +150,7 @@ def test_invoke(model, tmp_path, outcome):
             raise subprocess.TimeoutExpired(argv, 30)
         if outcome == "os_error":
             raise OSError("no such device")
-        code, err = {"ok": (0, ""), "fail_quiet": (128, "  \n"), "fail_said": (1, " bad \n")}[outcome]
+        code, err = {"ok": (0, ""), "fail_quiet": (128, " \x0c\x0b\n"), "fail_said": (1, " bad \n")}[outcome]
         return subprocess.CompletedProcess(argv, code, stdout="out", stderr=err)
 
     with mock.patch.object(repository.sandbox, "wrap", lambda argv, root: None), \
@@ -160,7 +160,7 @@ def test_invoke(model, tmp_path, outcome):
     if outcome == "os_error":
         args["message"] = "no such device"
     if outcome in ("ok", "fail_quiet", "fail_said"):
-        code, err = {"ok": (0, ""), "fail_quiet": (128, "  \n"), "fail_said": (1, " bad \n")}[outcome]
+        code, err = {"ok": (0, ""), "fail_quiet": (128, " \x0c\x0b\n"), "fail_said": (1, " bad \n")}[outcome]
         args.update(kind="exited", code=code, out="out", err=err)
     assert model("git_invoke", **args) == list(got)
 

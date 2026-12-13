@@ -24,8 +24,9 @@ def facts(required: list[str]) -> dict:
         for successor in re.findall(r"[Ss]uperseded by \[?(DR-\d{3})", status.group(1) if status else ""):
             pairs.add((number, successor))
         scope = re.search(r"^- \*\*Scope:\*\* (.*)$", text, re.M)
-        for replaced in re.findall(r"Supersedes (DR-\d{3})", scope.group(1) if scope else ""):
-            pairs.add((replaced, number))
+        for listed in re.findall(r"Supersedes ((?:DR-\d{3}(?:, | and )?)+)", scope.group(1) if scope else ""):
+            for replaced in re.findall(r"DR-\d{3}", listed):
+                pairs.add((replaced, number))
     for path in sorted(CLAIMS.glob("DR-*.toml")):
         register = tomllib.loads(path.read_text(encoding="utf-8"))
         for claim in register["claim"]:

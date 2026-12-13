@@ -62,19 +62,90 @@ def remember (recent : List String) (id : String) (rememberIt : Bool) : List Str
 function with its telling argument (a decision, an endpoint and action, a panel), or `click` on
 one of the page's own controls. Read by running every command. -/
 def paletteCalls : List (String × String) :=
-  [("click", "[data-tier=\"auto\"]"), ("click", "clear-history"), ("click", "new-session"),
+  [("click", "[data-tier]"), ("click", "clear-history"), ("click", "new-session"),
    ("click", "review-plans"), ("click", "toggle-inspector"), ("click", "toggle-theme"),
    ("decide", "deny"), ("decide", "once"), ("decide", "session"), ("openAllowed", ""),
    ("openAutomation", ""), ("openContext", ""), ("openDiff", ""), ("openDoctor", ""),
    ("openFilesView", ""), ("openSettings", ""), ("openTips", ""),
    ("post", "/api/plan approve"), ("post", "/api/queue resume"), ("post", "/api/session focus"),
-   ("requestStop", ""), ("setInspectorOpen", "true"), ("setRailView", "inbox"),
-   ("setRailView", "sessions"), ("setYolo", "true"), ("startBarRename", ""), ("undoChanges", "")]
+   ("requestStop", ""), ("setInspectorOpen", "bool"), ("setRailView", "inbox"),
+   ("setRailView", "sessions"), ("setYolo", "bool"), ("startBarRename", ""), ("undoChanges", "")]
 
-/-- What the page's own controls do, each found in the page's sources by the differential test:
-the decisions the approval cards' buttons send, the plan card's approve, the inbox's resume, a
-row's focus, the buttons in `index.html`, and the page functions its other scripts call. -/
-def pageControls : List (String × String) := paletteCalls
+/-- What the page's own controls do, read from its sources by the differential test, not from
+the menu: the approval cards' decisions (`data-decide`), each `post(endpoint, {action})` and the
+plan card's actions (`data-plan-action`), every button and input in `index.html` and the tier
+buttons (`click`), and the page functions its click handlers call, with a string argument, a
+boolean (`bool`, for a toggle) or nothing. -/
+def pageControls : List (String × String) :=
+  [("activityPanelMarkup", ""), ("add", ""), ("add", "marked"), ("add", "news"),
+   ("add", "nudge"), ("addEventListener", ""), ("addEventListener", "click"),
+   ("addEventListener", "input"), ("addEventListener", "keydown"),
+   ("addEventListener", "visibilitychange"), ("animate", ""), ("animateLiveSheet", ""),
+   ("api", ""), ("applyContextWindow", ""), ("applyRest", ""), ("applyTheme", ""),
+   ("automationClick", ""), ("autosize", ""), ("ceil", ""), ("changeBadgeMarkup", ""),
+   ("changesPanelMarkup", ""), ("click", "[data-tier]"), ("click", "allowed-close"),
+   ("click", "allowed-pattern"), ("click", "automation-close"), ("click", "clear-history"),
+   ("click", "context-apply"), ("click", "context-close"), ("click", "context-copy"),
+   ("click", "context-save"), ("click", "diff-close"), ("click", "diff-filter"),
+   ("click", "diff-split"), ("click", "diff-undo"), ("click", "doctor-close"),
+   ("click", "doctor-refresh"), ("click", "files-close"), ("click", "files-filter"),
+   ("click", "files-reload"), ("click", "files-watch"), ("click", "jump-latest"),
+   ("click", "new-session"), ("click", "open-allowed"), ("click", "open-automation"),
+   ("click", "open-diff"), ("click", "open-doctor"), ("click", "open-files"),
+   ("click", "open-palette"), ("click", "open-settings"), ("click", "open-settings-header"),
+   ("click", "open-terminals"), ("click", "open-tips"), ("click", "palette-input"),
+   ("click", "review-plans"), ("click", "sb-name"), ("click", "sb-rename-input"),
+   ("click", "send-button"), ("click", "settings-close"), ("click", "settings-refresh"),
+   ("click", "setup-doctor"), ("click", "setup-key"), ("click", "setup-offer-use"),
+   ("click", "setup-retry"), ("click", "setup-url"), ("click", "show-inbox"),
+   ("click", "show-sessions"), ("click", "status-ctx"), ("click", "stop-button"),
+   ("click", "term-start-go"), ("click", "term-start-input"), ("click", "terminals-close"),
+   ("click", "terminals-follow"), ("click", "tips-close"), ("click", "toggle-inspector"),
+   ("click", "toggle-notify"), ("click", "toggle-rail"), ("click", "toggle-theme"),
+   ("click", "toggle-yolo"), ("closeOverlays", ""), ("closest", ""), ("confirm", ""),
+   ("contains", "inspector-open"), ("contains", "resting"), ("contains", "single"),
+   ("contextBarsMarkup", ""), ("copyContextRemedy", ""), ("decide", ""), ("decide", "deny"),
+   ("decide", "once"), ("decide", "session"), ("delete", ""), ("desk", ""), ("el", "files-code"),
+   ("el", "status-model"), ("el", "term-start-input"), ("el", "terminals-follow"),
+   ("el", "terminals-output"), ("elideMiddle", ""), ("entries", ""), ("escapeHtml", ""),
+   ("filter", ""), ("find", ""), ("findIndex", ""), ("focus", ""), ("focusId", ""),
+   ("focusedRun", ""), ("followUpsKey", ""), ("followUpsTurn", ""), ("forEach", ""),
+   ("formatCount", ""), ("formatDuration", ""), ("formatElapsed", ""), ("get", ""),
+   ("getSelection", ""), ("getTotalLength", ""), ("goToTerminalSession", ""), ("has", ""),
+   ("hideTipPopup", ""), ("humanize", ""), ("inspectedRun", ""), ("inspectorTabsMarkup", ""),
+   ("isFocused", ""), ("join", ""), ("loadProviders", ""), ("map", ""), ("markPickedCard", ""),
+   ("markUnseen", ""), ("matchMedia", ""), ("max", ""), ("min", ""),
+   ("noteRequirementChanges", ""), ("noteStepMarkup", ""), ("now", ""), ("openAllowed", ""),
+   ("openAutomation", ""), ("openContext", ""), ("openDiff", ""), ("openDoctor", ""),
+   ("openEntry", ""), ("openFile", ""), ("openFilesView", ""), ("openSettings", ""),
+   ("openTerminals", ""), ("openTips", ""), ("parseDiff", ""), ("pickRun", ""),
+   ("planAction", ""), ("playFrom", ""), ("post", ""), ("post", "/api/allowances add"),
+   ("post", "/api/allowances revoke"), ("post", "/api/plan approve"), ("post", "/api/plan stop"),
+   ("post", "/api/queue resume"), ("post", "/api/session close"),
+   ("post", "/api/session delete"), ("post", "/api/session focus"), ("post", "/api/session new"),
+   ("post", "/api/session rename"), ("post", "/api/session resume"), ("preventDefault", ""),
+   ("providerAction", ""), ("push", ""), ("querySelector", ""), ("querySelectorAll", ""),
+   ("queuedNote", ""), ("reactToFinish", ""), ("reduce", ""), ("reduceMotion", ""),
+   ("refreshFileIndex", ""), ("remove", "marked"), ("remove", "news"), ("remove", "nudge"),
+   ("renderContextChoices", ""), ("renderDiffView", ""), ("renderFileTabs", ""),
+   ("renderFileTree", ""), ("renderFollowUps", ""), ("renderInspector", ""),
+   ("renderOpenFile", ""), ("renderRail", ""), ("renderRun", ""), ("renderStatus", ""),
+   ("renderTermStart", ""), ("reqStampMarkup", ""), ("requestAnimationFrame", ""),
+   ("requestStop", ""), ("requirementTone", ""), ("requirementsPanelMarkup", ""), ("rotate", ""),
+   ("round", ""), ("saveContextDefault", ""), ("savedRunHeadMarkup", ""), ("scale", ""),
+   ("scheduleRun", ""), ("scrollToBottom", ""), ("set", ""), ("setAttribute", "href"),
+   ("setInspectorOpen", "bool"), ("setInterval", ""), ("setItem", ""),
+   ("setNotifications", "bool"), ("setRailView", "inbox"), ("setRailView", "sessions"),
+   ("setSelectionRange", ""), ("setWatch", "bool"), ("setYolo", "bool"), ("shareBarMarkup", ""),
+   ("showDiffFile", ""), ("some", ""), ("somethingGoingOn", ""), ("splice", ""), ("split", ""),
+   ("startBarRename", ""), ("startRename", ""), ("stir", ""), ("stopPending", ""),
+   ("stopPropagation", ""), ("stringify", ""), ("submitPrompt", ""), ("terminalLink", ""),
+   ("terminalListed", ""), ("then", ""), ("toFixed", ""), ("toLowerCase", ""), ("toast", ""),
+   ("toggle", "night"), ("toggle", "rail-open"), ("toggle", "resting"), ("toggleChange", ""),
+   ("toolStepMarkup", ""), ("translateX", ""), ("trim", ""), ("undoChanges", ""),
+   ("undoFile", ""), ("undoFileButtonMarkup", ""), ("unifiedMarkup", ""),
+   ("unseenDotMarkup", ""), ("usagePanelMarkup", ""), ("usageTile", ""), ("usageTile", "In"),
+   ("usageTile", "Out"), ("usageTile", "Session"), ("wasValidated", "")]
 
 /-! ## DR-060 -/
 
@@ -82,7 +153,7 @@ def pageControls : List (String × String) := paletteCalls
 the page's own controls do (the same function given the same decision, endpoint and action, or a
 click on the control itself). -/
 @[dr_claim "DR-060.c1"]
-theorem no_behaviour_of_its_own : ∀ x ∈ paletteCalls, x ∈ pageControls := fun _ h => h
+theorem no_behaviour_of_its_own : ∀ x ∈ paletteCalls, x ∈ pageControls := by decide
 
 /-- DR-060.c2: "Run it" and "Always allow" are offered only for a call shown whole: one line of
 at most 160 characters. -/

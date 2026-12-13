@@ -421,9 +421,13 @@ inductive Ran where
   | notFound | timedOut | osError (msg : String) | exited (code : Nat) (out err : String)
   deriving DecidableEq, Repr
 
-/-- Python's `str.strip()` on the whitespace git writes. -/
+/-- Python's `str.strip()`: the characters `str.isspace` holds for. -/
 def stripWs (s : String) : String :=
-  let ws (c : Char) := c == ' ' || c == '\n' || c == '\t' || c == '\r'
+  let ws (c : Char) : Bool :=
+    let n := c.toNat
+    (9 ≤ n && n ≤ 13) || (28 ≤ n && n ≤ 32) || n == 0x85 || n == 0xA0 || n == 0x1680 ||
+      (0x2000 ≤ n && n ≤ 0x200A) || n == 0x2028 || n == 0x2029 || n == 0x202F || n == 0x205F ||
+      n == 0x3000
   String.ofList ((s.toList.dropWhile ws).reverse.dropWhile ws).reverse
 
 /-- `_invoke`: `(ok, output or message)`. -/
