@@ -8,32 +8,32 @@ set_option maxRecDepth 4096
 def Py.«logic».«saved_allowances».«ALLOWANCES_FILENAME» : String :=
   "allowances.json"
 
-structure Py.«logic».«saved_allowances».«AllowanceFile» where
-  «_path» : Py.Value
-  «_workspace» : String
-  «problems» : (List String)
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
-instance : Py.Opaque Py.«logic».«saved_allowances».«AllowanceFile» := ⟨⟩
+def Py.«logic».«saved_allowances».«AllowanceFile».«__init__» («self» : Py.Value) («path» : Py.Value) («workspace» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  let _ ← (do let __v1 ← Py.ext "pathlib.Path" [«path»]; Py.setAttr «self» "_path" __v1)
+  let _ ← (do let __v6 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.ext "pathlib.Path" [«workspace»]; Py.ext "pathlib.Path.resolve" [__v2]); Py.ext "pathlib.Path.__str__" [__v3]); (Py.fromValue __v4 : Py.M String)); pure ((Py.toValue (__v5 : String)))); Py.setAttr «self» "_workspace" __v6)
+  Py.setAttr «self» "problems" (Py.toValue ([] : (List String)))
+  return ()
 
-def Py.«logic».«saved_allowances».«AllowanceFile».«_inside_message» («self» : Py.«logic».«saved_allowances».«AllowanceFile») : Py.M String := do
-  return (← (do let __v4 ← (do let __v1 ← Py.ext "pathlib.Path.__str__" [«self».«_path»]; (Py.fromValue __v1 : Py.M String)); let __v5 ← (do let __v3 ← (do let __v2 ← Py.ext "pathlib.Path.parent" [«self».«_path»]; Py.ext "pathlib.Path.__str__" [__v2]); (Py.fromValue __v3 : Py.M String)); pure (("rules for this workspace are off: the file that would keep them, " ++ __v4 ++ ", is inside the workspace, where the agent could write it. Run AutoSE on a folder that does not contain " ++ __v5 ++ ", or set XDG_CONFIG_HOME outside it."))))
+def Py.«logic».«saved_allowances».«AllowanceFile».«_inside_message» («self» : Py.Value) : Py.M String := do
+  return (← (do let __v6 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_path"; Py.ext "pathlib.Path.__str__" [__v1]); (Py.fromValue __v2 : Py.M String)); let __v7 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_path"; Py.ext "pathlib.Path.parent" [__v3]); Py.ext "pathlib.Path.__str__" [__v4]); (Py.fromValue __v5 : Py.M String)); pure (("rules for this workspace are off: the file that would keep them, " ++ __v6 ++ ", is inside the workspace, where the agent could write it. Run AutoSE on a folder that does not contain " ++ __v7 ++ ", or set XDG_CONFIG_HOME outside it."))))
 
-def Py.«logic».«saved_allowances».«AllowanceFile».«inside_workspace» («self» : Py.«logic».«saved_allowances».«AllowanceFile») : Py.M Bool := do
+def Py.«logic».«saved_allowances».«AllowanceFile».«inside_workspace» («self» : Py.Value) : Py.M Bool := do
   let mut «workspace» : Py.Value := default
   let mut «path» : Py.Value := default
-  «workspace» := (← Py.ext "pathlib.Path" [(Py.toValue («self».«_workspace» : String))])
+  «workspace» := (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_workspace"; (Py.fromValue __v1 : Py.M String)); pure ((Py.toValue (__v2 : String)))); Py.ext "pathlib.Path" [__v3]))
   try
-    «path» := (← (do let __v2 ← Py.ext "pathlib.Path.expanduser" [«self».«_path»]; Py.ext "pathlib.Path.resolve" [__v2]))
-  catch __e1 =>
-    if __e1.isa "OSError" || __e1.isa "RuntimeError" then
+    «path» := (← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "_path"; Py.ext "pathlib.Path.expanduser" [__v5]); Py.ext "pathlib.Path.resolve" [__v6]))
+  catch __e4 =>
+    if __e4.isa "OSError" || __e4.isa "RuntimeError" then
       return true
     else
-      throw __e1
-  return (← (do if («path» == «workspace») then pure true else (do let __v4 ← (do let __v3 ← Py.ext "pathlib.Path.parents" [«path»]; (Py.fromValue __v3 : Py.M (List Py.Value))); pure ((__v4.contains «workspace»)))))
+      throw __e4
+  return (← (do if («path» == «workspace») then pure true else (do let __v8 ← (do let __v7 ← Py.ext "pathlib.Path.parents" [«path»]; (Py.fromValue __v7 : Py.M (List Py.Value))); pure ((__v8.contains «workspace»)))))
 
-def Py.«logic».«saved_allowances».«AllowanceFile».«path» («self» : Py.«logic».«saved_allowances».«AllowanceFile») : Py.M Py.Value := do
-  return «self».«_path»
+def Py.«logic».«saved_allowances».«AllowanceFile».«path» («self» : Py.Value) : Py.M Py.Value := do
+  return (← Py.getAttr «self» "_path")
 
 def Py.«logic».«saved_allowances».«MAX_WORKSPACE_RULES» : Int :=
   200

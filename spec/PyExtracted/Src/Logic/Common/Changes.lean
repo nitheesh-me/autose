@@ -17,8 +17,8 @@ def Py.«logic».«common».«changes».«CHANGED_SINCE» : String :=
 
 structure Py.«logic».«common».«changes».«FileChange» where
   «path» : String
-  «before» : (Option Py.Value)
-  «after» : (Option Py.Value)
+  «before» : Py.Value
+  «after» : Py.Value
   «tool» : String
   «restorable» : Bool
   «reason» : String
@@ -29,53 +29,57 @@ structure Py.«logic».«common».«changes».«FileChange» where
 
 instance : Py.Opaque Py.«logic».«common».«changes».«FileChange» := ⟨⟩
 
-structure Py.«logic».«common».«changes».«ChangeJournal» where
-  «_workspace» : Py.«logic».«common».«workspace».«Workspace»
-  «_max_snapshot_bytes» : Int
-  «_max_tracked_files» : Int
-  «_changes» : (Py.Dict String Py.«logic».«common».«changes».«FileChange»)
-  «overflowed» : Int
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«common».«changes».«FileChange» := ⟨fun x => .record "logic.common.changes.FileChange" [("path", Py.toValue x.«path»), ("before", Py.toValue x.«before»), ("after", Py.toValue x.«after»), ("tool", Py.toValue x.«tool»), ("restorable", Py.toValue x.«restorable»), ("reason", Py.toValue x.«reason»), ("edited_outside", Py.toValue x.«edited_outside»), ("before_print", Py.toValue x.«before_print»), ("after_print", Py.toValue x.«after_print»)]⟩
 
-instance : Py.Opaque Py.«logic».«common».«changes».«ChangeJournal» := ⟨⟩
+instance : Py.FromValue Py.«logic».«common».«changes».«FileChange» where
+  fromValue
+  | .record _ fs => do pure { «path» := (← Py.fieldOf "logic.common.changes.FileChange" fs "path"), «before» := (← Py.fieldOf "logic.common.changes.FileChange" fs "before"), «after» := (← Py.fieldOf "logic.common.changes.FileChange" fs "after"), «tool» := (← Py.fieldOf "logic.common.changes.FileChange" fs "tool"), «restorable» := (← Py.fieldOf "logic.common.changes.FileChange" fs "restorable"), «reason» := (← Py.fieldOf "logic.common.changes.FileChange" fs "reason"), «edited_outside» := (← Py.fieldOf "logic.common.changes.FileChange" fs "edited_outside"), «before_print» := (← Py.fieldOf "logic.common.changes.FileChange" fs "before_print"), «after_print» := (← Py.fieldOf "logic.common.changes.FileChange" fs "after_print") }
+  | v => v.typeError "expected logic.common.changes.FileChange, got"
 
-def Py.«logic».«common».«changes».«ChangeJournal».«__bool__» («self» : Py.«logic».«common».«changes».«ChangeJournal») : Py.M Bool := do
-  return (Py.truthy «self».«_changes»)
 
-def Py.«logic».«common».«changes».«ChangeJournal».«__len__» («self» : Py.«logic».«common».«changes».«ChangeJournal») : Py.M Int := do
-  return (Py.Dict.len «self».«_changes»)
+def Py.«logic».«common».«changes».«ChangeJournal».«__bool__» («self» : Py.Value) : Py.M Bool := do
+  return (← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_changes"; (Py.fromValue __v2 : Py.M (Py.Dict String Py.«logic».«common».«changes».«FileChange»))); pure (Py.truthy __v3)))
 
-def Py.«logic».«common».«changes».«ChangeJournal».«_display» («self» : Py.«logic».«common».«changes».«ChangeJournal») («path» : String) : Py.M (Option String) := do
-  try
-    return (← (do let __v3 ← (do let __v2 ← Py.«logic».«common».«workspace».«Workspace».«resolve» «self».«_workspace» (Py.toValue («path» : String)); Py.«logic».«common».«workspace».«Workspace».«display» «self».«_workspace» __v2); pure ((some __v3))))
-  catch __e1 =>
-    if __e1.isa "WorkspaceEscapeError" then
-      return none
-    else
-      throw __e1
-  return none
+def Py.«logic».«common».«changes».«ChangeJournal».«__init__» («self» : Py.Value) («workspace» : Py.«logic».«common».«workspace».«Workspace») («max_snapshot_bytes» : Int) («max_tracked_files» : Int) : Py.M Unit := do
+  let mut «self» := «self»
+  Py.setAttr «self» "_workspace" (Py.toValue («workspace» : Py.«logic».«common».«workspace».«Workspace»))
+  Py.setAttr «self» "_max_snapshot_bytes" (Py.toValue («max_snapshot_bytes» : Int))
+  Py.setAttr «self» "_max_tracked_files" (Py.toValue («max_tracked_files» : Int))
+  Py.setAttr «self» "_changes" (Py.toValue ((Py.Dict.ofList []) : (Py.Dict String Py.«logic».«common».«changes».«FileChange»)))
+  Py.setAttr «self» "overflowed" (Py.toValue (0 : Int))
+  return ()
 
-def Py.«logic».«common».«changes».«ChangeJournal».«_past_file_cap_reason» («self» : Py.«logic».«common».«changes».«ChangeJournal») : Py.M String := do
+def Py.«logic».«common».«changes».«ChangeJournal».«__len__» («self» : Py.Value) : Py.M Int := do
+  return (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_changes"; (Py.fromValue __v1 : Py.M (Py.Dict String Py.«logic».«common».«changes».«FileChange»))); pure ((Py.Dict.len __v2))))
+
+def Py.«logic».«common».«changes».«ChangeJournal».«_past_file_cap_reason» («self» : Py.Value) : Py.M String := do
   let mut «limit» : Int := default
-  «limit» := «self».«_max_tracked_files»
+  «limit» := (← (do let __v1 ← Py.getAttr «self» "_max_tracked_files"; (Py.fromValue __v1 : Py.M Int)))
   return ("it came after the " ++ Py.PyStr.str «limit» ++ " files AutoSE keeps for undo in one turn")
 
-def Py.«logic».«common».«changes».«ChangeJournal».«_past_file_cap» («self» : Py.«logic».«common».«changes».«ChangeJournal») («change» : Py.«logic».«common».«changes».«FileChange») : Py.M Bool := do
+def Py.«logic».«common».«changes».«ChangeJournal».«_past_file_cap» («self» : Py.Value) («change» : Py.«logic».«common».«changes».«FileChange») : Py.M Bool := do
   return (← (do if !«change».«restorable» then (do let __v1 ← Py.«logic».«common».«changes».«ChangeJournal».«_past_file_cap_reason» «self»; pure ((«change».«reason» == __v1))) else pure false))
 
-def Py.«logic».«common».«changes».«ChangeJournal».«_too_large_reason» («self» : Py.«logic».«common».«changes».«ChangeJournal») : Py.M String := do
+def Py.«logic».«common».«changes».«ChangeJournal».«_too_large_reason» («self» : Py.Value) : Py.M String := do
   let mut «limit» : Int := default
-  «limit» := (← Py.floordiv «self».«_max_snapshot_bytes» 1024)
+  «limit» := (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_max_snapshot_bytes"; (Py.fromValue __v1 : Py.M Int)); Py.floordiv __v2 1024))
   return ("it is larger than the " ++ Py.PyStr.str «limit» ++ " KiB AutoSE keeps for undo")
 
-def Py.«logic».«common».«changes».«ChangeJournal».«changes» («self» : Py.«logic».«common».«changes».«ChangeJournal») : Py.M (List Py.«logic».«common».«changes».«FileChange») := do
-  return («self».«_changes».values)
+def Py.«logic».«common».«changes».«ChangeJournal».«changes» («self» : Py.Value) : Py.M (List Py.«logic».«common».«changes».«FileChange») := do
+  return (← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_changes"; (Py.fromValue __v3 : Py.M (Py.Dict String Py.«logic».«common».«changes».«FileChange»))); pure ((__v4.values))))
 
-def Py.«logic».«common».«changes».«ChangeJournal».«paths» («self» : Py.«logic».«common».«changes».«ChangeJournal») : Py.M (List String) := do
-  return «self».«_changes».keys
+def Py.«logic».«common».«changes».«ChangeJournal».«clear» («self» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  let _ ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_changes"; (Py.fromValue __v1 : Py.M (Py.Dict String Py.«logic».«common».«changes».«FileChange»))); pure (Py.Dict.empty)); pure ((Py.toValue (__v3 : (Py.Dict String Py.«logic».«common».«changes».«FileChange»))))); Py.setAttr «self» "_changes" __v4)
+  Py.setAttr «self» "overflowed" (Py.toValue (0 : Int))
+  return ()
 
-def Py.«logic».«common».«changes».«ChangeJournal».«workspace» («self» : Py.«logic».«common».«changes».«ChangeJournal») : Py.M Py.«logic».«common».«workspace».«Workspace» := do
-  return «self».«_workspace»
+def Py.«logic».«common».«changes».«ChangeJournal».«paths» («self» : Py.Value) : Py.M (List String) := do
+  return (← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_changes"; (Py.fromValue __v2 : Py.M (Py.Dict String Py.«logic».«common».«changes».«FileChange»))); pure (__v3.keys)))
+
+def Py.«logic».«common».«changes».«ChangeJournal».«workspace» («self» : Py.Value) : Py.M Py.«logic».«common».«workspace».«Workspace» := do
+  return (← (do let __v1 ← Py.getAttr «self» "_workspace"; (Py.fromValue __v1 : Py.M Py.«logic».«common».«workspace».«Workspace»)))
 
 def Py.«logic».«common».«changes».«DEFAULT_MAX_SNAPSHOT_BYTES» : Int :=
   ((2 * 1024) * 1024)
@@ -83,8 +87,8 @@ def Py.«logic».«common».«changes».«DEFAULT_MAX_SNAPSHOT_BYTES» : Int :=
 def Py.«logic».«common».«changes».«DEFAULT_MAX_TRACKED_FILES» : Int :=
   500
 
-def Py.«logic».«common».«changes».«_existed» («content» : (Option Py.Value)) («print_» : String) : Py.M Bool := do
-  return («content».isSome || !([("", Py.«logic».«common».«changes».«ABSENT»).1, ("", Py.«logic».«common».«changes».«ABSENT»).2].contains «print_»))
+def Py.«logic».«common».«changes».«_existed» («content» : Py.Value) («print_» : String) : Py.M Bool := do
+  return (!«content».isNone || !([("", Py.«logic».«common».«changes».«ABSENT»).1, ("", Py.«logic».«common».«changes».«ABSENT»).2].contains «print_»))
 
 def Py.«logic».«common».«changes».«FileChange».«kind» («self» : Py.«logic».«common».«changes».«FileChange») : Py.M String := do
   if (← (do let __v1 ← Py.«logic».«common».«changes».«_existed» «self».«before» «self».«before_print»; pure (!__v1))) then
@@ -93,14 +97,14 @@ def Py.«logic».«common».«changes».«FileChange».«kind» («self» : Py.�
     return "deleted"
   return "modified"
 
-def Py.«logic».«common».«changes».«fingerprint» («content» : (Option Py.Value)) : Py.M String := do
+def Py.«logic».«common».«changes».«fingerprint» («content» : Py.Value) : Py.M String := do
   if «content».isNone then
     return Py.«logic».«common».«changes».«ABSENT»
-  return (← (do let __v5 ← (do let __v2 ← (do let __v1 ← Py.ext "builtins.bytes.__len__" [(Py.narrow «content»)]; (Py.fromValue __v1 : Py.M Int)); pure (Py.PyStr.str __v2)); let __v6 ← (do let __v4 ← (do let __v3 ← Py.ext "hashlib.sha256" [(Py.narrow «content»)]; Py.ext "_hashlib.HASH.hexdigest" [__v3]); (Py.fromValue __v4 : Py.M String)); pure ((__v5 ++ ":" ++ __v6))))
+  return (← (do let __v5 ← (do let __v2 ← (do let __v1 ← Py.ext "builtins.bytes.__len__" [«content»]; (Py.fromValue __v1 : Py.M Int)); pure (Py.PyStr.str __v2)); let __v6 ← (do let __v4 ← (do let __v3 ← Py.ext "hashlib.sha256" [«content»]; Py.ext "_hashlib.HASH.hexdigest" [__v3]); (Py.fromValue __v4 : Py.M String)); pure ((__v5 ++ ":" ++ __v6))))
 
-def Py.«logic».«common».«changes».«_side_print» («content» : (Option Py.Value)) («print_» : String) («held» : Bool) : Py.M String := do
-  if «content».isSome then
-    return (← Py.«logic».«common».«changes».«fingerprint» (Py.Value.toOption (Py.narrow «content»)))
+def Py.«logic».«common».«changes».«_side_print» («content» : Py.Value) («print_» : String) («held» : Bool) : Py.M String := do
+  if !«content».isNone then
+    return (← Py.«logic».«common».«changes».«fingerprint» «content»)
   return (if Py.truthy «print_» then «print_» else (if «held» then Py.«logic».«common».«changes».«ABSENT» else ""))
 
 def Py.«logic».«common».«changes».«FileChange».«original» («self» : Py.«logic».«common».«changes».«FileChange») : Py.M String := do
@@ -108,6 +112,9 @@ def Py.«logic».«common».«changes».«FileChange».«original» («self» : 
 
 def Py.«logic».«common».«changes».«FileChange».«result» («self» : Py.«logic».«common».«changes».«FileChange») : Py.M String := do
   return (← Py.«logic».«common».«changes».«_side_print» «self».«after» «self».«after_print» «self».«restorable»)
+
+def Py.«logic».«common».«changes».«FileChange».«without_content» («self» : Py.«logic».«common».«changes».«FileChange») («reason» : String) : Py.M Py.«logic».«common».«changes».«FileChange» := do
+  return (← (do let __v1 ← Py.«logic».«common».«changes».«FileChange».«original» «self»; let __v2 ← Py.«logic».«common».«changes».«FileChange».«result» «self»; pure ({ «self» with «before» := Py.Value.none, «after» := Py.Value.none, «restorable» := false, «reason» := (if Py.truthy «self».«reason» then «self».«reason» else «reason»), «before_print» := __v1, «after_print» := __v2 })))
 
 def Py.«logic».«common».«changes».«NO_LONGER_INSIDE» : String :=
   "it is no longer inside the workspace"
@@ -124,6 +131,14 @@ structure Py.«logic».«common».«changes».«RevertReport» where
 
 instance : Py.Opaque Py.«logic».«common».«changes».«RevertReport» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«common».«changes».«RevertReport» := ⟨fun x => .record "logic.common.changes.RevertReport" [("restored", Py.toValue x.«restored»), ("skipped", Py.toValue x.«skipped»), ("passed_over", Py.toValue x.«passed_over»), ("turn", Py.toValue x.«turn»)]⟩
+
+instance : Py.FromValue Py.«logic».«common».«changes».«RevertReport» where
+  fromValue
+  | .record _ fs => do pure { «restored» := (← Py.fieldOf "logic.common.changes.RevertReport" fs "restored"), «skipped» := (← Py.fieldOf "logic.common.changes.RevertReport" fs "skipped"), «passed_over» := (← Py.fieldOf "logic.common.changes.RevertReport" fs "passed_over"), «turn» := (← Py.fieldOf "logic.common.changes.RevertReport" fs "turn") }
+  | v => v.typeError "expected logic.common.changes.RevertReport, got"
+
 def Py.«logic».«common».«changes».«RevertReport».«complete» («self» : Py.«logic».«common».«changes».«RevertReport») : Py.M Bool := do
   return (Py.truthy «self».«restored» && !(Py.truthy «self».«skipped»))
 
@@ -136,8 +151,8 @@ def Py.«logic».«common».«changes».«_ERROR_PREFIX» : String :=
 def Py.«logic».«common».«changes».«__all__» : (List String) :=
   ["FileChange", "ChangeJournal", "RevertReport", "DEFAULT_MAX_SNAPSHOT_BYTES", "DEFAULT_MAX_TRACKED_FILES", "track_changes", "CHANGED_SINCE", "CHANGED_DURING_RUN", "NO_LONGER_INSIDE", "NO_LONGER_READABLE", "never_restorable", "ABSENT", "fingerprint", "file_fingerprint"]
 
-def Py.«logic».«common».«changes».«_decode» («content» : (Option Py.Value)) : Py.M String := do
-  return (← (do if «content».isNone then pure "" else (do let __v1 ← Py.ext "builtins.bytes.decode" [(Py.narrow «content»), (Py.toValue ("utf-8" : String)), (Py.Value.dict [(Py.Value.str "errors", (Py.toValue ("replace" : String)))])]; (Py.fromValue __v1 : Py.M String))))
+def Py.«logic».«common».«changes».«_decode» («content» : Py.Value) : Py.M String := do
+  return (← (do if «content».isNone then pure "" else (do let __v1 ← Py.ext "builtins.bytes.decode" [«content», (Py.toValue ("utf-8" : String)), (Py.Value.dict [(Py.Value.str "errors", (Py.toValue ("replace" : String)))])]; (Py.fromValue __v1 : Py.M String))))
 
 def Py.«logic».«common».«changes».«never_restorable» («change» : Py.«logic».«common».«changes».«FileChange») : Py.M (Option String) := do
   if !«change».«restorable» then

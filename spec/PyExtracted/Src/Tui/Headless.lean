@@ -16,3 +16,16 @@ def Py.«tui».«headless».«EXIT_OK» : Int :=
 
 def Py.«tui».«headless».«__all__» : (List String) :=
   ["run_headless", "EXIT_OK", "EXIT_INCOMPLETE", "EXIT_CONFIGURATION"]
+
+def Py.«tui».«headless».«_ended_by» («exc» : Py.Value) : Py.M String := do
+  let mut «code» : (Option Int) := default
+  «code» := (← (do if (← (do let __v1 ← Py.ext "builtins.SystemExit.code" [«exc»]; pure ((Py.Value.isa __v1 "int")))) then (do let __v3 ← (do let __v2 ← Py.ext "builtins.SystemExit.code" [«exc»]; (Py.fromValue __v2 : Py.M Int)); pure ((some __v3))) else pure none))
+  if («code».isSome && decide ((Py.narrow «code») > 128)) then
+    try
+      return (← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.ext "signal.Signals" [(Py.toValue (((Py.narrow «code») - 128) : Int))]; Py.ext "signal.Signals.name" [__v5]); (Py.fromValue __v6 : Py.M String)); pure (("terminated by " ++ __v7))))
+    catch __e4 =>
+      if __e4.isa "ValueError" then
+        pure ()
+      else
+        throw __e4
+  return (← (do let __v9 ← (do let __v8 ← Py.ext "builtins.SystemExit.code" [«exc»]; Py.Value.strM __v8); pure (("exited with status " ++ __v9))))

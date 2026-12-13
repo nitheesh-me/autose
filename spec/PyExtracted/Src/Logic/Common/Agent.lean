@@ -3,6 +3,7 @@ import PyExtracted.Prelude
 import PyExtracted.Src.Logic.Common.Context
 import PyExtracted.Src.Logic.Common.Execution
 import PyExtracted.Src.Logic.Common.Memory
+import PyExtracted.Src.Logic.Common.Tool
 import PyExtracted.Src.Logic.Common.Tools
 import PyExtracted.Src.Logic.Common.Tools.Background
 import PyExtracted.Src.Logic.Inference.Types
@@ -23,33 +24,41 @@ structure Py.«logic».«common».«agent».«AgentResult» where
 
 instance : Py.Opaque Py.«logic».«common».«agent».«AgentResult» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«common».«agent».«AgentResult» := ⟨fun x => .record "logic.common.agent.AgentResult" [("content", Py.toValue x.«content»), ("stop_reason", Py.toValue x.«stop_reason»), ("rounds", Py.toValue x.«rounds»), ("tool_calls", Py.toValue x.«tool_calls»), ("usage", Py.toValue x.«usage»), ("context_metrics", Py.toValue x.«context_metrics»)]⟩
+
+instance : Py.FromValue Py.«logic».«common».«agent».«AgentResult» where
+  fromValue
+  | .record _ fs => do pure { «content» := (← Py.fieldOf "logic.common.agent.AgentResult" fs "content"), «stop_reason» := (← Py.fieldOf "logic.common.agent.AgentResult" fs "stop_reason"), «rounds» := (← Py.fieldOf "logic.common.agent.AgentResult" fs "rounds"), «tool_calls» := (← Py.fieldOf "logic.common.agent.AgentResult" fs "tool_calls"), «usage» := (← Py.fieldOf "logic.common.agent.AgentResult" fs "usage"), «context_metrics» := (← Py.fieldOf "logic.common.agent.AgentResult" fs "context_metrics") }
+  | v => v.typeError "expected logic.common.agent.AgentResult, got"
+
 def Py.«logic».«common».«agent».«AgentResult».«complete» («self» : Py.«logic».«common».«agent».«AgentResult») : Py.M Bool := do
   return («self».«stop_reason» == "answered")
 
-structure Py.«logic».«common».«agent».«AgentStream» where
-  «_chunks» : (List String)
-  «_holder» : (Py.Dict String Py.«logic».«common».«agent».«AgentResult»)
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
-instance : Py.Opaque Py.«logic».«common».«agent».«AgentStream» := ⟨⟩
+def Py.«logic».«common».«agent».«AgentStream».«__init__» («self» : Py.Value) («chunks» : (List String)) («holder» : (Py.Dict String Py.«logic».«common».«agent».«AgentResult»)) : Py.M Unit := do
+  let mut «self» := «self»
+  Py.setAttr «self» "_chunks" (Py.toValue («chunks» : (List String)))
+  Py.setAttr «self» "_holder" (Py.toValue («holder» : (Py.Dict String Py.«logic».«common».«agent».«AgentResult»)))
+  return ()
 
-def Py.«logic».«common».«agent».«AgentStream».«collect» («self» : Py.«logic».«common».«agent».«AgentStream») : Py.M Py.«logic».«common».«agent».«AgentResult» := do
+def Py.«logic».«common».«agent».«AgentStream».«collect» («self» : Py.Value) : Py.M Py.«logic».«common».«agent».«AgentResult» := do
   let mut «result» : (Option Py.«logic».«common».«agent».«AgentResult») := default
-  for _ in «self».«_chunks» do
+  for _ in (← (do let __v1 ← Py.getAttr «self» "_chunks"; (Py.fromValue __v1 : Py.M (List String)))) do
     pure ()
-  «result» := («self».«_holder».get? "result")
+  «result» := (← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_holder"; (Py.fromValue __v2 : Py.M (Py.Dict String Py.«logic».«common».«agent».«AgentResult»))); pure ((__v3.get? "result"))))
   if !«result».isSome then
     Py.builtinRaise "AssertionError" "stream finished without producing a result"
   return (Py.narrow «result»)
 
-def Py.«logic».«common».«agent».«AgentStream».«result» («self» : Py.«logic».«common».«agent».«AgentStream») : Py.M (Option Py.«logic».«common».«agent».«AgentResult») := do
-  return («self».«_holder».get? "result")
+def Py.«logic».«common».«agent».«AgentStream».«result» («self» : Py.Value) : Py.M (Option Py.«logic».«common».«agent».«AgentResult») := do
+  return (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_holder"; (Py.fromValue __v1 : Py.M (Py.Dict String Py.«logic».«common».«agent».«AgentResult»))); pure ((__v2.get? "result"))))
 
-def Py.«logic».«common».«agent».«BaseAgent».«_final_stop_reason» («completion» : Py.«logic».«inference».«types».«CompletionResult») («memory» : Py.«logic».«common».«memory».«AgentMemory») : Py.M String := do
+def Py.«logic».«common».«agent».«BaseAgent».«_final_stop_reason» («completion» : Py.«logic».«inference».«types».«CompletionResult») («memory» : Py.Value) : Py.M String := do
   if (← Py.«logic».«inference».«types».«CompletionResult».«is_empty» «completion») then
     if («completion».«finish_reason» == "length") then
       return "output_budget_exhausted"
-    if !(Py.truthy «memory».«last_content») then
+    if (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «memory» "last_content"; (Py.fromValue __v1 : Py.M String)); pure (Py.truthy __v2)); pure (!__v3))) then
       return "empty_answer"
   return "answered"
 
@@ -122,6 +131,14 @@ structure Py.«logic».«common».«agent».«_RoundCancelled» where
 
 instance : Py.Opaque Py.«logic».«common».«agent».«_RoundCancelled» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«common».«agent».«_RoundCancelled» := ⟨fun x => .record "logic.common.agent._RoundCancelled" []⟩
+
+instance : Py.FromValue Py.«logic».«common».«agent».«_RoundCancelled» where
+  fromValue
+  | .record _ fs => do pure {  }
+  | v => v.typeError "expected logic.common.agent._RoundCancelled, got"
+
 def Py.«logic».«common».«agent».«_STALLED_NOTICE» : String :=
   "{name} stopped after {rounds} rounds in a row that learned nothing new — it kept re-reading what it had already been given instead of answering"
 
@@ -151,16 +168,39 @@ def Py.«logic».«common».«agent».«_looks_truncated» («metrics» : (Optio
     return false
   return (decide ((Float.ofInt «usage».«prompt_tokens») < ((Float.ofInt «estimated») * Py.«logic».«common».«agent».«TRUNCATION_WARNING_RATIO»)))
 
-def Py.«logic».«common».«agent».«_may_have_changed_files» («call» : Py.«logic».«inference».«types».«ToolCall») («result» : Py.«logic».«common».«execution».«ToolResult») : Py.M Bool := do
-  if !(«result».«executed» && «result».«started») then
+def Py.«logic».«common».«agent».«_may_have_changed_files» («call» : Py.«logic».«inference».«types».«ToolCall») («result» : Py.Value) : Py.M Bool := do
+  if (← (do let __v3 ← (do if (← (do let __v1 ← Py.getAttr «result» "executed"; (Py.fromValue __v1 : Py.M Bool))) then (do let __v2 ← Py.getAttr «result» "started"; (Py.fromValue __v2 : Py.M Bool)) else pure false); pure (!__v3))) then
     return false
   if («call».«name» == "run_command") then
     return true
-  return (← (do if (Py.«logic».«common».«tools».«BACKGROUND_TOOL_NAMES».contains «call».«name») then (do let __v2 ← (do let __v1 ← Py.«logic».«common».«agent».«_is_error_result» «result».«content»; pure (!__v1)); pure ((__v2 && («result».«content» != Py.«logic».«common».«tools».«background».«NO_BACKGROUND_PROCESSES»)))) else pure false))
+  return (← (do if (Py.«logic».«common».«tools».«BACKGROUND_TOOL_NAMES».contains «call».«name») then (do if (← (do let __v6 ← (do let __v5 ← (do let __v4 ← Py.getAttr «result» "content"; (Py.fromValue __v4 : Py.M String)); Py.«logic».«common».«agent».«_is_error_result» __v5); pure (!__v6))) then (do let __v8 ← (do let __v7 ← Py.getAttr «result» "content"; (Py.fromValue __v7 : Py.M String)); pure ((__v8 != Py.«logic».«common».«tools».«background».«NO_BACKGROUND_PROCESSES»))) else pure false) else pure false))
 
 def Py.«logic».«common».«agent».«_normalise_path» («value» : String) : Py.M String := do
   let mut «text» : String := default
   «text» := (Py.Str.replace (Py.Str.strip «value») "\\" "/")
   if !(Py.truthy «text») then
     return "."
-  return (← (do let __v2 ← (do let __v1 ← Py.ext "posixpath.normpath" [(Py.toValue («text» : String))]; (Py.fromValue __v1 : Py.M String)); pure ((if Py.truthy __v2 then __v2 else "."))))
+  return (← (do let __b2 ← (do let __v1 ← Py.ext "posixpath.normpath" [(Py.toValue («text» : String))]; (Py.fromValue __v1 : Py.M String)); pure (if Py.truthy __b2 then __b2 else ".")))
+
+def Py.«logic».«common».«agent».«_window_bounded_handlers» («tools» : (Py.Dict String Py.Value)) («caller_overrides» : (Option (Py.Dict String Py.Value))) («allowance» : (Option Int)) : Py.M (Py.Dict String Py.Value) := do
+  let mut «overridden» : (List String) := default
+  let mut «bound» : (Py.Dict String Py.Value) := default
+  let mut «parameter» : Py.Value := default
+  if «allowance».isNone then
+    return (Py.Dict.ofList [])
+  «overridden» := (Py.dedup ((if Py.truthy «caller_overrides» then (Py.narrow «caller_overrides») else (Py.Dict.ofList [])).keys))
+  «bound» := (Py.Dict.ofList [])
+  for («name», «tool») in («tools».items) do
+    if («overridden».contains «name») then
+      continue
+    try
+      «parameter» := (← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.getAttr «tool» "fn"; Py.ext "inspect.signature" [__v2]); Py.ext "inspect.Signature.parameters" [__v3]); Py.ext "types.MappingProxyType.get" [__v4, (Py.toValue ("max_chars" : String))]))
+    catch __e1 =>
+      if __e1.isa "TypeError" || __e1.isa "ValueError" then
+        continue
+      else
+        throw __e1
+    if «parameter».isNone then
+      continue
+    «bound» := (← (do let __v6 ← (do let __v5 ← Py.getAttr «tool» "fn"; Py.ext "functools.partial" [__v5, (Py.Value.dict [(Py.Value.str "max_chars", (Py.toValue ((Py.narrow «allowance») : Int)))])]); pure («bound».set «name» __v6)))
+  return «bound»

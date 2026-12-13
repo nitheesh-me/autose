@@ -12,26 +12,34 @@ structure Py.«gui».«automation».«SkippedRun» where
 
 instance : Py.Opaque Py.«gui».«automation».«SkippedRun» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«gui».«automation».«SkippedRun» := ⟨fun x => .record "gui.automation.SkippedRun" []⟩
+
+instance : Py.FromValue Py.«gui».«automation».«SkippedRun» where
+  fromValue
+  | .record _ fs => do pure {  }
+  | v => v.typeError "expected gui.automation.SkippedRun, got"
+
 def Py.«gui».«automation».«TICK_SECONDS» : Float :=
   (30.0 : Float)
 
-structure Py.«gui».«automation».«_Report» where
-  «now» : Float
-  «manual» : Bool
-  «ran» : (List (Py.Dict String Py.Value))
-  «skipped» : (List (Py.Dict String Py.Value))
-  «checked» : (List (Py.Dict String Py.Value))
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
-instance : Py.Opaque Py.«gui».«automation».«_Report» := ⟨⟩
+def Py.«gui».«automation».«_Report».«__init__» («self» : Py.Value) («now» : Float) («manual» : Bool) : Py.M Unit := do
+  let mut «self» := «self»
+  Py.setAttr «self» "now" (Py.toValue («now» : Float))
+  Py.setAttr «self» "manual" (Py.toValue («manual» : Bool))
+  Py.setAttr «self» "ran" (Py.toValue ([] : (List (Py.Dict String Py.Value))))
+  Py.setAttr «self» "skipped" (Py.toValue ([] : (List (Py.Dict String Py.Value))))
+  Py.setAttr «self» "checked" (Py.toValue ([] : (List (Py.Dict String Py.Value))))
+  return ()
 
-def Py.«gui».«automation».«_Report».«frame» («self» : Py.«gui».«automation».«_Report») : Py.M (Py.Dict String Py.Value) := do
-  return (Py.Dict.ofList [("kind", (Py.toValue ("automation" : String))), ("at", (Py.toValue («self».«now» : Float))), ("manual", (Py.toValue («self».«manual» : Bool))), ("ran", (Py.toValue («self».«ran» : (List (Py.Dict String Py.Value))))), ("skipped", (Py.toValue («self».«skipped» : (List (Py.Dict String Py.Value))))), ("checked", (Py.toValue («self».«checked» : (List (Py.Dict String Py.Value)))))])
+def Py.«gui».«automation».«_Report».«frame» («self» : Py.Value) : Py.M (Py.Dict String Py.Value) := do
+  return (← (do let __v11 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "now"; (Py.fromValue __v1 : Py.M Float)); pure ((Py.toValue (__v2 : Float)))); let __v12 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "manual"; (Py.fromValue __v3 : Py.M Bool)); pure ((Py.toValue (__v4 : Bool)))); let __v13 ← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "ran"; (Py.fromValue __v5 : Py.M (List (Py.Dict String Py.Value)))); pure ((Py.toValue (__v6 : (List (Py.Dict String Py.Value)))))); let __v14 ← (do let __v8 ← (do let __v7 ← Py.getAttr «self» "skipped"; (Py.fromValue __v7 : Py.M (List (Py.Dict String Py.Value)))); pure ((Py.toValue (__v8 : (List (Py.Dict String Py.Value)))))); let __v15 ← (do let __v10 ← (do let __v9 ← Py.getAttr «self» "checked"; (Py.fromValue __v9 : Py.M (List (Py.Dict String Py.Value)))); pure ((Py.toValue (__v10 : (List (Py.Dict String Py.Value)))))); pure ((Py.Dict.ofList [("kind", (Py.toValue ("automation" : String))), ("at", __v11), ("manual", __v12), ("ran", __v13), ("skipped", __v14), ("checked", __v15)]))))
 
 def Py.«gui».«automation».«__all__» : (List String) :=
   ["TICK_SECONDS", "Desk", "AutomationRunner", "SkippedRun"]
 
-def Py.«gui».«automation».«_check_item» («watcher» : Py.«logic».«automation».«Watcher») («outcome» : Py.«logic».«automation».«WatchOutcome») : Py.M (Py.Dict String Py.Value) := do
+def Py.«gui».«automation».«_check_item» («watcher» : Py.Value) («outcome» : Py.«logic».«automation».«WatchOutcome») : Py.M (Py.Dict String Py.Value) := do
   let mut «label» : String := default
   if Py.truthy «outcome».«refused» then
     «label» := ("refused: " ++ «outcome».«refused»)
@@ -43,4 +51,4 @@ def Py.«gui».«automation».«_check_item» («watcher» : Py.«logic».«auto
         «label» := "triggered"
       else
         «label» := "no change"
-  return (Py.Dict.ofList [("type", (Py.toValue ("watcher" : String))), ("id", (Py.toValue («watcher».«id» : String))), ("name", (Py.toValue («watcher».«name» : String))), ("outcome", (Py.toValue («label» : String))), ("exit_code", (Py.toValue («outcome».«exit_code» : (Option Int))))])
+  return (← (do let __v5 ← (do let __v2 ← (do let __v1 ← Py.getAttr «watcher» "id"; (Py.fromValue __v1 : Py.M String)); pure ((Py.toValue (__v2 : String)))); let __v6 ← (do let __v4 ← (do let __v3 ← Py.getAttr «watcher» "name"; (Py.fromValue __v3 : Py.M String)); pure ((Py.toValue (__v4 : String)))); pure ((Py.Dict.ofList [("type", (Py.toValue ("watcher" : String))), ("id", __v5), ("name", __v6), ("outcome", (Py.toValue («label» : String))), ("exit_code", (Py.toValue («outcome».«exit_code» : (Option Int))))]))))

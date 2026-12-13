@@ -5,11 +5,11 @@ set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
 -- logic.common.events
-structure Py.«logic».«common».«events».«CallbackEventSink» where
-  «_callback» : Py.Value
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
-instance : Py.Opaque Py.«logic».«common».«events».«CallbackEventSink» := ⟨⟩
+def Py.«logic».«common».«events».«CallbackEventSink».«__init__» («self» : Py.Value) («callback» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  Py.setAttr «self» "_callback" «callback»
+  return ()
 
 structure Py.«logic».«common».«events».«Event» where
   «type» : String
@@ -20,23 +20,30 @@ structure Py.«logic».«common».«events».«Event» where
 
 instance : Py.Opaque Py.«logic».«common».«events».«Event» := ⟨⟩
 
-structure Py.«logic».«common».«events».«NullEventSink» where
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«common».«events».«Event» := ⟨fun x => .record "logic.common.events.Event" [("type", Py.toValue x.«type»), ("message", Py.toValue x.«message»), ("data", Py.toValue x.«data»), ("timestamp", Py.toValue x.«timestamp»)]⟩
 
-  deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+instance : Py.FromValue Py.«logic».«common».«events».«Event» where
+  fromValue
+  | .record _ fs => do pure { «type» := (← Py.fieldOf "logic.common.events.Event" fs "type"), «message» := (← Py.fieldOf "logic.common.events.Event" fs "message"), «data» := (← Py.fieldOf "logic.common.events.Event" fs "data"), «timestamp» := (← Py.fieldOf "logic.common.events.Event" fs "timestamp") }
+  | v => v.typeError "expected logic.common.events.Event, got"
 
-instance : Py.Opaque Py.«logic».«common».«events».«NullEventSink» := ⟨⟩
 
-def Py.«logic».«common».«events».«NullEventSink».«emit» («self» : Py.«logic».«common».«events».«NullEventSink») («event» : Py.«logic».«common».«events».«Event») : Py.M Unit := do
+def Py.«logic».«common».«events».«NullEventSink».«emit» («self» : Py.Value) («event» : Py.«logic».«common».«events».«Event») : Py.M Unit := do
   return ()
 
-structure Py.«logic».«common».«events».«RecordingEventSink» where
-  «events» : (List Py.«logic».«common».«events».«Event»)
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
-instance : Py.Opaque Py.«logic».«common».«events».«RecordingEventSink» := ⟨⟩
+def Py.«logic».«common».«events».«RecordingEventSink».«__init__» («self» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  Py.setAttr «self» "events" (Py.toValue ([] : (List Py.«logic».«common».«events».«Event»)))
+  return ()
 
-def Py.«logic».«common».«events».«RecordingEventSink».«of_type» («self» : Py.«logic».«common».«events».«RecordingEventSink») («event_type» : String) : Py.M (List Py.«logic».«common».«events».«Event») := do
-  return ((«self».«events».filter (fun «event» => («event».«type» == «event_type»))).map (fun «event» => «event»))
+def Py.«logic».«common».«events».«RecordingEventSink».«emit» («self» : Py.Value) («event» : Py.«logic».«common».«events».«Event») : Py.M Unit := do
+  let _ ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "events"; (Py.fromValue __v1 : Py.M (List Py.«logic».«common».«events».«Event»))); pure ((__v2 ++ [«event»]))); pure ((Py.toValue (__v3 : (List Py.«logic».«common».«events».«Event»))))); Py.setAttr «self» "events" __v4)
+  return ()
+
+def Py.«logic».«common».«events».«RecordingEventSink».«of_type» («self» : Py.Value) («event_type» : String) : Py.M (List Py.«logic».«common».«events».«Event») := do
+  return (← ((← (do let __v1 ← Py.getAttr «self» "events"; (Py.fromValue __v1 : Py.M (List Py.«logic».«common».«events».«Event»)))).filterMapM (fun «event» => (do if («event».«type» == «event_type») then pure (some «event») else pure none))))
 
 def Py.«logic».«common».«events».«__all__» : (List String) :=
   ["Event", "EventSink", "NullEventSink", "RecordingEventSink", "CallbackEventSink", "CompositeEventSink"]

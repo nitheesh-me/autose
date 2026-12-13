@@ -7,21 +7,33 @@ set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
 -- tui.approval
-structure Py.«tui».«approval».«TerminalApprovalGate» where
-  «_console» : Py.Value
-  «_always_allow» : (Py.Dict String Py.«logic».«common».«allowances».«Allowance»)
-  «_workspace_rules» : (Option Py.«logic».«saved_allowances».«AllowanceFile»)
-  «_keep» : (Option Py.Value)
-  «_stop_requested» : Py.Value
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
-instance : Py.Opaque Py.«tui».«approval».«TerminalApprovalGate» := ⟨⟩
+def Py.«tui».«approval».«TerminalApprovalGate».«_save» («self» : Py.Value) : Py.M Unit := do
+  if (← (do let __v1 ← Py.getAttr «self» "_keep"; pure (!__v1.isNone))) then
+    let _ ← (do let __v9 ← (do let __v7 ← Py.getAttr «self» "_keep"; let __v8 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← Py.getAttr «self» "_always_allow"; (Py.fromValue __v4 : Py.M (Py.Dict String Py.«logic».«common».«allowances».«Allowance»))); pure ((__v5.values))); pure ((Py.Value.tuple ((__v6 : (List Py.«logic».«common».«allowances».«Allowance»)).map Py.toValue)))); Py.ext "callable.__call__" [__v7, __v8]); (Py.fromValue __v9 : Py.M Unit))
+  return ()
 
-def Py.«tui».«approval».«TerminalApprovalGate».«always_allowed» («self» : Py.«tui».«approval».«TerminalApprovalGate») : Py.M (List String) := do
-  return (← ((«self».«_always_allow».values).filterMapM (fun «item» => (some <$> Py.«logic».«common».«allowances».«Allowance».«label» «item»))))
+def Py.«tui».«approval».«TerminalApprovalGate».«adopt» («self» : Py.Value) («allowances» : (List Py.«logic».«common».«allowances».«Allowance»)) («keep» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  let _ ← (do let __v4 ← (do let __v3 ← (do let __v2 ← («allowances».filterMapM (fun «item» => (some <$> (do let __v1 ← Py.«logic».«common».«allowances».«Allowance».«key» «item»; pure ((__v1, «item»)))))); pure ((Py.Dict.ofList __v2))); pure ((Py.toValue (__v3 : (Py.Dict String Py.«logic».«common».«allowances».«Allowance»))))); Py.setAttr «self» "_always_allow" __v4)
+  Py.setAttr «self» "_keep" «keep»
+  return ()
+
+def Py.«tui».«approval».«TerminalApprovalGate».«always_allowed» («self» : Py.Value) : Py.M (List String) := do
+  return (← ((← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_always_allow"; (Py.fromValue __v3 : Py.M (Py.Dict String Py.«logic».«common».«allowances».«Allowance»))); pure ((__v4.values)))).filterMapM (fun «item» => (some <$> Py.«logic».«common».«allowances».«Allowance».«label» «item»))))
 
 def Py.«tui».«approval».«TerminalApprovalGate».«prompt_hint»  : Py.M String := do
   return "y = run once   n = skip   a = allow this again all session   anything else = decline with a reason the model will see"
+
+def Py.«tui».«approval».«TerminalApprovalGate».«reset» («self» : Py.Value) : Py.M Unit := do
+  let _ ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_always_allow"; (Py.fromValue __v1 : Py.M (Py.Dict String Py.«logic».«common».«allowances».«Allowance»))); pure (Py.Dict.empty)); pure ((Py.toValue (__v3 : (Py.Dict String Py.«logic».«common».«allowances».«Allowance»))))); Py.setAttr «self» "_always_allow" __v4)
+  let _ ← Py.«tui».«approval».«TerminalApprovalGate».«_save» «self»
+  return ()
+
+def Py.«tui».«approval».«TerminalApprovalGate».«watch_for_stop» («self» : Py.Value) («stop_requested» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  Py.setAttr «self» "_stop_requested" «stop_requested»
+  return ()
 
 def Py.«tui».«approval».«_ALLOW_ALWAYS» : (List String) :=
   (Py.dedup (Py.dedup ["a", "always", "all"]))

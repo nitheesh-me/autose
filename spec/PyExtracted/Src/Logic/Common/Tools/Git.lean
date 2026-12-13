@@ -22,3 +22,8 @@ def Py.«logic».«common».«tools».«git».«_NOT_A_REPOSITORY» : String :=
 
 def Py.«logic».«common».«tools».«git».«__all__» : (List String) :=
   ["git_status", "git_diff", "git_log", "GIT_TIMEOUT_SECONDS", "GIT_LOG_DEFAULT_COUNT", "GIT_LOG_MAX_COUNT"]
+
+def Py.«logic».«common».«tools».«git».«_truthy» («value» : Py.Value) : Py.M Bool := do
+  if (Py.Value.isa «value» "str") then
+    return (← (do let __v3 ← (do let __v2 ← (do let __v1 ← (Py.fromValue «value» : Py.M String); pure ((Py.Str.strip __v1))); pure ((Py.Str.lower __v2))); pure (((Py.dedup ["true", "1", "yes"]).contains __v3))))
+  return (Py.truthy «value»)

@@ -11,44 +11,30 @@ structure Py.«logic».«common».«tools».«web».«BlockedRedirectError» whe
 
 instance : Py.Opaque Py.«logic».«common».«tools».«web».«BlockedRedirectError» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«common».«tools».«web».«BlockedRedirectError» := ⟨fun x => .record "logic.common.tools.web.BlockedRedirectError" [("blocked_reason", Py.toValue x.«blocked_reason»)]⟩
+
+instance : Py.FromValue Py.«logic».«common».«tools».«web».«BlockedRedirectError» where
+  fromValue
+  | .record _ fs => do pure { «blocked_reason» := (← Py.fieldOf "logic.common.tools.web.BlockedRedirectError" fs "blocked_reason") }
+  | v => v.typeError "expected logic.common.tools.web.BlockedRedirectError, got"
+
 structure Py.«logic».«common».«tools».«web».«NonPublicAddressError» where
   «blocked_reason» : String
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«common».«tools».«web».«NonPublicAddressError» := ⟨⟩
 
-structure Py.«logic».«common».«tools».«web».«_CheckedHTTPConnection» where
-  «_create_connection» : Py.Value
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«common».«tools».«web».«NonPublicAddressError» := ⟨fun x => .record "logic.common.tools.web.NonPublicAddressError" [("blocked_reason", Py.toValue x.«blocked_reason»)]⟩
 
-instance : Py.Opaque Py.«logic».«common».«tools».«web».«_CheckedHTTPConnection» := ⟨⟩
-
-structure Py.«logic».«common».«tools».«web».«_CheckedHTTPHandler» where
-
-  deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
-
-instance : Py.Opaque Py.«logic».«common».«tools».«web».«_CheckedHTTPHandler» := ⟨⟩
-
-structure Py.«logic».«common».«tools».«web».«_CheckedHTTPSConnection» where
-  «_create_connection» : Py.Value
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
-
-instance : Py.Opaque Py.«logic».«common».«tools».«web».«_CheckedHTTPSConnection» := ⟨⟩
-
-structure Py.«logic».«common».«tools».«web».«_CheckedHTTPSHandler» where
-
-  deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
-
-instance : Py.Opaque Py.«logic».«common».«tools».«web».«_CheckedHTTPSHandler» := ⟨⟩
+instance : Py.FromValue Py.«logic».«common».«tools».«web».«NonPublicAddressError» where
+  fromValue
+  | .record _ fs => do pure { «blocked_reason» := (← Py.fieldOf "logic.common.tools.web.NonPublicAddressError" fs "blocked_reason") }
+  | v => v.typeError "expected logic.common.tools.web.NonPublicAddressError, got"
 
 def Py.«logic».«common».«tools».«web».«_DEFAULT_FETCH_CHARS» : Int :=
   6000
-
-structure Py.«logic».«common».«tools».«web».«_GuardedRedirectHandler» where
-
-  deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
-
-instance : Py.Opaque Py.«logic».«common».«tools».«web».«_GuardedRedirectHandler» := ⟨⟩
 
 def Py.«logic».«common».«tools».«web».«_MAX_FETCH_BYTES» : Int :=
   2000000
@@ -62,18 +48,6 @@ def Py.«logic».«common».«tools».«web».«_MAX_SEARCH_RESULTS» : Int :=
 def Py.«logic».«common».«tools».«web».«_REQUEST_TIMEOUT» : Int :=
   15
 
-structure Py.«logic».«common».«tools».«web».«_TextExtractor» where
-  «_skip_depth» : Int
-  «chunks» : (List String)
-  deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
-
-instance : Py.Opaque Py.«logic».«common».«tools».«web».«_TextExtractor» := ⟨⟩
-
-def Py.«logic».«common».«tools».«web».«_TextExtractor».«text» («self» : Py.«logic».«common».«tools».«web».«_TextExtractor») : Py.M String := do
-  let mut «joined» : String := default
-  «joined» := (Py.Str.join " " «self».«chunks»)
-  return (← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "re.sub" [(Py.toValue ("\\n\\s*" : String)), (Py.toValue ("\n" : String)), (Py.toValue («joined» : String))]; (Py.fromValue __v1 : Py.M String)); pure ((Py.toValue (__v2 : String)))); Py.ext "re.sub" [(Py.toValue ("[ \\t]+" : String)), (Py.toValue (" " : String)), __v3]); (Py.fromValue __v4 : Py.M String)); pure ((Py.Str.strip __v5))))
-
 def Py.«logic».«common».«tools».«web».«_USER_AGENT» : String :=
   "AutoSE-Agent/1.0 (+tool-call; https://github.com/AutoSE-Labs)"
 
@@ -82,3 +56,20 @@ def Py.«logic».«common».«tools».«web».«__all__» : (List String) :=
 
 def Py.«logic».«common».«tools».«web».«_non_public_reason» («host» : String) («address» : String) : Py.M String := do
   return ("'" ++ «host» ++ "' resolves to a non-public address (" ++ «address» ++ "); fetching internal or private network locations is not allowed.")
+
+def Py.«logic».«common».«tools».«web».«_parse_results» («html» : String) («max_results» : Int) : Py.M (List (String × String × String)) := do
+  let mut «results» : (List (String × String × String)) := default
+  let mut «href» : Py.Value := default
+  let mut «title» : String := default
+  let mut «snippet» : String := default
+  «results» := []
+  for «block» in (← (do let __v1 ← Py.ext "re.Pattern.finditer" [(Py.Value.handle "re.Pattern" 371993740), (Py.toValue («html» : String))]; (Py.fromValue __v1 : Py.M (List Py.Value)))) do
+    «href» := (← Py.ext "re.Match.group" [«block», (Py.toValue (1 : Int))])
+    «title» := (← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.ext "re.Match.group" [«block», (Py.toValue (2 : Int))]; Py.ext "re.Pattern.sub" [(Py.Value.handle "re.Pattern" 1917525727), (Py.toValue ("" : String)), __v2]); (Py.fromValue __v3 : Py.M String)); pure ((Py.Str.strip __v4))))
+    «snippet» := (← (do let __v8 ← (do let __v7 ← (do let __v6 ← (do let __b5 ← Py.ext "re.Match.group" [«block», (Py.toValue (3 : Int))]; pure (if Py.truthy __b5 then __b5 else (Py.toValue ("" : String)))); Py.ext "re.Pattern.sub" [(Py.Value.handle "re.Pattern" 1917525727), (Py.toValue ("" : String)), __v6]); (Py.fromValue __v7 : Py.M String)); pure ((Py.Str.strip __v8))))
+    if (!(Py.truthy «title») || !(Py.truthy «href»)) then
+      continue
+    «results» := (← (do let __v9 ← (Py.fromValue (Py.toValue ((«title», «href», «snippet») : (String × Py.Value × String))) : Py.M (String × String × String)); pure («results» ++ [__v9])))
+    if decide ((Py.List.len «results») ≥ «max_results») then
+      break
+  return «results»

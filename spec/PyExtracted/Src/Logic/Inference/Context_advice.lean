@@ -21,6 +21,14 @@ structure Py.«logic».«inference».«context_advice».«ContextAdvice» where
 
 instance : Py.Opaque Py.«logic».«inference».«context_advice».«ContextAdvice» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«inference».«context_advice».«ContextAdvice» := ⟨fun x => .record "logic.inference.context_advice.ContextAdvice" [("level", Py.toValue x.«level»), ("served", Py.toValue x.«served»), ("maximum", Py.toValue x.«maximum»), ("recommended", Py.toValue x.«recommended»), ("summary", Py.toValue x.«summary»), ("detail", Py.toValue x.«detail»), ("remedy", Py.toValue x.«remedy»), ("adjustable", Py.toValue x.«adjustable»)]⟩
+
+instance : Py.FromValue Py.«logic».«inference».«context_advice».«ContextAdvice» where
+  fromValue
+  | .record _ fs => do pure { «level» := (← Py.fieldOf "logic.inference.context_advice.ContextAdvice" fs "level"), «served» := (← Py.fieldOf "logic.inference.context_advice.ContextAdvice" fs "served"), «maximum» := (← Py.fieldOf "logic.inference.context_advice.ContextAdvice" fs "maximum"), «recommended» := (← Py.fieldOf "logic.inference.context_advice.ContextAdvice" fs "recommended"), «summary» := (← Py.fieldOf "logic.inference.context_advice.ContextAdvice" fs "summary"), «detail» := (← Py.fieldOf "logic.inference.context_advice.ContextAdvice" fs "detail"), «remedy» := (← Py.fieldOf "logic.inference.context_advice.ContextAdvice" fs "remedy"), «adjustable» := (← Py.fieldOf "logic.inference.context_advice.ContextAdvice" fs "adjustable") }
+  | v => v.typeError "expected logic.inference.context_advice.ContextAdvice, got"
+
 def Py.«logic».«inference».«context_advice».«ContextAdvice».«needs_attention» («self» : Py.«logic».«inference».«context_advice».«ContextAdvice») : Py.M Bool := do
   return ([("warning", "blocking").1, ("warning", "blocking").2].contains «self».«level»)
 
@@ -35,6 +43,14 @@ structure Py.«logic».«inference».«context_advice».«WindowChoice» where
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«inference».«context_advice».«WindowChoice» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«inference».«context_advice».«WindowChoice» := ⟨fun x => .record "logic.inference.context_advice.WindowChoice" [("tokens", Py.toValue x.«tokens»), ("note", Py.toValue x.«note»), ("current", Py.toValue x.«current»), ("recommended", Py.toValue x.«recommended»)]⟩
+
+instance : Py.FromValue Py.«logic».«inference».«context_advice».«WindowChoice» where
+  fromValue
+  | .record _ fs => do pure { «tokens» := (← Py.fieldOf "logic.inference.context_advice.WindowChoice" fs "tokens"), «note» := (← Py.fieldOf "logic.inference.context_advice.WindowChoice" fs "note"), «current» := (← Py.fieldOf "logic.inference.context_advice.WindowChoice" fs "current"), «recommended» := (← Py.fieldOf "logic.inference.context_advice.WindowChoice" fs "recommended") }
+  | v => v.typeError "expected logic.inference.context_advice.WindowChoice, got"
 
 def Py.«logic».«inference».«context_advice».«WindowChoice».«to_dict» («self» : Py.«logic».«inference».«context_advice».«WindowChoice») : Py.M (Py.Dict String Py.Value) := do
   return (Py.Dict.ofList [("tokens", (Py.toValue («self».«tokens» : Int))), ("note", (Py.toValue («self».«note» : String))), ("current", (Py.toValue («self».«current» : Bool))), ("recommended", (Py.toValue («self».«recommended» : Bool)))])

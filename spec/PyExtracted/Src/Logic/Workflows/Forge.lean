@@ -10,15 +10,6 @@ set_option maxRecDepth 4096
 def Py.«logic».«workflows».«forge».«FORGE_STAGES» : (List String) :=
   [Py.«logic».«workflows».«stages».«DESIGN», Py.«logic».«workflows».«stages».«PLAN», Py.«logic».«workflows».«stages».«EXECUTE»]
 
-structure Py.«logic».«workflows».«forge».«ForgeWorkflow» where
-  «_tier» : String
-  «_stages» : (List String)
-  «_explicit_bounds» : (Option Py.«logic».«workflows».«staged».«WorkflowBounds»)
-  «_clock_source» : (Option Py.Value)
-  «_pause» : Py.Value
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
-
-instance : Py.Opaque Py.«logic».«workflows».«forge».«ForgeWorkflow» := ⟨⟩
 
 def Py.«logic».«workflows».«forge».«__all__» : (List String) :=
   ["ForgeWorkflow", "FORGE_STAGES"]

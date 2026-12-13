@@ -32,6 +32,14 @@ structure Py.«logic».«inference».«settings».«InferenceSettings» where
 
 instance : Py.Opaque Py.«logic».«inference».«settings».«InferenceSettings» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«inference».«settings».«InferenceSettings» := ⟨fun x => .record "logic.inference.settings.InferenceSettings" [("base_url", Py.toValue x.«base_url»), ("model", Py.toValue x.«model»), ("api_key", Py.toValue x.«api_key»), ("provider", Py.toValue x.«provider»), ("context_limit", Py.toValue x.«context_limit»), ("temperature", Py.toValue x.«temperature»), ("timeout", Py.toValue x.«timeout»), ("discovery_timeout", Py.toValue x.«discovery_timeout»), ("stream", Py.toValue x.«stream»), ("request_extras", Py.toValue x.«request_extras»)]⟩
+
+instance : Py.FromValue Py.«logic».«inference».«settings».«InferenceSettings» where
+  fromValue
+  | .record _ fs => do pure { «base_url» := (← Py.fieldOf "logic.inference.settings.InferenceSettings" fs "base_url"), «model» := (← Py.fieldOf "logic.inference.settings.InferenceSettings" fs "model"), «api_key» := (← Py.fieldOf "logic.inference.settings.InferenceSettings" fs "api_key"), «provider» := (← Py.fieldOf "logic.inference.settings.InferenceSettings" fs "provider"), «context_limit» := (← Py.fieldOf "logic.inference.settings.InferenceSettings" fs "context_limit"), «temperature» := (← Py.fieldOf "logic.inference.settings.InferenceSettings" fs "temperature"), «timeout» := (← Py.fieldOf "logic.inference.settings.InferenceSettings" fs "timeout"), «discovery_timeout» := (← Py.fieldOf "logic.inference.settings.InferenceSettings" fs "discovery_timeout"), «stream» := (← Py.fieldOf "logic.inference.settings.InferenceSettings" fs "stream"), «request_extras» := (← Py.fieldOf "logic.inference.settings.InferenceSettings" fs "request_extras") }
+  | v => v.typeError "expected logic.inference.settings.InferenceSettings, got"
+
 def Py.«logic».«inference».«settings».«InferenceSettings».«is_ready» («self» : Py.«logic».«inference».«settings».«InferenceSettings») : Py.M Bool := do
   return (Py.truthy «self».«model»)
 

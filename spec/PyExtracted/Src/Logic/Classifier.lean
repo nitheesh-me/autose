@@ -13,6 +13,14 @@ structure Py.«logic».«classifier».«Classification» where
 
 instance : Py.Opaque Py.«logic».«classifier».«Classification» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«classifier».«Classification» := ⟨fun x => .record "logic.classifier.Classification" [("tier", Py.toValue x.«tier»), ("source", Py.toValue x.«source»), ("detail", Py.toValue x.«detail»)]⟩
+
+instance : Py.FromValue Py.«logic».«classifier».«Classification» where
+  fromValue
+  | .record _ fs => do pure { «tier» := (← Py.fieldOf "logic.classifier.Classification" fs "tier"), «source» := (← Py.fieldOf "logic.classifier.Classification" fs "source"), «detail» := (← Py.fieldOf "logic.classifier.Classification" fs "detail") }
+  | v => v.typeError "expected logic.classifier.Classification, got"
+
 def Py.«logic».«classifier».«Classification».«is_confident» («self» : Py.«logic».«classifier».«Classification») : Py.M Bool := do
   return («self».«source» == "model")
 

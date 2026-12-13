@@ -9,16 +9,16 @@ set_option maxRecDepth 4096
 def Py.«logic».«common».«execution».«TOOL_PREVIEW_CHARS» : Int :=
   1200
 
-structure Py.«logic».«common».«execution».«ToolResult» where
-  «tool_name» : String
-  «content» : String
-  «approved» : Bool
-  «executed» : Bool
-  «started» : Bool
-  «artifact» : (Option String)
-  deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
-instance : Py.Opaque Py.«logic».«common».«execution».«ToolResult» := ⟨⟩
+def Py.«logic».«common».«execution».«ToolResult».«__init__» («self» : Py.Value) («tool_name» : String) («content» : String) («approved» : Bool) («executed» : Bool) («started» : (Option Bool)) («artifact» : (Option String)) : Py.M Unit := do
+  let mut «self» := «self»
+  Py.setAttr «self» "tool_name" (Py.toValue («tool_name» : String))
+  Py.setAttr «self» "content" (Py.toValue («content» : String))
+  Py.setAttr «self» "approved" (Py.toValue («approved» : Bool))
+  Py.setAttr «self» "executed" (Py.toValue («executed» : Bool))
+  Py.setAttr «self» "started" (Py.toValue ((if «started».isNone then «executed» else (Py.narrow «started»)) : Bool))
+  Py.setAttr «self» "artifact" (Py.toValue («artifact» : (Option String)))
+  return ()
 
 def Py.«logic».«common».«execution».«_RESERVED_ARGUMENT_NAMES» : (List String) :=
   (Py.dedup (Py.dedup ["workspace", "processes"]))
@@ -31,9 +31,9 @@ def Py.«logic».«common».«execution».«_preview» («content» : String) : 
     return «content»
   return ((Py.Str.rstrip (Py.Str.slice «content» none (some Py.«logic».«common».«execution».«TOOL_PREVIEW_CHARS»))) ++ "\n…")
 
-def Py.«logic».«common».«execution».«_unexpected_arguments» («tool» : Py.«logic».«common».«tool».«Tool») («names» : (List String)) : Py.M String := do
+def Py.«logic».«common».«execution».«_unexpected_arguments» («tool» : Py.Value) («names» : (List String)) : Py.M String := do
   let mut «offered» : String := default
   let mut «listed» : String := default
-  «offered» := (if Py.truthy (Py.Str.join ", " «tool».«parameters».keys) then (Py.Str.join ", " «tool».«parameters».keys) else "none")
+  «offered» := (← (do let __b5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.getAttr «tool» "parameters"; (Py.fromValue __v2 : Py.M (Py.Dict String (Py.Dict Py.Value Py.Value)))); pure (__v3.keys)); pure ((Py.Str.join ", " __v4))); pure (if Py.truthy __b5 then __b5 else "none")))
   «listed» := (Py.Str.join ", " («names».map (fun «name» => ("'" ++ «name» ++ "'"))))
-  return ("Error: invalid arguments for tool '" ++ «tool».«name» ++ "': it takes no argument " ++ «listed» ++ ". Its arguments are: " ++ «offered» ++ ". Nothing was run; call it again without " ++ «listed» ++ ".")
+  return (← (do let __v7 ← (do let __v6 ← Py.getAttr «tool» "name"; (Py.fromValue __v6 : Py.M String)); pure (("Error: invalid arguments for tool '" ++ __v7 ++ "': it takes no argument " ++ «listed» ++ ". Its arguments are: " ++ «offered» ++ ". Nothing was run; call it again without " ++ «listed» ++ "."))))

@@ -93,12 +93,12 @@ def Py.«logic».«common».«tools».«shell».«__all__» : (List String) :=
   ["run_command", "refuse_escaping_command", "COMMAND_TIMEOUT_SECONDS"]
 
 def Py.«logic».«common».«tools».«shell».«_may_be_parent» («part» : String) : Py.M Bool := do
-  return (← (do if (← (do let __v3 ← (do let __v2 ← Py.ext "re.Pattern.search" [(Py.Value.handle "re.Pattern" 482516164), (Py.toValue («part» : String))]; pure ((Py.Value.toOption __v2))); pure (Py.truthy __v3))) then (do if !(Py.Str.startswithAny «part» [("*", "?").1, ("*", "?").2]) then (do let __v4 ← Py.ext "fnmatch.fnmatchcase" [(Py.toValue (".." : String)), (Py.toValue («part» : String))]; (Py.fromValue __v4 : Py.M Bool)) else pure false) else pure false))
+  return (← (do if (← (do let __v1 ← Py.ext "re.Pattern.search" [(Py.Value.handle "re.Pattern" 482516164), (Py.toValue («part» : String))]; pure (Py.truthy __v1))) then (do if !(Py.Str.startswithAny «part» [("*", "?").1, ("*", "?").2]) then (do let __v2 ← Py.ext "fnmatch.fnmatchcase" [(Py.toValue (".." : String)), (Py.toValue («part» : String))]; (Py.fromValue __v2 : Py.M Bool)) else pure false) else pure false))
 
 def Py.«logic».«common».«tools».«shell».«_as_parents» («word» : String) : Py.M String := do
-  if (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "re.Pattern.search" [(Py.Value.handle "re.Pattern" 482516164), (Py.toValue («word» : String))]; pure ((Py.Value.toOption __v1))); pure (Py.truthy __v2)); pure (!__v3))) then
+  if (← (do let __v2 ← (do let __v1 ← Py.ext "re.Pattern.search" [(Py.Value.handle "re.Pattern" 482516164), (Py.toValue («word» : String))]; pure (Py.truthy __v1)); pure (!__v2))) then
     return «word»
-  return (← (do let __v6 ← ((← Py.Str.split «word» "/").filterMapM (fun «part» => (some <$> (do let __v5 ← Py.«logic».«common».«tools».«shell».«_may_be_parent» «part»; pure ((if __v5 then ".." else «part»)))))); pure ((Py.Str.join "/" __v6))))
+  return (← (do let __v5 ← ((← Py.Str.split «word» "/").filterMapM (fun «part» => (some <$> (do let __v4 ← Py.«logic».«common».«tools».«shell».«_may_be_parent» «part»; pure ((if __v4 then ".." else «part»)))))); pure ((Py.Str.join "/" __v5))))
 
 def Py.«logic».«common».«tools».«shell».«_cd_target» («rest» : (List String)) : Py.M String := do
   let mut «index» : Int := default
@@ -119,7 +119,7 @@ def Py.«logic».«common».«tools».«shell».«_is_redirection» («word» : 
 def Py.«logic».«common».«tools».«shell».«_is_shell» («word» : String) : Py.M Bool := do
   return (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "pathlib.Path" [(Py.toValue («word» : String))]; Py.ext "pathlib.Path.name" [__v1]); (Py.fromValue __v2 : Py.M String)); pure ((Py.«logic».«common».«tools».«shell».«_SHELLS».contains __v3))))
 
-def Py.«logic».«common».«tools».«shell».«_lands_inside» («path» : Py.Value) («root» : (Option Py.Value)) : Py.M Bool := do
+def Py.«logic».«common».«tools».«shell».«_lands_inside» («path» : Py.Value) («root» : Py.Value) : Py.M Bool := do
   let mut «normal» : Py.Value := default
   let mut «root_normal» : Py.Value := default
   let mut «resolved» : Py.Value := default
@@ -127,7 +127,7 @@ def Py.«logic».«common».«tools».«shell».«_lands_inside» («path» : Py
     return false
   try
     «normal» := (← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.ext "os.path.normpath" [«path»]; (Py.fromValue __v2 : Py.M String)); pure ((Py.toValue (__v3 : String)))); Py.ext "pathlib.Path" [__v4]))
-    «root_normal» := (← (do let __v8 ← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.ext "pathlib.Path.resolve" [(Py.narrow «root»)]; Py.ext "os.path.normpath" [__v5]); (Py.fromValue __v6 : Py.M String)); pure ((Py.toValue (__v7 : String)))); Py.ext "pathlib.Path" [__v8]))
+    «root_normal» := (← (do let __v8 ← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.ext "pathlib.Path.resolve" [«root»]; Py.ext "os.path.normpath" [__v5]); (Py.fromValue __v6 : Py.M String)); pure ((Py.toValue (__v7 : String)))); Py.ext "pathlib.Path" [__v8]))
     «resolved» := (← (do if (← (do let __v9 ← Py.ext "pathlib.Path.exists" [«normal»]; (Py.fromValue __v9 : Py.M Bool))) then Py.ext "pathlib.Path.resolve" [«normal»] else pure «normal»))
   catch __e1 =>
     if __e1.isa "OSError" || __e1.isa "RuntimeError" then
@@ -141,12 +141,23 @@ def Py.«logic».«common».«tools».«shell».«_misremembered_root» («cwd»
   «path» := (← Py.ext "pathlib.Path" [(Py.toValue («cwd» : String))])
   return (← (do if (← (do let __v1 ← Py.ext "pathlib.Path.is_absolute" [«path»]; (Py.fromValue __v1 : Py.M Bool))) then (do let __v6 ← (do let __v4 ← (do let __v2 ← Py.ext "pathlib.Path.name" [«path»]; (Py.fromValue __v2 : Py.M String)); let __v5 ← (do let __v3 ← Py.ext "pathlib.Path.name" [«root»]; (Py.fromValue __v3 : Py.M String)); pure ((__v4 == __v5))); pure ((__v6 && («path» != «root»)))) else pure false))
 
-def Py.«logic».«common».«tools».«shell».«_resolve» («word» : String) («base» : (Option Py.Value)) : Py.M Py.Value := do
+def Py.«logic».«common».«tools».«shell».«_resolve» («word» : String) («base» : Py.Value) : Py.M Py.Value := do
   let mut «path» : Py.Value := default
   «path» := (← Py.ext "pathlib.Path" [(Py.toValue («word» : String))])
-  if (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "pathlib.Path.is_absolute" [«path»]; (Py.fromValue __v1 : Py.M Bool)); pure (!__v2)); pure ((__v3 && «base».isSome)))) then
-    «path» := (← Py.ext "pathlib.Path.__truediv__" [(Py.narrow «base»), «path»])
+  if (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "pathlib.Path.is_absolute" [«path»]; (Py.fromValue __v1 : Py.M Bool)); pure (!__v2)); pure ((__v3 && !«base».isNone)))) then
+    «path» := (← Py.ext "pathlib.Path.__truediv__" [«base», «path»])
   return «path»
+
+def Py.«logic».«common».«tools».«shell».«_unmask» («text» : String) : Py.M String := do
+  let mut «text» := «text»
+  for («char», «literal») in (Py.«logic».«common».«tools».«shell».«_LITERAL_GLOB».items) do
+    «text» := (Py.Str.replace «text» «literal» «char»)
+  return «text»
+
+def Py.«logic».«common».«tools».«shell».«_wanted» («flag» : Py.Value) : Py.M Bool := do
+  if (Py.Value.isa «flag» "str") then
+    return (← (do let __v3 ← (do let __v2 ← (do let __v1 ← (Py.fromValue «flag» : Py.M String); pure ((Py.Str.strip __v1))); pure ((Py.Str.lower __v2))); pure (((Py.dedup ["true", "yes", "1"]).contains __v3))))
+  return (← (Py.fromValue «flag» : Py.M Bool))
 
 def Py.«logic».«common».«tools».«shell».«_without_trailing_backslash» («text» : String) : Py.M String := do
   let mut «stripped» : String := default

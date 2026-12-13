@@ -13,6 +13,14 @@ structure Py.«logic».«tuning».«ClassifierTuning» where
 
 instance : Py.Opaque Py.«logic».«tuning».«ClassifierTuning» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«tuning».«ClassifierTuning» := ⟨fun x => .record "logic.tuning.ClassifierTuning" [("max_output_tokens", Py.toValue x.«max_output_tokens»), ("reasoning_effort", Py.toValue x.«reasoning_effort»), ("max_history_messages", Py.toValue x.«max_history_messages»)]⟩
+
+instance : Py.FromValue Py.«logic».«tuning».«ClassifierTuning» where
+  fromValue
+  | .record _ fs => do pure { «max_output_tokens» := (← Py.fieldOf "logic.tuning.ClassifierTuning" fs "max_output_tokens"), «reasoning_effort» := (← Py.fieldOf "logic.tuning.ClassifierTuning" fs "reasoning_effort"), «max_history_messages» := (← Py.fieldOf "logic.tuning.ClassifierTuning" fs "max_history_messages") }
+  | v => v.typeError "expected logic.tuning.ClassifierTuning, got"
+
 structure Py.«logic».«tuning».«ContextTuning» where
   «safety_factor» : Float
   «reserved_output_fraction» : Float
@@ -24,11 +32,27 @@ structure Py.«logic».«tuning».«ContextTuning» where
 
 instance : Py.Opaque Py.«logic».«tuning».«ContextTuning» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«tuning».«ContextTuning» := ⟨fun x => .record "logic.tuning.ContextTuning" [("safety_factor", Py.toValue x.«safety_factor»), ("reserved_output_fraction", Py.toValue x.«reserved_output_fraction»), ("reserved_output_min", Py.toValue x.«reserved_output_min»), ("reserved_output_max", Py.toValue x.«reserved_output_max»), ("max_history_rounds", Py.toValue x.«max_history_rounds»), ("min_usable_context_tokens", Py.toValue x.«min_usable_context_tokens»)]⟩
+
+instance : Py.FromValue Py.«logic».«tuning».«ContextTuning» where
+  fromValue
+  | .record _ fs => do pure { «safety_factor» := (← Py.fieldOf "logic.tuning.ContextTuning" fs "safety_factor"), «reserved_output_fraction» := (← Py.fieldOf "logic.tuning.ContextTuning" fs "reserved_output_fraction"), «reserved_output_min» := (← Py.fieldOf "logic.tuning.ContextTuning" fs "reserved_output_min"), «reserved_output_max» := (← Py.fieldOf "logic.tuning.ContextTuning" fs "reserved_output_max"), «max_history_rounds» := (← Py.fieldOf "logic.tuning.ContextTuning" fs "max_history_rounds"), «min_usable_context_tokens» := (← Py.fieldOf "logic.tuning.ContextTuning" fs "min_usable_context_tokens") }
+  | v => v.typeError "expected logic.tuning.ContextTuning, got"
+
 structure Py.«logic».«tuning».«EditingTuning» where
   «max_edits_per_call» : Int
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«tuning».«EditingTuning» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«tuning».«EditingTuning» := ⟨fun x => .record "logic.tuning.EditingTuning" [("max_edits_per_call", Py.toValue x.«max_edits_per_call»)]⟩
+
+instance : Py.FromValue Py.«logic».«tuning».«EditingTuning» where
+  fromValue
+  | .record _ fs => do pure { «max_edits_per_call» := (← Py.fieldOf "logic.tuning.EditingTuning" fs "max_edits_per_call") }
+  | v => v.typeError "expected logic.tuning.EditingTuning, got"
 
 structure Py.«logic».«tuning».«SessionTuning» where
   «max_history_exchanges» : Int
@@ -38,11 +62,27 @@ structure Py.«logic».«tuning».«SessionTuning» where
 
 instance : Py.Opaque Py.«logic».«tuning».«SessionTuning» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«tuning».«SessionTuning» := ⟨fun x => .record "logic.tuning.SessionTuning" [("max_history_exchanges", Py.toValue x.«max_history_exchanges»), ("max_summary_chars", Py.toValue x.«max_summary_chars»), ("max_exchange_chars", Py.toValue x.«max_exchange_chars»)]⟩
+
+instance : Py.FromValue Py.«logic».«tuning».«SessionTuning» where
+  fromValue
+  | .record _ fs => do pure { «max_history_exchanges» := (← Py.fieldOf "logic.tuning.SessionTuning" fs "max_history_exchanges"), «max_summary_chars» := (← Py.fieldOf "logic.tuning.SessionTuning" fs "max_summary_chars"), «max_exchange_chars» := (← Py.fieldOf "logic.tuning.SessionTuning" fs "max_exchange_chars") }
+  | v => v.typeError "expected logic.tuning.SessionTuning, got"
+
 structure Py.«logic».«tuning».«ShellTuning» where
   «command_timeout_seconds» : Float
   deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«tuning».«ShellTuning» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«tuning».«ShellTuning» := ⟨fun x => .record "logic.tuning.ShellTuning" [("command_timeout_seconds", Py.toValue x.«command_timeout_seconds»)]⟩
+
+instance : Py.FromValue Py.«logic».«tuning».«ShellTuning» where
+  fromValue
+  | .record _ fs => do pure { «command_timeout_seconds» := (← Py.fieldOf "logic.tuning.ShellTuning" fs "command_timeout_seconds") }
+  | v => v.typeError "expected logic.tuning.ShellTuning, got"
 
 structure Py.«logic».«tuning».«TierBounds» where
   «max_tool_rounds» : Int
@@ -53,12 +93,28 @@ structure Py.«logic».«tuning».«TierBounds» where
 
 instance : Py.Opaque Py.«logic».«tuning».«TierBounds» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«tuning».«TierBounds» := ⟨fun x => .record "logic.tuning.TierBounds" [("max_tool_rounds", Py.toValue x.«max_tool_rounds»), ("max_validation_iterations", Py.toValue x.«max_validation_iterations»), ("time_budget_seconds", Py.toValue x.«time_budget_seconds»), ("max_format_retries", Py.toValue x.«max_format_retries»)]⟩
+
+instance : Py.FromValue Py.«logic».«tuning».«TierBounds» where
+  fromValue
+  | .record _ fs => do pure { «max_tool_rounds» := (← Py.fieldOf "logic.tuning.TierBounds" fs "max_tool_rounds"), «max_validation_iterations» := (← Py.fieldOf "logic.tuning.TierBounds" fs "max_validation_iterations"), «time_budget_seconds» := (← Py.fieldOf "logic.tuning.TierBounds" fs "time_budget_seconds"), «max_format_retries» := (← Py.fieldOf "logic.tuning.TierBounds" fs "max_format_retries") }
+  | v => v.typeError "expected logic.tuning.TierBounds, got"
+
 structure Py.«logic».«tuning».«ToolOutputTuning» where
   «max_chars» : Int
   «max_artifacts» : Int
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«tuning».«ToolOutputTuning» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«tuning».«ToolOutputTuning» := ⟨fun x => .record "logic.tuning.ToolOutputTuning" [("max_chars", Py.toValue x.«max_chars»), ("max_artifacts", Py.toValue x.«max_artifacts»)]⟩
+
+instance : Py.FromValue Py.«logic».«tuning».«ToolOutputTuning» where
+  fromValue
+  | .record _ fs => do pure { «max_chars» := (← Py.fieldOf "logic.tuning.ToolOutputTuning" fs "max_chars"), «max_artifacts» := (← Py.fieldOf "logic.tuning.ToolOutputTuning" fs "max_artifacts") }
+  | v => v.typeError "expected logic.tuning.ToolOutputTuning, got"
 
 structure Py.«logic».«tuning».«Tuning» where
   «context» : Py.«logic».«tuning».«ContextTuning»
@@ -72,6 +128,14 @@ structure Py.«logic».«tuning».«Tuning» where
 
 instance : Py.Opaque Py.«logic».«tuning».«Tuning» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«tuning».«Tuning» := ⟨fun x => .record "logic.tuning.Tuning" [("context", Py.toValue x.«context»), ("tool_output", Py.toValue x.«tool_output»), ("shell", Py.toValue x.«shell»), ("editing", Py.toValue x.«editing»), ("classifier", Py.toValue x.«classifier»), ("session", Py.toValue x.«session»), ("tiers", Py.toValue x.«tiers»)]⟩
+
+instance : Py.FromValue Py.«logic».«tuning».«Tuning» where
+  fromValue
+  | .record _ fs => do pure { «context» := (← Py.fieldOf "logic.tuning.Tuning" fs "context"), «tool_output» := (← Py.fieldOf "logic.tuning.Tuning" fs "tool_output"), «shell» := (← Py.fieldOf "logic.tuning.Tuning" fs "shell"), «editing» := (← Py.fieldOf "logic.tuning.Tuning" fs "editing"), «classifier» := (← Py.fieldOf "logic.tuning.Tuning" fs "classifier"), «session» := (← Py.fieldOf "logic.tuning.Tuning" fs "session"), «tiers» := (← Py.fieldOf "logic.tuning.Tuning" fs "tiers") }
+  | v => v.typeError "expected logic.tuning.Tuning, got"
+
 def Py.«logic».«tuning».«Tuning».«bounds» («self» : Py.«logic».«tuning».«Tuning») («tier» : String) : Py.M Py.«logic».«tuning».«TierBounds» := do
   return (← Py.Dict.getItem «self».«tiers» «tier»)
 
@@ -82,6 +146,14 @@ structure Py.«logic».«tuning».«WorkflowTuning» where
   deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«tuning».«WorkflowTuning» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«tuning».«WorkflowTuning» := ⟨fun x => .record "logic.tuning.WorkflowTuning" [("max_validation_iterations", Py.toValue x.«max_validation_iterations»), ("time_budget_seconds", Py.toValue x.«time_budget_seconds»), ("max_format_retries", Py.toValue x.«max_format_retries»)]⟩
+
+instance : Py.FromValue Py.«logic».«tuning».«WorkflowTuning» where
+  fromValue
+  | .record _ fs => do pure { «max_validation_iterations» := (← Py.fieldOf "logic.tuning.WorkflowTuning" fs "max_validation_iterations"), «time_budget_seconds» := (← Py.fieldOf "logic.tuning.WorkflowTuning" fs "time_budget_seconds"), «max_format_retries» := (← Py.fieldOf "logic.tuning.WorkflowTuning" fs "max_format_retries") }
+  | v => v.typeError "expected logic.tuning.WorkflowTuning, got"
 
 def Py.«logic».«tuning».«__all__» : (List String) :=
   ["ContextTuning", "ToolOutputTuning", "TierBounds", "ShellTuning", "EditingTuning", "ClassifierTuning", "SessionTuning", "Tuning"]

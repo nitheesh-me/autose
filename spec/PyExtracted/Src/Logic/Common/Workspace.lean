@@ -6,12 +6,20 @@ set_option maxRecDepth 4096
 
 -- logic.common.workspace
 structure Py.«logic».«common».«workspace».«SettingsFolder» where
-  «path» : (Option Py.Value)
-  «folded» : (Option Py.Value)
+  «path» : Py.Value
+  «folded» : Py.Value
   «identity» : (Option (Int × Int))
   deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«common».«workspace».«SettingsFolder» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«common».«workspace».«SettingsFolder» := ⟨fun x => .record "logic.common.workspace.SettingsFolder" [("path", Py.toValue x.«path»), ("folded", Py.toValue x.«folded»), ("identity", Py.toValue x.«identity»)]⟩
+
+instance : Py.FromValue Py.«logic».«common».«workspace».«SettingsFolder» where
+  fromValue
+  | .record _ fs => do pure { «path» := (← Py.fieldOf "logic.common.workspace.SettingsFolder" fs "path"), «folded» := (← Py.fieldOf "logic.common.workspace.SettingsFolder" fs "folded"), «identity» := (← Py.fieldOf "logic.common.workspace.SettingsFolder" fs "identity") }
+  | v => v.typeError "expected logic.common.workspace.SettingsFolder, got"
 
 def Py.«logic».«common».«workspace».«WORKSPACE_ESCAPE_MESSAGE» : String :=
   "path escapes the workspace root; use a path relative to the workspace."
@@ -22,42 +30,38 @@ structure Py.«logic».«common».«workspace».«Workspace» where
 
 instance : Py.Opaque Py.«logic».«common».«workspace».«Workspace» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«common».«workspace».«Workspace» := ⟨fun x => .record "logic.common.workspace.Workspace" [("root", Py.toValue x.«root»)]⟩
+
+instance : Py.FromValue Py.«logic».«common».«workspace».«Workspace» where
+  fromValue
+  | .record _ fs => do pure { «root» := (← Py.fieldOf "logic.common.workspace.Workspace" fs "root") }
+  | v => v.typeError "expected logic.common.workspace.Workspace, got"
+
 def Py.«logic».«common».«workspace».«Workspace».«__str__» («self» : Py.«logic».«common».«workspace».«Workspace») : Py.M String := do
   return (← (do let __v1 ← Py.ext "pathlib.Path.__str__" [«self».«root»]; (Py.fromValue __v1 : Py.M String)))
 
-def Py.«logic».«common».«workspace».«Workspace».«resolve» («self» : Py.«logic».«common».«workspace».«Workspace») («path» : Py.Value) : Py.M Py.Value := do
-  let mut «candidate» : Py.Value := default
-  let mut «rooted» : Py.Value := default
-  let mut «normed» : Py.Value := default
-  let mut «resolved» : Py.Value := default
-  «candidate» := (← Py.ext "pathlib.Path" [«path»])
-  if (← (do if (← (do let __v2 ← (do let __v1 ← Py.ext "pathlib.Path.is_absolute" [«candidate»]; (Py.fromValue __v1 : Py.M Bool)); pure (!__v2))) then (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.ext "pathlib.Path.__truediv__" [«self».«root», «candidate»]; Py.ext "pathlib.Path.exists" [__v3]); (Py.fromValue __v4 : Py.M Bool)); pure (!__v5)) else pure false)) then
-    «rooted» := (← (do let __v6 ← Py.ext "pathlib.Path" [(Py.toValue ("/" : String))]; Py.ext "pathlib.Path.__truediv__" [__v6, «candidate»]))
-    «normed» := (← (do let __v9 ← (do let __v8 ← (do let __v7 ← Py.ext "os.path.normpath" [«rooted»]; (Py.fromValue __v7 : Py.M String)); pure ((Py.toValue (__v8 : String)))); Py.ext "pathlib.Path" [__v9]))
-    for «path» in [(«normed», «rooted»).1, («normed», «rooted»).2] do
-      if (← (do if («path» == «self».«root») then pure true else (do let __v11 ← (do let __v10 ← Py.ext "pathlib.Path.parents" [«path»]; (Py.fromValue __v10 : Py.M (List Py.Value))); pure ((__v11.contains «self».«root»))))) then
-        «candidate» := «path»
-        break
-  «resolved» := (← (do let __v16 ← (do let __v15 ← (do let __v14 ← (do let __v13 ← (do if (← (do let __v12 ← Py.ext "pathlib.Path.is_absolute" [«candidate»]; (Py.fromValue __v12 : Py.M Bool))) then pure «candidate» else Py.ext "pathlib.Path.__truediv__" [«self».«root», «candidate»]); Py.ext "os.path.realpath" [__v13]); (Py.fromValue __v14 : Py.M String)); pure ((Py.toValue (__v15 : String)))); Py.ext "pathlib.Path" [__v16]))
+def Py.«logic».«common».«workspace».«Workspace».«_git_folders» («self» : Py.«logic».«common».«workspace».«Workspace») : Py.M (List Py.Value) := do
+  let mut «dot» : Py.Value := default
+  let mut «folders» : (List Py.Value) := default
+  let mut «named» : Py.Value := default
+  «dot» := (← Py.ext "pathlib.Path.__truediv__" [«self».«root», (Py.toValue (".git" : String))])
+  «folders» := []
   try
-    let _ ← Py.ext "pathlib.Path.relative_to" [«resolved», «self».«root»]
-  catch __e17 =>
-    if __e17.isa "ValueError" then
-      let «exc» := __e17
-      Py.raise "WorkspaceEscapeError" ["WorkspaceEscapeError", "AutoSEError", "Exception", "BaseException"] Py.«logic».«common».«workspace».«WORKSPACE_ESCAPE_MESSAGE»
+    if (← (do let __v2 ← Py.ext "pathlib.Path.is_file" [«dot»]; (Py.fromValue __v2 : Py.M Bool))) then
+      for «line» in (← (do let __v4 ← (do let __v3 ← Py.ext "pathlib.Path.read_text" [«dot», (Py.Value.dict [(Py.Value.str "encoding", (Py.toValue ("utf-8" : String))), (Py.Value.str "errors", (Py.toValue ("replace" : String)))])]; (Py.fromValue __v3 : Py.M String)); pure ((Py.Str.splitlines __v4)))) do
+        if (Py.Str.startswith «line» "gitdir:") then
+          «named» := (← Py.ext "pathlib.Path" [(Py.toValue ((Py.Str.strip (Py.Str.slice «line» (some (Py.Str.len "gitdir:")) none)) : String))])
+          «folders» := (← (do let __v7 ← (do let __v6 ← (do if (← (do let __v5 ← Py.ext "pathlib.Path.is_absolute" [«named»]; (Py.fromValue __v5 : Py.M Bool))) then pure «named» else Py.ext "pathlib.Path.__truediv__" [«self».«root», «named»]); Py.ext "pathlib.Path.resolve" [__v6]); pure («folders» ++ [__v7])))
     else
-      throw __e17
-  return «resolved»
-
-def Py.«logic».«common».«workspace».«Workspace».«contains» («self» : Py.«logic».«common».«workspace».«Workspace») («path» : Py.Value) : Py.M Bool := do
-  try
-    let _ ← Py.«logic».«common».«workspace».«Workspace».«resolve» «self» «path»
+      if (← (do let __v8 ← Py.ext "pathlib.Path.exists" [«dot»]; (Py.fromValue __v8 : Py.M Bool))) then
+        «folders» := (← (do let __v9 ← Py.ext "pathlib.Path.resolve" [«dot»]; pure («folders» ++ [__v9])))
   catch __e1 =>
-    if __e1.isa "WorkspaceEscapeError" then
-      return false
+    if __e1.isa "OSError" then
+      pure ()
     else
       throw __e1
-  return true
+  return «folders»
 
 def Py.«logic».«common».«workspace».«Workspace».«display» («self» : Py.«logic».«common».«workspace».«Workspace») («path» : Py.Value) : Py.M String := do
   try

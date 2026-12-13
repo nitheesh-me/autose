@@ -24,6 +24,14 @@ structure Py.«logic».«session».«RecordedModel» where
 
 instance : Py.Opaque Py.«logic».«session».«RecordedModel» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«session».«RecordedModel» := ⟨fun x => .record "logic.session.RecordedModel" [("provider", Py.toValue x.«provider»), ("model", Py.toValue x.«model»), ("restored", Py.toValue x.«restored»), ("reason", Py.toValue x.«reason»), ("models", Py.toValue x.«models»), ("notice", Py.toValue x.«notice»)]⟩
+
+instance : Py.FromValue Py.«logic».«session».«RecordedModel» where
+  fromValue
+  | .record _ fs => do pure { «provider» := (← Py.fieldOf "logic.session.RecordedModel" fs "provider"), «model» := (← Py.fieldOf "logic.session.RecordedModel" fs "model"), «restored» := (← Py.fieldOf "logic.session.RecordedModel" fs "restored"), «reason» := (← Py.fieldOf "logic.session.RecordedModel" fs "reason"), «models» := (← Py.fieldOf "logic.session.RecordedModel" fs "models"), «notice» := (← Py.fieldOf "logic.session.RecordedModel" fs "notice") }
+  | v => v.typeError "expected logic.session.RecordedModel, got"
+
 structure Py.«logic».«session».«SessionSetup» where
   «config» : Py.«logic».«config».«AutoSEConfig»
   «runtimes» : (List Py.«logic».«inference».«discovery».«DetectedRuntime»)
@@ -33,6 +41,14 @@ structure Py.«logic».«session».«SessionSetup» where
   deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«session».«SessionSetup» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«session».«SessionSetup» := ⟨fun x => .record "logic.session.SessionSetup" [("config", Py.toValue x.«config»), ("runtimes", Py.toValue x.«runtimes»), ("inference", Py.toValue x.«inference»), ("model_info", Py.toValue x.«model_info»), ("warnings", Py.toValue x.«warnings»)]⟩
+
+instance : Py.FromValue Py.«logic».«session».«SessionSetup» where
+  fromValue
+  | .record _ fs => do pure { «config» := (← Py.fieldOf "logic.session.SessionSetup" fs "config"), «runtimes» := (← Py.fieldOf "logic.session.SessionSetup" fs "runtimes"), «inference» := (← Py.fieldOf "logic.session.SessionSetup" fs "inference"), «model_info» := (← Py.fieldOf "logic.session.SessionSetup" fs "model_info"), «warnings» := (← Py.fieldOf "logic.session.SessionSetup" fs "warnings") }
+  | v => v.typeError "expected logic.session.SessionSetup, got"
 
 def Py.«logic».«session».«SessionSetup».«is_ready» («self» : Py.«logic».«session».«SessionSetup») : Py.M Bool := do
   return (← (do if «self».«inference».isSome then Py.«logic».«inference».«settings».«InferenceSettings».«is_ready» (Py.narrow «self».«inference») else pure false))
@@ -55,21 +71,29 @@ structure Py.«logic».«session».«Turn» where
 
 instance : Py.Opaque Py.«logic».«session».«Turn» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«session».«Turn» := ⟨fun x => .record "logic.session.Turn" [("prompt", Py.toValue x.«prompt»), ("answer", Py.toValue x.«answer»), ("tier", Py.toValue x.«tier»), ("stop_reason", Py.toValue x.«stop_reason»), ("usage", Py.toValue x.«usage»), ("classification", Py.toValue x.«classification»), ("artifacts", Py.toValue x.«artifacts»), ("files_changed", Py.toValue x.«files_changed»), ("changes", Py.toValue x.«changes»), ("requirements", Py.toValue x.«requirements»), ("route", Py.toValue x.«route»), ("undone", Py.toValue x.«undone»), ("trace", Py.toValue x.«trace»)]⟩
+
+instance : Py.FromValue Py.«logic».«session».«Turn» where
+  fromValue
+  | .record _ fs => do pure { «prompt» := (← Py.fieldOf "logic.session.Turn" fs "prompt"), «answer» := (← Py.fieldOf "logic.session.Turn" fs "answer"), «tier» := (← Py.fieldOf "logic.session.Turn" fs "tier"), «stop_reason» := (← Py.fieldOf "logic.session.Turn" fs "stop_reason"), «usage» := (← Py.fieldOf "logic.session.Turn" fs "usage"), «classification» := (← Py.fieldOf "logic.session.Turn" fs "classification"), «artifacts» := (← Py.fieldOf "logic.session.Turn" fs "artifacts"), «files_changed» := (← Py.fieldOf "logic.session.Turn" fs "files_changed"), «changes» := (← Py.fieldOf "logic.session.Turn" fs "changes"), «requirements» := (← Py.fieldOf "logic.session.Turn" fs "requirements"), «route» := (← Py.fieldOf "logic.session.Turn" fs "route"), «undone» := (← Py.fieldOf "logic.session.Turn" fs "undone"), «trace» := (← Py.fieldOf "logic.session.Turn" fs "trace") }
+  | v => v.typeError "expected logic.session.Turn, got"
+
 def Py.«logic».«session».«Turn».«changed_anything» («self» : Py.«logic».«session».«Turn») : Py.M Bool := do
   return (Py.truthy «self».«changes»)
 
 def Py.«logic».«session».«Turn».«succeeded» («self» : Py.«logic».«session».«Turn») : Py.M Bool := do
   return («self».«stop_reason» == "completed")
 
-structure Py.«logic».«session».«TurnStream» where
-  «_chunks» : (List String)
-  «_holder» : (Py.Dict String Py.«logic».«session».«Turn»)
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
-instance : Py.Opaque Py.«logic».«session».«TurnStream» := ⟨⟩
+def Py.«logic».«session».«TurnStream».«__init__» («self» : Py.Value) («chunks» : (List String)) («holder» : (Py.Dict String Py.«logic».«session».«Turn»)) : Py.M Unit := do
+  let mut «self» := «self»
+  Py.setAttr «self» "_chunks" (Py.toValue («chunks» : (List String)))
+  Py.setAttr «self» "_holder" (Py.toValue («holder» : (Py.Dict String Py.«logic».«session».«Turn»)))
+  return ()
 
-def Py.«logic».«session».«TurnStream».«turn» («self» : Py.«logic».«session».«TurnStream») : Py.M (Option Py.«logic».«session».«Turn») := do
-  return («self».«_holder».get? "turn")
+def Py.«logic».«session».«TurnStream».«turn» («self» : Py.Value) : Py.M (Option Py.«logic».«session».«Turn») := do
+  return (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_holder"; (Py.fromValue __v1 : Py.M (Py.Dict String Py.«logic».«session».«Turn»))); pure ((__v2.get? "turn"))))
 
 def Py.«logic».«session».«_SUMMARY_MAX_TOKENS» : Int :=
   400

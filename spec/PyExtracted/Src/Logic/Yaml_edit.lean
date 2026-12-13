@@ -8,19 +8,19 @@ set_option maxRecDepth 4096
 def Py.«logic».«yaml_edit».«_DEFAULT_STEP» : Int :=
   2
 
-structure Py.«logic».«yaml_edit».«_Line» where
-  «body» : String
-  «end» : String
-  deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
-instance : Py.Opaque Py.«logic».«yaml_edit».«_Line» := ⟨⟩
+def Py.«logic».«yaml_edit».«_Line».«__init__» («self» : Py.Value) («body» : String) («end» : String) : Py.M Unit := do
+  let mut «self» := «self»
+  Py.setAttr «self» "body" (Py.toValue («body» : String))
+  Py.setAttr «self» "end" (Py.toValue («end» : String))
+  return ()
 
-def Py.«logic».«yaml_edit».«_Line».«indent» («self» : Py.«logic».«yaml_edit».«_Line») : Py.M Int := do
-  return ((Py.Str.len «self».«body») - (Py.Str.len (Py.Str.lstripChars «self».«body» " ")))
+def Py.«logic».«yaml_edit».«_Line».«indent» («self» : Py.Value) : Py.M Int := do
+  return (← (do let __v6 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "body"; (Py.fromValue __v1 : Py.M String)); pure ((Py.Str.len __v2))); let __v7 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "body"; (Py.fromValue __v3 : Py.M String)); pure ((Py.Str.lstripChars __v4 " "))); pure ((Py.Str.len __v5))); pure ((__v6 - __v7))))
 
-def Py.«logic».«yaml_edit».«_Line».«structural» («self» : Py.«logic».«yaml_edit».«_Line») : Py.M Bool := do
+def Py.«logic».«yaml_edit».«_Line».«structural» («self» : Py.Value) : Py.M Bool := do
   let mut «stripped» : String := default
-  «stripped» := (Py.Str.strip «self».«body»)
+  «stripped» := (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "body"; (Py.fromValue __v1 : Py.M String)); pure ((Py.Str.strip __v2))))
   return (Py.truthy «stripped» && !(Py.Str.startswith «stripped» "#"))
 
 def Py.«logic».«yaml_edit».«_UNSUPPORTED_OPENERS» : (List String) :=
@@ -28,6 +28,16 @@ def Py.«logic».«yaml_edit».«_UNSUPPORTED_OPENERS» : (List String) :=
 
 def Py.«logic».«yaml_edit».«__all__» : (List String) :=
   ["Scalar", "set_scalars"]
+
+def Py.«logic».«yaml_edit».«_block_end» («lines» : (List Py.Value)) («key_line» : Int) («end» : Int) : Py.M Int := do
+  let mut «indent» : Int := default
+  let mut «line» : Py.Value := default
+  «indent» := (← (do let __v1 ← Py.List.getItem «lines» «key_line»; Py.«logic».«yaml_edit».«_Line».«indent» __v1))
+  for «index» in (Py.range («key_line» + 1) «end») do
+    «line» := (← Py.List.getItem «lines» «index»)
+    if (← (do if (← Py.«logic».«yaml_edit».«_Line».«structural» «line») then (do let __v2 ← Py.«logic».«yaml_edit».«_Line».«indent» «line»; pure (decide (__v2 ≤ «indent»))) else pure false)) then
+      return «index»
+  return «end»
 
 def Py.«logic».«yaml_edit».«_closing_double_quote» («text» : String) : Py.M (Option Int) := do
   let mut «index» : Int := default
@@ -53,7 +63,13 @@ def Py.«logic».«yaml_edit».«_closing_single_quote» («text» : String) : P
     «index» := («index» + 1)
   return none
 
-def Py.«logic».«yaml_edit».«_step» («lines» : (List Py.«logic».«yaml_edit».«_Line»)) : Py.M Int := do
+def Py.«logic».«yaml_edit».«_content_indent» («lines» : (List Py.Value)) («start» : Int) («end» : Int) : Py.M (Option Int) := do
+  for «line» in (Py.List.slice «lines» (some «start») (some «end»)) do
+    if (← (do if (← Py.«logic».«yaml_edit».«_Line».«structural» «line») then (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «line» "body"; (Py.fromValue __v1 : Py.M String)); pure ((Py.Str.rstrip __v2))); pure ((__v3 != "---"))) else pure false)) then
+      return (← (do let __v4 ← Py.«logic».«yaml_edit».«_Line».«indent» «line»; pure ((some __v4))))
+  return none
+
+def Py.«logic».«yaml_edit».«_step» («lines» : (List Py.Value)) : Py.M Int := do
   let mut «indents» : (List Int) := default
   «indents» := (← («lines».filterMapM (fun «line» => (do if (← (do if (← Py.«logic».«yaml_edit».«_Line».«structural» «line») then (do let __v1 ← Py.«logic».«yaml_edit».«_Line».«indent» «line»; pure (decide (__v1 > 0))) else pure false)) then (some <$> Py.«logic».«yaml_edit».«_Line».«indent» «line») else pure none))))
   return (← (do if Py.truthy «indents» then Py.min? «indents» else pure Py.«logic».«yaml_edit».«_DEFAULT_STEP»))

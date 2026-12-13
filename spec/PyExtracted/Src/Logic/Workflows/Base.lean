@@ -16,6 +16,14 @@ structure Py.«logic».«workflows».«base».«UnavailableTierError» where
 
 instance : Py.Opaque Py.«logic».«workflows».«base».«UnavailableTierError» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«workflows».«base».«UnavailableTierError» := ⟨fun x => .record "logic.workflows.base.UnavailableTierError" []⟩
+
+instance : Py.FromValue Py.«logic».«workflows».«base».«UnavailableTierError» where
+  fromValue
+  | .record _ fs => do pure {  }
+  | v => v.typeError "expected logic.workflows.base.UnavailableTierError, got"
+
 structure Py.«logic».«workflows».«base».«WorkflowOutcome» where
   «tier» : String
   «answer» : String
@@ -29,6 +37,14 @@ structure Py.«logic».«workflows».«base».«WorkflowOutcome» where
   deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«workflows».«base».«WorkflowOutcome» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«workflows».«base».«WorkflowOutcome» := ⟨fun x => .record "logic.workflows.base.WorkflowOutcome" [("tier", Py.toValue x.«tier»), ("answer", Py.toValue x.«answer»), ("stop_reason", Py.toValue x.«stop_reason»), ("usage", Py.toValue x.«usage»), ("artifacts", Py.toValue x.«artifacts»), ("files_changed", Py.toValue x.«files_changed»), ("changes", Py.toValue x.«changes»), ("requirements", Py.toValue x.«requirements»), ("route", Py.toValue x.«route»)]⟩
+
+instance : Py.FromValue Py.«logic».«workflows».«base».«WorkflowOutcome» where
+  fromValue
+  | .record _ fs => do pure { «tier» := (← Py.fieldOf "logic.workflows.base.WorkflowOutcome" fs "tier"), «answer» := (← Py.fieldOf "logic.workflows.base.WorkflowOutcome" fs "answer"), «stop_reason» := (← Py.fieldOf "logic.workflows.base.WorkflowOutcome" fs "stop_reason"), «usage» := (← Py.fieldOf "logic.workflows.base.WorkflowOutcome" fs "usage"), «artifacts» := (← Py.fieldOf "logic.workflows.base.WorkflowOutcome" fs "artifacts"), «files_changed» := (← Py.fieldOf "logic.workflows.base.WorkflowOutcome" fs "files_changed"), «changes» := (← Py.fieldOf "logic.workflows.base.WorkflowOutcome" fs "changes"), «requirements» := (← Py.fieldOf "logic.workflows.base.WorkflowOutcome" fs "requirements"), «route» := (← Py.fieldOf "logic.workflows.base.WorkflowOutcome" fs "route") }
+  | v => v.typeError "expected logic.workflows.base.WorkflowOutcome, got"
 
 def Py.«logic».«workflows».«base».«WorkflowOutcome».«succeeded» («self» : Py.«logic».«workflows».«base».«WorkflowOutcome») : Py.M Bool := do
   return («self».«stop_reason» == "completed")

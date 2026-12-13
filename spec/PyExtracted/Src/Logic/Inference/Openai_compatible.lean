@@ -7,21 +7,40 @@ set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
 -- logic.inference.openai_compatible
-structure Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel» where
-  «_settings» : Py.«logic».«inference».«settings».«InferenceSettings»
-  «_reached» : Bool
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
-instance : Py.Opaque Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel» := ⟨⟩
+def Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«__init__» («self» : Py.Value) («settings» : Py.«logic».«inference».«settings».«InferenceSettings») : Py.M Unit := do
+  let mut «self» := «self»
+  Py.setAttr «self» "_settings" (Py.toValue («settings» : Py.«logic».«inference».«settings».«InferenceSettings»))
+  Py.setAttr «self» "_reached" (Py.toValue (false : Bool))
+  return ()
 
-def Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_unreachable_message» («self» : Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel») («exc» : Py.Value) : Py.M String := do
-  return (← (do let __v2 ← (do let __v1 ← Py.ext "builtins.Exception.__str__" [«exc»]; (Py.fromValue __v1 : Py.M String)); pure (("could not reach the inference backend at " ++ «self».«_settings».«base_url» ++ ": " ++ __v2))))
+def Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_parse_sse_line» («raw_line» : Py.Value) : Py.M (Option (Py.Dict Py.Value Py.Value)) := do
+  let mut «line» : String := default
+  let mut «data» : String := default
+  let mut «payload» : Py.Value := default
+  «line» := (← (do let __v2 ← (do let __v1 ← Py.ext "builtins.bytes.decode" [«raw_line», (Py.toValue ("utf-8" : String)), (Py.Value.dict [(Py.Value.str "errors", (Py.toValue ("replace" : String)))])]; (Py.fromValue __v1 : Py.M String)); pure ((Py.Str.strip __v2))))
+  if !(Py.Str.startswith «line» "data:") then
+    return none
+  «data» := (Py.Str.strip (Py.Str.slice «line» (some (Py.Str.len "data:")) none))
+  if (!(Py.truthy «data») || («data» == "[DONE]")) then
+    return none
+  try
+    «payload» := (← Py.ext "json.loads" [(Py.toValue («data» : String))])
+  catch __e3 =>
+    if __e3.isa "JSONDecodeError" then
+      return none
+    else
+      throw __e3
+  return (← (do if (Py.Value.isa «payload» "dict") then (do let __v4 ← (Py.fromValue «payload» : Py.M (Py.Dict Py.Value Py.Value)); pure ((some __v4))) else pure none))
 
-def Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«model» («self» : Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel») : Py.M String := do
-  return «self».«_settings».«model»
+def Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_unreachable_message» («self» : Py.Value) («exc» : Py.Value) : Py.M String := do
+  return (← (do let __v4 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_settings"; (Py.fromValue __v1 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v2.«base_url»)); let __v5 ← (do let __v3 ← Py.ext "builtins.Exception.__str__" [«exc»]; (Py.fromValue __v3 : Py.M String)); pure (("could not reach the inference backend at " ++ __v4 ++ ": " ++ __v5))))
 
-def Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«settings» («self» : Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel») : Py.M Py.«logic».«inference».«settings».«InferenceSettings» := do
-  return «self».«_settings»
+def Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«model» («self» : Py.Value) : Py.M String := do
+  return (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_settings"; (Py.fromValue __v1 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v2.«model»)))
+
+def Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«settings» («self» : Py.Value) : Py.M Py.«logic».«inference».«settings».«InferenceSettings» := do
+  return (← (do let __v1 ← Py.getAttr «self» "_settings"; (Py.fromValue __v1 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)))
 
 def Py.«logic».«inference».«openai_compatible».«_CONTEXT_ERROR_CODES» : (List Int) :=
   (Py.dedup (Py.dedup [400, 413, 422]))
@@ -29,29 +48,13 @@ def Py.«logic».«inference».«openai_compatible».«_CONTEXT_ERROR_CODES» : 
 def Py.«logic».«inference».«openai_compatible».«_CONTEXT_ERROR_HINTS» : (String × String × String × String × String) :=
   ("context", "token", "length", "exceed", "maximum")
 
-structure Py.«logic».«inference».«openai_compatible».«_Tail» where
-  «length» : Int
-  «text» : String
-  «order» : Int
-  «state» : Int
-  deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
-instance : Py.Opaque Py.«logic».«inference».«openai_compatible».«_Tail» := ⟨⟩
 
-structure Py.«logic».«inference».«openai_compatible».«_CallSlot» where
-  «id» : String
-  «name» : String
-  «arguments» : (List String)
-  «tail» : Py.«logic».«inference».«openai_compatible».«_Tail»
-  deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
-instance : Py.Opaque Py.«logic».«inference».«openai_compatible».«_CallSlot» := ⟨⟩
-
-structure Py.«logic».«inference».«openai_compatible».«_ControlTokenFilter» where
-  «_held» : String
-  deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
-
-instance : Py.Opaque Py.«logic».«inference».«openai_compatible».«_ControlTokenFilter» := ⟨⟩
+def Py.«logic».«inference».«openai_compatible».«_ControlTokenFilter».«__init__» («self» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  Py.setAttr «self» "_held" (Py.toValue ("" : String))
+  return ()
 
 def Py.«logic».«inference».«openai_compatible».«_RATE_LIMIT_CODE» : String :=
   "rate_limit_exceeded"
@@ -71,30 +74,15 @@ def Py.«logic».«inference».«openai_compatible».«_REPEAT_WINDOW» : Int :=
 def Py.«logic».«inference».«openai_compatible».«_RESENT_REASONING» : String :=
   "\n\n[the connection dropped part-way; the reasoning above was cut off, and the re-sent request's reasoning follows]\n\n"
 
-structure Py.«logic».«inference».«openai_compatible».«_RepetitionCheck» where
-  «_checked_at» : Int
-  «_written» : Int
-  «_recent» : (List Py.«logic».«inference».«openai_compatible».«_Tail»)
-  «_recent_held» : Int
-  deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
-instance : Py.Opaque Py.«logic».«inference».«openai_compatible».«_RepetitionCheck» := ⟨⟩
+def Py.«logic».«inference».«openai_compatible».«_RepetitionCheck».«__init__» («self» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  Py.setAttr «self» "_checked_at" (Py.toValue (0 : Int))
+  Py.setAttr «self» "_written" (Py.toValue (0 : Int))
+  Py.setAttr «self» "_recent" (Py.toValue ([] : (List Py.Value)))
+  Py.setAttr «self» "_recent_held" (Py.toValue (0 : Int))
+  return ()
 
-structure Py.«logic».«inference».«openai_compatible».«_StreamAccumulator» where
-  «_checked_at» : Int
-  «_written» : Int
-  «_recent» : (List Py.«logic».«inference».«openai_compatible».«_Tail»)
-  «_recent_held» : Int
-  «_content» : (List String)
-  «_content_tail» : Py.«logic».«inference».«openai_compatible».«_Tail»
-  «_reasoning» : (List String)
-  «_reasoning_filter» : Py.«logic».«inference».«openai_compatible».«_ControlTokenFilter»
-  «_calls» : (Py.Dict Int Py.«logic».«inference».«openai_compatible».«_CallSlot»)
-  «_finish_reason» : String
-  «_usage» : Py.«logic».«inference».«types».«Usage»
-  deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
-
-instance : Py.Opaque Py.«logic».«inference».«openai_compatible».«_StreamAccumulator» := ⟨⟩
 
 def Py.«logic».«inference».«openai_compatible».«_TRANSIENT_HTTP_CODES» : (List Int) :=
   (Py.dedup (Py.dedup [429, 502, 503, 504]))
@@ -102,8 +90,16 @@ def Py.«logic».«inference».«openai_compatible».«_TRANSIENT_HTTP_CODES» :
 def Py.«logic».«inference».«openai_compatible».«_TRANSIENT_RETRY_DELAYS» : (Int × Int × Int × Int × Int × Int × Int × Int × Int × Int × Int × Int × Int) :=
   (5, 10, 20, 40, 60, 60, 60, 60, 120, 120, 120, 120, 120)
 
-def Py.«logic».«inference».«openai_compatible».«_Tail».«held» («self» : Py.«logic».«inference».«openai_compatible».«_Tail») : Py.M Int := do
-  return (min «self».«length» Py.«logic».«inference».«openai_compatible».«_REPEAT_WINDOW»)
+def Py.«logic».«inference».«openai_compatible».«_Tail».«add» («self» : Py.Value) («piece» : String) : Py.M Unit := do
+  let mut «self» := «self»
+  let mut «text» : String := default
+  let _ ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "length"; (Py.fromValue __v1 : Py.M Int)); pure ((__v2 + (Py.Str.len «piece»)))); pure ((Py.toValue (__v3 : Int)))); Py.setAttr «self» "length" __v4)
+  «text» := (← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "text"; (Py.fromValue __v5 : Py.M String)); pure ((__v6 ++ «piece»))))
+  Py.setAttr «self» "text" (Py.toValue ((if decide ((Py.Str.len «text») > (2 * Py.«logic».«inference».«openai_compatible».«_REPEAT_WINDOW»)) then (Py.Str.slice «text» (some (-Py.«logic».«inference».«openai_compatible».«_REPEAT_WINDOW»)) none) else «text») : String))
+  return ()
+
+def Py.«logic».«inference».«openai_compatible».«_Tail».«held» («self» : Py.Value) : Py.M Int := do
+  return (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "length"; (Py.fromValue __v1 : Py.M Int)); pure ((min __v2 Py.«logic».«inference».«openai_compatible».«_REPEAT_WINDOW»))))
 
 structure Py.«logic».«inference».«openai_compatible».«_TransientInferenceError» where
   «final» : Py.Value
@@ -111,5 +107,33 @@ structure Py.«logic».«inference».«openai_compatible».«_TransientInference
 
 instance : Py.Opaque Py.«logic».«inference».«openai_compatible».«_TransientInferenceError» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«inference».«openai_compatible».«_TransientInferenceError» := ⟨fun x => .record "logic.inference.openai_compatible._TransientInferenceError" [("final", Py.toValue x.«final»)]⟩
+
+instance : Py.FromValue Py.«logic».«inference».«openai_compatible».«_TransientInferenceError» where
+  fromValue
+  | .record _ fs => do pure { «final» := (← Py.fieldOf "logic.inference.openai_compatible._TransientInferenceError" fs "final") }
+  | v => v.typeError "expected logic.inference.openai_compatible._TransientInferenceError, got"
+
 def Py.«logic».«inference».«openai_compatible».«__all__» : (List String) :=
   ["OpenAICompatibleChatModel"]
+
+def Py.«logic».«inference».«openai_compatible».«_last_chars» («tails» : (List Py.Value)) («count» : Int) : Py.M String := do
+  let mut «picked» : (List String) := default
+  let mut «have» : Int := default
+  «picked» := []
+  «have» := 0
+  for «tail» in («tails».reverse) do
+    if decide («have» ≥ «count») then
+      break
+    «picked» := (← (do let __v2 ← (do let __v1 ← Py.getAttr «tail» "text"; (Py.fromValue __v1 : Py.M String)); pure («picked» ++ [__v2])))
+    «have» := (← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.getAttr «tail» "text"; (Py.fromValue __v3 : Py.M String)); pure ((Py.Str.len __v4))); pure ((«have» + __v5))))
+  return (Py.Str.slice (Py.Str.join "" («picked».reverse)) (some (-«count»)) none)
+
+def Py.«logic».«inference».«openai_compatible».«_reasoning_of» («payload» : (Py.Dict Py.Value Py.Value)) : Py.M String := do
+  let mut «value» : Py.Value := default
+  for «field» in [Py.«logic».«inference».«openai_compatible».«_REASONING_FIELDS».1, Py.«logic».«inference».«openai_compatible».«_REASONING_FIELDS».2.1, Py.«logic».«inference».«openai_compatible».«_REASONING_FIELDS».2.2] do
+    «value» := («payload».getD (Py.toValue («field» : String)) Py.Value.none)
+    if (← (do let __v2 ← (do if (Py.Value.isa «value» "str") then (do let __v1 ← (Py.fromValue «value» : Py.M String); pure ((Py.toValue (__v1 : String)))) else pure (Py.toValue ((Py.Value.isa «value» "str") : Bool))); pure (Py.truthy __v2))) then
+      return (← (Py.fromValue «value» : Py.M String))
+  return ""

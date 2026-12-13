@@ -13,6 +13,14 @@ structure Py.«logic».«inference».«catalog».«LoadedWindow» where
 
 instance : Py.Opaque Py.«logic».«inference».«catalog».«LoadedWindow» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«inference».«catalog».«LoadedWindow» := ⟨fun x => .record "logic.inference.catalog.LoadedWindow" [("context_length", Py.toValue x.«context_length»), ("gpu_fraction", Py.toValue x.«gpu_fraction»)]⟩
+
+instance : Py.FromValue Py.«logic».«inference».«catalog».«LoadedWindow» where
+  fromValue
+  | .record _ fs => do pure { «context_length» := (← Py.fieldOf "logic.inference.catalog.LoadedWindow" fs "context_length"), «gpu_fraction» := (← Py.fieldOf "logic.inference.catalog.LoadedWindow" fs "gpu_fraction") }
+  | v => v.typeError "expected logic.inference.catalog.LoadedWindow, got"
+
 structure Py.«logic».«inference».«catalog».«ModelInfo» where
   «name» : String
   «context_length» : (Option Int)
@@ -28,14 +36,29 @@ structure Py.«logic».«inference».«catalog».«ModelInfo» where
 
 instance : Py.Opaque Py.«logic».«inference».«catalog».«ModelInfo» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«inference».«catalog».«ModelInfo» := ⟨fun x => .record "logic.inference.catalog.ModelInfo" [("name", Py.toValue x.«name»), ("context_length", Py.toValue x.«context_length»), ("context_length_measured", Py.toValue x.«context_length_measured»), ("max_context_length", Py.toValue x.«max_context_length»), ("supports_tools", Py.toValue x.«supports_tools»), ("parameter_size", Py.toValue x.«parameter_size»), ("quantization", Py.toValue x.«quantization»), ("size_bytes", Py.toValue x.«size_bytes»), ("family", Py.toValue x.«family»), ("gpu_fraction", Py.toValue x.«gpu_fraction»)]⟩
+
+instance : Py.FromValue Py.«logic».«inference».«catalog».«ModelInfo» where
+  fromValue
+  | .record _ fs => do pure { «name» := (← Py.fieldOf "logic.inference.catalog.ModelInfo" fs "name"), «context_length» := (← Py.fieldOf "logic.inference.catalog.ModelInfo" fs "context_length"), «context_length_measured» := (← Py.fieldOf "logic.inference.catalog.ModelInfo" fs "context_length_measured"), «max_context_length» := (← Py.fieldOf "logic.inference.catalog.ModelInfo" fs "max_context_length"), «supports_tools» := (← Py.fieldOf "logic.inference.catalog.ModelInfo" fs "supports_tools"), «parameter_size» := (← Py.fieldOf "logic.inference.catalog.ModelInfo" fs "parameter_size"), «quantization» := (← Py.fieldOf "logic.inference.catalog.ModelInfo" fs "quantization"), «size_bytes» := (← Py.fieldOf "logic.inference.catalog.ModelInfo" fs "size_bytes"), «family» := (← Py.fieldOf "logic.inference.catalog.ModelInfo" fs "family"), «gpu_fraction» := (← Py.fieldOf "logic.inference.catalog.ModelInfo" fs "gpu_fraction") }
+  | v => v.typeError "expected logic.inference.catalog.ModelInfo, got"
+
 def Py.«logic».«inference».«catalog».«ModelInfo».«is_context_capped» («self» : Py.«logic».«inference».«catalog».«ModelInfo») : Py.M Bool := do
   return («self».«context_length».isSome && («self».«max_context_length».isSome && decide ((Py.narrow «self».«max_context_length») > (Py.narrow «self».«context_length»))))
 
-structure Py.«logic».«inference».«catalog».«OpenAICompatibleCatalog» where
-  «_settings» : Py.«logic».«inference».«settings».«InferenceSettings»
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
-instance : Py.Opaque Py.«logic».«inference».«catalog».«OpenAICompatibleCatalog» := ⟨⟩
+def Py.«logic».«inference».«catalog».«OpenAICompatibleCatalog».«__init__» («self» : Py.Value) («settings» : Py.«logic».«inference».«settings».«InferenceSettings») : Py.M Unit := do
+  let mut «self» := «self»
+  Py.setAttr «self» "_settings" (Py.toValue («settings» : Py.«logic».«inference».«settings».«InferenceSettings»))
+  return ()
 
 def Py.«logic».«inference».«catalog».«__all__» : (List String) :=
   ["ModelInfo", "ModelCatalog", "LoadedWindow", "LoadedWindowReader", "OpenAICompatibleCatalog", "fetch_json"]
+
+def Py.«logic».«inference».«catalog».«_openai_model» («entry» : (Py.Dict Py.Value Py.Value)) : Py.M Py.«logic».«inference».«catalog».«ModelInfo» := do
+  let mut «served» : Py.Value := default
+  «served» := («entry».getD (Py.toValue ("max_model_len" : String)) Py.Value.none)
+  if (← (do if (Py.Value.isa «served» "int") then (do if !(Py.Value.isa «served» "bool") then (do let __v1 ← (Py.fromValue «served» : Py.M Int); pure (decide (__v1 > 0))) else pure false) else pure false)) then
+    return (← (do let __v4 ← (do let __v2 ← Py.Dict.getItem «entry» (Py.toValue ("id" : String)); Py.Value.strM __v2); let __v5 ← (do let __v3 ← (Py.fromValue «served» : Py.M Int); pure ((some __v3))); pure (({ «name» := __v4, «context_length» := __v5, «context_length_measured» := true, «max_context_length» := none, «supports_tools» := none, «parameter_size» := "", «quantization» := "", «size_bytes» := none, «family» := "", «gpu_fraction» := none } : Py.«logic».«inference».«catalog».«ModelInfo»))))
+  return (← (do let __v7 ← (do let __v6 ← Py.Dict.getItem «entry» (Py.toValue ("id" : String)); Py.Value.strM __v6); pure (({ «name» := __v7, «context_length» := none, «context_length_measured» := false, «max_context_length» := none, «supports_tools» := none, «parameter_size» := "", «quantization» := "", «size_bytes» := none, «family» := "", «gpu_fraction» := none } : Py.«logic».«inference».«catalog».«ModelInfo»))))

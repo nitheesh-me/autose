@@ -60,6 +60,20 @@ def Py.«tui».«render».«_status_text» («status» : String) : Py.M Py.Value
   «style» := ((Py.Dict.ofList [("Verified", Py.«tui».«theme».«THEME».«success»), ("Implemented", Py.«tui».«theme».«THEME».«accent_dim»), ("In Progress", Py.«tui».«theme».«THEME».«warning»), ("Blocked", Py.«tui».«theme».«THEME».«danger»), ("Failed", Py.«tui».«theme».«THEME».«danger»), ("Not Started", Py.«tui».«theme».«THEME».«muted»)]).getD «status» Py.«tui».«theme».«THEME».«muted»)
   return (← Py.ext "rich.text.Text" [(Py.toValue («status» : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue («style» : String)))])])
 
+def Py.«tui».«render».«_tail_lines» («text» : String) («width» : Int) («count» : Int) : Py.M (List String) := do
+  let mut «tail» : String := default
+  let mut «lines» : (List String) := default
+  let mut «stripped» : String := default
+  if (decide («count» ≤ 0) || !(Py.truthy «text»)) then
+    return []
+  «tail» := (Py.Str.slice «text» (some (-((«count» * «width») * 4))) none)
+  «lines» := []
+  for «paragraph» in (Py.Str.splitlines «tail») do
+    «stripped» := (Py.Str.strip «paragraph»)
+    if Py.truthy «stripped» then
+      «lines» := (← (do let __v3 ← (do let __b2 ← (do let __v1 ← Py.ext "textwrap.wrap" [(Py.toValue («stripped» : String)), (Py.toValue («width» : Int))]; (Py.fromValue __v1 : Py.M (List String))); pure (if Py.truthy __b2 then __b2 else [(Py.Str.slice «stripped» none (some «width»))])); pure («lines» ++ __v3)))
+  return (Py.List.slice «lines» (some (-«count»)) none)
+
 def Py.«tui».«render».«_truncate» («text» : String) («limit» : Int) : Py.M String := do
   let mut «flattened» : String := default
   «flattened» := (Py.Str.join " " (Py.Str.splitWs «text»))
@@ -70,3 +84,32 @@ def Py.«tui».«render».«answer_markdown» («text» : String) : Py.M Py.Valu
 
 def Py.«tui».«render».«error_panel» («message» : String) («title» : String) : Py.M Py.Value := do
   return (← (do let __v1 ← Py.ext "rich.text.Text" [(Py.toValue («message» : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«danger» : String)))])]; Py.ext "rich.panel.Panel" [__v1, (Py.Value.dict [(Py.Value.str "title", (Py.toValue («title» : String))), (Py.Value.str "border_style", (Py.toValue (Py.«tui».«theme».«THEME».«danger» : String)))])]))
+
+def Py.«tui».«render».«help_table» («commands» : (Py.Dict String String)) : Py.M Py.Value := do
+  let mut «table» : Py.Value := default
+  «table» := (← Py.ext "rich.table.Table" [(Py.Value.dict [(Py.Value.str "border_style", (Py.toValue (Py.«tui».«theme».«THEME».«rule» : String))), (Py.Value.str "title", (Py.toValue ("Commands" : String))), (Py.Value.str "title_style", (Py.toValue (Py.«tui».«theme».«THEME».«accent» : String)))])])
+  let _ ← (do let __v1 ← Py.ext "rich.table.Table.add_column" [«table», (Py.toValue ("Command" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«accent_dim» : String)))])]; (Py.fromValue __v1 : Py.M Unit))
+  let _ ← (do let __v2 ← Py.ext "rich.table.Table.add_column" [«table», (Py.toValue ("What it does" : String))]; (Py.fromValue __v2 : Py.M Unit))
+  for («name», «description») in («commands».items) do
+    let _ ← (do let __v3 ← Py.ext "rich.table.Table.add_row" [«table», (Py.toValue («name» : String)), (Py.toValue («description» : String))]; (Py.fromValue __v3 : Py.M Unit))
+  return «table»
+
+def Py.«tui».«render».«requirements_table» («requirements» : (List (Py.Dict Py.Value Py.Value))) : Py.M Py.Value := do
+  let mut «table» : Py.Value := default
+  «table» := (← Py.ext "rich.table.Table" [(Py.Value.dict [(Py.Value.str "border_style", (Py.toValue (Py.«tui».«theme».«THEME».«rule» : String))), (Py.Value.str "show_header", (Py.toValue (true : Bool))), (Py.Value.str "box", (Py.toValue (() : Unit))), (Py.Value.str "padding", (Py.toValue ((0, 1) : (Int × Int))))])])
+  let _ ← (do let __v1 ← Py.ext "rich.table.Table.add_column" [«table», (Py.toValue ("" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String))), (Py.Value.str "width", (Py.toValue (4 : Int)))])]; (Py.fromValue __v1 : Py.M Unit))
+  let _ ← (do let __v2 ← Py.ext "rich.table.Table.add_column" [«table», (Py.toValue ("Requirement" : String))]; (Py.fromValue __v2 : Py.M Unit))
+  let _ ← (do let __v3 ← Py.ext "rich.table.Table.add_column" [«table», (Py.toValue ("Status" : String)), (Py.Value.dict [(Py.Value.str "width", (Py.toValue (12 : Int)))])]; (Py.fromValue __v3 : Py.M Unit))
+  let _ ← (do let __v4 ← Py.ext "rich.table.Table.add_column" [«table», (Py.toValue ("Evidence" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String))), (Py.Value.str "overflow", (Py.toValue ("ellipsis" : String))), (Py.Value.str "max_width", (Py.toValue (34 : Int)))])]; (Py.fromValue __v4 : Py.M Unit))
+  for «item» in «requirements» do
+    let _ ← (do let __v7 ← (do let __v6 ← (do let __v5 ← (Py.fromValue («item».getD (Py.toValue ("status" : String)) (Py.toValue ("" : String))) : Py.M String); Py.«tui».«render».«_status_text» __v5); Py.ext "rich.table.Table.add_row" [«table», («item».getD (Py.toValue ("id" : String)) (Py.toValue ("" : String))), («item».getD (Py.toValue ("description" : String)) (Py.toValue ("" : String))), __v6, («item».getD (Py.toValue ("evidence" : String)) (Py.toValue ("" : String)))]); (Py.fromValue __v7 : Py.M Unit))
+  return «table»
+
+def Py.«tui».«render».«tool_table» («names» : (List String)) («approval_required» : (List String)) : Py.M Py.Value := do
+  let mut «table» : Py.Value := default
+  «table» := (← Py.ext "rich.table.Table" [(Py.Value.dict [(Py.Value.str "border_style", (Py.toValue (Py.«tui».«theme».«THEME».«rule» : String)))])])
+  let _ ← (do let __v1 ← Py.ext "rich.table.Table.add_column" [«table», (Py.toValue ("Tool" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«accent_dim» : String)))])]; (Py.fromValue __v1 : Py.M Unit))
+  let _ ← (do let __v2 ← Py.ext "rich.table.Table.add_column" [«table», (Py.toValue ("Gate" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]; (Py.fromValue __v2 : Py.M Unit))
+  for «name» in «names» do
+    let _ ← (do let __v4 ← (do let __v3 ← (do if («approval_required».contains «name») then Py.ext "rich.text.Text" [(Py.toValue ("asks first" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«warning» : String)))])] else pure (Py.toValue ("runs freely" : String))); Py.ext "rich.table.Table.add_row" [«table», (Py.toValue («name» : String)), __v3]); (Py.fromValue __v4 : Py.M Unit))
+  return «table»

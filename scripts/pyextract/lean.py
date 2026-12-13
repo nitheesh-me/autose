@@ -61,7 +61,7 @@ class LTy:
             return "Unit"
         if k == "float":
             return "Float"
-        if k in ("any", "ext"):
+        if k in ("any", "ext", "ref"):
             return "Py.Value"
         if k == "opt":
             return f"(Option {self.args[0].lean()})"
@@ -84,6 +84,8 @@ class LTy:
             return {"kind": "set", "args": [self.args[0].json()]}
         if self.kind == "user":
             return {"kind": "user", "name": self.pyname}
+        if self.kind == "ref":
+            return {"kind": "ref", "name": self.pyname}
         if self.kind == "ext":
             out: dict = {"kind": "ext", "name": self.name}
             if self.args:
@@ -102,7 +104,11 @@ STR, INT, BOOL, UNIT, FLOAT = LTy("str"), LTy("int"), LTy("bool"), LTy("unit"), 
 ANY = LTy("any")
 BUILTIN_CLASSES = {"builtins.str": "str", "builtins.int": "int", "builtins.bool": "bool",
                    "builtins.float": "float", "builtins.list": "list", "builtins.dict": "dict",
-                   "builtins.tuple": "tuple", "builtins.object": "object"}
+                   "builtins.tuple": "tuple", "builtins.object": "object",
+                   # The abstract classes the sources test JSON-shaped values against.
+                   "typing.Mapping": "dict", "collections.abc.Mapping": "dict",
+                   "typing.MutableMapping": "dict", "collections.abc.MutableMapping": "dict",
+                   "typing.Sequence": "list|tuple", "collections.abc.Sequence": "list|tuple"}
 STR_METHODS = {"lower", "upper", "strip", "lstrip", "rstrip", "startswith", "endswith", "split",
                "join", "replace", "find", "count", "partition", "splitlines", "isdigit", "isalpha",
                "isspace", "isalnum", "isdecimal", "isnumeric", "isprintable", "isupper", "islower"}
@@ -110,7 +116,16 @@ STR_METHODS = {"lower", "upper", "strip", "lstrip", "rstrip", "startswith", "end
 
 def _has_float(t: LTy) -> bool:
     """No ``DecidableEq`` (``Float``, ``Py.Value``) anywhere inside."""
-    return t.kind in ("float", "any", "ext") or any(_has_float(a) for a in t.args)
+    return t.kind in ("float", "any", "ext", "ref") or any(_has_float(a) for a in t.args)
+
+
+def _dynamic(t: LTy) -> bool:
+    return t.kind in ("any", "ext", "ref") or any(_dynamic(a) for a in t.args)
+
+
+def ref_ty(fullname: str) -> LTy:
+    """An object of a mutable ``src/`` class: a reference into the heap."""
+    return LTy("ref", name="Py.Value", pyname=fullname)
 
 
 def ext_ty(name: str) -> LTy:
@@ -231,6 +246,7 @@ class Translator:
         self.type_results: dict[str, TypeResult] = {}
         self.fn_results: dict[str, FnResult] = {}
         self.uses: set[str] | None = None  # user types met while translating the current item
+        self.mutated_records = self.scan_mutations()
 
     # ---------------------------------------------------------------- collection
     def _collect(self, mod: str, defs: list[N.Statement], cls: N.TypeInfo | None) -> None:
@@ -292,13 +308,17 @@ class Translator:
                       "typing.Generator", "collections.abc.Generator",
                       "collections.abc.MutableSequence", "collections.abc.Collection",
                       "typing.Collection"):
-                return lst(self.ty(p.args[0], where) if p.args else UNIT)
+                elem = self.ty(p.args[0], where) if p.args else UNIT
+                # A `tuple[T, ...]` is a list in Lean, but stays a tuple when it becomes a Value.
+                return LTy("list", (elem,), name="tuple") if fn == "builtins.tuple" else lst(elem)
             if fn in ("builtins.set", "builtins.frozenset", "typing.AbstractSet",
                       "collections.abc.Set", "collections.abc.MutableSet"):
                 return LTy("list", (self.ty(p.args[0], where),), name="set")
             if fn in ("builtins.dict", "typing.Mapping", "collections.abc.Mapping",
                       "typing.MutableMapping", "collections.abc.MutableMapping"):
                 return LTy("dict", (self.ty(p.args[0], where), self.ty(p.args[1], where)))
+            if fn in self.classes and self.is_heap(self.classes[fn]):
+                return ref_ty(fn)
             if fn in self.classes:
                 info = self.classes[fn]
                 if info.is_enum or self.is_record(info) or self.is_exception(info):
@@ -315,6 +335,9 @@ class Translator:
                 if fn in self.classes:
                     return LTy("user", name=lean_name(fn), pyname=fn)
                 raise Unsupported("type:" + fn, where)
+            if len(p.items) <= 1:
+                # `()` and `(x,)`: still sequences, never the bare element.
+                return LTy("list", (self.ty(p.items[0], where) if p.items else UNIT,), name="tuple")
             return LTy("tuple", tuple(self.ty(i, where) for i in p.items))
         if isinstance(p, T.UnionType):
             items = [get_proper_type(i) for i in p.items]
@@ -323,6 +346,8 @@ class Translator:
             rtys = {self.ty(i, where) for i in rest}
             if len(rtys) == 1:
                 (only,) = rtys
+                if only.kind in ("any", "ext", "ref"):
+                    return only  # a Value has its own None: `Optional` adds nothing
                 return opt(only) if nones else only
             if not any(_user_types(t) for t in rtys):
                 return ANY  # a union of builtins and outside objects: dynamic, narrowed by isinstance
@@ -339,6 +364,46 @@ class Translator:
         if isinstance(p, T.UninhabitedType):
             return UNIT
         raise Unsupported("type-kind:" + type(p).__name__, where)
+
+    def is_heap(self, info: N.TypeInfo) -> bool:
+        """Objects of this class live on the heap: a plain class (built by assigning to ``self``),
+        or a record whose attributes are assigned after construction."""
+        if info.is_enum or self.is_exception(info) or info.is_protocol:
+            return False
+        if not self.is_record(info):
+            return True
+        return info.fullname in self.mutated_records
+
+    def scan_mutations(self) -> set[str]:
+        """Records whose attributes something assigns outside their own construction."""
+        out: set[str] = set()
+
+        def owner(e: N.Expression) -> str | None:
+            p = get_proper_type(self.types.get(e))
+            return p.type.fullname if isinstance(p, T.Instance) and p.type.fullname in self.classes else None
+
+        def walk(stmts: list[N.Statement], fn: str) -> None:
+            for st_ in stmts:
+                if isinstance(st_, N.AssignmentStmt):
+                    for lv in st_.lvalues:
+                        if isinstance(lv, N.MemberExpr):
+                            c = owner(lv.expr)
+                            if c and not fn.startswith(c + ".__"):
+                                out.add(c)
+                elif isinstance(st_, N.OperatorAssignmentStmt) and isinstance(st_.lvalue, N.MemberExpr):
+                    c = owner(st_.lvalue.expr)
+                    if c:
+                        out.add(c)
+                for blk in _sub_blocks(st_):
+                    walk(blk.body, fn)
+
+        for full, f in self.funcs.items():
+            walk(f.body.body, full)
+        return out
+
+    def overridden(self, info: N.TypeInfo, name: str) -> bool:
+        """Some ``src/`` subclass of ``info`` redefines ``name``: a call needs dispatch."""
+        return any(info in c.mro[1:] and name in c.names for c in self.classes.values())
 
     def is_record(self, info: N.TypeInfo) -> bool:
         return "dataclass" in info.metadata or info.tuple_type is not None or info.is_named_tuple
@@ -395,10 +460,16 @@ class Translator:
                 ctors = "\n".join(f"  | {ident(k)}" for k, _ in members)
                 vals_code = "\n".join(
                     f"  | .{ident(k)} => {lean_lit(v)}" for k, v in members)
+                to_arms = "\n".join(f"  | .{ident(k)} => .enumv {lean_str(fullname)} {lean_str(k)}"
+                                     for k, _ in members)
+                from_arms = "\n".join(f"  | .enumv _ {lean_str(k)} => pure .{ident(k)}" for k, _ in members)
                 res.lean = (f"inductive {ln} where\n{ctors}\n  deriving Repr, DecidableEq, BEq, "
                             f"Inhabited, Lean.ToJson, Lean.FromJson\n\n"
                             f"def {ln}.value : {ln} → {vty}\n{vals_code}\n\n"
-                            f"instance : Py.Opaque {ln} := ⟨⟩\n")
+                            f"instance : Py.Opaque {ln} := ⟨⟩\n\n"
+                            f"instance : Py.ToValue {ln} where\n  toValue\n{to_arms}\n\n"
+                            f"instance : Py.FromValue {ln} where\n  fromValue\n{from_arms}\n"
+                            f"  | v => v.typeError \"expected {fullname}, got\"\n")
                 res.enum_members = members
                 res.kind = "enum"
             else:
@@ -408,6 +479,11 @@ class Translator:
                     raise Unsupported("abstract-class", fullname)
                 if info.type_vars:
                     raise Unsupported("generic-class", fullname)
+                outside = [b.fullname for b in info.mro[1:] if b.fullname not in self.classes
+                           and b.fullname not in ("builtins.object", "abc.ABC", "typing.Generic")]
+                if outside and not self.is_exception(info) and not info.is_named_tuple and info.tuple_type is None:
+                    # Its objects carry the outside base's own state, which the heap cannot model.
+                    raise Unsupported("outside-base-class", f"{fullname}({outside[0]})")
                 fields = []
                 for k, t in self.class_fields(info):
                     lt = self.ty(t, f"{fullname}.{k}")
@@ -417,15 +493,31 @@ class Translator:
                         res.uses_types.add(sub)
                     fields.append((k, lt))
                 res.fields = fields
+                if self.is_heap(info):
+                    # No Lean type: its objects are `Py.Value.ref`s, its attributes on the heap.
+                    res.lean = ""
+                    res.kind = "object"
+                    res.deq = False
+                    res.ok = True
+                    return res
                 ln = lean_name(fullname)
                 body = "\n".join(f"  {ident(k)} : {t.lean()}" for k, t in fields) or ""
                 res.deq = not any(_has_float(t) for _, t in fields) and all(
                     self.translate_type(u).deq for _, t in fields for u in _user_types(t)
                     if u in self.classes and u != fullname)
                 deq = "DecidableEq, " if res.deq else ""
+                to_fields = ", ".join(f"({lean_str(k)}, Py.toValue x.{ident(k)})" for k, _ in fields)
+                from_fields = ", ".join(f"{ident(k)} := (← Py.fieldOf {lean_str(fullname)} fs {lean_str(k)})"
+                                        for k, _ in fields)
                 res.lean = (f"structure {ln} where\n{body}\n  deriving Repr, {deq}BEq, "
                             f"Inhabited, Lean.ToJson, Lean.FromJson\n\n"
-                            f"instance : Py.Opaque {ln} := ⟨⟩\n")
+                            f"instance : Py.Opaque {ln} := ⟨⟩\n\n"
+                            f"/-- As a dynamic value: field by field. -/\n"
+                            f"instance : Py.ToValue {ln} := ⟨fun x => .record {lean_str(fullname)} [{to_fields}]⟩\n\n"
+                            f"instance : Py.FromValue {ln} where\n"
+                            f"  fromValue\n"
+                            f"  | .record _ fs => do pure {{ {from_fields} }}\n"
+                            f"  | v => v.typeError \"expected {fullname}, got\"\n")
                 res.kind = "exception" if self.is_exception(info) else "record"
             res.ok = True
         except Unsupported as e:
@@ -459,7 +551,7 @@ class Translator:
 
 def _user_types(t: LTy) -> set[str]:
     out = set()
-    if t.kind == "user":
+    if t.kind in ("user", "ref"):
         out.add(t.pyname)
     for a in t.args:
         out |= _user_types(a)
@@ -533,8 +625,6 @@ class FnTranslator:
         returns, and which exceptions the enclosing ``except`` clauses would catch from it.
         """
         kwargs = kwargs or []
-        if _user_types(ret) or any(_user_types(a.ty) for a in args) or any(_user_types(v.ty) for _, v in kwargs):
-            raise Unsupported("src-object-across-boundary", name)
         vals = [self.coerce(a, ANY) for a in args] + [self.coerce(v, ANY) for _, v in kwargs]
         names = [k for k, _ in kwargs]
         npos = len(args)
@@ -606,7 +696,8 @@ class FnTranslator:
             tres = self.tr.translate_type(info.fullname)
             if not tres.ok:
                 raise Unsupported("method-of-unsupported-class", f"{info.fullname}: {tres.reason}")
-            self_type = LTy("user", name=lean_name(info.fullname), pyname=info.fullname)
+            self_type = ref_ty(info.fullname) if self.tr.is_heap(info) else \
+                LTy("user", name=lean_name(info.fullname), pyname=info.fullname)
             res.uses_types.add(info.fullname)
             res.is_method_of = info.fullname
         if self_type is not None:
@@ -762,6 +853,10 @@ class FnTranslator:
             return self.assign(s.lvalues[0], s.rvalue, ind)
         if isinstance(s, N.OperatorAssignmentStmt):
             lv = s.lvalue
+            if isinstance(lv, N.MemberExpr):
+                cur = self.expr(lv)
+                t = self.binop(s.op, cur, self.expr(s.rvalue), cur.ty)
+                return self.set_attr(lv.expr, lv.name, self.coerce(t, cur.ty), ind)
             if not isinstance(lv, N.NameExpr):
                 raise Unsupported("augassign-target", type(lv).__name__)
             cur = Tm(ident(lv.name), False, self.locals[lv.name])
@@ -778,7 +873,18 @@ class FnTranslator:
             it = self.iterable(s.expr)
             pat = self.pattern(s.index)
             head = ind + f"for {pat} in " + (f"(← {it.code})" if it.mon else par(it.code)) + " do"
-            return [head] + self.block(s.body.body, d + 1)
+            # The loop variable is bound by Lean's ``for``, in the body only. Python's leaks out
+            # of the loop; reading it afterwards is refused rather than mistranslated.
+            bound = _pattern_names(s.index)
+            if any(n in self.locals for n in bound):
+                raise Unsupported("loop-variable-also-assigned", ", ".join(bound))
+            saved = dict(self.locals)
+            self._bind_pattern(s.index, it.ty.args[0])
+            try:
+                body = self.block(s.body.body, d + 1)
+            finally:
+                self.locals = saved
+            return [head] + body
         if isinstance(s, N.WhileStmt):
             if s.else_body is not None:
                 raise Unsupported("while-else")
@@ -865,6 +971,14 @@ class FnTranslator:
                 out.append(ind + f"{ident(item.name)} := {c.code}")
                 self.fresh_locals.discard(item.name)
             return out
+        if isinstance(lv, N.IndexExpr) and isinstance(lv.base, N.MemberExpr):
+            cur = self.expr(lv.base)
+            if cur.ty.kind != "dict":
+                raise Unsupported("setitem", cur.ty.kind)
+            k = self.coerce(self.expr(lv.index), cur.ty.args[0])
+            v = self.expr_as(rv, cur.ty.args[1])
+            new = bind([cur, k, v], lambda cs: f"({par(cs[0])}.set {par(cs[1])} {par(cs[2])})", cur.ty)
+            return self.set_attr(lv.base.expr, lv.base.name, new, ind)
         if isinstance(lv, N.IndexExpr) and isinstance(lv.base, N.NameExpr):
             name = lv.base.name
             self.check_fresh(name)
@@ -876,7 +990,7 @@ class FnTranslator:
                 return [ind + f"{ident(name)} := " + (f"(← {r.code})" if r.mon else r.code)]
             raise Unsupported("setitem", t.kind)
         if isinstance(lv, N.MemberExpr):
-            raise Unsupported("attribute-assign", lv.name)
+            return self.set_attr(lv.expr, lv.name, self.expr_as(rv, self.mtype(lv)), ind)
         raise Unsupported("assign-target", type(lv).__name__)
 
     def _is_fresh_container(self, e: N.Expression) -> bool:
@@ -895,6 +1009,12 @@ class FnTranslator:
     def mutating_call(self, e: N.CallExpr, ind: str) -> list[str]:
         callee = e.callee
         assert isinstance(callee, N.MemberExpr)
+        if isinstance(callee.expr, N.MemberExpr):
+            # ``self.items.append(x)``: the list lives in a heap attribute; read, change, write back.
+            holder = callee.expr
+            cur = self.expr(holder)
+            new = self.container_update(cur, callee.name, [self.expr(a) for a in e.args])
+            return self.set_attr(holder.expr, holder.name, new, ind)
         if not isinstance(callee.expr, N.NameExpr) or callee.expr.name not in self.locals:
             raise Unsupported("mutates-shared-container", callee.name)
         name = callee.expr.name
@@ -918,6 +1038,30 @@ class FnTranslator:
         else:
             raise Unsupported("method:" + m, t.kind)
         return [ind + f"{n} := " + (f"(← {r.code})" if r.mon else r.code)]
+
+    def container_update(self, cur: Tm, m: str, args: list[Tm]) -> Tm:
+        """The new value of a list/dict/set after ``cur.m(*args)``."""
+        t = cur.ty
+        if t.kind == "list" and m == "append" and len(args) == 1:
+            a = self.coerce(args[0], t.args[0])
+            return bind([cur, a], lambda cs: f"({cs[0]} ++ [{cs[1]}])", t)
+        if t.kind == "list" and m == "extend" and len(args) == 1:
+            a = self.coerce(args[0], t)
+            return bind([cur, a], lambda cs: f"({cs[0]} ++ {par(cs[1])})", t)
+        if t.kind == "list" and m == "clear" and not args:
+            return bind([cur], lambda cs: "[]", t)
+        if t.kind == "list" and t.name == "set" and m == "add" and len(args) == 1:
+            a = self.coerce(args[0], t.args[0])
+            return bind([cur, a], lambda cs: f"(if {par(cs[0])}.contains {par(cs[1])} then {cs[0]} else {cs[0]} ++ [{cs[1]}])", t)
+        if t.kind == "list" and t.name == "set" and m == "discard" and len(args) == 1:
+            a = self.coerce(args[0], t.args[0])
+            return bind([cur, a], lambda cs: f"({par(cs[0])}.filter (· != {par(cs[1])}))", t)
+        if t.kind == "dict" and m == "update" and len(args) == 1:
+            a = self.coerce(args[0], t)
+            return bind([cur, a], lambda cs: f"({par(cs[0])}.update {par(cs[1])})", t)
+        if t.kind == "dict" and m == "clear" and not args:
+            return bind([cur], lambda cs: "Py.Dict.empty", t)
+        raise Unsupported("method:" + m, t.kind)
 
     def if_stmt(self, s: N.IfStmt, d: int) -> list[str]:
         ind = "  " * d
@@ -1027,6 +1171,12 @@ class FnTranslator:
             return t
         return bind([t], lambda cs: f"Py.truthy {par(cs[0])}", BOOL)
 
+    def cond_of(self, t: Tm) -> Tm:
+        """Python's truthiness of an already-translated value."""
+        if t.ty.kind == "bool":
+            return t
+        return bind([t], lambda cs: f"Py.truthy {par(cs[0])}", BOOL)
+
     def to_str(self, t: Tm) -> Tm:
         if t.ty.kind == "str":
             return t
@@ -1130,6 +1280,8 @@ class FnTranslator:
             bm = b.code if b.mon else f"pure {par(b.code)}"
             cc = f"(← {c.code})" if c.mon else c.code
             return Tm(f"(do if {cc} then {am} else {bm})", True, want)
+        if isinstance(e, N.TupleExpr) and not e.items:
+            return Tm("[]", False, LTy("list", (UNIT,), name="tuple"))  # `()`: an empty tuple, not None
         if isinstance(e, N.TupleExpr):
             want = self.mtype(e)
             items = [self.expr(i) for i in e.items]
@@ -1292,6 +1444,8 @@ class FnTranslator:
         base = self.expr(e.expr)
         if base.ty.kind == "ext":
             return self.ext(f"{base.ty.name}.{e.name}", "attr", [base], self.mtype(e))
+        if base.ty.kind == "ref":
+            return self.ref_attr(base, e)
         if base.ty.kind == "user":
             info = self.tr.classes.get(base.ty.pyname)
             if info is not None and info.is_enum and e.name == "value":
@@ -1315,6 +1469,61 @@ class FnTranslator:
             raise Unsupported("attr", f"{base.ty.pyname}.{e.name}")
         if True:
             raise Unsupported("attr-of", f"{base.ty.lean()}.{e.name}")
+
+    # ---------------------------------------------------------------- heap objects
+    def heap_field(self, cls: str, attr: str) -> tuple[LTy, Tm | None] | None:
+        """The declared type of ``attr`` on a heap class, and its class-level default if any."""
+        tres = self.tr.translate_type(cls)
+        if not tres.ok:
+            raise Unsupported("class:" + cls, tres.reason)
+        fields = dict(tres.fields)
+        if attr not in fields:
+            return None
+        info = self.tr.classes[cls]
+        sym = info.get(attr)
+        dflt = None
+        if sym is not None and isinstance(sym.node, N.Var) and sym.node.is_initialized_in_class:
+            for base in info.mro:
+                if base.fullname in self.tr.classes:
+                    for st_ in base.defn.defs.body:
+                        if isinstance(st_, N.AssignmentStmt) and any(
+                                isinstance(lv, N.NameExpr) and lv.name == attr for lv in st_.lvalues) \
+                                and not isinstance(st_.rvalue, N.TempNode):
+                            dflt = self.coerce(self.expr_as(st_.rvalue, fields[attr]), ANY)
+                            break
+                if dflt is not None:
+                    break
+        return fields[attr], dflt
+
+    def ref_attr(self, base: Tm, e: N.MemberExpr) -> Tm:
+        cls = base.ty.pyname
+        info = self.tr.classes[cls]
+        found = self.heap_field(cls, e.name)
+        if found is not None:
+            ft, dflt = found
+            if dflt is not None and not dflt.mon:
+                r = bind([base], lambda cs: f"Py.getAttrOr {par(cs[0])} {lean_str(e.name)} {par(dflt.code)}", ANY)
+            else:
+                r = bind([base], lambda cs: f"Py.getAttr {par(cs[0])} {lean_str(e.name)}", ANY)
+            got = Tm(_flatten_mon(r) if r.mon else r.code, True, ANY)
+            return self.coerce(self.coerce(got, ft), self.mtype(e))
+        sym = info.get(e.name)
+        if sym is not None and isinstance(sym.node, N.Decorator) and sym.node.func.is_property:
+            return self.call_function(sym.node.func.fullname, [base], [], e, bound=True)
+        if sym is not None and isinstance(sym.node, N.Var) and sym.node.fullname in self.tr.consts:
+            return self.const_ref(sym.node)
+        raise Unsupported("attr", f"{cls}.{e.name}")
+
+    def set_attr(self, obj: N.Expression, attr: str, value: Tm, ind: str) -> list[str]:
+        base = self.expr(obj)
+        if base.ty.kind != "ref":
+            raise Unsupported("attribute-assign", f"{base.ty.lean()}.{attr}")
+        found = self.heap_field(base.ty.pyname, attr)
+        if found is None:
+            raise Unsupported("attribute-assign-undeclared", f"{base.ty.pyname}.{attr}")
+        v = self.coerce(self.coerce(value, found[0]), ANY)
+        r = bind([base, v], lambda cs: f"Py.setAttr {par(cs[0])} {lean_str(attr)} {par(cs[1])}", UNIT)
+        return [ind + (f"let _ ← {_flatten_mon(r)}" if r.mon else r.code)]
 
     def index(self, e: N.IndexExpr) -> Tm:
         base = self.expr(e.base)
@@ -1379,7 +1588,7 @@ class FnTranslator:
                 if isinstance(bn, N.NameExpr) and bn.fullname == "builtins.None":
                     if at.kind == "opt":
                         return f"{par(a)}.isNone" if op == "is" else f"{par(a)}.isSome"
-                    if at.kind == "any":
+                    if at.kind in ("any", "ext", "ref"):
                         return f"{par(a)}.isNone" if op == "is" else f"!{par(a)}.isNone"
                     if at.kind == "unit":
                         return "true" if op == "is" else "false"
@@ -1462,22 +1671,44 @@ class FnTranslator:
             if e.op == "and":
                 return Tm(f"(do if {ac} then {b.code} else pure false)", True, BOOL)
             return Tm(f"(do if {ac} then pure true else {b.code})", True, BOOL)
-        if b.mon:
-            raise Unsupported("boolop-effect")
-        # Value-returning ``or``/``and``.
-        if e.op == "or":
-            if a.ty == want:
-                bb = self.coerce(b, want)
-                return bind([a], lambda cs: f"(if Py.truthy {par(cs[0])} then {cs[0]} else {bb.code})", want)
-            if a.ty.kind == "opt" and a.ty.args[0] == want:
-                bb = self.coerce(b, want)
-                return bind([a], lambda cs: f"(Py.optOr {par(cs[0])} {par(bb.code)})", want)
-            if a.ty.kind == "opt" and want.kind == "opt" and a.ty == want:
-                bb = self.coerce(b, want)
-                return bind([a], lambda cs: f"(if Py.truthy {par(cs[0])} then {cs[0]} else {bb.code})", want)
-        if e.op == "and" and a.ty == want:
+        # Value-returning ``or``/``and``: the right side runs only when Python would run it.
+        def lazy(cond: str, then_: Tm, else_: Tm) -> Tm:
+            if not (then_.mon or else_.mon):
+                return Tm(f"(if {cond} then {then_.code} else {else_.code})", False, want)
+            tm = then_.code if then_.mon else f"pure {par(then_.code)}"
+            em = else_.code if else_.mon else f"pure {par(else_.code)}"
+            return Tm(f"(do if {cond} then {tm} else {em})", True, want)
+
+        def with_a(build: Callable[[str], Tm]) -> Tm:
+            if not a.mon:
+                return build(a.code)
+            v = f"__b{_fresh()}"
+            inner = build(v)
+            body = inner.code if inner.mon else f"pure {par(inner.code)}"
+            return Tm(f"(do let {v} ← {a.code}; {body})", True, want)
+        if want.kind in ("any", "ext") and not _same_shape(a.ty, want):
+            # A union result: both sides as dynamic values; Python's truthiness is the left value's.
             bb = self.coerce(b, want)
-            return bind([a], lambda cs: f"(if Py.truthy {par(cs[0])} then {bb.code} else {cs[0]})", want)
+
+            def union(x: str) -> Tm:
+                xa = Tm(x, False, a.ty)
+                a_dyn = self.coerce(xa, want)
+                truth = self.cond_of(xa)
+                if a_dyn.mon or truth.mon:
+                    raise Unsupported("boolop-value", "effectful conversion into a union")
+                then_, else_ = (a_dyn, bb) if e.op == "or" else (bb, a_dyn)
+                return lazy(truth.code, then_, else_)
+            return with_a(union)
+        if e.op == "or":
+            if a.ty == want or _same_shape(a.ty, want):
+                bb = self.coerce(b, want)
+                return with_a(lambda x: lazy(f"Py.truthy {par(x)}", Tm(x, False, want), bb))
+            if a.ty.kind == "opt" and (a.ty.args[0] == want or _same_shape(a.ty.args[0], want)):
+                bb = self.coerce(b, want)
+                return with_a(lambda x: lazy(f"Py.truthy {par(x)}", Tm(f"(Py.narrow {par(x)})", False, want), bb))
+        if e.op == "and" and (a.ty == want or _same_shape(a.ty, want)):
+            bb = self.coerce(b, want)
+            return with_a(lambda x: lazy(f"Py.truthy {par(x)}", bb, Tm(x, False, want)))
         raise Unsupported("boolop-value", f"{a.ty.lean()} {e.op} {b.ty.lean()} : {want.lean()}")
 
     def binop(self, op: str, a: Tm, b: Tm, want: LTy) -> Tm:
@@ -1534,19 +1765,19 @@ class FnTranslator:
             return bind([t], lambda cs: f"(some {cs[0]})", want)
         if have.kind == "opt" and (have.args[0] == want or _same_shape(have.args[0], want)):
             return bind([t], lambda cs: f"(Py.narrow {par(cs[0])})", want)
-        if want.kind in ("any", "ext") and have.kind in ("any", "ext"):
+        if want.kind in ("any", "ext", "ref") and have.kind in ("any", "ext", "ref"):
             return Tm(t.code, t.mon, want)
+        if want.kind in ("ext", "ref") and have.kind == "unit":
+            return bind([t], lambda cs: "Py.Value.none", want)
         if want.kind == "ext":
             raise Unsupported("coerce", f"{have.lean()} → outside object {want.name}")
         if have.kind == "ext":
             raise Unsupported("coerce", f"outside object {have.name} → {want.lean()}")
+        if want.kind == "any" and have.kind == "list" and have.name == "tuple":
+            return bind([t], lambda cs: f"(Py.Value.tuple (({cs[0]} : {have.lean()}).map Py.toValue))", ANY)
         if want.kind == "any" and have.kind != "any":
-            if _user_types(have):
-                raise Unsupported("object-into-Any", have.lean())
             return bind([t], lambda cs: f"(Py.toValue ({cs[0]} : {have.lean()}))", ANY)
         if have.kind == "any" and want.kind != "any":
-            if _user_types(want):
-                raise Unsupported("Any-into-object", want.lean())
             return Tm(_flatten_mon(bind([t], lambda cs: f"(Py.fromValue {par(cs[0])} : Py.M {want.lean()})", want)),
                       True, want)
         if want.kind == "float" and have.kind in ("int", "bool"):
@@ -1556,8 +1787,9 @@ class FnTranslator:
             return bind([t], lambda cs: f"(if {cs[0]} then 1 else 0)", INT)
         if want.kind == "list" and have.kind == "list" and have.args[0].kind == "unit":
             return Tm(t.code, t.mon, want)  # []
-        if want.kind == "dict" and have.kind == "dict" and have.args and have.args[0].kind == "unit":
-            return Tm(t.code, t.mon, want)
+        if want.kind == "dict" and have.kind == "dict" and have.args and \
+                (have.args[0].kind == "unit" or have.args[1].kind == "unit"):
+            return Tm(t.code, t.mon, want)  # `{}`: mypy gave it no element types
         if want.kind == "list" and have.kind == "tuple" and all(
                 a == want.args[0] or _same_shape(a, want.args[0]) for a in have.args):
             n = len(have.args)
@@ -1566,6 +1798,10 @@ class FnTranslator:
             return Tm("none", t.mon, want) if not t.mon else bind([t], lambda cs: "none", want)
         if have.kind == "unit" and want.kind == "unit":
             return t
+        if _dynamic(have) or _dynamic(want):
+            # Containers with dynamic parts: through `Py.Value`, which checks each element.
+            return Tm(_flatten_mon(bind([t], lambda cs: f"(Py.fromValue (Py.toValue ({cs[0]} : {have.lean()})) : "
+                                        f"Py.M {want.lean()})", want)), True, want)
         raise Unsupported("coerce", f"{have.lean()} → {want.lean()}")
 
     # ---------------------------------------------------------------- calls
@@ -1589,12 +1825,12 @@ class FnTranslator:
                 if fmt == "" and isinstance(arg, N.ListExpr):
                     parts = [self.to_str(self.expr(a)) for a in arg.items]
                     return bind(parts, lambda cs: "(" + " ++ ".join(cs) + ")" if cs else '""', STR)
+        if isinstance(callee, (N.NameExpr, N.MemberExpr)) and callee.fullname == "dataclasses.replace":
+            return self.dataclass_replace(e)
         if isinstance(callee, N.NameExpr):
             node = callee.node
             fn = callee.fullname
-            if (fn and fn.startswith("builtins.") and not isinstance(node, N.TypeInfo)) or \
-                    fn in ("builtins.str", "builtins.int", "builtins.bool", "builtins.float", "builtins.list",
-                           "builtins.dict", "builtins.set", "builtins.frozenset", "builtins.tuple"):
+            if fn and fn.startswith("builtins.") and not (isinstance(node, N.TypeInfo) and self.tr.is_exception(node)):
                 try:
                     return self.builtin_call(fn[len("builtins."):], e)
                 except Unsupported as ex:
@@ -1640,6 +1876,22 @@ class FnTranslator:
                         return self.call_function(f.fullname, [], e.args, e, kinds=e.arg_kinds, names=e.arg_names)
                 raise Unsupported("call-class-attr", f"{info.fullname}.{callee.name}")
             recv = self.expr(callee.expr)
+            if recv.ty.kind == "ref":
+                info = self.tr.classes.get(recv.ty.pyname)
+                sym = info.get(callee.name) if info else None
+                if sym is not None and isinstance(sym.node, (N.FuncDef, N.Decorator)):
+                    f = sym.node.func if isinstance(sym.node, N.Decorator) else sym.node
+                    if self.tr.overridden(info, callee.name):
+                        raise Unsupported("virtual-call", f"{info.fullname}.{callee.name}")
+                    if f.is_static:
+                        return self.call_function(f.fullname, [], e.args, e, kinds=e.arg_kinds, names=e.arg_names)
+                    return self.call_function(f.fullname, [recv], e.args, e, kinds=e.arg_kinds,
+                                              names=e.arg_names, bound=True)
+                found = self.heap_field(recv.ty.pyname, callee.name)
+                if found is not None and found[0].kind == "ext" and found[0].name == "callable":
+                    f = self.coerce(self.expr(callee), found[0])
+                    return self.ext_call_expr("callable.__call__", e, None, recv=f)
+                raise Unsupported("method", f"{recv.ty.pyname}.{callee.name}")
             if recv.ty.kind == "user":
                 info = self.tr.classes.get(recv.ty.pyname)
                 sym = info.get(callee.name) if info else None
@@ -1661,7 +1913,55 @@ class FnTranslator:
                     raise Unsupported("method-of-callable", callee.name)
                 return self.ext_call_expr(name, e, None, recv=recv, kind="method")
             return self.method_call(recv, callee.name, e)
+        if isinstance(callee, N.SuperExpr):
+            # ``super().m(args)``: the method next in the MRO, on ``self``.
+            info = callee.info
+            for base in (info.mro[1:] if info else []):
+                sym = base.names.get(callee.name)
+                if sym is None:
+                    continue
+                if base.fullname == "builtins.object":
+                    if callee.name == "__init__":
+                        return Tm("(pure ())", True, UNIT)
+                    break
+                node = sym.node.func if isinstance(sym.node, N.Decorator) else sym.node
+                if isinstance(node, N.FuncDef) and node.fullname in self.tr.funcs:
+                    me = self.f.arguments[0].variable.name
+                    return self.call_function(node.fullname, [Tm(ident(me), False, self.locals[me])], e.args, e,
+                                              kinds=e.arg_kinds, names=e.arg_names, bound=True)
+                break
+            raise Unsupported("super-call", callee.name)
         raise Unsupported("call-expr", type(callee).__name__)
+
+    def dataclass_replace(self, e: N.CallExpr) -> Tm:
+        """``dataclasses.replace(obj, f=v)``: a copy with those fields, checked by ``__post_init__``."""
+        if not e.args or e.arg_kinds[0] != N.ARG_POS or any(k != N.ARG_NAMED for k in e.arg_kinds[1:]):
+            raise Unsupported("replace-args")
+        obj = self.expr(e.args[0])
+        if obj.ty.kind != "user":
+            raise Unsupported("replace-of", obj.ty.lean())
+        tres = self.tr.translate_type(obj.ty.pyname)
+        if not tres.ok or tres.kind != "record":
+            raise Unsupported("replace-of", obj.ty.pyname)
+        fields = dict(tres.fields)
+        news = []
+        for a, nm in zip(e.args[1:], e.arg_names[1:], strict=True):
+            if nm not in fields:
+                raise Unsupported("replace-field", nm)
+            news.append((nm, self.expr_as(a, fields[nm])))
+        names = [n for n, _ in news]
+
+        def build(cs: list[str]) -> str:
+            return "{ " + par(cs[0]) + " with " + ", ".join(
+                f"{ident(n)} := {c}" for n, c in zip(names, cs[1:], strict=True)) + " }"
+        r = bind([obj] + [t for _, t in news], build, obj.ty)
+        info = self.tr.classes[obj.ty.pyname]
+        post = info.get("__post_init__")
+        if post is not None and isinstance(post.node, N.FuncDef) and post.node.info.fullname != "builtins.object":
+            check = self.call_function(post.node.fullname, [Tm("__o", False, obj.ty)], [], post.node, bound=True)
+            oc = f"(← {r.code})" if r.mon else r.code
+            return Tm(f"(do let __o := {oc}; let _ ← {check.code}; pure __o)", True, obj.ty)
+        return r
 
     def ext_call_expr(self, name: str, e: N.CallExpr, target: dict | None, recv: Tm | None = None,
                       kind: str = "call") -> Tm:
@@ -1678,7 +1978,7 @@ class FnTranslator:
 
     def call_function(self, full: str, pre: list[Tm], args: list[N.Expression], e: N.Expression,
                       kinds: list[N.ArgKind] | None = None, names: list[str | None] | None = None,
-                      bound: bool = False) -> Tm:
+                      bound: bool = False, coerce_result: bool = True) -> Tm:
         if full not in self.tr.funcs:
             raise Unsupported("call:" + full)
         f = self.tr.funcs[full]
@@ -1719,7 +2019,7 @@ class FnTranslator:
         ret = self.tr.ty(ct.ret_type, full)
         r = bind(tms, lambda cs: f"{lean_name(full)} " + " ".join(par(c) for c in cs) if cs else lean_name(full), ret)
         res = Tm(_flatten_mon(r) if r.mon else r.code, True, ret)
-        if isinstance(e, (N.CallExpr, N.MemberExpr)):
+        if coerce_result and isinstance(e, (N.CallExpr, N.MemberExpr)):
             try:
                 return self.coerce(res, self.mtype(e))
             except Unsupported:
@@ -1740,6 +2040,8 @@ class FnTranslator:
             raise Unsupported("class:" + info.fullname, tres.reason)
         if tres.kind == "enum":
             raise Unsupported("enum-call")
+        if tres.kind == "object":
+            return self.construct_object(info, e)
         if tres.kind != "record":
             raise Unsupported("construct-plain-class", info.fullname)
         self.res.uses_types.add(info.fullname)
@@ -1774,6 +2076,46 @@ class FnTranslator:
             return Tm(f"(do let __o := {oc}; let _ ← {check.code}; pure __o)", True, ty)
         return obj
 
+    def construct_object(self, info: N.TypeInfo, e: N.CallExpr) -> Tm:
+        """``C(args)`` for a heap class: a fresh object, then ``__init__`` (written or a
+        dataclass's), then ``__post_init__``."""
+        self.res.uses_types.add(info.fullname)
+        ty = ref_ty(info.fullname)
+        obj = Tm("__o", False, ty)
+        init = info.get("__init__")
+        steps: list[str] = []
+        written = init is not None and isinstance(init.node, N.FuncDef) and \
+            init.node.fullname in self.tr.funcs
+        if written:
+            call = self.call_function(init.node.fullname, [obj], e.args, e, kinds=e.arg_kinds,
+                                      names=e.arg_names, bound=True, coerce_result=False)
+            steps.append(f"let _ ← {call.code}")
+        elif self.tr.is_record(info):
+            tres = self.tr.translate_type(info.fullname)
+            vals: dict[str, N.Expression] = {}
+            pos = 0
+            for a, k, nm in zip(e.args, e.arg_kinds, e.arg_names, strict=True):
+                if k == N.ARG_POS:
+                    vals[tres.fields[pos][0]] = a
+                    pos += 1
+                elif k == N.ARG_NAMED:
+                    vals[nm] = a
+                else:
+                    raise Unsupported("construct-star")
+            for name, ft in tres.fields:
+                v = self.expr_as(vals[name], ft) if name in vals else self.coerce(self.field_default(info, name), ft)
+                vv = self.coerce(v, ANY)
+                code = f"(← {vv.code})" if vv.mon else par(vv.code)
+                steps.append(f"Py.setAttr __o {lean_str(name)} {code}")
+            post = info.get("__post_init__")
+            if post is not None and isinstance(post.node, N.FuncDef) and post.node.fullname in self.tr.funcs:
+                check = self.call_function(post.node.fullname, [obj], [], post.node, bound=True)
+                steps.append(f"let _ ← {check.code}")
+        elif e.args:
+            raise Unsupported("construct-without-init", info.fullname)
+        body = "; ".join([f"let __o ← Py.alloc {lean_str(info.fullname)}"] + steps + ["pure __o"])
+        return Tm(f"(do {body})", True, ty)
+
     def field_default(self, info: N.TypeInfo, name: str) -> Tm:
         for s in info.defn.defs.body:
             if isinstance(s, N.AssignmentStmt) and any(isinstance(lv, N.NameExpr) and lv.name == name
@@ -1798,6 +2140,14 @@ class FnTranslator:
     def builtin_call(self, name: str, e: N.CallExpr) -> Tm:
         if any(k not in (N.ARG_POS,) for k in e.arg_kinds) and name not in ("sorted", "enumerate", "max", "min"):
             raise Unsupported("builtin-kwargs:" + name)
+        if name == "isinstance" and len(e.args) == 2 and all(k == N.ARG_POS for k in e.arg_kinds):
+            subject = e.args[0]
+            if isinstance(subject, N.NameExpr) and subject.name in self.locals and \
+                    self.locals[subject.name].kind in ("any", "ext", "ref"):
+                # Test the value itself, not mypy's narrowed view of it (a `bool` narrowed to `int`
+                # is still a `bool`).
+                return self.isinstance(Tm(ident(subject.name), False, self.locals[subject.name]), e.args[1])
+            return self.isinstance(self.expr(subject), e.args[1])
         args = [self.expr(a) for a in e.args if True]
 
         want_cache: list[LTy] = []
@@ -1913,8 +2263,8 @@ class FnTranslator:
         names = cls_e.items if isinstance(cls_e, N.TupleExpr) else [cls_e]
         classes = []
         for nm in names:
-            if isinstance(nm, N.NameExpr) and nm.fullname in BUILTIN_CLASSES:
-                classes.append(BUILTIN_CLASSES[nm.fullname])
+            if isinstance(nm, (N.NameExpr, N.MemberExpr)) and nm.fullname in BUILTIN_CLASSES:
+                classes.extend(BUILTIN_CLASSES[nm.fullname].split("|"))
             elif isinstance(nm, N.NameExpr) and nm.fullname == "builtins.None":
                 classes.append("NoneType")
             else:
@@ -1981,6 +2331,8 @@ class FnTranslator:
                 if it.ty.args[0].kind != "str":
                     raise Unsupported("join-of", it.ty.lean())
                 return bind([recv, it], lambda cs: f"(Py.Str.join {par(cs[0])} {par(cs[1])})", STR)
+            if m in ("removeprefix", "removesuffix") and len(args) == 1 and args[0].ty.kind == "str":
+                return pure_(lambda cs: f"(Py.Str.{m} {par(cs[0])} {par(cs[1])})", STR)
             if m == "replace" and len(args) == 2:
                 return pure_(lambda cs: f"(Py.Str.replace {par(cs[0])} {par(cs[1])} {par(cs[2])})", STR)
             if m == "find" and len(args) == 1:
@@ -1994,6 +2346,8 @@ class FnTranslator:
             kt, vt = recv.ty.args
             if m == "get" and len(args) == 1:
                 kk = self.coerce(args[0], kt)
+                if vt.kind in ("any", "ext", "ref"):
+                    return bind([recv, kk], lambda cs: f"({par(cs[0])}.getD {par(cs[1])} Py.Value.none)", vt)
                 return bind([recv, kk], lambda cs: f"({par(cs[0])}.get? {par(cs[1])})", opt(vt))
             if m == "get" and len(args) == 2:
                 kk = self.coerce(args[0], kt)
@@ -2038,6 +2392,27 @@ def _any_method(self: FnTranslator, recv: Tm, m: str, e: N.CallExpr) -> Tm:
     if m in STR_METHODS:
         return self.method_call(self.coerce(recv, STR), m, e)
     raise Unsupported(f"method:any.{m}")
+
+
+def _sub_blocks(s: N.Statement) -> list[N.Block]:
+    """The statement blocks nested directly in ``s``."""
+    if isinstance(s, N.IfStmt):
+        return list(s.body) + ([s.else_body] if s.else_body else [])
+    if isinstance(s, (N.ForStmt, N.WhileStmt)):
+        return [s.body] + ([s.else_body] if s.else_body else [])
+    if isinstance(s, N.TryStmt):
+        return [s.body] + list(s.handlers) + [b for b in (s.else_body, s.finally_body) if b]
+    if isinstance(s, N.WithStmt):
+        return [s.body]
+    return []
+
+
+def _pattern_names(e: N.Expression) -> list[str]:
+    if isinstance(e, N.NameExpr):
+        return [] if e.name == "_" else [e.name]
+    if isinstance(e, (N.TupleExpr, N.ListExpr)):
+        return [n for i in e.items for n in _pattern_names(i)]
+    return []
 
 
 def handle_id(key: str) -> int:
@@ -2091,7 +2466,7 @@ def _tuple_to_list(v: str, n: int) -> str:
 
 
 def _same_shape(a: LTy, b: LTy) -> bool:
-    if a.kind in ("any", "ext") and b.kind in ("any", "ext"):
+    if a.kind in ("any", "ext", "ref") and b.kind in ("any", "ext", "ref"):
         return True
     if a.kind != b.kind:
         return False

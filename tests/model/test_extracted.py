@@ -29,7 +29,7 @@ from typing import Any
 import pytest
 
 hypothesis = pytest.importorskip("hypothesis")
-from hypothesis import HealthCheck, given, settings  # noqa: E402
+from hypothesis import HealthCheck, assume, given, settings  # noqa: E402
 from hypothesis import strategies as st  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -49,9 +49,10 @@ class Lean:
     def __init__(self) -> None:
         self.proc = subprocess.Popen([str(BINARY)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
 
-    def __call__(self, fn: str, args: list[Any], oracle: list[dict] | None = None) -> dict:
+    def __call__(self, fn: str, args: list[Any], oracle: list[dict] | None = None,
+                 heap: list[list] | None = None) -> dict:
         assert self.proc.stdin and self.proc.stdout
-        self.proc.stdin.write(json.dumps({"fn": fn, "args": args, "oracle": oracle or []}) + "\n")
+        self.proc.stdin.write(json.dumps({"fn": fn, "args": args, "oracle": oracle or [], "heap": heap or []}) + "\n")
         self.proc.stdin.flush()
         return json.loads(self.proc.stdout.readline())
 
@@ -134,6 +135,14 @@ def strategy(ty: dict, module: str, depth: int = 0) -> st.SearchStrategy:
             st.dictionaries(st.sampled_from(lits) if lits else TEXT, inner, max_size=3)), max_leaves=6)
     if k == "ext":
         return st.just(None).map(lambda _: World.current.new_handle(ty))
+    if k == "ref":
+        info = MAN["types"][ty["name"]]
+        cls = resolve(ty["name"])
+        fields = info["fields"]
+        if depth > 2:
+            return st.nothing()
+        sub = [strategy(ft, info["module"], depth + 1) for _, ft in fields]
+        return st.tuples(*sub).map(lambda vals: build(cls, [f for f, _ in fields], vals))
     if k == "unit":
         return st.none()
     if k == "opt":
@@ -178,7 +187,7 @@ def encode(ty: dict, v: Any) -> Any:
         return v
     if k == "float":
         return {"f64": struct.unpack("<Q", struct.pack("<d", float(v)))[0]}
-    if k in ("any", "ext"):
+    if k in ("any", "ext", "ref"):
         return encode_any(v)
     if k == "unit":
         return None
@@ -219,10 +228,20 @@ def encode_any(v: Any) -> Any:
         return {"list": [encode_any(x) for x in v]}
     if isinstance(v, tuple):
         return {"tuple": [encode_any(x) for x in v]}
+    if isinstance(v, (set, frozenset)):
+        return {"list": sorted((encode_any(x) for x in v), key=json.dumps)}
     if isinstance(v, dict):
         return {"dict": [[encode_any(a), encode_any(b)] for a, b in v.items()]}
     if isinstance(v, Handle):
         return {"handle": [v.cls, v.id]}
+    if isinstance(v, enum.Enum):
+        return {"enum": [f"{type(v).__module__}.{type(v).__qualname__}", v.name]}
+    full = f"{type(v).__module__}.{type(v).__qualname__}"
+    info = MAN["types"].get(full)
+    if info is not None and info.get("kind") == "object":
+        return Heap.current.ref(v, full)
+    if info is not None and info.get("fields") is not None:
+        return {"record": [full, [[f, encode_any(getattr(v, f))] for f, _ in info["fields"]]]}
     raise TypeError(f"not a Py.Value: {type(v).__name__}")
 
 
@@ -269,6 +288,78 @@ def exception_class(fullname: str) -> type | None:
     except Exception:
         return None
     return cls
+
+
+class Heap:
+    """Objects of mutable src/ classes, numbered in the order they are first encoded."""
+
+    current: Heap
+
+    def __init__(self) -> None:
+        self.addr: dict[int, int] = {}
+        self.objs: list[list] = []
+        self.keep: list[Any] = []
+
+    def ref(self, obj: Any, cls: str) -> dict:
+        if id(obj) not in self.addr:
+            a = len(self.objs)
+            self.addr[id(obj)] = a
+            self.keep.append(obj)
+            self.objs.append([cls, []])
+            self.objs[a][1] = [[k, encode_any(v)] for k, v in attributes(obj, cls)]
+        return {"ref": [cls, self.addr[id(obj)]]}
+
+
+Heap.current = Heap()
+
+
+def attributes(obj: Any, cls: str) -> list[tuple[str, Any]]:
+    """The attributes an object has set: its ``__dict__``, or its ``__slots__`` that are filled."""
+    if hasattr(obj, "__dict__"):
+        return list(vars(obj).items())
+    names = [f for f, _ in MAN["types"][cls]["fields"]]
+    return [(n, getattr(obj, n)) for n in names if hasattr(obj, n)]
+
+
+def canonical(roots: list[Any], heap: list[list]) -> tuple[list[Any], list[list]]:
+    """Renumber heap objects in the order a walk from ``roots`` meets them, attributes sorted:
+    two heaps that differ only in addresses come out equal."""
+    order: dict[int, int] = {}
+    out: list[list] = []
+
+    def walk(j: Any) -> Any:
+        if isinstance(j, dict):
+            if set(j) == {"ref"}:
+                cls, a = j["ref"]
+                if a not in order:
+                    order[a] = len(out)
+                    out.append([cls, None])
+                    attrs = sorted(heap[a][1], key=lambda p: p[0])
+                    out[order[a]][1] = [[k, walk(v)] for k, v in attrs]
+                return {"ref": [cls, order[a]]}
+            return {k: walk(v) for k, v in j.items()}
+        if isinstance(j, list):
+            return [walk(x) for x in j]
+        return j
+
+    return [walk(r) for r in roots], out
+
+
+def first_difference(a: Any, b: Any, path: str = "") -> str:
+    """Where two JSON values first differ, for a readable failure."""
+    if type(a) is not type(b):
+        return f"{path}: Lean {json.dumps(a)[:120]} / Python {json.dumps(b)[:120]}"
+    if isinstance(a, dict):
+        for k in sorted(set(a) | set(b)):
+            if a.get(k) != b.get(k):
+                return first_difference(a.get(k), b.get(k), f"{path}.{k}")
+    if isinstance(a, (list, tuple)):
+        if len(a) != len(b):
+            return f"{path}: lengths {len(a)} (Lean) / {len(b)} (Python)"
+        for i, (x, y) in enumerate(zip(a, b, strict=True)):
+            if x != y:
+                return first_difference(x, y, f"{path}[{i}]")
+    return f"{path}: Lean {json.dumps(a)[:120]} / Python {json.dumps(b)[:120]}"
 
 
 class World:
@@ -489,21 +580,42 @@ def test_extracted_agrees_with_python(full: str, lean: Lean) -> None:
         World.current = world
         try:
             args = [data.draw(strategy(t, module), label=n) for n, t in params]
+            # Encode the arguments before the call mutates them.
+            Heap.current = Heap()
+            before = [encode(t, a) for (_, t), a in zip(params, args, strict=False)]
+            before_heap = Heap.current.objs
             with outside_world(closure(full)):
+                result = None
                 try:
-                    want = ("ok", encode(entry["ret"], call_python(full, entry, list(args))))
+                    result = call_python(full, entry, list(args))
+                    want = ("ok", None)
                 except Exception as e:
                     want = ("raise", type(e).__name__)
+            # The state after: arguments and result, through a fresh registry.
+            Heap.current = Heap()
+            after_args = [encode(t, a) for (_, t), a in zip(params, args, strict=False)]
+            if want[0] == "ok":
+                want = ("ok", encode(entry["ret"], result))
+            after_heap = Heap.current.objs
         finally:
             World.current = None
-        reply = lean(full, [encode(t, a) for (_, t), a in zip(params, args, strict=False)], world.answers)
+        reply = lean(full, before, world.answers, before_heap)
         assert "error" not in reply, reply
         got = ("ok", reply["ok"]) if "ok" in reply else ("raise", reply.get("raise"))
-        assert reply.get("trace", []) == world.calls, ("outside calls differ", full, args)
+        # Lean casts an `Any` to the type mypy expects at once; Python does not check, so a stand-in
+        # answer of the wrong shape only fails on the Lean side. Such examples prove nothing.
+        assume(not (got == ("raise", "TypeError") and want != got
+                    and str(reply.get("msg", "")).startswith("expected ")))
         if want[0] == "ok" and got[0] == "ok":
             assert normalise(entry["ret"], got[1]) == normalise(entry["ret"], want[1]), (full, args)
         else:
             assert got == want, (full, args, reply)
+        assert reply.get("trace", []) == world.calls, ("outside calls differ", full, args)
+        got_roots = before + ([reply["ok"]] if "ok" in reply else [])
+        want_roots = after_args + ([want[1]] if want[0] == "ok" else [])
+        if before_heap or after_heap or reply.get("heap"):
+            got_c, want_c = canonical(got_roots, reply.get("heap", [])), canonical(want_roots, after_heap)
+            assert got_c == want_c, ("objects differ after the call", full, first_difference(got_c, want_c))
 
     if entry.get("kind") == "const":
         reply = lean(full, [])

@@ -17,21 +17,21 @@ def Py.«logic».«inference».«ollama_cloud».«OLLAMA_CLOUD_BASE_URL» : Stri
 def Py.«logic».«inference».«ollama_cloud».«OLLAMA_CLOUD_KEY_ENV» : String :=
   "OLLAMA_API_KEY"
 
-structure Py.«logic».«inference».«ollama_cloud».«OllamaCloudCatalog» where
-  «_settings» : Py.«logic».«inference».«settings».«InferenceSettings»
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
-instance : Py.Opaque Py.«logic».«inference».«ollama_cloud».«OllamaCloudCatalog» := ⟨⟩
+def Py.«logic».«inference».«ollama_cloud».«OllamaCloudCatalog».«__init__» («self» : Py.Value) («settings» : Py.«logic».«inference».«settings».«InferenceSettings») : Py.M Unit := do
+  let mut «self» := «self»
+  Py.setAttr «self» "_settings" (Py.toValue («settings» : Py.«logic».«inference».«settings».«InferenceSettings»))
+  return ()
 
-def Py.«logic».«inference».«ollama_cloud».«OllamaCloudCatalog».«_headers» («self» : Py.«logic».«inference».«ollama_cloud».«OllamaCloudCatalog») : Py.M (Py.Dict String String) := do
+def Py.«logic».«inference».«ollama_cloud».«OllamaCloudCatalog».«_headers» («self» : Py.Value) : Py.M (Py.Dict String String) := do
   let mut «headers» : (Py.Dict String String) := default
   «headers» := (Py.Dict.ofList [("Accept", "application/json")])
-  if Py.truthy «self».«_settings».«api_key» then
-    «headers» := «headers».set "Authorization" ("Bearer " ++ «self».«_settings».«api_key»)
+  if (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_settings"; (Py.fromValue __v1 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v2.«api_key»)); pure (Py.truthy __v3))) then
+    «headers» := (← (do let __v7 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← Py.getAttr «self» "_settings"; (Py.fromValue __v4 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v5.«api_key»)); pure (("Bearer " ++ __v6))); pure («headers».set "Authorization" __v7)))
   return «headers»
 
-def Py.«logic».«inference».«ollama_cloud».«OllamaCloudCatalog».«root» («self» : Py.«logic».«inference».«ollama_cloud».«OllamaCloudCatalog») : Py.M String := do
-  return (← Py.«logic».«inference».«ollama».«native_root» «self».«_settings».«base_url»)
+def Py.«logic».«inference».«ollama_cloud».«OllamaCloudCatalog».«root» («self» : Py.Value) : Py.M String := do
+  return (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_settings"; (Py.fromValue __v1 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v2.«base_url»)); Py.«logic».«inference».«ollama».«native_root» __v3))
 
 def Py.«logic».«inference».«ollama_cloud».«_SHOW_WORKERS» : Int :=
   8
@@ -44,3 +44,8 @@ def Py.«logic».«inference».«ollama_cloud».«__all__» : (List String) :=
 
 def Py.«logic».«inference».«ollama_cloud».«_shown» : (Py.Dict (String × String) ((Option Int) × (Option Bool))) :=
   (Py.Dict.ofList [])
+
+def Py.«logic».«inference».«ollama_cloud».«_tool_support» («capabilities» : Py.Value) : Py.M (Option Bool) := do
+  if !(Py.Value.isa «capabilities» "list") then
+    return none
+  return (← (do let __v2 ← (do let __v1 ← (Py.fromValue «capabilities» : Py.M (List Py.Value)); pure ((__v1.contains (Py.toValue (Py.«logic».«inference».«ollama_cloud».«_TOOLS_CAPABILITY» : String))))); pure ((some __v2))))

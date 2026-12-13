@@ -39,6 +39,15 @@ uv run --with hypothesis pytest tests/model/test_extracted.py -q   # translation
   (hoisted to the top, as Python's function scope is), `for`/`while`/`break`/`continue`/`return`
   are Lean's, and `try`/`except` is `try … catch`. Expressions with effects are sequenced left to
   right; `and`/`or`/`if`-expressions short-circuit as Python does.
+* **The heap.** Plain classes, and records something mutates after construction, are heap
+  objects: a `Py.Value.ref` into `World.heap`. `obj.x` is `Py.getAttr`, `obj.x = v` is
+  `Py.setAttr`, `C(args)` is `Py.alloc` then `__init__` (and `super().__init__`), and a mutating
+  call on an attribute (`self.items.append(x)`) reads, changes and writes the attribute back.
+  Records are immutable values (`Value.record` when they cross into a dynamic value). A class with
+  a base from outside `src/` (`threading.Event`, an HTTP server) is refused: its objects carry
+  state the heap cannot hold. A method call that a subclass overrides is refused until dispatch
+  is modelled. A container held in an attribute is treated as owned by its object (no other
+  reference to it), which the differential tests check.
 * **mypy's narrowing.** Where mypy has narrowed `Optional[T]` to `T`, the translation inserts
   `Py.narrow`; where a `T` flows into an `Optional[T]`, `some`.
 * **Aliasing.** A container may be mutated only if it was created in the function (a literal, a
@@ -61,7 +70,9 @@ The translator is not verified, so its output is checked, not believed:
   exception class. Outside calls are replayed: on the Python side each one is a stand-in that
   logs it and answers with a value drawn from the declared return type (or raises an exception
   the surrounding `except` would catch); Lean gets the same answers and must make the same calls,
-  in the same order, with the same arguments.
+  in the same order, with the same arguments. Heap objects reachable from the arguments and the
+  result are compared after the call, both sides renumbered in walk order, so identity and
+  aliasing count too.
 * `--check` fails when `src/` changes without the Lean being regenerated; each function's source
   hash is in `manifest.json`.
 

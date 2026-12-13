@@ -16,3 +16,10 @@ def Py.«gui».«service».«_MIN_TOKEN_LENGTH» : Int :=
 
 def Py.«gui».«service».«__all__» : (List String) :=
   ["TOKEN_FILENAME", "UNIT_NAME", "stable_token", "unit_path", "render_unit", "install_service"]
+
+def Py.«gui».«service».«_quote» («argument» : String) : Py.M String := do
+  let mut «text» : String := default
+  «text» := (Py.Str.replace «argument» "%" "%%")
+  if Py.truthy (if Py.truthy «text» then (Py.toValue (!(((" \t\"\\'$;".toList.map String.singleton).map (fun «ch» => (Py.toValue ((Py.Str.contains «text» «ch») : Bool)))).any Py.truthy) : Bool)) else (Py.toValue («text» : String))) then
+    return «text»
+  return (("\"" ++ (Py.Str.replace (Py.Str.replace «text» "\\" "\\\\") "\"" "\\\"")) ++ "\"")

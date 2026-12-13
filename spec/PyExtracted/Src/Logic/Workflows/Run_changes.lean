@@ -15,6 +15,14 @@ structure Py.«logic».«workflows».«run_changes».«RunChanges» where
 
 instance : Py.Opaque Py.«logic».«workflows».«run_changes».«RunChanges» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«workflows».«run_changes».«RunChanges» := ⟨fun x => .record "logic.workflows.run_changes.RunChanges" [("section", Py.toValue x.«section»)]⟩
+
+instance : Py.FromValue Py.«logic».«workflows».«run_changes».«RunChanges» where
+  fromValue
+  | .record _ fs => do pure { «section» := (← Py.fieldOf "logic.workflows.run_changes.RunChanges" fs "section") }
+  | v => v.typeError "expected logic.workflows.run_changes.RunChanges, got"
+
 def Py.«logic».«workflows».«run_changes».«_COMMANDS_HEADING» : String :=
   "# Commands run after the last edit"
 

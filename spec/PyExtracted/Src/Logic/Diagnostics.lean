@@ -19,6 +19,14 @@ structure Py.«logic».«diagnostics».«Diagnosis» where
 
 instance : Py.Opaque Py.«logic».«diagnostics».«Diagnosis» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«diagnostics».«Diagnosis» := ⟨fun x => .record "logic.diagnostics.Diagnosis" [("config", Py.toValue x.«config»), ("runtimes", Py.toValue x.«runtimes»), ("implemented_tiers", Py.toValue x.«implemented_tiers»), ("problems", Py.toValue x.«problems»), ("advisories", Py.toValue x.«advisories»), ("configured_url", Py.toValue x.«configured_url»)]⟩
+
+instance : Py.FromValue Py.«logic».«diagnostics».«Diagnosis» where
+  fromValue
+  | .record _ fs => do pure { «config» := (← Py.fieldOf "logic.diagnostics.Diagnosis" fs "config"), «runtimes» := (← Py.fieldOf "logic.diagnostics.Diagnosis" fs "runtimes"), «implemented_tiers» := (← Py.fieldOf "logic.diagnostics.Diagnosis" fs "implemented_tiers"), «problems» := (← Py.fieldOf "logic.diagnostics.Diagnosis" fs "problems"), «advisories» := (← Py.fieldOf "logic.diagnostics.Diagnosis" fs "advisories"), «configured_url» := (← Py.fieldOf "logic.diagnostics.Diagnosis" fs "configured_url") }
+  | v => v.typeError "expected logic.diagnostics.Diagnosis, got"
+
 def Py.«logic».«diagnostics».«Diagnosis».«usable_runtimes» («self» : Py.«logic».«diagnostics».«Diagnosis») : Py.M (List Py.«logic».«inference».«discovery».«DetectedRuntime») := do
   return (← («self».«runtimes».filterMapM (fun «runtime» => (do if (← Py.«logic».«inference».«discovery».«DetectedRuntime».«usable» «runtime») then pure (some «runtime») else pure none))))
 

@@ -11,11 +11,27 @@ structure Py.«logic».«errors».«AutoSEError» where
 
 instance : Py.Opaque Py.«logic».«errors».«AutoSEError» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«errors».«AutoSEError» := ⟨fun x => .record "logic.errors.AutoSEError" []⟩
+
+instance : Py.FromValue Py.«logic».«errors».«AutoSEError» where
+  fromValue
+  | .record _ fs => do pure {  }
+  | v => v.typeError "expected logic.errors.AutoSEError, got"
+
 structure Py.«logic».«errors».«ConfigurationError» where
 
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«errors».«ConfigurationError» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«errors».«ConfigurationError» := ⟨fun x => .record "logic.errors.ConfigurationError" []⟩
+
+instance : Py.FromValue Py.«logic».«errors».«ConfigurationError» where
+  fromValue
+  | .record _ fs => do pure {  }
+  | v => v.typeError "expected logic.errors.ConfigurationError, got"
 
 structure Py.«logic».«errors».«ContextBudgetError» where
 
@@ -23,17 +39,41 @@ structure Py.«logic».«errors».«ContextBudgetError» where
 
 instance : Py.Opaque Py.«logic».«errors».«ContextBudgetError» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«errors».«ContextBudgetError» := ⟨fun x => .record "logic.errors.ContextBudgetError" []⟩
+
+instance : Py.FromValue Py.«logic».«errors».«ContextBudgetError» where
+  fromValue
+  | .record _ fs => do pure {  }
+  | v => v.typeError "expected logic.errors.ContextBudgetError, got"
+
 structure Py.«logic».«errors».«InferenceError» where
 
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«errors».«InferenceError» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«errors».«InferenceError» := ⟨fun x => .record "logic.errors.InferenceError" []⟩
+
+instance : Py.FromValue Py.«logic».«errors».«InferenceError» where
+  fromValue
+  | .record _ fs => do pure {  }
+  | v => v.typeError "expected logic.errors.InferenceError, got"
+
 structure Py.«logic».«errors».«InferenceTimeoutError» where
 
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«errors».«InferenceTimeoutError» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«errors».«InferenceTimeoutError» := ⟨fun x => .record "logic.errors.InferenceTimeoutError" []⟩
+
+instance : Py.FromValue Py.«logic».«errors».«InferenceTimeoutError» where
+  fromValue
+  | .record _ fs => do pure {  }
+  | v => v.typeError "expected logic.errors.InferenceTimeoutError, got"
 
 structure Py.«logic».«errors».«IterationBudgetExhausted» where
   «stage» : String
@@ -42,11 +82,27 @@ structure Py.«logic».«errors».«IterationBudgetExhausted» where
 
 instance : Py.Opaque Py.«logic».«errors».«IterationBudgetExhausted» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«errors».«IterationBudgetExhausted» := ⟨fun x => .record "logic.errors.IterationBudgetExhausted" [("stage", Py.toValue x.«stage»), ("iterations", Py.toValue x.«iterations»)]⟩
+
+instance : Py.FromValue Py.«logic».«errors».«IterationBudgetExhausted» where
+  fromValue
+  | .record _ fs => do pure { «stage» := (← Py.fieldOf "logic.errors.IterationBudgetExhausted" fs "stage"), «iterations» := (← Py.fieldOf "logic.errors.IterationBudgetExhausted" fs "iterations") }
+  | v => v.typeError "expected logic.errors.IterationBudgetExhausted, got"
+
 structure Py.«logic».«errors».«MalformedToolCallError» where
   «reason» : String
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«errors».«MalformedToolCallError» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«errors».«MalformedToolCallError» := ⟨fun x => .record "logic.errors.MalformedToolCallError" [("reason", Py.toValue x.«reason»)]⟩
+
+instance : Py.FromValue Py.«logic».«errors».«MalformedToolCallError» where
+  fromValue
+  | .record _ fs => do pure { «reason» := (← Py.fieldOf "logic.errors.MalformedToolCallError" fs "reason") }
+  | v => v.typeError "expected logic.errors.MalformedToolCallError, got"
 
 structure Py.«logic».«errors».«ProviderContextLengthError» where
 
@@ -54,11 +110,27 @@ structure Py.«logic».«errors».«ProviderContextLengthError» where
 
 instance : Py.Opaque Py.«logic».«errors».«ProviderContextLengthError» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«errors».«ProviderContextLengthError» := ⟨fun x => .record "logic.errors.ProviderContextLengthError" []⟩
+
+instance : Py.FromValue Py.«logic».«errors».«ProviderContextLengthError» where
+  fromValue
+  | .record _ fs => do pure {  }
+  | v => v.typeError "expected logic.errors.ProviderContextLengthError, got"
+
 structure Py.«logic».«errors».«ProviderRateLimitError» where
 
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«errors».«ProviderRateLimitError» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«errors».«ProviderRateLimitError» := ⟨fun x => .record "logic.errors.ProviderRateLimitError" []⟩
+
+instance : Py.FromValue Py.«logic».«errors».«ProviderRateLimitError» where
+  fromValue
+  | .record _ fs => do pure {  }
+  | v => v.typeError "expected logic.errors.ProviderRateLimitError, got"
 
 structure Py.«logic».«errors».«RunCancelled» where
   «stage» : String
@@ -66,6 +138,14 @@ structure Py.«logic».«errors».«RunCancelled» where
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«errors».«RunCancelled» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«errors».«RunCancelled» := ⟨fun x => .record "logic.errors.RunCancelled" [("stage", Py.toValue x.«stage»), ("reason", Py.toValue x.«reason»)]⟩
+
+instance : Py.FromValue Py.«logic».«errors».«RunCancelled» where
+  fromValue
+  | .record _ fs => do pure { «stage» := (← Py.fieldOf "logic.errors.RunCancelled" fs "stage"), «reason» := (← Py.fieldOf "logic.errors.RunCancelled" fs "reason") }
+  | v => v.typeError "expected logic.errors.RunCancelled, got"
 
 structure Py.«logic».«errors».«StageExecutionError» where
   «stage» : String
@@ -75,12 +155,28 @@ structure Py.«logic».«errors».«StageExecutionError» where
 
 instance : Py.Opaque Py.«logic».«errors».«StageExecutionError» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«errors».«StageExecutionError» := ⟨fun x => .record "logic.errors.StageExecutionError" [("stage", Py.toValue x.«stage»), ("detail", Py.toValue x.«detail»), ("recoverable", Py.toValue x.«recoverable»)]⟩
+
+instance : Py.FromValue Py.«logic».«errors».«StageExecutionError» where
+  fromValue
+  | .record _ fs => do pure { «stage» := (← Py.fieldOf "logic.errors.StageExecutionError" fs "stage"), «detail» := (← Py.fieldOf "logic.errors.StageExecutionError" fs "detail"), «recoverable» := (← Py.fieldOf "logic.errors.StageExecutionError" fs "recoverable") }
+  | v => v.typeError "expected logic.errors.StageExecutionError, got"
+
 structure Py.«logic».«errors».«TimeBudgetExhausted» where
   «stage» : String
   «iterations» : Int
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«errors».«TimeBudgetExhausted» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«errors».«TimeBudgetExhausted» := ⟨fun x => .record "logic.errors.TimeBudgetExhausted" [("stage", Py.toValue x.«stage»), ("iterations", Py.toValue x.«iterations»)]⟩
+
+instance : Py.FromValue Py.«logic».«errors».«TimeBudgetExhausted» where
+  fromValue
+  | .record _ fs => do pure { «stage» := (← Py.fieldOf "logic.errors.TimeBudgetExhausted" fs "stage"), «iterations» := (← Py.fieldOf "logic.errors.TimeBudgetExhausted" fs "iterations") }
+  | v => v.typeError "expected logic.errors.TimeBudgetExhausted, got"
 
 structure Py.«logic».«errors».«WorkflowBoundExhausted» where
   «stage» : String
@@ -89,11 +185,27 @@ structure Py.«logic».«errors».«WorkflowBoundExhausted» where
 
 instance : Py.Opaque Py.«logic».«errors».«WorkflowBoundExhausted» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«errors».«WorkflowBoundExhausted» := ⟨fun x => .record "logic.errors.WorkflowBoundExhausted" [("stage", Py.toValue x.«stage»), ("iterations", Py.toValue x.«iterations»)]⟩
+
+instance : Py.FromValue Py.«logic».«errors».«WorkflowBoundExhausted» where
+  fromValue
+  | .record _ fs => do pure { «stage» := (← Py.fieldOf "logic.errors.WorkflowBoundExhausted" fs "stage"), «iterations» := (← Py.fieldOf "logic.errors.WorkflowBoundExhausted" fs "iterations") }
+  | v => v.typeError "expected logic.errors.WorkflowBoundExhausted, got"
+
 structure Py.«logic».«errors».«WorkspaceEscapeError» where
 
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«errors».«WorkspaceEscapeError» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«errors».«WorkspaceEscapeError» := ⟨fun x => .record "logic.errors.WorkspaceEscapeError" []⟩
+
+instance : Py.FromValue Py.«logic».«errors».«WorkspaceEscapeError» where
+  fromValue
+  | .record _ fs => do pure {  }
+  | v => v.typeError "expected logic.errors.WorkspaceEscapeError, got"
 
 def Py.«logic».«errors».«__all__» : (List String) :=
   ["AutoSEError", "ConfigurationError", "WorkspaceEscapeError", "InferenceError", "InferenceTimeoutError", "ProviderContextLengthError", "ProviderRateLimitError", "ContextBudgetError", "StageExecutionError", "WorkflowBoundExhausted", "IterationBudgetExhausted", "TimeBudgetExhausted", "RunCancelled"]

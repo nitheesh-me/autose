@@ -12,6 +12,14 @@ structure Py.«logic».«common».«allowances».«Allowance» where
 
 instance : Py.Opaque Py.«logic».«common».«allowances».«Allowance» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«common».«allowances».«Allowance» := ⟨fun x => .record "logic.common.allowances.Allowance" [("tool", Py.toValue x.«tool»), ("pattern", Py.toValue x.«pattern»)]⟩
+
+instance : Py.FromValue Py.«logic».«common».«allowances».«Allowance» where
+  fromValue
+  | .record _ fs => do pure { «tool» := (← Py.fieldOf "logic.common.allowances.Allowance" fs "tool"), «pattern» := (← Py.fieldOf "logic.common.allowances.Allowance" fs "pattern") }
+  | v => v.typeError "expected logic.common.allowances.Allowance, got"
+
 def Py.«logic».«common».«allowances».«Allowance».«key» («self» : Py.«logic».«common».«allowances».«Allowance») : Py.M String := do
   return («self».«tool» ++ ":" ++ «self».«pattern»)
 
@@ -34,6 +42,14 @@ structure Py.«logic».«common».«allowances».«AllowanceOffer» where
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«common».«allowances».«AllowanceOffer» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«common».«allowances».«AllowanceOffer» := ⟨fun x => .record "logic.common.allowances.AllowanceOffer" [("allowance", Py.toValue x.«allowance»), ("reason", Py.toValue x.«reason»)]⟩
+
+instance : Py.FromValue Py.«logic».«common».«allowances».«AllowanceOffer» where
+  fromValue
+  | .record _ fs => do pure { «allowance» := (← Py.fieldOf "logic.common.allowances.AllowanceOffer" fs "allowance"), «reason» := (← Py.fieldOf "logic.common.allowances.AllowanceOffer" fs "reason") }
+  | v => v.typeError "expected logic.common.allowances.AllowanceOffer, got"
 
 def Py.«logic».«common».«allowances».«AllowanceOffer».«label» («self» : Py.«logic».«common».«allowances».«AllowanceOffer») : Py.M String := do
   return (← (do if «self».«allowance».isNone then pure "" else Py.«logic».«common».«allowances».«Allowance».«label» (Py.narrow «self».«allowance»)))
@@ -69,6 +85,6 @@ def Py.«logic».«common».«allowances».«__all__» : (List String) :=
   ["Allowance", "AllowanceOffer", "allowance_for_rule", "commands_confined", "normalise", "offer_for", "standing_for"]
 
 def Py.«logic».«common».«allowances».«_default_cwd» («arguments» : (Py.Dict String Py.Value)) : Py.M Bool := do
-  let mut «cwd» : (Option Py.Value) := default
-  «cwd» := («arguments».get? "cwd")
-  return (← (do if «cwd».isNone then pure true else (do pure ([("", ".").1, ("", ".").2].contains (← (Py.fromValue (Py.narrow «cwd») : Py.M String))))))
+  let mut «cwd» : Py.Value := default
+  «cwd» := («arguments».getD "cwd" Py.Value.none)
+  return (← (do if «cwd».isNone then pure true else (do pure ([("", ".").1, ("", ".").2].contains (← (Py.fromValue «cwd» : Py.M String))))))

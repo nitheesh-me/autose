@@ -34,6 +34,10 @@ inductive Value where
   | handle (cls : String) (id : Nat)
   /-- An object of a mutable `src/` class: an address in `World.heap`. -/
   | ref (cls : String) (addr : Nat)
+  /-- A value of a `src/` record class (a frozen dataclass, a NamedTuple), field by field. -/
+  | record (cls : String) (fields : List (String × Value))
+  /-- A member of a `src/` enum. -/
+  | enumv (cls member : String)
   deriving Inhabited, Repr
 
 /-- A raised Python exception: its class, the class's MRO by name, and `str(exc)`. -/
@@ -228,9 +232,12 @@ def floatToInt (x : Float) : M Int :=
   if x.isNaN then builtinRaise "ValueError" "cannot convert float NaN to integer"
   else if x.isInf then builtinRaise "OverflowError" "cannot convert float infinity to integer"
   else
-    let t := if x < 0 then (-x).floor else x.floor
-    let n : Int := t.toUInt64.toNat
-    pure (if x < 0 then -n else n)
+    -- Exactly, as CPython does: |x| = m · 2^e with m in [0.5, 1); m · 2^53 is an integer.
+    let (m, e) := (Float.abs x).frExp
+    let mant : Nat := (m.scaleB 53).toUInt64.toNat
+    let sh : Int := e - 53
+    let n : Nat := if sh ≥ 0 then mant * 2 ^ sh.toNat else mant / 2 ^ (-sh).toNat
+    pure (if x < 0 then -(n : Int) else n)
 
 /-- `round(x)`: to the nearest integer, ties to even. -/
 def roundHalfEven (x : Float) : M Int := do
@@ -429,6 +436,12 @@ def replace (s old new : String) : String :=
 
 def len (s : String) : Int := s.length
 
+def removeprefix (s p : String) : String :=
+  if startswith s p then String.ofList (s.toList.drop p.length) else s
+
+def removesuffix (s p : String) : String :=
+  if !p.isEmpty && endswith s p then String.ofList (s.toList.take (s.length - p.length)) else s
+
 def getItem (s : String) (i : Int) : M String :=
   match normIndex s.length i with
   | some j => pure (String.singleton (s.toList.getD j ' '))
@@ -529,7 +542,7 @@ namespace Value
 def typeName : Value → String
   | none => "NoneType" | bool _ => "bool" | int _ => "int" | float _ => "float" | str _ => "str"
   | list _ => "list" | tuple _ => "tuple" | dict _ => "dict"
-  | handle cls _ => cls | ref cls _ => cls
+  | handle cls _ => cls | ref cls _ => cls | record cls _ => cls | enumv cls _ => cls
 
 /-- `isinstance(v, cls)` for the builtin classes a `Value` can be (`bool` is an `int`). -/
 def isa (v : Value) (cls : String) : Bool :=
@@ -555,6 +568,9 @@ partial def pyEq : Value → Value → Bool
       | Option.none => false
   | handle c i, handle d j => c == d && i == j
   | ref c i, ref d j => c == d && i == j
+  | record c fs, record d gs => c == d && fs.length == gs.length &&
+      (fs.zip gs).all fun ((k, v), (k', v')) => k == k' && pyEq v v'
+  | enumv c m, enumv d n => c == d && m == n
   | a, b =>
     match a.num?, b.num? with
     | some (.inl x), some (.inl y) => x == y
@@ -566,7 +582,7 @@ instance : BEq Value := ⟨pyEq⟩
 def truthy : Value → Bool
   | none => false | bool b => b | int i => i != 0 | float f => f != 0 | str s => s != ""
   | list xs => !xs.isEmpty | tuple xs => !xs.isEmpty | dict es => !es.isEmpty
-  | handle _ _ | ref _ _ => true
+  | handle _ _ | ref _ _ | record _ _ | enumv _ _ => true
 
 /-- `repr(v)`, as CPython writes these builtin values. -/
 partial def pyRepr : Value → String
@@ -579,6 +595,8 @@ partial def pyRepr : Value → String
   | dict es => "{" ++ ", ".intercalate (es.map fun (k, v) => pyRepr k ++ ": " ++ pyRepr v) ++ "}"
   | handle cls id => s!"<{cls} #{id}>"
   | ref cls a => s!"<{cls} @{a}>"
+  | record cls fs => cls ++ "(" ++ ", ".intercalate (fs.map fun (k, v) => k ++ "=" ++ pyRepr v) ++ ")"
+  | enumv cls m => s!"<{cls}.{m}>"
 
 /-- `str(v)`. -/
 def pyStr : Value → String
@@ -711,6 +729,9 @@ partial def Value.toJson : Value → Json
       Json.arr #[k.toJson, v.toJson]).toArray)]
   | .handle cls id => Json.mkObj [("handle", Json.arr #[cls, id])]
   | .ref cls a => Json.mkObj [("ref", Json.arr #[cls, a])]
+  | .record cls fs => Json.mkObj [("record", Json.arr #[cls, Json.arr (fs.map fun (k, v) =>
+      Json.arr #[k, v.toJson]).toArray])]
+  | .enumv cls m => Json.mkObj [("enum", Json.arr #[cls, m])]
 
 partial def Value.fromJson? (j : Json) : Except String Value :=
   match j with
@@ -729,6 +750,13 @@ partial def Value.fromJson? (j : Json) : Except String Value :=
       return .handle (← (h.getD 0 .null).getStr?) (← (h.getD 1 .null).getNat?)
     if let .ok h := j.getObjValAs? (Array Json) "ref" then
       return .ref (← (h.getD 0 .null).getStr?) (← (h.getD 1 .null).getNat?)
+    if let .ok h := j.getObjValAs? (Array Json) "enum" then
+      return .enumv (← (h.getD 0 .null).getStr?) (← (h.getD 1 .null).getStr?)
+    if let .ok h := j.getObjValAs? (Array Json) "record" then
+      let fs ← (h.getD 1 .null).getArr?
+      return .record (← (h.getD 0 .null).getStr?) (← fs.toList.mapM fun f => do
+        let f ← f.getArr?
+        pure (← (f.getD 0 .null).getStr?, ← Value.fromJson? (f.getD 1 .null)))
     if let .ok es := j.getObjValAs? (Array (Array Json)) "dict" then
       return .dict (← es.toList.mapM fun e => do
         pure (← Value.fromJson? (e.getD 0 .null), ← Value.fromJson? (e.getD 1 .null)))
@@ -750,5 +778,65 @@ instance : FromJson Answer := ⟨fun j => do
   return .raise ⟨← (r.getD 0 .null).getStr?, ← fromJson? (r.getD 1 .null), ← (r.getD 2 .null).getStr?⟩⟩
 
 instance : ToJson Call := ⟨fun c => Json.arr #[c.name, Json.arr (c.args.map toJson).toArray]⟩
+
+end Py
+
+/-! ### The heap: objects of mutable `src/` classes. -/
+
+namespace Py
+
+open Lean
+
+/-- `object.__new__(cls)`: a fresh object with no attributes yet. -/
+def alloc (cls : String) : M Value := do
+  let w ← get
+  set { w with heap := w.heap.push ⟨cls, []⟩ }
+  pure (.ref cls w.heap.size)
+
+def noAttribute {α} (cls attr : String) : M α :=
+  builtinRaise "AttributeError" s!"'{cls}' object has no attribute '{attr}'"
+
+/-- `obj.attr`. -/
+def getAttr (r : Value) (attr : String) : M Value := do
+  match r with
+  | .ref cls a =>
+    match (← get).heap[a]? with
+    | some o => match o.attrs.find? (·.1 == attr) with
+      | some (_, v) => pure v
+      | Option.none => noAttribute cls attr
+    | Option.none => builtinRaise "RuntimeError" "dangling reference"
+  | v => noAttribute v.typeName attr
+
+/-- `obj.attr`, falling back to the class attribute `dflt` when the object has none. -/
+def getAttrOr (r : Value) (attr : String) (dflt : Value) : M Value :=
+  tryCatch (getAttr r attr) fun e => if e.cls == "AttributeError" then pure dflt else throw e
+
+/-- `obj.attr = v`. -/
+def setAttr (r : Value) (attr : String) (v : Value) : M Unit := do
+  match r with
+  | .ref cls a =>
+    let w ← get
+    match w.heap[a]? with
+    | some o =>
+      let attrs := if o.attrs.any (·.1 == attr) then o.attrs.map fun p => if p.1 == attr then (attr, v) else p
+        else o.attrs ++ [(attr, v)]
+      set { w with heap := w.heap.set! a { o with attrs := attrs } }
+    | Option.none => builtinRaise "RuntimeError" "dangling reference"
+  | v => builtinRaise "AttributeError" s!"'{v.typeName}' object attribute '{attr}' is read-only"
+
+/-- A field of a `record` value. -/
+def fieldOf {α} [FromValue α] (cls : String) (fs : List (String × Value)) (k : String) : M α :=
+  match fs.find? (·.1 == k) with
+  | some (_, v) => fromValue v
+  | Option.none => noAttribute cls k
+
+instance : ToJson Obj := ⟨fun o => Json.arr #[o.cls, Json.arr (o.attrs.map fun (k, v) =>
+  Json.arr #[k, toJson v]).toArray]⟩
+instance : FromJson Obj := ⟨fun j => do
+  let a ← j.getArr?
+  let attrs ← (a.getD 1 .null).getArr?
+  pure ⟨← (a.getD 0 .null).getStr?, ← attrs.toList.mapM fun p => do
+    let p ← p.getArr?
+    pure (← (p.getD 0 .null).getStr?, ← fromJson? (p.getD 1 .null))⟩⟩
 
 end Py

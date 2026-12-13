@@ -29,6 +29,14 @@ structure Py.«logic».«requirements».«Requirement» where
 
 instance : Py.Opaque Py.«logic».«requirements».«Requirement» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«requirements».«Requirement» := ⟨fun x => .record "logic.requirements.Requirement" [("id", Py.toValue x.«id»), ("description", Py.toValue x.«description»), ("status", Py.toValue x.«status»), ("evidence", Py.toValue x.«evidence»)]⟩
+
+instance : Py.FromValue Py.«logic».«requirements».«Requirement» where
+  fromValue
+  | .record _ fs => do pure { «id» := (← Py.fieldOf "logic.requirements.Requirement" fs "id"), «description» := (← Py.fieldOf "logic.requirements.Requirement" fs "description"), «status» := (← Py.fieldOf "logic.requirements.Requirement" fs "status"), «evidence» := (← Py.fieldOf "logic.requirements.Requirement" fs "evidence") }
+  | v => v.typeError "expected logic.requirements.Requirement, got"
+
 def Py.«logic».«requirements».«Requirement».«is_verified» («self» : Py.«logic».«requirements».«Requirement») : Py.M Bool := do
   return («self».«status» == "Verified")
 
@@ -42,6 +50,14 @@ structure Py.«logic».«requirements».«RequirementsFormatError» where
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«requirements».«RequirementsFormatError» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«requirements».«RequirementsFormatError» := ⟨fun x => .record "logic.requirements.RequirementsFormatError" []⟩
+
+instance : Py.FromValue Py.«logic».«requirements».«RequirementsFormatError» where
+  fromValue
+  | .record _ fs => do pure {  }
+  | v => v.typeError "expected logic.requirements.RequirementsFormatError, got"
 
 def Py.«logic».«requirements».«VALIDATE_LEDGER_INSTRUCTION» : String :=
   "\nREQUIREMENTS LEDGER (mandatory, exact format):\nEnd your report with exactly one `## REQUIREMENTS STATUS` section, carrying\n**exactly** the requirement IDs you were given — never add, drop, split, or\nrename one — followed by a single VERDICT line:\n\n## REQUIREMENTS STATUS\n- R1 [Verified] — Same description you were given — Evidence: what you checked\n- R2 [Failed] — Same description you were given — Evidence: what was wrong\n- R3 [Unverified] — Same description you were given — Evidence: why no check ran\n\nVERDICT: PASS\nor\nVERDICT: FAIL execute — one sentence saying what must change\n\nAllowed statuses: Verified, Failed, Unverified. Mark `Verified` only for\nsomething you actually confirmed by reading the file, running a command, or\nfrom the diff or command output AutoSE put in your input — not because the\nimplementation claimed it. `Failed` means you observed a defect;\n`Unverified` means you could not get a check to run, which is never a pass. The VERDICT target is one of design, plan, or\nexecute.\n"
@@ -58,18 +74,36 @@ def Py.«logic».«requirements».«__all__» : (List String) :=
 def Py.«logic».«requirements».«as_payload» («requirements» : (List Py.«logic».«requirements».«Requirement»)) : Py.M (List (Py.Dict String String)) := do
   return («requirements».map (fun «item» => (Py.Dict.ofList [("id", «item».«id»), ("status", «item».«status»), ("description", «item».«description»), ("evidence", «item».«evidence»)])))
 
+def Py.«logic».«requirements».«keep_planned_text» («planned» : (List Py.«logic».«requirements».«Requirement»)) («downstream» : (List Py.«logic».«requirements».«Requirement»)) : Py.M ((List Py.«logic».«requirements».«Requirement») × (List String)) := do
+  let mut «planned_text» : (Py.Dict String String) := default
+  let mut «kept» : (List Py.«logic».«requirements».«Requirement») := default
+  let mut «changed» : (List String) := default
+  let mut «text» : (Option String) := default
+  «planned_text» := (Py.Dict.ofList («planned».map (fun «item» => («item».«id», «item».«description»))))
+  «kept» := []
+  «changed» := []
+  for «item» in «downstream» do
+    «text» := («planned_text».get? «item».«id»)
+    if «text».isNone then
+      «kept» := «kept» ++ [«item»]
+      continue
+    if ((Py.Str.splitWs (Py.narrow «text»)) != (Py.Str.splitWs «item».«description»)) then
+      «changed» := «changed» ++ [«item».«id»]
+    «kept» := «kept» ++ [{ «item» with «description» := (Py.narrow «text») }]
+  return («kept», «changed»)
+
 def Py.«logic».«requirements».«strip_requirements_section» («text» : String) : Py.M String := do
   let mut «headings» : (List Py.Value) := default
   let mut «heading» : Py.Value := default
-  let mut «next_heading» : (Option Py.Value) := default
+  let mut «next_heading» : Py.Value := default
   «headings» := (← (do let __v2 ← Py.ext "re.Pattern.finditer" [(Py.Value.handle "re.Pattern" 1091344188), (Py.toValue ((if Py.truthy «text» then «text» else "") : String))]; (Py.fromValue __v2 : Py.M (List Py.Value))))
   if !(Py.truthy «headings») then
     return «text»
   «heading» := (← Py.List.getItem «headings» (-1))
-  «next_heading» := (← (do let __v6 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.ext "re.Match.end" [«heading»]; (Py.fromValue __v3 : Py.M Int)); pure ((Py.toValue (__v4 : Int)))); Py.ext "re.Pattern.search" [(Py.Value.handle "re.Pattern" 3866797037), (Py.toValue («text» : String)), __v5]); pure ((Py.Value.toOption __v6))))
+  «next_heading» := (← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.ext "re.Match.end" [«heading»]; (Py.fromValue __v3 : Py.M Int)); pure ((Py.toValue (__v4 : Int)))); Py.ext "re.Pattern.search" [(Py.Value.handle "re.Pattern" 3866797037), (Py.toValue («text» : String)), __v5]))
   if Py.truthy «next_heading» then
-    return (← (do let __v13 ← (do let __v11 ← (do let __v8 ← (do let __v7 ← Py.ext "re.Match.start" [«heading»]; (Py.fromValue __v7 : Py.M Int)); pure ((Py.Str.slice «text» none (some __v8)))); let __v12 ← (do let __v10 ← (do let __v9 ← Py.ext "re.Match.start" [(Py.narrow «next_heading»)]; (Py.fromValue __v9 : Py.M Int)); pure ((Py.Str.slice «text» (some __v10) none))); pure ((__v11 ++ __v12))); pure ((Py.Str.strip __v13))))
-  return (← (do let __v16 ← (do let __v15 ← (do let __v14 ← Py.ext "re.Match.start" [«heading»]; (Py.fromValue __v14 : Py.M Int)); pure ((Py.Str.slice «text» none (some __v15)))); pure ((Py.Str.rstrip __v16))))
+    return (← (do let __v12 ← (do let __v10 ← (do let __v7 ← (do let __v6 ← Py.ext "re.Match.start" [«heading»]; (Py.fromValue __v6 : Py.M Int)); pure ((Py.Str.slice «text» none (some __v7)))); let __v11 ← (do let __v9 ← (do let __v8 ← Py.ext "re.Match.start" [«next_heading»]; (Py.fromValue __v8 : Py.M Int)); pure ((Py.Str.slice «text» (some __v9) none))); pure ((__v10 ++ __v11))); pure ((Py.Str.strip __v12))))
+  return (← (do let __v15 ← (do let __v14 ← (do let __v13 ← Py.ext "re.Match.start" [«heading»]; (Py.fromValue __v13 : Py.M Int)); pure ((Py.Str.slice «text» none (some __v14)))); pure ((Py.Str.rstrip __v15))))
 
 def Py.«logic».«requirements».«unverified_ids» («requirements» : (List Py.«logic».«requirements».«Requirement»)) : Py.M (List String) := do
   return (← («requirements».filterMapM (fun «item» => (do if (← (do let __v1 ← Py.«logic».«requirements».«Requirement».«is_verified» «item»; pure (!__v1))) then pure (some «item».«id») else pure none))))

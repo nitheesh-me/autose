@@ -30,8 +30,19 @@ structure Py.«logic».«common».«trace».«RunTrace» where
 
 instance : Py.Opaque Py.«logic».«common».«trace».«RunTrace» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«common».«trace».«RunTrace» := ⟨fun x => .record "logic.common.trace.RunTrace" [("started_at", Py.toValue x.«started_at»), ("finished_at", Py.toValue x.«finished_at»), ("stages", Py.toValue x.«stages»), ("stage_times", Py.toValue x.«stage_times»), ("steps", Py.toValue x.«steps»), ("rounds", Py.toValue x.«rounds»), ("ledger", Py.toValue x.«ledger»), ("dropped_steps", Py.toValue x.«dropped_steps»), ("dropped_after", Py.toValue x.«dropped_after»), ("dropped_rounds", Py.toValue x.«dropped_rounds»)]⟩
+
+instance : Py.FromValue Py.«logic».«common».«trace».«RunTrace» where
+  fromValue
+  | .record _ fs => do pure { «started_at» := (← Py.fieldOf "logic.common.trace.RunTrace" fs "started_at"), «finished_at» := (← Py.fieldOf "logic.common.trace.RunTrace" fs "finished_at"), «stages» := (← Py.fieldOf "logic.common.trace.RunTrace" fs "stages"), «stage_times» := (← Py.fieldOf "logic.common.trace.RunTrace" fs "stage_times"), «steps» := (← Py.fieldOf "logic.common.trace.RunTrace" fs "steps"), «rounds» := (← Py.fieldOf "logic.common.trace.RunTrace" fs "rounds"), «ledger» := (← Py.fieldOf "logic.common.trace.RunTrace" fs "ledger"), «dropped_steps» := (← Py.fieldOf "logic.common.trace.RunTrace" fs "dropped_steps"), «dropped_after» := (← Py.fieldOf "logic.common.trace.RunTrace" fs "dropped_after"), «dropped_rounds» := (← Py.fieldOf "logic.common.trace.RunTrace" fs "dropped_rounds") }
+  | v => v.typeError "expected logic.common.trace.RunTrace, got"
+
 def Py.«logic».«common».«trace».«RunTrace».«has_steps» («self» : Py.«logic».«common».«trace».«RunTrace») : Py.M Bool := do
   return (Py.truthy (if Py.truthy «self».«steps» then «self».«steps» else «self».«rounds»))
+
+def Py.«logic».«common».«trace».«RunTrace».«without_detail» («self» : Py.«logic».«common».«trace».«RunTrace») : Py.M Py.«logic».«common».«trace».«RunTrace» := do
+  return ({ «self» with «steps» := [], «rounds» := [], «ledger» := [], «dropped_steps» := («self».«dropped_steps» + (Py.List.len «self».«steps»)), «dropped_after» := 0, «dropped_rounds» := («self».«dropped_rounds» + (Py.List.len «self».«rounds»)) })
 
 def Py.«logic».«common».«trace».«TRACE_ARGUMENT_CHARS» : Int :=
   200
@@ -39,37 +50,34 @@ def Py.«logic».«common».«trace».«TRACE_ARGUMENT_CHARS» : Int :=
 def Py.«logic».«common».«trace».«TRACE_PREVIEW_CHARS» : Int :=
   600
 
-structure Py.«logic».«common».«trace».«_Kept» where
-  «_head_cap» : Int
-  «head» : (List (Py.Dict String Py.Value))
-  «tail» : Py.Value
-  «dropped» : Int
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
-instance : Py.Opaque Py.«logic».«common».«trace».«_Kept» := ⟨⟩
 
-structure Py.«logic».«common».«trace».«TraceRecorder» where
-  «_max_steps» : Int
-  «_max_rounds» : Int
-  «_clock» : Py.Value
-  «_lock» : Py.Value
-  «_busy» : Bool
-  «_deferred» : (List Py.«logic».«common».«events».«Event»)
-  «_active» : Bool
-  «_handlers» : (Py.Dict String Py.Value)
-  «_started_at» : Float
-  «_stage» : String
-  «_stages» : (List (Py.Dict String String))
-  «_stage_times» : (List (Py.Dict String Py.Value))
-  «_steps» : Py.«logic».«common».«trace».«_Kept»
-  «_rounds» : Py.«logic».«common».«trace».«_Kept»
-  «_ledger» : (List (Py.Dict String Py.Value))
-  «_calls» : Int
-  «_asked» : (Option (Py.Dict String Py.Value))
-  «_unmet» : (List String)
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+def Py.«logic».«common».«trace».«_Kept».«__init__» («self» : Py.Value) («cap» : Int) : Py.M Unit := do
+  let mut «self» := «self»
+  let _ ← (do let __v2 ← (do let __v1 ← Py.floordiv (max 0 «cap») 2; pure ((Py.toValue (__v1 : Int)))); Py.setAttr «self» "_head_cap" __v2)
+  Py.setAttr «self» "head" (Py.toValue ([] : (List (Py.Dict String Py.Value))))
+  let _ ← (do let __v7 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_head_cap"; (Py.fromValue __v3 : Py.M Int)); pure (((max 0 «cap») - __v4))); pure ((Py.toValue (__v5 : Int)))); Py.ext "collections.deque" [(Py.Value.dict [(Py.Value.str "maxlen", __v6)])]); Py.setAttr «self» "tail" __v7)
+  Py.setAttr «self» "dropped" (Py.toValue (0 : Int))
+  return ()
 
-instance : Py.Opaque Py.«logic».«common».«trace».«TraceRecorder» := ⟨⟩
+def Py.«logic».«common».«trace».«TraceRecorder».«_reset» («self» : Py.Value) («started_at» : Float) : Py.M Unit := do
+  let mut «self» := «self»
+  Py.setAttr «self» "_started_at" (Py.toValue («started_at» : Float))
+  Py.setAttr «self» "_stage" (Py.toValue ("" : String))
+  Py.setAttr «self» "_stages" (Py.toValue ([] : (List (Py.Dict String String))))
+  Py.setAttr «self» "_stage_times" (Py.toValue ([] : (List (Py.Dict String Py.Value))))
+  let _ ← (do let __v3 ← (do let __o ← Py.alloc "logic.common.trace._Kept"; let _ ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_max_steps"; (Py.fromValue __v1 : Py.M Int)); Py.«logic».«common».«trace».«_Kept».«__init__» __o __v2); pure __o); Py.setAttr «self» "_steps" __v3)
+  let _ ← (do let __v6 ← (do let __o ← Py.alloc "logic.common.trace._Kept"; let _ ← (do let __v5 ← (do let __v4 ← Py.getAttr «self» "_max_rounds"; (Py.fromValue __v4 : Py.M Int)); Py.«logic».«common».«trace».«_Kept».«__init__» __o __v5); pure __o); Py.setAttr «self» "_rounds" __v6)
+  Py.setAttr «self» "_ledger" (Py.toValue ([] : (List (Py.Dict String Py.Value))))
+  Py.setAttr «self» "_calls" (Py.toValue (0 : Int))
+  Py.setAttr «self» "_asked" (Py.toValue (none : (Option (Py.Dict String Py.Value))))
+  Py.setAttr «self» "_unmet" (Py.toValue ([] : (List String)))
+  return ()
+
+def Py.«logic».«common».«trace».«TraceRecorder».«_workflow_started» («self» : Py.Value) («event» : Py.«logic».«common».«events».«Event») : Py.M Unit := do
+  let mut «self» := «self»
+  let _ ← (do let __v4 ← (do let __v3 ← ((← (do let __v1 ← Py.Value.iter (if Py.truthy («event».«data».getD "stages" Py.Value.none) then («event».«data».getD "stages" Py.Value.none) else (Py.Value.tuple (([] : (List Unit)).map Py.toValue))); pure ((Py.List.slice __v1 none (some Py.«logic».«common».«trace».«MAX_TRACE_STAGES»))))).filterMapM (fun «name» => (some <$> (do let __v2 ← Py.Value.strM «name»; pure ((Py.Dict.ofList [("stage", __v2), ("title", "")])))))); pure ((Py.toValue (__v3 : (List (Py.Dict String String)))))); Py.setAttr «self» "_stages" __v4)
+  return ()
 
 def Py.«logic».«common».«trace».«_FLAG_KEYS» : (List String) :=
   (Py.dedup (Py.dedup ["preview_trimmed", "truncated", "passed", "overridden", "ratcheted", "approved", "kept"]))
@@ -100,6 +108,14 @@ def Py.«logic».«common».«trace».«_TOOL_KEYS» : (List String) :=
 
 def Py.«logic».«common».«trace».«__all__» : (List String) :=
   ["RunTrace", "TraceRecorder", "MAX_TRACE_STEPS", "MAX_TRACE_ROUNDS", "TRACE_PREVIEW_CHARS", "TRACE_ARGUMENT_CHARS"]
+
+def Py.«logic».«common».«trace».«_items» («value» : Py.Value) : Py.M (List (Py.Dict String Py.Value)) := do
+  if !(Py.Value.isa «value» "list" || Py.Value.isa «value» "tuple") then
+    return []
+  return (← ((← Py.Value.iter «value»).filterMapM (fun «item» => (do if (Py.Value.isa «item» "dict") then (some <$> (do let __v1 ← (Py.fromValue «item» : Py.M (Py.Dict Py.Value Py.Value)); (Py.fromValue (Py.toValue (__v1 : (Py.Dict Py.Value Py.Value))) : Py.M (Py.Dict String Py.Value)))) else pure none))))
+
+def Py.«logic».«common».«trace».«_mapping» («value» : Py.Value) : Py.M (Py.Dict String Py.Value) := do
+  return (← (do let __v2 ← (do if (Py.Value.isa «value» "dict") then (do let __v1 ← (Py.fromValue «value» : Py.M (Py.Dict Py.Value Py.Value)); pure ((Py.toValue (__v1 : (Py.Dict Py.Value Py.Value))))) else pure (Py.toValue ((Py.Dict.ofList []) : (Py.Dict String Py.Value)))); (Py.fromValue __v2 : Py.M (Py.Dict String Py.Value))))
 
 def Py.«logic».«common».«trace».«_preview» («text» : String) : Py.M (String × Bool) := do
   let mut «head» : Int := default

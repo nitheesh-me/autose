@@ -22,3 +22,13 @@ def Py.«logic».«workflows».«named_files».«_NOTE» : String :=
 
 def Py.«logic».«workflows».«named_files».«__all__» : (List String) :=
   ["named_files", "named_files_section"]
+
+def Py.«logic».«workflows».«named_files».«path_tokens» («text» : String) : Py.M (List String) := do
+  let mut «found» : (List String) := default
+  let mut «match» : Py.Value := default
+  «found» := []
+  for «run» in (← (do let __v1 ← Py.ext "re.Pattern.finditer" [(Py.Value.handle "re.Pattern" 199792446), (Py.toValue («text» : String))]; (Py.fromValue __v1 : Py.M (List Py.Value)))) do
+    «match» := (← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.ext "re.Match.group" [«run»]; (Py.fromValue __v2 : Py.M String)); pure ((Py.toValue (__v3 : String)))); Py.ext "re.Pattern.match" [(Py.Value.handle "re.Pattern" 72993951), __v4]))
+    if Py.truthy «match» then
+      «found» := (← (do let __v6 ← (do let __v5 ← Py.ext "re.Match.group" [«match»]; (Py.fromValue __v5 : Py.M String)); pure («found» ++ [__v6])))
+  return «found»

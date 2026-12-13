@@ -9,13 +9,6 @@ set_option maxRecDepth 4096
 def Py.«logic».«common».«tool_output».«DEFAULT_MAX_TOOL_OUTPUT_CHARS» : Int :=
   4000
 
-structure Py.«logic».«common».«tool_output».«FileToolOutputStore» where
-  «_workspace» : Py.«logic».«common».«workspace».«Workspace»
-  «_directory» : String
-  «_max_artifacts» : (Option Int)
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
-
-instance : Py.Opaque Py.«logic».«common».«tool_output».«FileToolOutputStore» := ⟨⟩
 
 def Py.«logic».«common».«tool_output».«FileToolOutputStore».«_ensure_ignored» («directory» : Py.Value) : Py.M Unit := do
   let mut «marker» : Py.Value := default
@@ -31,23 +24,11 @@ def Py.«logic».«common».«tool_output».«FileToolOutputStore».«_ensure_ig
       throw __e3
   return ()
 
-def Py.«logic».«common».«tool_output».«FileToolOutputStore».«_prepare_directory» («self» : Py.«logic».«common».«tool_output».«FileToolOutputStore») : Py.M Py.Value := do
-  let mut «directory» : Py.Value := default
-  «directory» := (← Py.«logic».«common».«workspace».«Workspace».«resolve» «self».«_workspace» (Py.toValue («self».«_directory» : String)))
-  let _ ← (do let __v1 ← Py.ext "pathlib.Path.mkdir" [«directory», (Py.Value.dict [(Py.Value.str "mode", (Py.toValue (448 : Int))), (Py.Value.str "parents", (Py.toValue (true : Bool))), (Py.Value.str "exist_ok", (Py.toValue (true : Bool)))])]; (Py.fromValue __v1 : Py.M Unit))
-  let _ ← Py.«logic».«common».«tool_output».«FileToolOutputStore».«_ensure_ignored» «directory»
-  return «directory»
-
 def Py.«logic».«common».«tool_output».«MIN_TOOL_OUTPUT_CHARS» : Int :=
   300
 
-structure Py.«logic».«common».«tool_output».«NullToolOutputStore» where
 
-  deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
-
-instance : Py.Opaque Py.«logic».«common».«tool_output».«NullToolOutputStore» := ⟨⟩
-
-def Py.«logic».«common».«tool_output».«NullToolOutputStore».«save» («self» : Py.«logic».«common».«tool_output».«NullToolOutputStore») («tool_name» : String) («arguments» : (Py.Dict String Py.Value)) («result» : String) : Py.M (Option String) := do
+def Py.«logic».«common».«tool_output».«NullToolOutputStore».«save» («self» : Py.Value) («tool_name» : String) («arguments» : (Py.Dict String Py.Value)) («result» : String) : Py.M (Option String) := do
   return none
 
 def Py.«logic».«common».«tool_output».«TOOL_OUTPUT_DIRECTORY» : String :=

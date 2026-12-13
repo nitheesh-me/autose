@@ -15,7 +15,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from . import assemble, covdata, inputs
+from . import assemble, covdata, extraction, inputs
 from .models import Models
 from .render import Site
 
@@ -273,6 +273,7 @@ def main(argv: list[str] | None = None) -> int:
     t1 = time.time()
     models = Models(cache / "models.json", args.models)
     model = assemble.build(inp, models)
+    model["extraction"] = extraction.load(root, model["meta"]["commit"], model["meta"]["repo"])
     models.save()
     t2 = time.time()
     if out.exists():

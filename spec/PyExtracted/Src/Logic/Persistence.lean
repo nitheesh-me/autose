@@ -19,39 +19,39 @@ def Py.«logic».«persistence».«DEFAULT_MAX_STORED_SESSION_BYTES» : Int :=
 def Py.«logic».«persistence».«DEFAULT_MAX_STORED_TRACE_BYTES» : Int :=
   ((2 * 1024) * 1024)
 
-structure Py.«logic».«persistence».«FileSessionStore» where
-  «_root» : Py.Value
-  «_max_sessions» : Int
-  «_max_change_bytes» : Int
-  «_max_session_bytes» : Int
-  «problems» : (List String)
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
-instance : Py.Opaque Py.«logic».«persistence».«FileSessionStore» := ⟨⟩
+def Py.«logic».«persistence».«FileSessionStore».«__init__» («self» : Py.Value) («root» : Py.Value) («max_sessions» : Int) («max_change_bytes» : Int) («max_session_bytes» : Int) : Py.M Unit := do
+  let mut «self» := «self»
+  let _ ← (do let __v1 ← Py.ext "pathlib.Path" [«root»]; Py.setAttr «self» "_root" __v1)
+  Py.setAttr «self» "_max_sessions" (Py.toValue ((max 1 «max_sessions») : Int))
+  Py.setAttr «self» "_max_change_bytes" (Py.toValue («max_change_bytes» : Int))
+  Py.setAttr «self» "_max_session_bytes" (Py.toValue («max_session_bytes» : Int))
+  Py.setAttr «self» "problems" (Py.toValue ([] : (List String)))
+  return ()
 
 def Py.«logic».«persistence».«_safe_id» («session_id» : String) : Py.M String := do
   let mut «cleaned» : String := default
   «cleaned» := (Py.Str.join "" (((«session_id».toList.map String.singleton).filter (fun «character» => ((Py.Str.isalnum «character») || (Py.Str.contains "-_" «character»)))).map (fun «character» => «character»)))
   return (if Py.truthy «cleaned» then «cleaned» else "unnamed")
 
-def Py.«logic».«persistence».«FileSessionStore».«_path» («self» : Py.«logic».«persistence».«FileSessionStore») («session_id» : String) : Py.M Py.Value := do
-  return (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.«logic».«persistence».«_safe_id» «session_id»; pure ((__v1 ++ ".json"))); pure ((Py.toValue (__v2 : String)))); Py.ext "pathlib.Path.__truediv__" [«self».«_root», __v3]))
+def Py.«logic».«persistence».«FileSessionStore».«_path» («self» : Py.Value) («session_id» : String) : Py.M Py.Value := do
+  return (← (do let __v3 ← Py.getAttr «self» "_root"; let __v4 ← (do let __v2 ← (do let __v1 ← Py.«logic».«persistence».«_safe_id» «session_id»; pure ((__v1 ++ ".json"))); pure ((Py.toValue (__v2 : String)))); Py.ext "pathlib.Path.__truediv__" [__v3, __v4]))
 
-def Py.«logic».«persistence».«FileSessionStore».«_write_gitignore» («self» : Py.«logic».«persistence».«FileSessionStore») : Py.M Unit := do
+def Py.«logic».«persistence».«FileSessionStore».«_write_gitignore» («self» : Py.Value) : Py.M Unit := do
   let mut «marker» : Py.Value := default
-  «marker» := (← Py.ext "pathlib.Path.__truediv__" [«self».«_root», (Py.toValue (".gitignore" : String))])
-  if (← (do let __v1 ← Py.ext "pathlib.Path.exists" [«marker»]; (Py.fromValue __v1 : Py.M Bool))) then
+  «marker» := (← (do let __v1 ← Py.getAttr «self» "_root"; Py.ext "pathlib.Path.__truediv__" [__v1, (Py.toValue (".gitignore" : String))]))
+  if (← (do let __v2 ← Py.ext "pathlib.Path.exists" [«marker»]; (Py.fromValue __v2 : Py.M Bool))) then
     return ()
   try
-    let _ ← (do let __v3 ← Py.ext "pathlib.Path.write_text" [«marker», (Py.toValue ("*\n" : String)), (Py.Value.dict [(Py.Value.str "encoding", (Py.toValue ("utf-8" : String)))])]; (Py.fromValue __v3 : Py.M Int))
-  catch __e2 =>
-    if __e2.isa "OSError" then
+    let _ ← (do let __v4 ← Py.ext "pathlib.Path.write_text" [«marker», (Py.toValue ("*\n" : String)), (Py.Value.dict [(Py.Value.str "encoding", (Py.toValue ("utf-8" : String)))])]; (Py.fromValue __v4 : Py.M Int))
+  catch __e3 =>
+    if __e3.isa "OSError" then
       return ()
     else
-      throw __e2
+      throw __e3
   return ()
 
-def Py.«logic».«persistence».«FileSessionStore».«delete» («self» : Py.«logic».«persistence».«FileSessionStore») («session_id» : String) : Py.M Bool := do
+def Py.«logic».«persistence».«FileSessionStore».«delete» («self» : Py.Value) («session_id» : String) : Py.M Bool := do
   let mut «path» : Py.Value := default
   «path» := (← Py.«logic».«persistence».«FileSessionStore».«_path» «self» «session_id»)
   try
@@ -63,16 +63,11 @@ def Py.«logic».«persistence».«FileSessionStore».«delete» («self» : Py.
       throw __e1
   return true
 
-def Py.«logic».«persistence».«FileSessionStore».«root» («self» : Py.«logic».«persistence».«FileSessionStore») : Py.M Py.Value := do
-  return «self».«_root»
+def Py.«logic».«persistence».«FileSessionStore».«root» («self» : Py.Value) : Py.M Py.Value := do
+  return (← Py.getAttr «self» "_root")
 
-structure Py.«logic».«persistence».«NullSessionStore» where
 
-  deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
-
-instance : Py.Opaque Py.«logic».«persistence».«NullSessionStore» := ⟨⟩
-
-def Py.«logic».«persistence».«NullSessionStore».«delete» («self» : Py.«logic».«persistence».«NullSessionStore») («session_id» : String) : Py.M Bool := do
+def Py.«logic».«persistence».«NullSessionStore».«delete» («self» : Py.Value) («session_id» : String) : Py.M Bool := do
   return false
 
 structure Py.«logic».«persistence».«QueuedRequest» where
@@ -83,6 +78,14 @@ structure Py.«logic».«persistence».«QueuedRequest» where
   deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«persistence».«QueuedRequest» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«persistence».«QueuedRequest» := ⟨fun x => .record "logic.persistence.QueuedRequest" [("id", Py.toValue x.«id»), ("prompt", Py.toValue x.«prompt»), ("tier", Py.toValue x.«tier»), ("queued_at", Py.toValue x.«queued_at»)]⟩
+
+instance : Py.FromValue Py.«logic».«persistence».«QueuedRequest» where
+  fromValue
+  | .record _ fs => do pure { «id» := (← Py.fieldOf "logic.persistence.QueuedRequest" fs "id"), «prompt» := (← Py.fieldOf "logic.persistence.QueuedRequest" fs "prompt"), «tier» := (← Py.fieldOf "logic.persistence.QueuedRequest" fs "tier"), «queued_at» := (← Py.fieldOf "logic.persistence.QueuedRequest" fs "queued_at") }
+  | v => v.typeError "expected logic.persistence.QueuedRequest, got"
 
 structure Py.«logic».«persistence».«TurnRecord» where
   «prompt» : String
@@ -100,6 +103,14 @@ structure Py.«logic».«persistence».«TurnRecord» where
   deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«persistence».«TurnRecord» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«persistence».«TurnRecord» := ⟨fun x => .record "logic.persistence.TurnRecord" [("prompt", Py.toValue x.«prompt»), ("answer", Py.toValue x.«answer»), ("tier", Py.toValue x.«tier»), ("stop_reason", Py.toValue x.«stop_reason»), ("prompt_tokens", Py.toValue x.«prompt_tokens»), ("completion_tokens", Py.toValue x.«completion_tokens»), ("files_changed", Py.toValue x.«files_changed»), ("changes", Py.toValue x.«changes»), ("requirements", Py.toValue x.«requirements»), ("route", Py.toValue x.«route»), ("undone", Py.toValue x.«undone»), ("trace", Py.toValue x.«trace»)]⟩
+
+instance : Py.FromValue Py.«logic».«persistence».«TurnRecord» where
+  fromValue
+  | .record _ fs => do pure { «prompt» := (← Py.fieldOf "logic.persistence.TurnRecord" fs "prompt"), «answer» := (← Py.fieldOf "logic.persistence.TurnRecord" fs "answer"), «tier» := (← Py.fieldOf "logic.persistence.TurnRecord" fs "tier"), «stop_reason» := (← Py.fieldOf "logic.persistence.TurnRecord" fs "stop_reason"), «prompt_tokens» := (← Py.fieldOf "logic.persistence.TurnRecord" fs "prompt_tokens"), «completion_tokens» := (← Py.fieldOf "logic.persistence.TurnRecord" fs "completion_tokens"), «files_changed» := (← Py.fieldOf "logic.persistence.TurnRecord" fs "files_changed"), «changes» := (← Py.fieldOf "logic.persistence.TurnRecord" fs "changes"), «requirements» := (← Py.fieldOf "logic.persistence.TurnRecord" fs "requirements"), «route» := (← Py.fieldOf "logic.persistence.TurnRecord" fs "route"), «undone» := (← Py.fieldOf "logic.persistence.TurnRecord" fs "undone"), «trace» := (← Py.fieldOf "logic.persistence.TurnRecord" fs "trace") }
+  | v => v.typeError "expected logic.persistence.TurnRecord, got"
 
 structure Py.«logic».«persistence».«SessionRecord» where
   «id» : String
@@ -123,16 +134,24 @@ structure Py.«logic».«persistence».«SessionRecord» where
 
 instance : Py.Opaque Py.«logic».«persistence».«SessionRecord» := ⟨⟩
 
-def Py.«logic».«persistence».«NullSessionStore».«latest» («self» : Py.«logic».«persistence».«NullSessionStore») : Py.M (Option Py.«logic».«persistence».«SessionRecord») := do
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«persistence».«SessionRecord» := ⟨fun x => .record "logic.persistence.SessionRecord" [("id", Py.toValue x.«id»), ("workspace", Py.toValue x.«workspace»), ("created_at", Py.toValue x.«created_at»), ("updated_at", Py.toValue x.«updated_at»), ("provider", Py.toValue x.«provider»), ("base_url", Py.toValue x.«base_url»), ("model", Py.toValue x.«model»), ("tier", Py.toValue x.«tier»), ("name", Py.toValue x.«name»), ("queue", Py.toValue x.«queue»), ("turns", Py.toValue x.«turns»), ("summary", Py.toValue x.«summary»), ("verbatim", Py.toValue x.«verbatim»), ("prompt_tokens", Py.toValue x.«prompt_tokens»), ("completion_tokens", Py.toValue x.«completion_tokens»), ("allowances", Py.toValue x.«allowances»), ("allowances_seal", Py.toValue x.«allowances_seal»)]⟩
+
+instance : Py.FromValue Py.«logic».«persistence».«SessionRecord» where
+  fromValue
+  | .record _ fs => do pure { «id» := (← Py.fieldOf "logic.persistence.SessionRecord" fs "id"), «workspace» := (← Py.fieldOf "logic.persistence.SessionRecord" fs "workspace"), «created_at» := (← Py.fieldOf "logic.persistence.SessionRecord" fs "created_at"), «updated_at» := (← Py.fieldOf "logic.persistence.SessionRecord" fs "updated_at"), «provider» := (← Py.fieldOf "logic.persistence.SessionRecord" fs "provider"), «base_url» := (← Py.fieldOf "logic.persistence.SessionRecord" fs "base_url"), «model» := (← Py.fieldOf "logic.persistence.SessionRecord" fs "model"), «tier» := (← Py.fieldOf "logic.persistence.SessionRecord" fs "tier"), «name» := (← Py.fieldOf "logic.persistence.SessionRecord" fs "name"), «queue» := (← Py.fieldOf "logic.persistence.SessionRecord" fs "queue"), «turns» := (← Py.fieldOf "logic.persistence.SessionRecord" fs "turns"), «summary» := (← Py.fieldOf "logic.persistence.SessionRecord" fs "summary"), «verbatim» := (← Py.fieldOf "logic.persistence.SessionRecord" fs "verbatim"), «prompt_tokens» := (← Py.fieldOf "logic.persistence.SessionRecord" fs "prompt_tokens"), «completion_tokens» := (← Py.fieldOf "logic.persistence.SessionRecord" fs "completion_tokens"), «allowances» := (← Py.fieldOf "logic.persistence.SessionRecord" fs "allowances"), «allowances_seal» := (← Py.fieldOf "logic.persistence.SessionRecord" fs "allowances_seal") }
+  | v => v.typeError "expected logic.persistence.SessionRecord, got"
+
+def Py.«logic».«persistence».«NullSessionStore».«latest» («self» : Py.Value) : Py.M (Option Py.«logic».«persistence».«SessionRecord») := do
   return none
 
-def Py.«logic».«persistence».«NullSessionStore».«list» («self» : Py.«logic».«persistence».«NullSessionStore») («limit» : Int) : Py.M (List Py.«logic».«persistence».«SessionRecord») := do
+def Py.«logic».«persistence».«NullSessionStore».«list» («self» : Py.Value) («limit» : Int) : Py.M (List Py.«logic».«persistence».«SessionRecord») := do
   return []
 
-def Py.«logic».«persistence».«NullSessionStore».«load» («self» : Py.«logic».«persistence».«NullSessionStore») («session_id» : String) : Py.M (Option Py.«logic».«persistence».«SessionRecord») := do
+def Py.«logic».«persistence».«NullSessionStore».«load» («self» : Py.Value) («session_id» : String) : Py.M (Option Py.«logic».«persistence».«SessionRecord») := do
   return none
 
-def Py.«logic».«persistence».«NullSessionStore».«save» («self» : Py.«logic».«persistence».«NullSessionStore») («record» : Py.«logic».«persistence».«SessionRecord») : Py.M Unit := do
+def Py.«logic».«persistence».«NullSessionStore».«save» («self» : Py.Value) («record» : Py.«logic».«persistence».«SessionRecord») : Py.M Unit := do
   return ()
 
 def Py.«logic».«persistence».«QueuedRequest».«to_dict» («self» : Py.«logic».«persistence».«QueuedRequest») : Py.M (Py.Dict String Py.Value) := do
@@ -150,6 +169,14 @@ structure Py.«logic».«persistence».«SessionStoreError» where
 
 instance : Py.Opaque Py.«logic».«persistence».«SessionStoreError» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«persistence».«SessionStoreError» := ⟨fun x => .record "logic.persistence.SessionStoreError" []⟩
+
+instance : Py.FromValue Py.«logic».«persistence».«SessionStoreError» where
+  fromValue
+  | .record _ fs => do pure {  }
+  | v => v.typeError "expected logic.persistence.SessionStoreError, got"
+
 def Py.«logic».«persistence».«TurnRecord».«succeeded» («self» : Py.«logic».«persistence».«TurnRecord») : Py.M Bool := do
   return («self».«stop_reason» == "completed")
 
@@ -165,11 +192,20 @@ def Py.«logic».«persistence».«_TRACE_DEPTH» : Int :=
 def Py.«logic».«persistence».«__all__» : (List String) :=
   ["SESSION_FORMAT_VERSION", "SessionRecord", "TurnRecord", "SessionStore", "SessionStoreError", "QueuedRequest", "FileSessionStore", "NullSessionStore", "SESSIONS_DIRECTORY", "new_session_id", "same_session_file"]
 
-def Py.«logic».«persistence».«_encode» («content» : (Option Py.Value)) : Py.M (Option String) := do
-  return (← (do if «content».isNone then pure none else (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "base64.b64encode" [(Py.narrow «content»)]; Py.ext "builtins.bytes.decode" [__v1, (Py.toValue ("ascii" : String))]); (Py.fromValue __v2 : Py.M String)); pure ((some __v3)))))
+def Py.«logic».«persistence».«_encode» («content» : Py.Value) : Py.M (Option String) := do
+  return (← (do if «content».isNone then pure none else (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "base64.b64encode" [«content»]; Py.ext "builtins.bytes.decode" [__v1, (Py.toValue ("ascii" : String))]); (Py.fromValue __v2 : Py.M String)); pure ((some __v3)))))
 
 def Py.«logic».«persistence».«_change_to_dict» («change» : Py.«logic».«common».«changes».«FileChange») : Py.M (Py.Dict String Py.Value) := do
   return (← (do let __v3 ← (do let __v1 ← Py.«logic».«persistence».«_encode» «change».«before»; pure ((Py.toValue (__v1 : (Option String))))); let __v4 ← (do let __v2 ← Py.«logic».«persistence».«_encode» «change».«after»; pure ((Py.toValue (__v2 : (Option String))))); pure ((Py.Dict.ofList [("path", (Py.toValue («change».«path» : String))), ("before", __v3), ("after", __v4), ("tool", (Py.toValue («change».«tool» : String))), ("restorable", (Py.toValue («change».«restorable» : Bool))), ("reason", (Py.toValue («change».«reason» : String))), ("edited_outside", (Py.toValue («change».«edited_outside» : Bool))), ("before_print", (Py.toValue («change».«before_print» : String))), ("after_print", (Py.toValue («change».«after_print» : String)))]))))
 
+def Py.«logic».«persistence».«_is_format» («version» : Py.Value) : Py.M Bool := do
+  return (← (do if (Py.Value.isa «version» "int") then (do if !(Py.Value.isa «version» "bool") then (do let __v1 ← (Py.fromValue «version» : Py.M Int); pure ((__v1 == Py.«logic».«persistence».«SESSION_FORMAT_VERSION»))) else pure false) else pure false))
+
 def Py.«logic».«persistence».«_is_session_name» («stem» : String) : Py.M Bool := do
-  return (← (do let __v2 ← (do let __v1 ← Py.ext "re.Pattern.fullmatch" [(Py.Value.handle "re.Pattern" 3601480514), (Py.toValue («stem» : String))]; pure ((Py.Value.toOption __v1))); pure (__v2.isSome)))
+  return (← (do let __v1 ← Py.ext "re.Pattern.fullmatch" [(Py.Value.handle "re.Pattern" 3601480514), (Py.toValue («stem» : String))]; pure (!__v1.isNone)))
+
+def Py.«logic».«persistence».«_list» («value» : Py.Value) : Py.M (List Py.Value) := do
+  return (← (do if (Py.Value.isa «value» "list") then (Py.fromValue «value» : Py.M (List Py.Value)) else pure []))
+
+def Py.«logic».«persistence».«_text» («value» : Py.Value) : Py.M String := do
+  return (← (do if (Py.Value.isa «value» "str") then (Py.fromValue «value» : Py.M String) else pure ""))

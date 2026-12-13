@@ -32,6 +32,24 @@ def Py.«logic».«common».«tools».«filesystem».«_SKIP_DIRECTORIES» : (Li
 def Py.«logic».«common».«tools».«filesystem».«__all__» : (List String) :=
   ["read_file", "list_files", "search_files", "find_files", "write_file", "READ_FILE_DEFAULT_MAX_LINES", "READ_FILE_DEFAULT_MAX_CHARS"]
 
+def Py.«logic».«common».«tools».«filesystem».«_clip_lines» («lines» : (List String)) («limit» : (Option Int)) : Py.M (List String) := do
+  let mut «kept» : (List String) := default
+  let mut «used» : Int := default
+  let mut «cost» : Int := default
+  if («limit».isNone || !(Py.truthy «lines»)) then
+    return «lines»
+  «kept» := []
+  «used» := 0
+  for «line» in «lines» do
+    «cost» := ((Py.Str.len «line») + 1)
+    if decide ((«used» + «cost») > (Py.narrow «limit»)) then
+      if !(Py.truthy «kept») then
+        return [(Py.Str.slice «line» none (some (Py.narrow «limit»)))]
+      break
+    «kept» := «kept» ++ [«line»]
+    «used» := («used» + «cost»)
+  return «kept»
+
 def Py.«logic».«common».«tools».«filesystem».«_is_skipped» («path» : Py.Value) («root» : Py.Value) : Py.M Bool := do
   let mut «parts» : (List String) := default
   try

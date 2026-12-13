@@ -30,13 +30,21 @@ structure Py.«logic».«workflows».«stages».«StageSpec» where
   «system_prompt» : String
   «tool_names» : (List String)
   «allowed_statuses» : (List String)
-  «guard» : (Option Py.Value)
+  «guard» : Py.Value
   «artifact» : String
   «label» : String
   «reads_only» : Bool
   deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«workflows».«stages».«StageSpec» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«workflows».«stages».«StageSpec» := ⟨fun x => .record "logic.workflows.stages.StageSpec" [("name", Py.toValue x.«name»), ("title", Py.toValue x.«title»), ("system_prompt", Py.toValue x.«system_prompt»), ("tool_names", Py.toValue x.«tool_names»), ("allowed_statuses", Py.toValue x.«allowed_statuses»), ("guard", Py.toValue x.«guard»), ("artifact", Py.toValue x.«artifact»), ("label", Py.toValue x.«label»), ("reads_only", Py.toValue x.«reads_only»)]⟩
+
+instance : Py.FromValue Py.«logic».«workflows».«stages».«StageSpec» where
+  fromValue
+  | .record _ fs => do pure { «name» := (← Py.fieldOf "logic.workflows.stages.StageSpec" fs "name"), «title» := (← Py.fieldOf "logic.workflows.stages.StageSpec" fs "title"), «system_prompt» := (← Py.fieldOf "logic.workflows.stages.StageSpec" fs "system_prompt"), «tool_names» := (← Py.fieldOf "logic.workflows.stages.StageSpec" fs "tool_names"), «allowed_statuses» := (← Py.fieldOf "logic.workflows.stages.StageSpec" fs "allowed_statuses"), «guard» := (← Py.fieldOf "logic.workflows.stages.StageSpec" fs "guard"), «artifact» := (← Py.fieldOf "logic.workflows.stages.StageSpec" fs "artifact"), «label» := (← Py.fieldOf "logic.workflows.stages.StageSpec" fs "label"), «reads_only» := (← Py.fieldOf "logic.workflows.stages.StageSpec" fs "reads_only") }
+  | v => v.typeError "expected logic.workflows.stages.StageSpec, got"
 
 def Py.«logic».«workflows».«stages».«StageSpec».«owns_ledger» («self» : Py.«logic».«workflows».«stages».«StageSpec») : Py.M Bool := do
   return (Py.truthy «self».«allowed_statuses»)

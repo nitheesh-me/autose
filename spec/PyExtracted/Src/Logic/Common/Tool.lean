@@ -5,22 +5,9 @@ set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
 -- logic.common.tool
-structure Py.«logic».«common».«tool».«NothingStarted» where
 
-  deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
-
-instance : Py.Opaque Py.«logic».«common».«tool».«NothingStarted» := ⟨⟩
-
-structure Py.«logic».«common».«tool».«Tool» where
-  «name» : String
-  «description» : String
-  «parameters» : (Py.Dict String (Py.Dict Py.Value Py.Value))
-  «required» : (List String)
-  «fn» : Py.Value
-  «precheck» : (Option Py.Value)
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
-
-instance : Py.Opaque Py.«logic».«common».«tool».«Tool» := ⟨⟩
+def Py.«logic».«common».«tool».«Tool».«to_openai_schema» («self» : Py.Value) : Py.M (Py.Dict Py.Value Py.Value) := do
+  return (← (do let __v21 ← (do let __v20 ← (do let __v17 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "name"; (Py.fromValue __v1 : Py.M String)); pure ((Py.toValue (__v2 : String)))); let __v18 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "description"; (Py.fromValue __v3 : Py.M String)); pure ((Py.toValue (__v4 : String)))); let __v19 ← (do let __v16 ← (do let __v14 ← (do let __v9 ← (do let __v8 ← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "parameters"; (Py.fromValue __v5 : Py.M (Py.Dict String (Py.Dict Py.Value Py.Value)))); pure ((Py.toValue (__v6 : (Py.Dict String (Py.Dict Py.Value Py.Value)))))); Py.ext "copy.deepcopy" [__v7]); (Py.fromValue __v8 : Py.M (Py.Dict String (Py.Dict Py.Value Py.Value)))); pure ((Py.toValue (__v9 : (Py.Dict String (Py.Dict Py.Value Py.Value)))))); let __v15 ← (do let __v13 ← (do let __v12 ← (do let __v11 ← Py.getAttr «self» "required"; (Py.fromValue __v11 : Py.M (List String))); (Py.fromValue (Py.toValue (__v12 : (List String))) : Py.M (List Py.Value))); pure ((Py.toValue (__v13 : (List Py.Value))))); pure ((Py.Dict.ofList [((Py.toValue ("type" : String)), (Py.toValue ("object" : String))), ((Py.toValue ("properties" : String)), __v14), ((Py.toValue ("required" : String)), __v15)]))); pure ((Py.toValue (__v16 : (Py.Dict Py.Value Py.Value))))); pure ((Py.Dict.ofList [((Py.toValue ("name" : String)), __v17), ((Py.toValue ("description" : String)), __v18), ((Py.toValue ("parameters" : String)), __v19)]))); pure ((Py.toValue (__v20 : (Py.Dict Py.Value Py.Value))))); pure ((Py.Dict.ofList [((Py.toValue ("type" : String)), (Py.toValue ("function" : String))), ((Py.toValue ("function" : String)), __v21)]))))
 
 def Py.«logic».«common».«tool».«__all__» : (List String) :=
   ["NothingStarted", "Tool", "ToolHandler", "ToolPrecheck", "clone_tools", "tools_schema"]

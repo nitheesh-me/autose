@@ -13,6 +13,14 @@ structure Py.«logic».«workflows».«review».«PlanDecision» where
 
 instance : Py.Opaque Py.«logic».«workflows».«review».«PlanDecision» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«workflows».«review».«PlanDecision» := ⟨fun x => .record "logic.workflows.review.PlanDecision" [("action", Py.toValue x.«action»), ("feedback", Py.toValue x.«feedback»), ("plan", Py.toValue x.«plan»)]⟩
+
+instance : Py.FromValue Py.«logic».«workflows».«review».«PlanDecision» where
+  fromValue
+  | .record _ fs => do pure { «action» := (← Py.fieldOf "logic.workflows.review.PlanDecision" fs "action"), «feedback» := (← Py.fieldOf "logic.workflows.review.PlanDecision" fs "feedback"), «plan» := (← Py.fieldOf "logic.workflows.review.PlanDecision" fs "plan") }
+  | v => v.typeError "expected logic.workflows.review.PlanDecision, got"
+
 structure Py.«logic».«workflows».«review».«PlanReview» where
   «plan» : String
   «requirements» : (List (Py.Dict String String))
@@ -23,6 +31,14 @@ structure Py.«logic».«workflows».«review».«PlanReview» where
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«workflows».«review».«PlanReview» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«workflows».«review».«PlanReview» := ⟨fun x => .record "logic.workflows.review.PlanReview" [("plan", Py.toValue x.«plan»), ("requirements", Py.toValue x.«requirements»), ("pass_number", Py.toValue x.«pass_number»), ("problem", Py.toValue x.«problem»), ("files_changed", Py.toValue x.«files_changed»), ("after_execute", Py.toValue x.«after_execute»)]⟩
+
+instance : Py.FromValue Py.«logic».«workflows».«review».«PlanReview» where
+  fromValue
+  | .record _ fs => do pure { «plan» := (← Py.fieldOf "logic.workflows.review.PlanReview" fs "plan"), «requirements» := (← Py.fieldOf "logic.workflows.review.PlanReview" fs "requirements"), «pass_number» := (← Py.fieldOf "logic.workflows.review.PlanReview" fs "pass_number"), «problem» := (← Py.fieldOf "logic.workflows.review.PlanReview" fs "problem"), «files_changed» := (← Py.fieldOf "logic.workflows.review.PlanReview" fs "files_changed"), «after_execute» := (← Py.fieldOf "logic.workflows.review.PlanReview" fs "after_execute") }
+  | v => v.typeError "expected logic.workflows.review.PlanReview, got"
 
 def Py.«logic».«workflows».«review».«__all__» : (List String) :=
   ["PlanDecision", "PlanReview", "PlanReviewGate", "PlanAction"]

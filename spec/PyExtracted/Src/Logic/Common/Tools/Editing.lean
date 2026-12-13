@@ -17,8 +17,38 @@ structure Py.«logic».«common».«tools».«editing».«_Replacement» where
 
 instance : Py.Opaque Py.«logic».«common».«tools».«editing».«_Replacement» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«common».«tools».«editing».«_Replacement» := ⟨fun x => .record "logic.common.tools.editing._Replacement" [("start", Py.toValue x.«start»), ("end", Py.toValue x.«end»), ("new", Py.toValue x.«new»), ("index", Py.toValue x.«index»)]⟩
+
+instance : Py.FromValue Py.«logic».«common».«tools».«editing».«_Replacement» where
+  fromValue
+  | .record _ fs => do pure { «start» := (← Py.fieldOf "logic.common.tools.editing._Replacement" fs "start"), «end» := (← Py.fieldOf "logic.common.tools.editing._Replacement" fs "end"), «new» := (← Py.fieldOf "logic.common.tools.editing._Replacement" fs "new"), «index» := (← Py.fieldOf "logic.common.tools.editing._Replacement" fs "index") }
+  | v => v.typeError "expected logic.common.tools.editing._Replacement, got"
+
 def Py.«logic».«common».«tools».«editing».«__all__» : (List String) :=
   ["edit_file", "MAX_EDITS_PER_CALL"]
+
+def Py.«logic».«common».«tools».«editing».«_decoded» («edits» : Py.Value) : Py.M Py.Value := do
+  let mut «text» : String := default
+  let mut «value» : Py.Value := default
+  let mut «end» : Int := default
+  if (← (do if !(Py.Value.isa «edits» "str") then pure true else (do let __v3 ← (do let __v2 ← (do let __v1 ← (Py.fromValue «edits» : Py.M String); pure ((Py.Str.lstrip __v1))); pure ((Py.Str.startswithAny __v2 [(("[", "{")).1, (("[", "{")).2]))); pure (!__v3)))) then
+    return «edits»
+  «text» := (← (do let __v4 ← (Py.fromValue «edits» : Py.M String); pure ((Py.Str.strip __v4))))
+  try
+    let __t8 ← (do let __v7 ← (do let __v6 ← Py.ext "json.JSONDecoder" []; Py.ext "json.decoder.JSONDecoder.raw_decode" [__v6, (Py.toValue («text» : String))]); (Py.fromValue __v7 : Py.M (Py.Value × Int)))
+    «value» := __t8.1
+    «end» := __t8.2
+  catch __e5 =>
+    if __e5.isa "ValueError" then
+      return (← (do let __v9 ← (Py.fromValue «edits» : Py.M String); pure ((Py.toValue (__v9 : String)))))
+    else
+      throw __e5
+  if Py.truthy ((Py.Str.stripChars (Py.Str.slice «text» (some «end») none) " \n\t]}")) then
+    return (← (do let __v10 ← (Py.fromValue «edits» : Py.M String); pure ((Py.toValue (__v10 : String)))))
+  if (Py.Value.isa «value» "dict") then
+    return (← (do let __v13 ← (do let __v12 ← (do let __v11 ← (Py.fromValue «value» : Py.M (Py.Dict Py.Value Py.Value)); pure ((Py.toValue (__v11 : (Py.Dict Py.Value Py.Value))))); pure ([__v12])); pure ((Py.toValue (__v13 : (List Py.Value))))))
+  return (← (do if (Py.Value.isa «value» "list") then (do let __v14 ← (Py.fromValue «value» : Py.M (List Py.Value)); pure ((Py.toValue (__v14 : (List Py.Value))))) else (do let __v15 ← (Py.fromValue «edits» : Py.M String); pure ((Py.toValue (__v15 : String))))))
 
 def Py.«logic».«common».«tools».«editing».«_is_consistently_crlf» («text» : String) : Py.M Bool := do
   return ((Py.Str.contains «text» "\r\n") && !(Py.Str.contains (Py.Str.replace «text» "\r\n" "") "\n"))

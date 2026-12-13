@@ -559,6 +559,7 @@ class Site:
   {doc}
   <p class="meta-line">{flag_chip(bool(f['mirrored_by']), 'mirrored', 'no mirror') if not f['out_of_scope'] else chip('out-of-scope')}
    {flag_chip(bool(f['differential_tests']), 'differential test', 'no differential test')}
+   {self.extraction_chip(name)}
    <span class="lbl">branches</span> {ratio_bar(b.get('hit', 0), b.get('total', 0))}
    <span class="lbl">lines</span> {ratio_bar(ln.get('hit', 0), ln.get('total', 0))}</p>
   <dl class="facts">
@@ -804,6 +805,110 @@ class Site:
         self.write("data/graph.js", "window.GRAPH=" + json.dumps(self.m["graph"], separators=(",", ":")) + ";\n")
         self.write("data/model.json", json.dumps(self.m, separators=(",", ":"), default=list))
 
+    # -- extraction -----------------------------------------------------------------------
+
+    def extraction_chip(self, name: str) -> str:
+        x = (self.m.get("extraction") or {}).get("functions", {}).get(name)
+        if x is None:
+            return ""
+        if x["ok"]:
+            href = f' href="{e(x["lean_url"])}"' if x["lean_url"] else ""
+            return f'<a class="tag t-ok"{href} title="translated mechanically to Lean">extracted</a>'
+        return (f'<a class="tag t-xfail" href="../extract/index.html" title="{e(x["reason"])}">'
+                f'not extracted: {e(x["root"] or x["reason"].split(":")[0])}</a>')
+
+    def extraction(self) -> None:
+        x = self.m.get("extraction")
+        if not x:
+            self.page("extract/index.html", "Extraction", "extract",
+                      '<header class="page-head"><h1>Python → Lean extraction</h1><p class="doc">No '
+                      'extraction yet: run <code>uv run python -m scripts.pyextract</code>.</p></header>',
+                      [("Overview", "index.html"), ("Extraction", "")])
+            return
+        root = "../"
+        tiles = f"""<div class="tiles">
+  <div class="tile"><span class="lbl">Definitions translated</span>
+    <span class="big">{x['ok']}<span class="of">/ {x['total']}</span></span>
+    <span class="small muted">functions, methods and module constants, each agreeing with CPython</span></div>
+  <div class="tile"><span class="lbl">Classes translated</span>
+    <span class="big">{x['types_ok']}<span class="of">/ {x['types_total']}</span></span>
+    <span class="small muted">records, enums and heap objects</span></div>
+  <div class="tile"><span class="lbl">With outside calls replayed</span>
+    <span class="big">{x['with_outside_calls']}</span>
+    <span class="small muted">calls out of <code>src/</code> checked call by call</span></div>
+</div>"""
+        blockers = "".join(
+            f"<tr><td><code>{e(b['key'])}</code></td><td class=\"num\">{b['kept']}</td>"
+            f"<td class=\"num\">{b['direct']}</td></tr>" for b in x["blockers"])
+        have = {m["module"] for m in self.m["modules"]}
+        mods = "".join(
+            "<tr><td>" + (f'<a href="{root}{module_page(m["module"])}"><code>{e(m["module"])}</code></a>'
+                          if m["module"] in have else f'<code>{e(m["module"])}</code>')
+            + f'</td><td>{ratio_bar(m["ok"], m["total"])}</td></tr>' for m in x["modules"])
+        rows = []
+        for r in x["functions"].values():
+            if r["ok"]:
+                status = '<span class="tag t-ok">translated</span>'
+                detail = (f'<a href="{e(r["lean_url"])}"><code>{e(r["lean"])}</code></a>' if r["lean_url"]
+                          else f'<code>{e(r["lean"])}</code>')
+                extra = []
+                if r["outside"]:
+                    extra.append(f'outside calls: {", ".join(f"<code>{e(o)}</code>" for o in r["outside"][:4])}'
+                                 + (" …" if len(r["outside"]) > 4 else ""))
+                if r["heap"]:
+                    extra.append("heap object")
+                if r["while_loop"]:
+                    extra.append("<code>while</code> (runs; not yet provable)")
+                if extra:
+                    detail += '<br><span class="small muted">' + " · ".join(extra) + "</span>"
+            else:
+                status = '<span class="tag t-xfail">refused</span>'
+                detail = f'<span class="small">{e(r["reason"][:160])}</span>'
+                if r["root"] and r["root"] != r["reason"].split(":")[0]:
+                    detail += f'<br><span class="small muted">root: <code>{e(r["root"])}</code></span>'
+            name = self.fn_link(r["name"], root) if r["name"] in self.m["functions"] else f'<code>{e(r["name"])}</code>'
+            rows.append(f'<tr data-ok="{int(r["ok"])}" data-text="{e(r["name"].lower())} {e(r["root"].lower())}">'
+                        f'<td>{name}</td><td>{status}</td><td>{detail}</td></tr>')
+        body = f"""
+<header class="page-head">
+  <p class="eyebrow">Mechanical translation, after Charon/Aeneas</p>
+  <h1>Python → Lean extraction</h1>
+  <p class="doc"><code>scripts/pyextract</code> translates <code>src/</code> with mypy's types into Lean
+  <code>do</code> code in <code>Py.M</code> (exceptions over a world of replayed outside calls and a heap).
+  A definition translates completely or is refused with its reason; every translated one is checked
+  against CPython on generated inputs, outside-call traces and heap objects included.
+  See <code>spec/EXTRACTION.md</code>.</p>
+</header>
+{tiles}
+<section><h2>What blocks the rest</h2>
+<p class="small muted">Each refused definition is charged to the root construct that keeps it out, following calls to
+refused functions. Fixing from the top brings in the most code.</p>
+<table class="data"><thead><tr><th>Blocker</th><th class="num">Kept out</th><th class="num">Directly</th></tr></thead>
+<tbody>{blockers}</tbody></table></section>
+<section><h2>By module</h2>
+<table class="data"><thead><tr><th>Module</th><th>Translated</th></tr></thead><tbody>{mods}</tbody></table></section>
+<section><h2>Every definition</h2>
+<p><input id="xfilter" type="search" placeholder="Filter by name or blocker…" aria-label="Filter definitions">
+<label><input type="checkbox" id="xrefused"> refused only</label></p>
+<table class="data" id="xtable"><thead><tr><th>Definition</th><th>Status</th><th>Lean, or why not</th></tr></thead>
+<tbody>{''.join(rows)}</tbody></table>
+<script>
+(function () {{
+  var q = document.getElementById("xfilter"), only = document.getElementById("xrefused");
+  var rows = document.querySelectorAll("#xtable tbody tr");
+  function apply() {{
+    var t = q.value.toLowerCase();
+    rows.forEach(function (r) {{
+      var show = (!t || r.dataset.text.indexOf(t) >= 0) && (!only.checked || r.dataset.ok === "0");
+      r.hidden = !show;
+    }});
+  }}
+  q.addEventListener("input", apply); only.addEventListener("change", apply);
+}})();
+</script></section>"""
+        self.page("extract/index.html", "Extraction", "extract", body,
+                  [("Overview", "index.html"), ("Extraction", "")], wide=True)
+
     def all(self) -> None:
         self.overview()
         self.dr_index()
@@ -819,6 +924,7 @@ class Site:
         self.missing()
         self.scope()
         self.about()
+        self.extraction()
         self.data()
 
 

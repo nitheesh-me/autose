@@ -12,6 +12,14 @@ structure Py.«logic».«followups».«FollowUp» where
 
 instance : Py.Opaque Py.«logic».«followups».«FollowUp» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«followups».«FollowUp» := ⟨fun x => .record "logic.followups.FollowUp" [("label", Py.toValue x.«label»), ("prompt", Py.toValue x.«prompt»)]⟩
+
+instance : Py.FromValue Py.«logic».«followups».«FollowUp» where
+  fromValue
+  | .record _ fs => do pure { «label» := (← Py.fieldOf "logic.followups.FollowUp" fs "label"), «prompt» := (← Py.fieldOf "logic.followups.FollowUp" fs "prompt") }
+  | v => v.typeError "expected logic.followups.FollowUp, got"
+
 def Py.«logic».«followups».«MAX_FOLLOW_UPS» : Int :=
   3
 
@@ -43,12 +51,12 @@ def Py.«logic».«followups».«__all__» : (List String) :=
   ["MAX_FOLLOW_UPS", "FollowUp", "suggest_follow_ups"]
 
 def Py.«logic».«followups».«_name» («path» : String) : Py.M String := do
-  return (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "pathlib.PurePosixPath" [(Py.toValue («path» : String))]; Py.ext "pathlib.PurePosixPath.name" [__v1]); (Py.fromValue __v2 : Py.M String)); pure ((if Py.truthy __v3 then __v3 else «path»))))
+  return (← (do let __b3 ← (do let __v2 ← (do let __v1 ← Py.ext "pathlib.PurePosixPath" [(Py.toValue («path» : String))]; Py.ext "pathlib.PurePosixPath.name" [__v1]); (Py.fromValue __v2 : Py.M String)); pure (if Py.truthy __b3 then __b3 else «path»)))
 
 def Py.«logic».«followups».«_proposes_a_change» («answer» : String) : Py.M Bool := do
   if (Py.Str.contains «answer» "```diff") then
     return true
-  return (← (do if (Py.Str.contains «answer» "`") then (do let __v2 ← (do let __v1 ← Py.ext "re.Pattern.search" [(Py.Value.handle "re.Pattern" 1138616418), (Py.toValue («answer» : String))]; pure ((Py.Value.toOption __v1))); pure (__v2.isSome)) else pure false))
+  return (← (do if (Py.Str.contains «answer» "`") then (do let __v1 ← Py.ext "re.Pattern.search" [(Py.Value.handle "re.Pattern" 1138616418), (Py.toValue («answer» : String))]; pure (!__v1.isNone)) else pure false))
 
 def Py.«logic».«followups».«_without_record_numbers» («text» : String) : Py.M String := do
   return (← (do let __v1 ← Py.ext "re.Pattern.sub" [(Py.Value.handle "re.Pattern" 2478606446), (Py.toValue ("the decision record" : String)), (Py.toValue («text» : String))]; (Py.fromValue __v1 : Py.M String)))

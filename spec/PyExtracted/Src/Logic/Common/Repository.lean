@@ -8,8 +8,8 @@ set_option maxRecDepth 4096
 def Py.«logic».«common».«repository».«GIT_TIMEOUT_SECONDS» : Float :=
   (30.0 : Float)
 
-def Py.«logic».«common».«repository».«_CARRIED» : String :=
-  ("safe.directory")
+def Py.«logic».«common».«repository».«_CARRIED» : (List String) :=
+  ["safe.directory"]
 
 def Py.«logic».«common».«repository».«_DIFFING» : (List String) :=
   (Py.dedup (Py.dedup ["diff", "log", "show"]))

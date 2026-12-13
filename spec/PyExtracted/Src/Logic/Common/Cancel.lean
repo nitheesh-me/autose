@@ -5,24 +5,5 @@ set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
 -- logic.common.cancel
-structure Py.«logic».«common».«cancel».«_Request» where
-  «reason» : String
-  deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
-
-instance : Py.Opaque Py.«logic».«common».«cancel».«_Request» := ⟨⟩
-
-structure Py.«logic».«common».«cancel».«CancelToken» where
-  «_event» : Py.«logic».«common».«cancel».«_Request»
-  «_lock» : Py.Value
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
-
-instance : Py.Opaque Py.«logic».«common».«cancel».«CancelToken» := ⟨⟩
-
-def Py.«logic».«common».«cancel».«CancelToken».«cause» («self» : Py.«logic».«common».«cancel».«CancelToken») : Py.M String := do
-  return ""
-
-def Py.«logic».«common».«cancel».«CancelToken».«reason» («self» : Py.«logic».«common».«cancel».«CancelToken») : Py.M String := do
-  return «self».«_event».«reason»
-
 def Py.«logic».«common».«cancel».«__all__» : (List String) :=
   ["CancelToken"]

@@ -15,19 +15,19 @@ def Py.«logic».«inference».«ollama».«OLLAMA_DEFAULT_BASE_URL» : String :
 def Py.«logic».«inference».«ollama».«OLLAMA_DEFAULT_SERVED_CONTEXT» : Int :=
   4096
 
-structure Py.«logic».«inference».«ollama».«OllamaCatalog» where
-  «_settings» : Py.«logic».«inference».«settings».«InferenceSettings»
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
-instance : Py.Opaque Py.«logic».«inference».«ollama».«OllamaCatalog» := ⟨⟩
+def Py.«logic».«inference».«ollama».«OllamaCatalog».«__init__» («self» : Py.Value) («settings» : Py.«logic».«inference».«settings».«InferenceSettings») : Py.M Unit := do
+  let mut «self» := «self»
+  Py.setAttr «self» "_settings" (Py.toValue («settings» : Py.«logic».«inference».«settings».«InferenceSettings»))
+  return ()
 
 def Py.«logic».«inference».«ollama».«native_root» («base_url» : String) : Py.M String := do
   let mut «trimmed» : String := default
   «trimmed» := (Py.Str.rstripChars «base_url» "/")
   return (if (Py.Str.endswith «trimmed» "/v1") then (Py.Str.slice «trimmed» none (some (-(Py.Str.len "/v1")))) else «trimmed»)
 
-def Py.«logic».«inference».«ollama».«OllamaCatalog».«root» («self» : Py.«logic».«inference».«ollama».«OllamaCatalog») : Py.M String := do
-  return (← Py.«logic».«inference».«ollama».«native_root» «self».«_settings».«base_url»)
+def Py.«logic».«inference».«ollama».«OllamaCatalog».«root» («self» : Py.Value) : Py.M String := do
+  return (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_settings"; (Py.fromValue __v1 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v2.«base_url»)); Py.«logic».«inference».«ollama».«native_root» __v3))
 
 structure Py.«logic».«inference».«ollama».«_Loaded» where
   «context_length» : Int
@@ -35,6 +35,14 @@ structure Py.«logic».«inference».«ollama».«_Loaded» where
   deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«inference».«ollama».«_Loaded» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«inference».«ollama».«_Loaded» := ⟨fun x => .record "logic.inference.ollama._Loaded" [("context_length", Py.toValue x.«context_length»), ("gpu_fraction", Py.toValue x.«gpu_fraction»)]⟩
+
+instance : Py.FromValue Py.«logic».«inference».«ollama».«_Loaded» where
+  fromValue
+  | .record _ fs => do pure { «context_length» := (← Py.fieldOf "logic.inference.ollama._Loaded" fs "context_length"), «gpu_fraction» := (← Py.fieldOf "logic.inference.ollama._Loaded" fs "gpu_fraction") }
+  | v => v.typeError "expected logic.inference.ollama._Loaded, got"
 
 def Py.«logic».«inference».«ollama».«_TOOLS_CAPABILITY» : String :=
   "tools"

@@ -30,6 +30,14 @@ structure Py.«logic».«common».«sandbox».«Mount» where
 
 instance : Py.Opaque Py.«logic».«common».«sandbox».«Mount» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«common».«sandbox».«Mount» := ⟨fun x => .record "logic.common.sandbox.Mount" [("kind", Py.toValue x.«kind»), ("path", Py.toValue x.«path»)]⟩
+
+instance : Py.FromValue Py.«logic».«common».«sandbox».«Mount» where
+  fromValue
+  | .record _ fs => do pure { «kind» := (← Py.fieldOf "logic.common.sandbox.Mount" fs "kind"), «path» := (← Py.fieldOf "logic.common.sandbox.Mount" fs "path") }
+  | v => v.typeError "expected logic.common.sandbox.Mount, got"
+
 def Py.«logic».«common».«sandbox».«OVERLAY» : String :=
   "overlay"
 
@@ -39,8 +47,8 @@ def Py.«logic».«common».«sandbox».«PROC» : String :=
 def Py.«logic».«common».«sandbox».«RO» : String :=
   "ro"
 
-def Py.«logic».«common».«sandbox».«RUN_KEEP» : String :=
-  ("/run/systemd/resolve")
+def Py.«logic».«common».«sandbox».«RUN_KEEP» : (List String) :=
+  ["/run/systemd/resolve"]
 
 def Py.«logic».«common».«sandbox».«RW» : String :=
   "rw"
@@ -53,6 +61,14 @@ structure Py.«logic».«common».«sandbox».«SandboxSettings» where
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«common».«sandbox».«SandboxSettings» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«common».«sandbox».«SandboxSettings» := ⟨fun x => .record "logic.common.sandbox.SandboxSettings" [("mode", Py.toValue x.«mode»), ("network", Py.toValue x.«network»), ("expose", Py.toValue x.«expose»), ("hide", Py.toValue x.«hide»)]⟩
+
+instance : Py.FromValue Py.«logic».«common».«sandbox».«SandboxSettings» where
+  fromValue
+  | .record _ fs => do pure { «mode» := (← Py.fieldOf "logic.common.sandbox.SandboxSettings" fs "mode"), «network» := (← Py.fieldOf "logic.common.sandbox.SandboxSettings" fs "network"), «expose» := (← Py.fieldOf "logic.common.sandbox.SandboxSettings" fs "expose"), «hide» := (← Py.fieldOf "logic.common.sandbox.SandboxSettings" fs "hide") }
+  | v => v.typeError "expected logic.common.sandbox.SandboxSettings, got"
 
 def Py.«logic».«common».«sandbox».«SandboxSettings».«__post_init__» («self» : Py.«logic».«common».«sandbox».«SandboxSettings») : Py.M Unit := do
   if !([Py.«logic».«common».«sandbox».«MODES».1, Py.«logic».«common».«sandbox».«MODES».2.1, Py.«logic».«common».«sandbox».«MODES».2.2].contains «self».«mode») then
@@ -67,6 +83,14 @@ structure Py.«logic».«common».«sandbox».«SandboxStatus» where
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«common».«sandbox».«SandboxStatus» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«common».«sandbox».«SandboxStatus» := ⟨fun x => .record "logic.common.sandbox.SandboxStatus" [("active", Py.toValue x.«active»), ("backend", Py.toValue x.«backend»), ("reason", Py.toValue x.«reason»), ("settings", Py.toValue x.«settings»)]⟩
+
+instance : Py.FromValue Py.«logic».«common».«sandbox».«SandboxStatus» where
+  fromValue
+  | .record _ fs => do pure { «active» := (← Py.fieldOf "logic.common.sandbox.SandboxStatus" fs "active"), «backend» := (← Py.fieldOf "logic.common.sandbox.SandboxStatus" fs "backend"), «reason» := (← Py.fieldOf "logic.common.sandbox.SandboxStatus" fs "reason"), «settings» := (← Py.fieldOf "logic.common.sandbox.SandboxStatus" fs "settings") }
+  | v => v.typeError "expected logic.common.sandbox.SandboxStatus, got"
 
 def Py.«logic».«common».«sandbox».«TMPFS» : String :=
   "tmpfs"
@@ -84,6 +108,14 @@ structure Py.«logic».«common».«sandbox».«_Inputs» where
 
 instance : Py.Opaque Py.«logic».«common».«sandbox».«_Inputs» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«common».«sandbox».«_Inputs» := ⟨fun x => .record "logic.common.sandbox._Inputs" [("homes", Py.toValue x.«homes»), ("tools", Py.toValue x.«tools»), ("caches", Py.toValue x.«caches»), ("run_keep", Py.toValue x.«run_keep»), ("shown", Py.toValue x.«shown»), ("pinned", Py.toValue x.«pinned»), ("protected", Py.toValue x.«protected»), ("hidden", Py.toValue x.«hidden»)]⟩
+
+instance : Py.FromValue Py.«logic».«common».«sandbox».«_Inputs» where
+  fromValue
+  | .record _ fs => do pure { «homes» := (← Py.fieldOf "logic.common.sandbox._Inputs" fs "homes"), «tools» := (← Py.fieldOf "logic.common.sandbox._Inputs" fs "tools"), «caches» := (← Py.fieldOf "logic.common.sandbox._Inputs" fs "caches"), «run_keep» := (← Py.fieldOf "logic.common.sandbox._Inputs" fs "run_keep"), «shown» := (← Py.fieldOf "logic.common.sandbox._Inputs" fs "shown"), «pinned» := (← Py.fieldOf "logic.common.sandbox._Inputs" fs "pinned"), «protected» := (← Py.fieldOf "logic.common.sandbox._Inputs" fs "protected"), «hidden» := (← Py.fieldOf "logic.common.sandbox._Inputs" fs "hidden") }
+  | v => v.typeError "expected logic.common.sandbox._Inputs, got"
+
 def Py.«logic».«common».«sandbox».«__all__» : (List String) :=
   ["MODES", "Mount", "SandboxSettings", "SandboxStatus", "HOME_TOOLS", "HOME_SECRETS", "configure", "current_settings", "mount_table", "resolve_mount", "shell", "status", "table_for", "wrap", "refusal", "notice", "auto_approval_notice"]
 
@@ -94,6 +126,35 @@ def Py.«logic».«common».«sandbox».«_command_flags» («network» : Bool) 
     «flags» := «flags» ++ ["--die-with-parent"]
   if !«network» then
     «flags» := «flags» ++ ["--unshare-net"]
+  return «flags»
+
+def Py.«logic».«common».«sandbox».«_flags» («table» : (List Py.«logic».«common».«sandbox».«Mount»)) : Py.M (List String) := do
+  let mut «flags» : (List String) := default
+  «flags» := []
+  for «mount» in «table» do
+    if («mount».«kind» == Py.«logic».«common».«sandbox».«RO») then
+      «flags» := («flags» ++ ["--ro-bind", «mount».«path», «mount».«path»])
+    else
+      if («mount».«kind» == Py.«logic».«common».«sandbox».«RW») then
+        «flags» := («flags» ++ ["--bind", «mount».«path», «mount».«path»])
+      else
+        if («mount».«kind» == Py.«logic».«common».«sandbox».«TMPFS») then
+          «flags» := («flags» ++ ["--tmpfs", «mount».«path»])
+        else
+          if («mount».«kind» == Py.«logic».«common».«sandbox».«OVERLAY») then
+            «flags» := («flags» ++ ["--overlay-src", «mount».«path», "--tmp-overlay", «mount».«path»])
+          else
+            if («mount».«kind» == Py.«logic».«common».«sandbox».«DEV») then
+              «flags» := («flags» ++ ["--dev", «mount».«path»])
+            else
+              if («mount».«kind» == Py.«logic».«common».«sandbox».«PROC») then
+                «flags» := («flags» ++ ["--proc", «mount».«path»])
+              else
+                if («mount».«kind» == Py.«logic».«common».«sandbox».«HIDE») then
+                  if (← (do if (← (do let __v1 ← Py.ext "os.path.isdir" [(Py.toValue («mount».«path» : String))]; (Py.fromValue __v1 : Py.M Bool))) then (do let __v3 ← (do let __v2 ← Py.ext "os.path.islink" [(Py.toValue («mount».«path» : String))]; (Py.fromValue __v2 : Py.M Bool)); pure (!__v3)) else pure false)) then
+                    «flags» := («flags» ++ ["--tmpfs", «mount».«path», "--remount-ro", «mount».«path»])
+                  else
+                    «flags» := («flags» ++ ["--ro-bind", "/dev/null", «mount».«path»])
   return «flags»
 
 def Py.«logic».«common».«sandbox».«_probed» : (Py.Dict Bool ((Option String) × String)) :=
@@ -123,3 +184,11 @@ def Py.«logic».«common».«sandbox».«mount_table» («root» : String) («h
   «table» := («table» ++ («protected».map (fun «path» => ({ «kind» := Py.«logic».«common».«sandbox».«RO», «path» := «path» } : Py.«logic».«common».«sandbox».«Mount»))))
   «table» := («table» ++ («hidden».map (fun «path» => ({ «kind» := Py.«logic».«common».«sandbox».«HIDE», «path» := «path» } : Py.«logic».«common».«sandbox».«Mount»))))
   return «table»
+
+def Py.«logic».«common».«sandbox».«resolve_mount» («table» : (List Py.«logic».«common».«sandbox».«Mount»)) («path» : String) : Py.M (Option Py.«logic».«common».«sandbox».«Mount») := do
+  let mut «found» : (Option Py.«logic».«common».«sandbox».«Mount») := default
+  «found» := none
+  for «mount» in «table» do
+    if (← Py.«logic».«common».«sandbox».«_under» «path» «mount».«path») then
+      «found» := (some «mount»)
+  return «found»

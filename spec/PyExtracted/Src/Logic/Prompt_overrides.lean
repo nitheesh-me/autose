@@ -13,3 +13,10 @@ def Py.«logic».«prompt_overrides».«__all__» : (List String) :=
 
 def Py.«logic».«prompt_overrides».«_known» («values» : (Py.Dict String Py.Value)) : Py.M String := do
   return (if Py.truthy (Py.Str.join ", " ((Py.sorted «values».keys).map (fun «name» => ("{" ++ «name» ++ "}")))) then (Py.Str.join ", " ((Py.sorted «values».keys).map (fun «name» => ("{" ++ «name» ++ "}")))) else "(none)")
+
+def Py.«logic».«prompt_overrides».«resolve_prompt» («name» : String) («default» : String) («overrides» : (Option (Py.Dict String String))) : Py.M String := do
+  let mut «override» : (Option String) := default
+  if !(Py.truthy «overrides») then
+    return «default»
+  «override» := ((Py.narrow «overrides»).get? «name»)
+  return (if Py.truthy (if «override».isSome then (Py.toValue ((Py.Str.strip (Py.narrow «override»)) : String)) else (Py.toValue («override».isSome : Bool))) then (Py.narrow «override») else «default»)

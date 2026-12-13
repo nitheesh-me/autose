@@ -12,51 +12,21 @@ def Py.«logic».«common».«processes».«BY_PERSON» : String :=
 def Py.«logic».«common».«processes».«BY_RUN» : String :=
   "run"
 
-structure Py.«logic».«common».«processes».«BackgroundProcess» where
-  «id» : String
-  «_argv» : (Option (List String))
-  «origin» : (Py.Dict String Py.Value)
-  «_links» : (List String)
-  «command» : String
-  «cwd» : Py.Value
-  «shown_cwd» : String
-  «started_at» : Float
-  «ended_at» : (Option Float)
-  «exit_code» : (Option Int)
-  «_status» : String
-  «_lines» : Py.Value
-  «_total» : Int
-  «_partial» : String
-  «_lock» : Py.Value
-  «_popen» : (Option Py.Value)
-  «_job» : Py.Value
-  «_breakable» : Bool
-  «_stop_requested» : Bool
-  «_pipe_may_close» : Bool
-  «_exited» : Py.Value
-  «_drained» : Py.Value
-  «_left_running» : Bool
-  «_end_told» : Bool
-  «_on_end» : Unit
-  «shown_lines» : Int
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
-instance : Py.Opaque Py.«logic».«common».«processes».«BackgroundProcess» := ⟨⟩
-
-def Py.«logic».«common».«processes».«BackgroundProcess».«await_end» («self» : Py.«logic».«common».«processes».«BackgroundProcess») («until» : Float) : Py.M Unit := do
-  let _ ← (do let __v6 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "time.monotonic" []; (Py.fromValue __v1 : Py.M Float)); pure ((«until» - __v2))); pure ((Py.fmax (0.0 : Float) __v3))); pure ((Py.toValue (__v4 : Float)))); Py.ext "threading.Event.wait" [«self».«_exited», __v5]); (Py.fromValue __v6 : Py.M Bool))
-  if «self».«_pipe_may_close» then
-    let _ ← (do let __v12 ← (do let __v11 ← (do let __v10 ← (do let __v9 ← (do let __v8 ← (do let __v7 ← Py.ext "time.monotonic" []; (Py.fromValue __v7 : Py.M Float)); pure ((«until» - __v8))); pure ((Py.fmax (0.0 : Float) __v9))); pure ((Py.toValue (__v10 : Float)))); Py.ext "threading.Event.wait" [«self».«_drained», __v11]); (Py.fromValue __v12 : Py.M Bool))
+def Py.«logic».«common».«processes».«BackgroundProcess».«await_end» («self» : Py.Value) («until» : Float) : Py.M Unit := do
+  let _ ← (do let __v7 ← (do let __v5 ← Py.getAttr «self» "_exited"; let __v6 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "time.monotonic" []; (Py.fromValue __v1 : Py.M Float)); pure ((«until» - __v2))); pure ((Py.fmax (0.0 : Float) __v3))); pure ((Py.toValue (__v4 : Float)))); Py.ext "threading.Event.wait" [__v5, __v6]); (Py.fromValue __v7 : Py.M Bool))
+  if (← (do let __v8 ← Py.getAttr «self» "_pipe_may_close"; (Py.fromValue __v8 : Py.M Bool))) then
+    let _ ← (do let __v15 ← (do let __v13 ← Py.getAttr «self» "_drained"; let __v14 ← (do let __v12 ← (do let __v11 ← (do let __v10 ← (do let __v9 ← Py.ext "time.monotonic" []; (Py.fromValue __v9 : Py.M Float)); pure ((«until» - __v10))); pure ((Py.fmax (0.0 : Float) __v11))); pure ((Py.toValue (__v12 : Float)))); Py.ext "threading.Event.wait" [__v13, __v14]); (Py.fromValue __v15 : Py.M Bool))
   return ()
 
-def Py.«logic».«common».«processes».«BackgroundProcess».«pid» («self» : Py.«logic».«common».«processes».«BackgroundProcess») : Py.M (Option Int) := do
-  return (← (do if «self».«_popen».isSome then (do let __v2 ← (do let __v1 ← Py.ext "subprocess.Popen.pid" [(Py.narrow «self».«_popen»)]; (Py.fromValue __v1 : Py.M Int)); pure ((some __v2))) else pure none))
+def Py.«logic».«common».«processes».«BackgroundProcess».«pid» («self» : Py.Value) : Py.M (Option Int) := do
+  return (← (do if (← (do let __v1 ← Py.getAttr «self» "_popen"; pure (!__v1.isNone))) then (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_popen"; Py.ext "subprocess.Popen.pid" [__v2]); (Py.fromValue __v3 : Py.M Int)); pure ((some __v4))) else pure none))
 
-def Py.«logic».«common».«processes».«BackgroundProcess».«sandboxed» («self» : Py.«logic».«common».«processes».«BackgroundProcess») : Py.M Bool := do
-  return «self».«_argv».isSome
+def Py.«logic».«common».«processes».«BackgroundProcess».«sandboxed» («self» : Py.Value) : Py.M Bool := do
+  return (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_argv"; (Py.fromValue __v1 : Py.M (Option (List String)))); pure (__v2.isSome)))
 
-def Py.«logic».«common».«processes».«BackgroundProcess».«wait» («self» : Py.«logic».«common».«processes».«BackgroundProcess») («timeout» : (Option Float)) : Py.M Bool := do
-  return (← (do let __v1 ← Py.ext "threading.Event.wait" [«self».«_exited», (Py.toValue («timeout» : (Option Float)))]; (Py.fromValue __v1 : Py.M Bool)))
+def Py.«logic».«common».«processes».«BackgroundProcess».«wait» («self» : Py.Value) («timeout» : (Option Float)) : Py.M Bool := do
+  return (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_exited"; Py.ext "threading.Event.wait" [__v1, (Py.toValue («timeout» : (Option Float)))]); (Py.fromValue __v2 : Py.M Bool)))
 
 def Py.«logic».«common».«processes».«EXITED» : String :=
   "exited"
@@ -80,11 +50,27 @@ structure Py.«logic».«common».«processes».«OutputSlice» where
 
 instance : Py.Opaque Py.«logic».«common».«processes».«OutputSlice» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«common».«processes».«OutputSlice» := ⟨fun x => .record "logic.common.processes.OutputSlice" [("lines", Py.toValue x.«lines»), ("start", Py.toValue x.«start»), ("cursor", Py.toValue x.«cursor»), ("skipped", Py.toValue x.«skipped»), ("partial", Py.toValue x.«partial»)]⟩
+
+instance : Py.FromValue Py.«logic».«common».«processes».«OutputSlice» where
+  fromValue
+  | .record _ fs => do pure { «lines» := (← Py.fieldOf "logic.common.processes.OutputSlice" fs "lines"), «start» := (← Py.fieldOf "logic.common.processes.OutputSlice" fs "start"), «cursor» := (← Py.fieldOf "logic.common.processes.OutputSlice" fs "cursor"), «skipped» := (← Py.fieldOf "logic.common.processes.OutputSlice" fs "skipped"), «partial» := (← Py.fieldOf "logic.common.processes.OutputSlice" fs "partial") }
+  | v => v.typeError "expected logic.common.processes.OutputSlice, got"
+
 structure Py.«logic».«common».«processes».«ProcessError» where
 
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«common».«processes».«ProcessError» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«common».«processes».«ProcessError» := ⟨fun x => .record "logic.common.processes.ProcessError" []⟩
+
+instance : Py.FromValue Py.«logic».«common».«processes».«ProcessError» where
+  fromValue
+  | .record _ fs => do pure {  }
+  | v => v.typeError "expected logic.common.processes.ProcessError, got"
 
 def Py.«logic».«common».«processes».«RUNNING» : String :=
   "running"
@@ -100,6 +86,14 @@ structure Py.«logic».«common».«processes».«UnknownProcessError» where
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«common».«processes».«UnknownProcessError» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«common».«processes».«UnknownProcessError» := ⟨fun x => .record "logic.common.processes.UnknownProcessError" []⟩
+
+instance : Py.FromValue Py.«logic».«common».«processes».«UnknownProcessError» where
+  fromValue
+  | .record _ fs => do pure {  }
+  | v => v.typeError "expected logic.common.processes.UnknownProcessError, got"
 
 def Py.«logic».«common».«processes».«_DRAIN_SECONDS» : Float :=
   (Float.ofScientific 5 true 1)

@@ -5,6 +5,23 @@ set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
 -- logic.common.context
+def Py.«logic».«common».«context».«ContextBudget».«_assistant_groups» («messages» : (List (Py.Dict Py.Value Py.Value))) : Py.M (List (List (Py.Dict Py.Value Py.Value))) := do
+  let mut «groups» : (List (List (Py.Dict Py.Value Py.Value))) := default
+  let mut «current» : (List (Py.Dict Py.Value Py.Value)) := default
+  «groups» := []
+  «current» := []
+  for «message» in «messages» do
+    if (← (do pure ([("assistant", "user").1, ("assistant", "user").2].contains (← (Py.fromValue («message».getD (Py.toValue ("role" : String)) Py.Value.none) : Py.M String))))) then
+      if Py.truthy «current» then
+        «groups» := «groups» ++ [«current»]
+      «current» := [«message»]
+      continue
+    if Py.truthy «current» then
+      «current» := «current» ++ [«message»]
+  if Py.truthy «current» then
+    «groups» := «groups» ++ [«current»]
+  return «groups»
+
 structure Py.«logic».«common».«context».«ContextMetrics» where
   «estimated_input_tokens» : Int
   «safety_adjusted_input_tokens» : Int
@@ -19,6 +36,14 @@ structure Py.«logic».«common».«context».«ContextMetrics» where
   deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«common».«context».«ContextMetrics» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«common».«context».«ContextMetrics» := ⟨fun x => .record "logic.common.context.ContextMetrics" [("estimated_input_tokens", Py.toValue x.«estimated_input_tokens»), ("safety_adjusted_input_tokens", Py.toValue x.«safety_adjusted_input_tokens»), ("context_safety_factor", Py.toValue x.«context_safety_factor»), ("context_limit", Py.toValue x.«context_limit»), ("input_token_budget", Py.toValue x.«input_token_budget»), ("message_budget", Py.toValue x.«message_budget»), ("reserved_output_tokens", Py.toValue x.«reserved_output_tokens»), ("estimated_tool_schema_tokens", Py.toValue x.«estimated_tool_schema_tokens»), ("original_message_count", Py.toValue x.«original_message_count»), ("sent_message_count", Py.toValue x.«sent_message_count»)]⟩
+
+instance : Py.FromValue Py.«logic».«common».«context».«ContextMetrics» where
+  fromValue
+  | .record _ fs => do pure { «estimated_input_tokens» := (← Py.fieldOf "logic.common.context.ContextMetrics" fs "estimated_input_tokens"), «safety_adjusted_input_tokens» := (← Py.fieldOf "logic.common.context.ContextMetrics" fs "safety_adjusted_input_tokens"), «context_safety_factor» := (← Py.fieldOf "logic.common.context.ContextMetrics" fs "context_safety_factor"), «context_limit» := (← Py.fieldOf "logic.common.context.ContextMetrics" fs "context_limit"), «input_token_budget» := (← Py.fieldOf "logic.common.context.ContextMetrics" fs "input_token_budget"), «message_budget» := (← Py.fieldOf "logic.common.context.ContextMetrics" fs "message_budget"), «reserved_output_tokens» := (← Py.fieldOf "logic.common.context.ContextMetrics" fs "reserved_output_tokens"), «estimated_tool_schema_tokens» := (← Py.fieldOf "logic.common.context.ContextMetrics" fs "estimated_tool_schema_tokens"), «original_message_count» := (← Py.fieldOf "logic.common.context.ContextMetrics" fs "original_message_count"), «sent_message_count» := (← Py.fieldOf "logic.common.context.ContextMetrics" fs "sent_message_count") }
+  | v => v.typeError "expected logic.common.context.ContextMetrics, got"
 
 def Py.«logic».«common».«context».«ContextMetrics».«dropped_message_count» («self» : Py.«logic».«common».«context».«ContextMetrics») : Py.M Int := do
   return (max 0 («self».«original_message_count» - «self».«sent_message_count»))
@@ -38,11 +63,6 @@ def Py.«logic».«common».«context».«DEFAULT_SAFETY_FACTOR» : Float :=
 def Py.«logic».«common».«context».«EVICTION_REFILL_FRACTION» : Float :=
   (Float.ofScientific 75 true 2)
 
-structure Py.«logic».«common».«context».«HeuristicTokenEstimator» where
-
-  deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
-
-instance : Py.Opaque Py.«logic».«common».«context».«HeuristicTokenEstimator» := ⟨⟩
 
 def Py.«logic».«common».«context».«MIN_RESERVED_OUTPUT_TOKENS» : Int :=
   512
@@ -59,6 +79,14 @@ structure Py.«logic».«common».«context».«PreparedRequest» where
   deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«common».«context».«PreparedRequest» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«common».«context».«PreparedRequest» := ⟨fun x => .record "logic.common.context.PreparedRequest" [("messages", Py.toValue x.«messages»), ("metrics", Py.toValue x.«metrics»)]⟩
+
+instance : Py.FromValue Py.«logic».«common».«context».«PreparedRequest» where
+  fromValue
+  | .record _ fs => do pure { «messages» := (← Py.fieldOf "logic.common.context.PreparedRequest" fs "messages"), «metrics» := (← Py.fieldOf "logic.common.context.PreparedRequest" fs "metrics") }
+  | v => v.typeError "expected logic.common.context.PreparedRequest, got"
 
 def Py.«logic».«common».«context».«RESERVED_OUTPUT_FRACTION» : Float :=
   (Float.ofScientific 25 true 2)

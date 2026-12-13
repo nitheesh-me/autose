@@ -20,6 +20,14 @@ structure Py.«logic».«workflows».«verdict».«Verdict» where
 
 instance : Py.Opaque Py.«logic».«workflows».«verdict».«Verdict» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«workflows».«verdict».«Verdict» := ⟨fun x => .record "logic.workflows.verdict.Verdict" [("passed", Py.toValue x.«passed»), ("target", Py.toValue x.«target»), ("feedback", Py.toValue x.«feedback»), ("unmet", Py.toValue x.«unmet»), ("overridden", Py.toValue x.«overridden»), ("unchecked_only", Py.toValue x.«unchecked_only»), ("reason", Py.toValue x.«reason»)]⟩
+
+instance : Py.FromValue Py.«logic».«workflows».«verdict».«Verdict» where
+  fromValue
+  | .record _ fs => do pure { «passed» := (← Py.fieldOf "logic.workflows.verdict.Verdict" fs "passed"), «target» := (← Py.fieldOf "logic.workflows.verdict.Verdict" fs "target"), «feedback» := (← Py.fieldOf "logic.workflows.verdict.Verdict" fs "feedback"), «unmet» := (← Py.fieldOf "logic.workflows.verdict.Verdict" fs "unmet"), «overridden» := (← Py.fieldOf "logic.workflows.verdict.Verdict" fs "overridden"), «unchecked_only» := (← Py.fieldOf "logic.workflows.verdict.Verdict" fs "unchecked_only"), «reason» := (← Py.fieldOf "logic.workflows.verdict.Verdict" fs "reason") }
+  | v => v.typeError "expected logic.workflows.verdict.Verdict, got"
+
 def Py.«logic».«workflows».«verdict».«Verdict».«describe» («self» : Py.«logic».«workflows».«verdict».«Verdict») : Py.M String := do
   if «self».«passed» then
     return "passed"
@@ -29,3 +37,10 @@ def Py.«logic».«workflows».«verdict».«Verdict».«describe» («self» : 
 
 def Py.«logic».«workflows».«verdict».«__all__» : (List String) :=
   ["Verdict", "LOOPBACK_TARGETS", "derive_verdict"]
+
+def Py.«logic».«workflows».«verdict».«_resolve_target» («stated» : String) («available» : (List String)) : Py.M String := do
+  if Py.truthy (if Py.truthy «stated» then (Py.toValue ((«available».contains «stated») : Bool)) else (Py.toValue («stated» : String))) then
+    return «stated»
+  if («available».contains "execute") then
+    return "execute"
+  return (← (do if Py.truthy «available» then Py.List.getItem «available» 0 else pure "execute"))

@@ -10,13 +10,13 @@ set_option maxRecDepth 4096
 -- logic.config
 structure Py.«logic».«config».«AutoSEConfig» where
   «inference» : Py.«logic».«inference».«settings».«InferenceSettings»
-  «workspace_root» : (Option Py.Value)
+  «workspace_root» : Py.Value
   «auto_approve» : Bool
   «auto_approve_authorized_by» : String
   «require_edit_approval» : Bool
   «tuning» : Py.«logic».«tuning».«Tuning»
   «prompt_overrides» : (Py.Dict String String)
-  «source» : (Option Py.Value)
+  «source» : Py.Value
   «warnings» : (List String)
   «key_elsewhere_for» : String
   «key_elsewhere_at» : String
@@ -30,8 +30,16 @@ structure Py.«logic».«config».«AutoSEConfig» where
 
 instance : Py.Opaque Py.«logic».«config».«AutoSEConfig» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«config».«AutoSEConfig» := ⟨fun x => .record "logic.config.AutoSEConfig" [("inference", Py.toValue x.«inference»), ("workspace_root", Py.toValue x.«workspace_root»), ("auto_approve", Py.toValue x.«auto_approve»), ("auto_approve_authorized_by", Py.toValue x.«auto_approve_authorized_by»), ("require_edit_approval", Py.toValue x.«require_edit_approval»), ("tuning", Py.toValue x.«tuning»), ("prompt_overrides", Py.toValue x.«prompt_overrides»), ("source", Py.toValue x.«source»), ("warnings", Py.toValue x.«warnings»), ("key_elsewhere_for", Py.toValue x.«key_elsewhere_for»), ("key_elsewhere_at", Py.toValue x.«key_elsewhere_at»), ("legacy_api_key", Py.toValue x.«legacy_api_key»), ("key_from_environment", Py.toValue x.«key_from_environment»), ("sandbox", Py.toValue x.«sandbox»), ("key_withheld", Py.toValue x.«key_withheld»), ("workspace_address", Py.toValue x.«workspace_address»), ("workspace_key", Py.toValue x.«workspace_key»)]⟩
+
+instance : Py.FromValue Py.«logic».«config».«AutoSEConfig» where
+  fromValue
+  | .record _ fs => do pure { «inference» := (← Py.fieldOf "logic.config.AutoSEConfig" fs "inference"), «workspace_root» := (← Py.fieldOf "logic.config.AutoSEConfig" fs "workspace_root"), «auto_approve» := (← Py.fieldOf "logic.config.AutoSEConfig" fs "auto_approve"), «auto_approve_authorized_by» := (← Py.fieldOf "logic.config.AutoSEConfig" fs "auto_approve_authorized_by"), «require_edit_approval» := (← Py.fieldOf "logic.config.AutoSEConfig" fs "require_edit_approval"), «tuning» := (← Py.fieldOf "logic.config.AutoSEConfig" fs "tuning"), «prompt_overrides» := (← Py.fieldOf "logic.config.AutoSEConfig" fs "prompt_overrides"), «source» := (← Py.fieldOf "logic.config.AutoSEConfig" fs "source"), «warnings» := (← Py.fieldOf "logic.config.AutoSEConfig" fs "warnings"), «key_elsewhere_for» := (← Py.fieldOf "logic.config.AutoSEConfig" fs "key_elsewhere_for"), «key_elsewhere_at» := (← Py.fieldOf "logic.config.AutoSEConfig" fs "key_elsewhere_at"), «legacy_api_key» := (← Py.fieldOf "logic.config.AutoSEConfig" fs "legacy_api_key"), «key_from_environment» := (← Py.fieldOf "logic.config.AutoSEConfig" fs "key_from_environment"), «sandbox» := (← Py.fieldOf "logic.config.AutoSEConfig" fs "sandbox"), «key_withheld» := (← Py.fieldOf "logic.config.AutoSEConfig" fs "key_withheld"), «workspace_address» := (← Py.fieldOf "logic.config.AutoSEConfig" fs "workspace_address"), «workspace_key» := (← Py.fieldOf "logic.config.AutoSEConfig" fs "workspace_key") }
+  | v => v.typeError "expected logic.config.AutoSEConfig, got"
+
 def Py.«logic».«config».«AutoSEConfig».«describe_source» («self» : Py.«logic».«config».«AutoSEConfig») : Py.M String := do
-  return (← (do if Py.truthy «self».«source» then (do let __v1 ← Py.ext "pathlib.Path.__str__" [(Py.narrow «self».«source»)]; (Py.fromValue __v1 : Py.M String)) else pure "built-in defaults"))
+  return (← (do if Py.truthy «self».«source» then (do let __v1 ← Py.ext "pathlib.Path.__str__" [«self».«source»]; (Py.fromValue __v1 : Py.M String)) else pure "built-in defaults"))
 
 def Py.«logic».«config».«_address» («url» : String) : Py.M String := do
   return (Py.Str.lower (Py.Str.rstripChars (Py.Str.strip (if Py.truthy «url» then «url» else "")) "/"))
@@ -40,6 +48,9 @@ def Py.«logic».«config».«AutoSEConfig».«keyless_addresses» («self» : P
   if !(Py.truthy «self».«workspace_address») then
     return (Py.Dict.ofList [])
   return (← (do let __v1 ← Py.«logic».«config».«_address» «self».«workspace_address»; pure ((Py.Dict.ofList [(__v1, «self».«workspace_key»)]))))
+
+def Py.«logic».«config».«AutoSEConfig».«with_inference» («self» : Py.«logic».«config».«AutoSEConfig») («inference» : Py.«logic».«inference».«settings».«InferenceSettings») : Py.M Py.«logic».«config».«AutoSEConfig» := do
+  return ({ «self» with «inference» := «inference» })
 
 def Py.«logic».«config».«CONFIG_FILENAME» : String :=
   "config.yaml"
@@ -79,6 +90,22 @@ def Py.«logic».«config».«__all__» : (List String) :=
 
 def Py.«logic».«config».«_api_key_override»  : Py.M String := do
   return (← (do let __v2 ← (do let __v1 ← Py.ext "os._Environ.get" [(Py.Value.handle "os._Environ" 685895984), (Py.toValue (Py.«logic».«config».«_ENV_API_KEY» : String)), (Py.toValue ("" : String))]; (Py.fromValue __v1 : Py.M String)); pure ((Py.Str.strip __v2))))
+
+def Py.«logic».«config».«_prompt_overrides» («section» : Py.Value) : Py.M (Py.Dict String String) := do
+  if «section».isNone then
+    return (Py.Dict.ofList [])
+  if !(Py.Value.isa «section» "dict") then
+    Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] "config section 'prompts' must be a mapping of name to text"
+  return (← (do let __v4 ← ((← (do let __v1 ← (Py.fromValue «section» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v1.items)))).filterMapM (fun («name», «text») => (some <$> (do let __v2 ← Py.Value.strM «name»; let __v3 ← Py.Value.strM «text»; pure ((__v2, __v3)))))); pure ((Py.Dict.ofList __v4))))
+
+def Py.«logic».«config».«_section» («document» : (Py.Dict String Py.Value)) («name» : String) : Py.M (Py.Dict String Py.Value) := do
+  let mut «value» : Py.Value := default
+  «value» := («document».getD «name» Py.Value.none)
+  if «value».isNone then
+    return (Py.Dict.ofList [])
+  if !(Py.Value.isa «value» "dict") then
+    Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] ("config section '" ++ «name» ++ "' must be a mapping")
+  return (← (do let __v1 ← (Py.fromValue «value» : Py.M (Py.Dict Py.Value Py.Value)); (Py.fromValue (Py.toValue (__v1 : (Py.Dict Py.Value Py.Value))) : Py.M (Py.Dict String Py.Value))))
 
 def Py.«logic».«config».«write_example_config» («path» : Py.Value) : Py.M Py.Value := do
   let mut «target» : Py.Value := default

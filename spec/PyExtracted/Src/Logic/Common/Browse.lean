@@ -15,6 +15,14 @@ structure Py.«logic».«common».«browse».«FileText» where
 
 instance : Py.Opaque Py.«logic».«common».«browse».«FileText» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«common».«browse».«FileText» := ⟨fun x => .record "logic.common.browse.FileText" [("path", Py.toValue x.«path»), ("size", Py.toValue x.«size»), ("text", Py.toValue x.«text»), ("binary", Py.toValue x.«binary»), ("truncated", Py.toValue x.«truncated»)]⟩
+
+instance : Py.FromValue Py.«logic».«common».«browse».«FileText» where
+  fromValue
+  | .record _ fs => do pure { «path» := (← Py.fieldOf "logic.common.browse.FileText" fs "path"), «size» := (← Py.fieldOf "logic.common.browse.FileText" fs "size"), «text» := (← Py.fieldOf "logic.common.browse.FileText" fs "text"), «binary» := (← Py.fieldOf "logic.common.browse.FileText" fs "binary"), «truncated» := (← Py.fieldOf "logic.common.browse.FileText" fs "truncated") }
+  | v => v.typeError "expected logic.common.browse.FileText, got"
+
 def Py.«logic».«common».«browse».«FileText».«to_dict» («self» : Py.«logic».«common».«browse».«FileText») : Py.M (Py.Dict String Py.Value) := do
   return (Py.Dict.ofList [("path", (Py.toValue («self».«path» : String))), ("size", (Py.toValue («self».«size» : Int))), ("text", (Py.toValue («self».«text» : String))), ("binary", (Py.toValue («self».«binary» : Bool))), ("truncated", (Py.toValue («self».«truncated» : Bool)))])
 

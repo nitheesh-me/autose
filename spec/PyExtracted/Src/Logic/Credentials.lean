@@ -8,12 +8,12 @@ set_option maxRecDepth 4096
 def Py.«logic».«credentials».«CREDENTIALS_FILENAME» : String :=
   "credentials.yaml"
 
-structure Py.«logic».«credentials».«CredentialStore» where
-  «_path» : (Option Py.Value)
-  «_lock» : Py.Value
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
-instance : Py.Opaque Py.«logic».«credentials».«CredentialStore» := ⟨⟩
+def Py.«logic».«credentials».«CredentialStore».«__init__» («self» : Py.Value) («path» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  Py.setAttr «self» "_path" «path»
+  let _ ← (do let __v1 ← Py.ext "threading.Lock" []; Py.setAttr «self» "_lock" __v1)
+  return ()
 
 structure Py.«logic».«credentials».«KeyView» where
   «has_key» : Bool
@@ -25,17 +25,14 @@ structure Py.«logic».«credentials».«KeyView» where
 
 instance : Py.Opaque Py.«logic».«credentials».«KeyView» := ⟨⟩
 
-structure Py.«logic».«credentials».«ProviderKey» where
-  «_store» : Py.«logic».«credentials».«CredentialStore»
-  «provider» : String
-  «key» : String
-  «_stamp» : (Option (Int × Int × Int))
-  «_seen» : String
-  «_elsewhere» : String
-  «_pinned» : Bool
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«credentials».«KeyView» := ⟨fun x => .record "logic.credentials.KeyView" [("has_key", Py.toValue x.«has_key»), ("masked", Py.toValue x.«masked»), ("source", Py.toValue x.«source»), ("saved", Py.toValue x.«saved»), ("saved_is_shown", Py.toValue x.«saved_is_shown»)]⟩
 
-instance : Py.Opaque Py.«logic».«credentials».«ProviderKey» := ⟨⟩
+instance : Py.FromValue Py.«logic».«credentials».«KeyView» where
+  fromValue
+  | .record _ fs => do pure { «has_key» := (← Py.fieldOf "logic.credentials.KeyView" fs "has_key"), «masked» := (← Py.fieldOf "logic.credentials.KeyView" fs "masked"), «source» := (← Py.fieldOf "logic.credentials.KeyView" fs "source"), «saved» := (← Py.fieldOf "logic.credentials.KeyView" fs "saved"), «saved_is_shown» := (← Py.fieldOf "logic.credentials.KeyView" fs "saved_is_shown") }
+  | v => v.typeError "expected logic.credentials.KeyView, got"
+
 
 def Py.«logic».«credentials».«_HEADER» : String :=
   "# AutoSE API keys. Written by AutoSE; readable by you alone (0600).\n# Never commit or share this file. Delete a key from the dashboard's settings,\n# or remove its entry here.\n"

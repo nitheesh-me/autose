@@ -8,32 +8,87 @@ set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
 -- logic.inference.ollama_chat
-structure Py.«logic».«inference».«ollama_chat».«OllamaChatModel» where
-  «_settings» : Py.«logic».«inference».«settings».«InferenceSettings»
-  «_reached» : Bool
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
-instance : Py.Opaque Py.«logic».«inference».«ollama_chat».«OllamaChatModel» := ⟨⟩
+def Py.«logic».«inference».«ollama_chat».«_arguments_of» («function» : (Py.Dict Py.Value Py.Value)) : Py.M (Py.Dict Py.Value Py.Value) := do
+  let mut «raw» : Py.Value := default
+  let mut «parsed» : Py.Value := default
+  «raw» := («function».getD (Py.toValue ("arguments" : String)) Py.Value.none)
+  if (Py.Value.isa «raw» "dict") then
+    return (← (Py.fromValue «raw» : Py.M (Py.Dict Py.Value Py.Value)))
+  if (← (do let __v3 ← (do if (Py.Value.isa «raw» "str") then (do let __v2 ← (do let __v1 ← (Py.fromValue «raw» : Py.M String); pure ((Py.Str.strip __v1))); pure ((Py.toValue (__v2 : String)))) else pure (Py.toValue ((Py.Value.isa «raw» "str") : Bool))); pure (Py.truthy __v3))) then
+    try
+      «parsed» := (← (do let __v6 ← (do let __v5 ← (Py.fromValue «raw» : Py.M String); pure ((Py.toValue (__v5 : String)))); Py.ext "json.loads" [__v6]))
+    catch __e4 =>
+      if __e4.isa "JSONDecodeError" then
+        return (Py.Dict.ofList [])
+      else
+        throw __e4
+    return (← (do if (Py.Value.isa «parsed» "dict") then (Py.fromValue «parsed» : Py.M (Py.Dict Py.Value Py.Value)) else pure (Py.Dict.ofList [])))
+  return (Py.Dict.ofList [])
+
+def Py.«logic».«inference».«ollama_chat».«_text_of» («content» : Py.Value) : Py.M String := do
+  if (Py.Value.isa «content» "str") then
+    return (← (Py.fromValue «content» : Py.M String))
+  if (Py.Value.isa «content» "list") then
+    return (← (do let __v15 ← ((← (Py.fromValue «content» : Py.M (List Py.Value))).filterMapM (fun «part» => (do if (← (do let __v11 ← (do if (Py.Value.isa «part» "dict") then (do let __v10 ← (do let __v9 ← (do let __v8 ← (Py.fromValue «part» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v8.getD (Py.toValue ("type" : String)) Py.Value.none))); pure ((__v9 == (Py.toValue "text")))); pure ((Py.toValue (__v10 : Bool)))) else pure (Py.toValue ((Py.Value.isa «part» "dict") : Bool))); pure (Py.truthy __v11))) then (some <$> (do let __v14 ← (do let __b13 ← (do let __v12 ← (Py.fromValue «part» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v12.getD (Py.toValue ("text" : String)) Py.Value.none))); pure (if Py.truthy __b13 then __b13 else (Py.toValue ("" : String)))); Py.Value.strM __v14)) else pure none))); pure ((Py.Str.join "" __v15))))
+  return ""
+
+def Py.«logic».«inference».«ollama_chat».«to_native_messages» («messages» : (List (Py.Dict Py.Value Py.Value))) : Py.M (List (Py.Dict Py.Value Py.Value)) := do
+  let mut «names_by_id» : (Py.Dict String String) := default
+  let mut «native» : (List (Py.Dict Py.Value Py.Value)) := default
+  let mut «role» : Py.Value := default
+  let mut «content» : String := default
+  let mut «entry» : (Py.Dict String Py.Value) := default
+  let mut «calls» : (List (Py.Dict String (Py.Dict String (List Py.Value)))) := default
+  let mut «function» : Py.Value := default
+  let mut «name» : String := default
+  let mut «tool_name» : (Option String) := default
+  «names_by_id» := (Py.Dict.ofList [])
+  «native» := []
+  for «message» in «messages» do
+    «role» := («message».getD (Py.toValue ("role" : String)) Py.Value.none)
+    «content» := (← Py.«logic».«inference».«ollama_chat».«_text_of» («message».getD (Py.toValue ("content" : String)) Py.Value.none))
+    if («role» == (Py.toValue "assistant")) then
+      «entry» := (Py.Dict.ofList [("role", (Py.toValue ("assistant" : String))), ("content", (Py.toValue («content» : String)))])
+      «calls» := []
+      for «call» in (← Py.Value.iter (if Py.truthy («message».getD (Py.toValue ("tool_calls" : String)) Py.Value.none) then («message».getD (Py.toValue ("tool_calls" : String)) Py.Value.none) else (Py.toValue ([] : (List Py.Value))))) do
+        «function» := (← (do let __b1 ← Py.Value.get «call» (Py.toValue ("function" : String)) Py.Value.none; pure (if Py.truthy __b1 then __b1 else (Py.toValue ((Py.Dict.ofList []) : (Py.Dict Py.Value Py.Value))))))
+        «name» := (← (do let __v3 ← (do let __b2 ← Py.Value.get «function» (Py.toValue ("name" : String)) Py.Value.none; pure (if Py.truthy __b2 then __b2 else (Py.toValue ("" : String)))); Py.Value.strM __v3))
+        if (← (do let __v4 ← Py.Value.get «call» (Py.toValue ("id" : String)) Py.Value.none; pure (Py.truthy __v4))) then
+          «names_by_id» := (← (do let __v6 ← (do let __v5 ← Py.Value.getItem «call» (Py.toValue ("id" : String)); Py.Value.strM __v5); pure («names_by_id».set __v6 «name»)))
+        «calls» := (← (do let __v12 ← (do let __v11 ← (do let __v9 ← (Py.fromValue (Py.toValue («name» : String)) : Py.M (List Py.Value)); let __v10 ← (do let __v8 ← (do let __v7 ← (Py.fromValue «function» : Py.M (Py.Dict Py.Value Py.Value)); Py.«logic».«inference».«ollama_chat».«_arguments_of» __v7); (Py.fromValue (Py.toValue (__v8 : (Py.Dict Py.Value Py.Value))) : Py.M (List Py.Value))); pure ((Py.Dict.ofList [("name", __v9), ("arguments", __v10)]))); pure ((Py.Dict.ofList [("function", __v11)]))); pure («calls» ++ [__v12])))
+      if Py.truthy «calls» then
+        «entry» := «entry».set "tool_calls" (Py.toValue («calls» : (List (Py.Dict String (Py.Dict String (List Py.Value))))))
+      «native» := (← (do let __v13 ← (Py.fromValue (Py.toValue («entry» : (Py.Dict String Py.Value))) : Py.M (Py.Dict Py.Value Py.Value)); pure («native» ++ [__v13])))
+    else
+      if («role» == (Py.toValue "tool")) then
+        «entry» := (Py.Dict.ofList [("role", (Py.toValue ("tool" : String))), ("content", (Py.toValue («content» : String)))])
+        «tool_name» := (← (do let __v14 ← Py.Value.strM (if Py.truthy («message».getD (Py.toValue ("tool_call_id" : String)) Py.Value.none) then («message».getD (Py.toValue ("tool_call_id" : String)) Py.Value.none) else (Py.toValue ("" : String))); pure ((«names_by_id».get? __v14))))
+        if Py.truthy «tool_name» then
+          «entry» := «entry».set "tool_name" (Py.toValue ((Py.narrow «tool_name») : String))
+        «native» := (← (do let __v15 ← (Py.fromValue (Py.toValue («entry» : (Py.Dict String Py.Value))) : Py.M (Py.Dict Py.Value Py.Value)); pure («native» ++ [__v15])))
+      else
+        «native» := (← (do let __v18 ← (do let __v17 ← (do let __v16 ← Py.Value.strM (if Py.truthy «role» then «role» else (Py.toValue ("user" : String))); pure ((Py.toValue (__v16 : String)))); pure ((Py.Dict.ofList [((Py.toValue ("role" : String)), __v17), ((Py.toValue ("content" : String)), (Py.toValue («content» : String)))]))); pure («native» ++ [__v18])))
+  return «native»
+
+def Py.«logic».«inference».«ollama_chat».«OllamaChatModel».«_request_body» («self» : Py.Value) («messages» : (List (Py.Dict Py.Value Py.Value))) («tools» : (Option (List (Py.Dict Py.Value Py.Value)))) («max_output_tokens» : (Option Int)) («stream» : Bool) («reasoning_effort» : (Option String)) : Py.M (Py.Dict String Py.Value) := do
+  let mut «options» : (Py.Dict String Py.Value) := default
+  let mut «body» : (Py.Dict String Py.Value) := default
+  «options» := (← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_settings"; (Py.fromValue __v1 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v2.«temperature»)); pure ((Py.toValue (__v3 : Float)))); pure ((Py.Dict.ofList [("temperature", __v4)]))))
+  if (← (do let __v13 ← (do let __b12 ← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "_settings"; (Py.fromValue __v5 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v6.«context_limit»)); (do if Py.truthy __b12 then (do let __v11 ← (do let __v10 ← (do let __v9 ← (do let __v8 ← (do let __v7 ← Py.getAttr «self» "_settings"; (Py.fromValue __v7 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v8.«context_limit»)); pure ((Py.narrow __v9))); pure (decide (__v10 > 0))); pure ((Py.toValue (__v11 : Bool)))) else pure (Py.toValue (__b12 : (Option Int))))); pure (Py.truthy __v13))) then
+    «options» := (← (do let __v18 ← (do let __v17 ← (do let __v16 ← (do let __v15 ← (do let __v14 ← Py.getAttr «self» "_settings"; (Py.fromValue __v14 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v15.«context_limit»)); pure ((Py.narrow __v16))); pure ((Py.toValue (__v17 : Int)))); pure («options».set "num_ctx" __v18)))
+  if Py.truthy (if Py.truthy «max_output_tokens» then (Py.toValue (decide ((Py.narrow «max_output_tokens») > 0) : Bool)) else (Py.toValue («max_output_tokens» : (Option Int)))) then
+    «options» := «options».set "num_predict" (Py.toValue ((Py.narrow «max_output_tokens») : Int))
+  «body» := (← (do let __v23 ← (do let __v21 ← (do let __v20 ← (do let __v19 ← Py.getAttr «self» "_settings"; (Py.fromValue __v19 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v20.«model»)); pure ((Py.toValue (__v21 : String)))); let __v24 ← (do let __v22 ← Py.«logic».«inference».«ollama_chat».«to_native_messages» «messages»; pure ((Py.toValue (__v22 : (List (Py.Dict Py.Value Py.Value)))))); pure ((Py.Dict.ofList [("model", __v23), ("messages", __v24), ("stream", (Py.toValue («stream» : Bool))), ("options", (Py.toValue («options» : (Py.Dict String Py.Value))))]))))
+  if Py.truthy «tools» then
+    «body» := «body».set "tools" (Py.toValue ((Py.narrow «tools») : (List (Py.Dict Py.Value Py.Value))))
+  if («reasoning_effort» == (some "none")) then
+    «body» := «body».set "think" (Py.toValue (false : Bool))
+  return «body»
 
 def Py.«logic».«inference».«ollama_chat».«_CONTEXT_ERROR_HINTS» : (String × String × String × String) :=
   ("context", "num_ctx", "too long", "exceed")
 
-structure Py.«logic».«inference».«ollama_chat».«_NativeAccumulator» where
-  «_checked_at» : Int
-  «_written» : Int
-  «_recent» : (List Py.«logic».«inference».«openai_compatible».«_Tail»)
-  «_recent_held» : Int
-  «_content» : (List String)
-  «_content_tail» : Py.«logic».«inference».«openai_compatible».«_Tail»
-  «_reasoning» : (List String)
-  «_reasoning_filter» : Py.«logic».«inference».«openai_compatible».«_ControlTokenFilter»
-  «_calls» : (List Py.«logic».«inference».«types».«ToolCall»)
-  «_calls_tail» : Py.«logic».«inference».«openai_compatible».«_Tail»
-  «_usage» : Py.«logic».«inference».«types».«Usage»
-  «_done_reason» : String
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
-
-instance : Py.Opaque Py.«logic».«inference».«ollama_chat».«_NativeAccumulator» := ⟨⟩
 
 def Py.«logic».«inference».«ollama_chat».«_RATE_LIMIT_HINT» : String :=
   "rate limit"
@@ -44,8 +99,31 @@ structure Py.«logic».«inference».«ollama_chat».«_RateLimitedInStream» wh
 
 instance : Py.Opaque Py.«logic».«inference».«ollama_chat».«_RateLimitedInStream» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«inference».«ollama_chat».«_RateLimitedInStream» := ⟨fun x => .record "logic.inference.ollama_chat._RateLimitedInStream" []⟩
+
+instance : Py.FromValue Py.«logic».«inference».«ollama_chat».«_RateLimitedInStream» where
+  fromValue
+  | .record _ fs => do pure {  }
+  | v => v.typeError "expected logic.inference.ollama_chat._RateLimitedInStream, got"
+
 def Py.«logic».«inference».«ollama_chat».«_TOOL_CALL_ERROR_HINTS» : (String × String × String × String) :=
   ("xml syntax error", "tool call", "parsing tool", "parse tool")
 
 def Py.«logic».«inference».«ollama_chat».«__all__» : (List String) :=
   ["OllamaChatModel", "to_native_messages"]
+
+def Py.«logic».«inference».«ollama_chat».«_parse_ndjson_line» («raw_line» : Py.Value) : Py.M (Option (Py.Dict Py.Value Py.Value)) := do
+  let mut «line» : String := default
+  let mut «payload» : Py.Value := default
+  «line» := (← (do let __v2 ← (do let __v1 ← Py.ext "builtins.bytes.decode" [«raw_line», (Py.toValue ("utf-8" : String)), (Py.Value.dict [(Py.Value.str "errors", (Py.toValue ("replace" : String)))])]; (Py.fromValue __v1 : Py.M String)); pure ((Py.Str.strip __v2))))
+  if !(Py.truthy «line») then
+    return none
+  try
+    «payload» := (← Py.ext "json.loads" [(Py.toValue («line» : String))])
+  catch __e3 =>
+    if __e3.isa "JSONDecodeError" then
+      return none
+    else
+      throw __e3
+  return (← (do if (Py.Value.isa «payload» "dict") then (do let __v4 ← (Py.fromValue «payload» : Py.M (Py.Dict Py.Value Py.Value)); pure ((some __v4))) else pure none))

@@ -14,6 +14,14 @@ structure Py.«tui».«commands».«Command» where
 
 instance : Py.Opaque Py.«tui».«commands».«Command» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«tui».«commands».«Command» := ⟨fun x => .record "tui.commands.Command" [("name", Py.toValue x.«name»), ("description", Py.toValue x.«description»), ("handler", Py.toValue x.«handler»)]⟩
+
+instance : Py.FromValue Py.«tui».«commands».«Command» where
+  fromValue
+  | .record _ fs => do pure { «name» := (← Py.fieldOf "tui.commands.Command" fs "name"), «description» := (← Py.fieldOf "tui.commands.Command" fs "description"), «handler» := (← Py.fieldOf "tui.commands.Command" fs "handler") }
+  | v => v.typeError "expected tui.commands.Command, got"
+
 def Py.«tui».«commands».«_EDITED_SINCE» : (String × String × String × String) :=
   (Py.«logic».«common».«changes».«CHANGED_SINCE», Py.«logic».«common».«changes».«CHANGED_DURING_RUN», Py.«logic».«common».«changes».«NO_LONGER_INSIDE», Py.«logic».«common».«changes».«NO_LONGER_READABLE»)
 

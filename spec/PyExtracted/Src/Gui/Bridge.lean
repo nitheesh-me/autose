@@ -2,6 +2,7 @@
 import PyExtracted.Prelude
 import PyExtracted.Src.Logic.Common.Approval
 import PyExtracted.Src.Logic.Common.Changes
+import PyExtracted.Src.Logic.Config
 import PyExtracted.Src.Logic.Workflows.Review
 
 set_option linter.unusedVariables false
@@ -17,6 +18,14 @@ structure Py.«gui».«bridge».«BridgeError» where
 
 instance : Py.Opaque Py.«gui».«bridge».«BridgeError» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«gui».«bridge».«BridgeError» := ⟨fun x => .record "gui.bridge.BridgeError" [("status", Py.toValue x.«status»)]⟩
+
+instance : Py.FromValue Py.«gui».«bridge».«BridgeError» where
+  fromValue
+  | .record _ fs => do pure { «status» := (← Py.fieldOf "gui.bridge.BridgeError" fs "status") }
+  | v => v.typeError "expected gui.bridge.BridgeError, got"
+
 def Py.«gui».«bridge».«LANE_SECONDS» : Int :=
   (30 * 60)
 
@@ -26,30 +35,27 @@ def Py.«gui».«bridge».«MAX_OPEN_SESSIONS» : Int :=
 def Py.«gui».«bridge».«TRUSTED_COMMANDS_FILENAME» : String :=
   "trusted-watchers.json"
 
-structure Py.«gui».«bridge».«_BridgePlanGate» where
-  «_ask» : Py.Value
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
-instance : Py.Opaque Py.«gui».«bridge».«_BridgePlanGate» := ⟨⟩
+def Py.«gui».«bridge».«_BridgePlanGate».«__init__» («self» : Py.Value) («ask» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  Py.setAttr «self» "_ask" «ask»
+  return ()
 
-structure Py.«gui».«bridge».«_Subscriber» where
-  «frames» : Py.Value
-  «lagged» : Bool
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+def Py.«gui».«bridge».«_BridgePlanGate».«review» («self» : Py.Value) («review» : Py.«logic».«workflows».«review».«PlanReview») : Py.M Py.«logic».«workflows».«review».«PlanDecision» := do
+  return (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_ask"; Py.ext "callable.__call__" [__v1, (Py.toValue («review» : Py.«logic».«workflows».«review».«PlanReview»))]); (Py.fromValue __v2 : Py.M Py.«logic».«workflows».«review».«PlanDecision»)))
 
-instance : Py.Opaque Py.«gui».«bridge».«_Subscriber» := ⟨⟩
 
-structure Py.«gui».«bridge».«_Bus» where
-  «_lock» : Py.Value
-  «_subscribers» : (List Py.«gui».«bridge».«_Subscriber»)
-  «_history» : Py.Value
-  «_sequence» : Int
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
-
-instance : Py.Opaque Py.«gui».«bridge».«_Bus» := ⟨⟩
 
 def Py.«gui».«bridge».«_FRAME_HISTORY» : Int :=
   600
+
+def Py.«gui».«bridge».«_Bus».«__init__» («self» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  let _ ← (do let __v1 ← Py.ext "threading.Lock" []; Py.setAttr «self» "_lock" __v1)
+  Py.setAttr «self» "_subscribers" (Py.toValue ([] : (List Py.Value)))
+  let _ ← (do let __v2 ← Py.ext "collections.deque" [(Py.Value.dict [(Py.Value.str "maxlen", (Py.toValue (Py.«gui».«bridge».«_FRAME_HISTORY» : Int)))])]; Py.setAttr «self» "_history" __v2)
+  Py.setAttr «self» "_sequence" (Py.toValue (0 : Int))
+  return ()
 
 def Py.«gui».«bridge».«_MAX_SUBSCRIBERS» : Int :=
   8
@@ -57,24 +63,24 @@ def Py.«gui».«bridge».«_MAX_SUBSCRIBERS» : Int :=
 def Py.«gui».«bridge».«_PINNED_EVENTS» : (List String) :=
   (Py.dedup (Py.dedup ["workflow_started", "stage_started"]))
 
-structure Py.«gui».«bridge».«_Pending» where
-  «id» : String
-  «request» : Py.«logic».«common».«approval».«ApprovalRequest»
-  «created_at» : Float
-  «answered» : Py.Value
-  «decision» : (Option Py.«logic».«common».«approval».«ApprovalDecision»)
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
-instance : Py.Opaque Py.«gui».«bridge».«_Pending» := ⟨⟩
+def Py.«gui».«bridge».«_Pending».«__init__» («self» : Py.Value) («request» : Py.«logic».«common».«approval».«ApprovalRequest») : Py.M Unit := do
+  let mut «self» := «self»
+  let _ ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "secrets.token_hex" [(Py.toValue (8 : Int))]; (Py.fromValue __v1 : Py.M String)); pure ((Py.toValue (__v2 : String)))); Py.setAttr «self» "id" __v3)
+  Py.setAttr «self» "request" (Py.toValue («request» : Py.«logic».«common».«approval».«ApprovalRequest»))
+  let _ ← (do let __v6 ← (do let __v5 ← (do let __v4 ← Py.ext "time.time" []; (Py.fromValue __v4 : Py.M Float)); pure ((Py.toValue (__v5 : Float)))); Py.setAttr «self» "created_at" __v6)
+  let _ ← (do let __v7 ← Py.ext "threading.Event" []; Py.setAttr «self» "answered" __v7)
+  Py.setAttr «self» "decision" (Py.toValue (none : (Option Py.«logic».«common».«approval».«ApprovalDecision»)))
+  return ()
 
-structure Py.«gui».«bridge».«_PlanPending» where
-  «id» : String
-  «review» : Py.«logic».«workflows».«review».«PlanReview»
-  «answered» : Py.Value
-  «decision» : (Option Py.«logic».«workflows».«review».«PlanDecision»)
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
-instance : Py.Opaque Py.«gui».«bridge».«_PlanPending» := ⟨⟩
+def Py.«gui».«bridge».«_PlanPending».«__init__» («self» : Py.Value) («review» : Py.«logic».«workflows».«review».«PlanReview») : Py.M Unit := do
+  let mut «self» := «self»
+  let _ ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "secrets.token_hex" [(Py.toValue (8 : Int))]; (Py.fromValue __v1 : Py.M String)); pure ((Py.toValue (__v2 : String)))); Py.setAttr «self» "id" __v3)
+  Py.setAttr «self» "review" (Py.toValue («review» : Py.«logic».«workflows».«review».«PlanReview»))
+  let _ ← (do let __v4 ← Py.ext "threading.Event" []; Py.setAttr «self» "answered" __v4)
+  Py.setAttr «self» "decision" (Py.toValue (none : (Option Py.«logic».«workflows».«review».«PlanDecision»)))
+  return ()
 
 def Py.«gui».«bridge».«_QUEUE_LIMIT» : Int :=
   2000
@@ -88,11 +94,26 @@ def Py.«gui».«bridge».«_STREAMED_EVENTS» : (List String) :=
 def Py.«gui».«bridge».«_STREAM_TAIL» : Int :=
   6000
 
+def Py.«gui».«bridge».«_Subscriber».«__init__» («self» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  let _ ← (do let __v1 ← Py.ext "queue.Queue" [(Py.Value.dict [(Py.Value.str "maxsize", (Py.toValue (Py.«gui».«bridge».«_QUEUE_LIMIT» : Int)))])]; Py.setAttr «self» "frames" __v1)
+  Py.setAttr «self» "lagged" (Py.toValue (false : Bool))
+  return ()
+
 def Py.«gui».«bridge».«_TIMELINE_LIMIT» : Int :=
   400
 
 def Py.«gui».«bridge».«__all__» : (List String) :=
   ["BridgeError", "SessionBridge", "APPROVAL_TIMEOUT_SECONDS", "MAX_OPEN_SESSIONS"]
+
+def Py.«gui».«bridge».«_apply_overrides» («fresh» : Py.«logic».«config».«AutoSEConfig») («previous» : Py.«logic».«config».«AutoSEConfig») : Py.M Py.«logic».«config».«AutoSEConfig» := do
+  let mut «fresh» := «fresh»
+  if («fresh».«workspace_root».isNone && !«previous».«workspace_root».isNone) then
+    «fresh» := { «fresh» with «workspace_root» := «previous».«workspace_root» }
+  «fresh» := { «fresh» with «key_elsewhere_for» := «previous».«key_elsewhere_for», «key_elsewhere_at» := «previous».«key_elsewhere_at», «legacy_api_key» := (if («fresh».«key_elsewhere_for» == «previous».«key_elsewhere_for») then «fresh».«legacy_api_key» else "") }
+  if !«previous».«auto_approve» then
+    return «fresh»
+  return ({ «fresh» with «auto_approve» := true, «auto_approve_authorized_by» := «previous».«auto_approve_authorized_by» })
 
 def Py.«gui».«bridge».«dashboard_review_changes» («changes» : (List Py.«logic».«common».«changes».«FileChange»)) : Py.M String := do
   let mut «why» : String := default

@@ -15,12 +15,28 @@ structure Py.«logic».«inference».«types».«ToolCall» where
 
 instance : Py.Opaque Py.«logic».«inference».«types».«ToolCall» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«inference».«types».«ToolCall» := ⟨fun x => .record "logic.inference.types.ToolCall" [("id", Py.toValue x.«id»), ("name", Py.toValue x.«name»), ("arguments", Py.toValue x.«arguments»), ("raw_arguments", Py.toValue x.«raw_arguments»), ("parse_error", Py.toValue x.«parse_error»)]⟩
+
+instance : Py.FromValue Py.«logic».«inference».«types».«ToolCall» where
+  fromValue
+  | .record _ fs => do pure { «id» := (← Py.fieldOf "logic.inference.types.ToolCall" fs "id"), «name» := (← Py.fieldOf "logic.inference.types.ToolCall" fs "name"), «arguments» := (← Py.fieldOf "logic.inference.types.ToolCall" fs "arguments"), «raw_arguments» := (← Py.fieldOf "logic.inference.types.ToolCall" fs "raw_arguments"), «parse_error» := (← Py.fieldOf "logic.inference.types.ToolCall" fs "parse_error") }
+  | v => v.typeError "expected logic.inference.types.ToolCall, got"
+
 structure Py.«logic».«inference».«types».«Usage» where
   «prompt_tokens» : Int
   «completion_tokens» : Int
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«inference».«types».«Usage» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«inference».«types».«Usage» := ⟨fun x => .record "logic.inference.types.Usage" [("prompt_tokens", Py.toValue x.«prompt_tokens»), ("completion_tokens", Py.toValue x.«completion_tokens»)]⟩
+
+instance : Py.FromValue Py.«logic».«inference».«types».«Usage» where
+  fromValue
+  | .record _ fs => do pure { «prompt_tokens» := (← Py.fieldOf "logic.inference.types.Usage" fs "prompt_tokens"), «completion_tokens» := (← Py.fieldOf "logic.inference.types.Usage" fs "completion_tokens") }
+  | v => v.typeError "expected logic.inference.types.Usage, got"
 
 structure Py.«logic».«inference».«types».«CompletionResult» where
   «content» : String
@@ -31,6 +47,14 @@ structure Py.«logic».«inference».«types».«CompletionResult» where
   deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«inference».«types».«CompletionResult» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«inference».«types».«CompletionResult» := ⟨fun x => .record "logic.inference.types.CompletionResult" [("content", Py.toValue x.«content»), ("tool_calls", Py.toValue x.«tool_calls»), ("usage", Py.toValue x.«usage»), ("finish_reason", Py.toValue x.«finish_reason»), ("reasoning", Py.toValue x.«reasoning»)]⟩
+
+instance : Py.FromValue Py.«logic».«inference».«types».«CompletionResult» where
+  fromValue
+  | .record _ fs => do pure { «content» := (← Py.fieldOf "logic.inference.types.CompletionResult" fs "content"), «tool_calls» := (← Py.fieldOf "logic.inference.types.CompletionResult" fs "tool_calls"), «usage» := (← Py.fieldOf "logic.inference.types.CompletionResult" fs "usage"), «finish_reason» := (← Py.fieldOf "logic.inference.types.CompletionResult" fs "finish_reason"), «reasoning» := (← Py.fieldOf "logic.inference.types.CompletionResult" fs "reasoning") }
+  | v => v.typeError "expected logic.inference.types.CompletionResult, got"
 
 def Py.«logic».«inference».«types».«CompletionResult».«has_tool_calls» («self» : Py.«logic».«inference».«types».«CompletionResult») : Py.M Bool := do
   return (Py.truthy «self».«tool_calls»)
@@ -46,6 +70,14 @@ structure Py.«logic».«inference».«types».«StreamChunk» where
   deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«inference».«types».«StreamChunk» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«inference».«types».«StreamChunk» := ⟨fun x => .record "logic.inference.types.StreamChunk" [("content", Py.toValue x.«content»), ("reasoning", Py.toValue x.«reasoning»), ("result", Py.toValue x.«result»), ("resent", Py.toValue x.«resent»)]⟩
+
+instance : Py.FromValue Py.«logic».«inference».«types».«StreamChunk» where
+  fromValue
+  | .record _ fs => do pure { «content» := (← Py.fieldOf "logic.inference.types.StreamChunk" fs "content"), «reasoning» := (← Py.fieldOf "logic.inference.types.StreamChunk" fs "reasoning"), «result» := (← Py.fieldOf "logic.inference.types.StreamChunk" fs "result"), «resent» := (← Py.fieldOf "logic.inference.types.StreamChunk" fs "resent") }
+  | v => v.typeError "expected logic.inference.types.StreamChunk, got"
 
 def Py.«logic».«inference».«types».«StreamChunk».«is_final» («self» : Py.«logic».«inference».«types».«StreamChunk») : Py.M Bool := do
   return «self».«result».isSome

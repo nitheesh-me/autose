@@ -5,21 +5,68 @@ set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
 -- logic.common.memory
-structure Py.«logic».«common».«memory».«AgentMemory» where
-  «messages» : (List (Py.Dict Py.Value Py.Value))
-  «round_count» : Int
-  «tool_call_count» : Int
-  «last_content» : String
-  «request_index» : (Option Int)
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
-instance : Py.Opaque Py.«logic».«common».«memory».«AgentMemory» := ⟨⟩
+def Py.«logic».«common».«memory».«AgentMemory».«__init__» («self» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  Py.setAttr «self» "messages" (Py.toValue ([] : (List (Py.Dict Py.Value Py.Value))))
+  Py.setAttr «self» "round_count" (Py.toValue (0 : Int))
+  Py.setAttr «self» "tool_call_count" (Py.toValue (0 : Int))
+  Py.setAttr «self» "last_content" (Py.toValue ("" : String))
+  Py.setAttr «self» "request_index" (Py.toValue (none : (Option Int)))
+  return ()
+
+def Py.«logic».«common».«memory».«AgentMemory».«add_assistant» («self» : Py.Value) («message» : (Py.Dict Py.Value Py.Value)) : Py.M Unit := do
+  let mut «self» := «self»
+  let mut «content» : Py.Value := default
+  let _ ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "messages"; (Py.fromValue __v1 : Py.M (List (Py.Dict Py.Value Py.Value)))); pure ((__v2 ++ [«message»]))); pure ((Py.toValue (__v3 : (List (Py.Dict Py.Value Py.Value)))))); Py.setAttr «self» "messages" __v4)
+  «content» := («message».getD (Py.toValue ("content" : String)) Py.Value.none)
+  if (← (do let __v7 ← (do if (Py.Value.isa «content» "str") then (do let __v6 ← (do let __v5 ← (Py.fromValue «content» : Py.M String); pure ((Py.Str.strip __v5))); pure ((Py.toValue (__v6 : String)))) else pure (Py.toValue ((Py.Value.isa «content» "str") : Bool))); pure (Py.truthy __v7))) then
+    let _ ← (do let __v9 ← (do let __v8 ← (Py.fromValue «content» : Py.M String); pure ((Py.toValue (__v8 : String)))); Py.setAttr «self» "last_content" __v9)
+  return ()
+
+def Py.«logic».«common».«memory».«AgentMemory».«add_skipped_tool_result» («self» : Py.Value) («tool_call_id» : String) («content» : String) : Py.M Unit := do
+  let _ ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "messages"; (Py.fromValue __v1 : Py.M (List (Py.Dict Py.Value Py.Value)))); pure ((__v2 ++ [(Py.Dict.ofList [((Py.toValue ("role" : String)), (Py.toValue ("tool" : String))), ((Py.toValue ("tool_call_id" : String)), (Py.toValue («tool_call_id» : String))), ((Py.toValue ("content" : String)), (Py.toValue («content» : String)))])]))); pure ((Py.toValue (__v3 : (List (Py.Dict Py.Value Py.Value)))))); Py.setAttr «self» "messages" __v4)
+  return ()
+
+def Py.«logic».«common».«memory».«AgentMemory».«add_tool_result» («self» : Py.Value) («tool_call_id» : String) («content» : String) : Py.M Unit := do
+  let mut «self» := «self»
+  let _ ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "messages"; (Py.fromValue __v1 : Py.M (List (Py.Dict Py.Value Py.Value)))); pure ((__v2 ++ [(Py.Dict.ofList [((Py.toValue ("role" : String)), (Py.toValue ("tool" : String))), ((Py.toValue ("tool_call_id" : String)), (Py.toValue («tool_call_id» : String))), ((Py.toValue ("content" : String)), (Py.toValue («content» : String)))])]))); pure ((Py.toValue (__v3 : (List (Py.Dict Py.Value Py.Value)))))); Py.setAttr «self» "messages" __v4)
+  let _ ← (do let __v8 ← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "tool_call_count"; (Py.fromValue __v5 : Py.M Int)); pure ((__v6 + 1))); pure ((Py.toValue (__v7 : Int)))); Py.setAttr «self» "tool_call_count" __v8)
+  return ()
+
+def Py.«logic».«common».«memory».«AgentMemory».«add_user» («self» : Py.Value) («content» : String) : Py.M Unit := do
+  let mut «self» := «self»
+  if (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "request_index"; (Py.fromValue __v1 : Py.M (Option Int))); pure (__v2.isNone))) then
+    let _ ← (do let __v7 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "messages"; (Py.fromValue __v3 : Py.M (List (Py.Dict Py.Value Py.Value)))); pure ((Py.List.len __v4))); pure ((some __v5))); pure ((Py.toValue (__v6 : (Option Int))))); Py.setAttr «self» "request_index" __v7)
+  let _ ← (do let __v11 ← (do let __v10 ← (do let __v9 ← (do let __v8 ← Py.getAttr «self» "messages"; (Py.fromValue __v8 : Py.M (List (Py.Dict Py.Value Py.Value)))); pure ((__v9 ++ [(Py.Dict.ofList [((Py.toValue ("role" : String)), (Py.toValue ("user" : String))), ((Py.toValue ("content" : String)), (Py.toValue («content» : String)))])]))); pure ((Py.toValue (__v10 : (List (Py.Dict Py.Value Py.Value)))))); Py.setAttr «self» "messages" __v11)
+  return ()
+
+def Py.«logic».«common».«memory».«AgentMemory».«begin_round» («self» : Py.Value) : Py.M Int := do
+  let mut «self» := «self»
+  let _ ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "round_count"; (Py.fromValue __v1 : Py.M Int)); pure ((__v2 + 1))); pure ((Py.toValue (__v3 : Int)))); Py.setAttr «self» "round_count" __v4)
+  return (← (do let __v5 ← Py.getAttr «self» "round_count"; (Py.fromValue __v5 : Py.M Int)))
+
+def Py.«logic».«common».«memory».«AgentMemory».«seed» («self» : Py.Value) («system_prompt» : String) («session_context» : (Option (List (Py.Dict Py.Value Py.Value)))) : Py.M Unit := do
+  let mut «self» := «self»
+  Py.setAttr «self» "messages" (Py.toValue ([(Py.Dict.ofList [((Py.toValue ("role" : String)), (Py.toValue ("system" : String))), ((Py.toValue ("content" : String)), (Py.toValue («system_prompt» : String)))])] : (List (Py.Dict Py.Value Py.Value))))
+  if Py.truthy «session_context» then
+    let _ ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "messages"; (Py.fromValue __v1 : Py.M (List (Py.Dict Py.Value Py.Value)))); pure ((__v2 ++ (Py.narrow «session_context»)))); pure ((Py.toValue (__v3 : (List (Py.Dict Py.Value Py.Value)))))); Py.setAttr «self» "messages" __v4)
+  Py.setAttr «self» "request_index" (Py.toValue (none : (Option Int)))
+  return ()
 
 structure Py.«logic».«common».«memory».«ArtifactTooLargeError» where
 
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«common».«memory».«ArtifactTooLargeError» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«common».«memory».«ArtifactTooLargeError» := ⟨fun x => .record "logic.common.memory.ArtifactTooLargeError" []⟩
+
+instance : Py.FromValue Py.«logic».«common».«memory».«ArtifactTooLargeError» where
+  fromValue
+  | .record _ fs => do pure {  }
+  | v => v.typeError "expected logic.common.memory.ArtifactTooLargeError, got"
 
 structure Py.«logic».«common».«memory».«Attempt» where
   «stage» : String
@@ -28,6 +75,14 @@ structure Py.«logic».«common».«memory».«Attempt» where
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«common».«memory».«Attempt» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«common».«memory».«Attempt» := ⟨fun x => .record "logic.common.memory.Attempt" [("stage", Py.toValue x.«stage»), ("number", Py.toValue x.«number»), ("feedback", Py.toValue x.«feedback»)]⟩
+
+instance : Py.FromValue Py.«logic».«common».«memory».«Attempt» where
+  fromValue
+  | .record _ fs => do pure { «stage» := (← Py.fieldOf "logic.common.memory.Attempt" fs "stage"), «number» := (← Py.fieldOf "logic.common.memory.Attempt" fs "number"), «feedback» := (← Py.fieldOf "logic.common.memory.Attempt" fs "feedback") }
+  | v => v.typeError "expected logic.common.memory.Attempt, got"
 
 def Py.«logic».«common».«memory».«Attempt».«render» («self» : Py.«logic».«common».«memory».«Attempt») : Py.M String := do
   return ("Attempt " ++ Py.PyStr.str «self».«number» ++ " at " ++ «self».«stage» ++ ": " ++ «self».«feedback»)
@@ -42,39 +97,63 @@ structure Py.«logic».«common».«memory».«Exchange» where
 
 instance : Py.Opaque Py.«logic».«common».«memory».«Exchange» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«common».«memory».«Exchange» := ⟨fun x => .record "logic.common.memory.Exchange" [("prompt", Py.toValue x.«prompt»), ("answer", Py.toValue x.«answer»)]⟩
+
+instance : Py.FromValue Py.«logic».«common».«memory».«Exchange» where
+  fromValue
+  | .record _ fs => do pure { «prompt» := (← Py.fieldOf "logic.common.memory.Exchange" fs "prompt"), «answer» := (← Py.fieldOf "logic.common.memory.Exchange" fs "answer") }
+  | v => v.typeError "expected logic.common.memory.Exchange, got"
+
 def Py.«logic».«common».«memory».«Exchange».«render» («self» : Py.«logic».«common».«memory».«Exchange») : Py.M String := do
   return ("User: " ++ «self».«prompt» ++ "\nAssistant: " ++ «self».«answer»)
 
-structure Py.«logic».«common».«memory».«RequestMemory» where
-  «prompt» : String
-  «_max_artifact_chars» : Int
-  «_artifacts» : (Py.Dict String String)
-  «_attempts» : (List Py.«logic».«common».«memory».«Attempt»)
-  «_attempt_counts» : (Py.Dict String Int)
-  «requirements» : (List Py.Value)
-  «requirement_text_kept» : (List String)
-  «_files_changed» : (List String)
-  «_commands» : (List (String × String))
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
-instance : Py.Opaque Py.«logic».«common».«memory».«RequestMemory» := ⟨⟩
+def Py.«logic».«common».«memory».«RequestMemory».«__init__» («self» : Py.Value) («prompt» : String) («max_artifact_chars» : Int) : Py.M Unit := do
+  let mut «self» := «self»
+  Py.setAttr «self» "prompt" (Py.toValue («prompt» : String))
+  Py.setAttr «self» "_max_artifact_chars" (Py.toValue («max_artifact_chars» : Int))
+  Py.setAttr «self» "_artifacts" (Py.toValue ((Py.Dict.ofList []) : (Py.Dict String String)))
+  Py.setAttr «self» "_attempts" (Py.toValue ([] : (List Py.«logic».«common».«memory».«Attempt»)))
+  Py.setAttr «self» "_attempt_counts" (Py.toValue ((Py.Dict.ofList []) : (Py.Dict String Int)))
+  Py.setAttr «self» "requirements" (Py.Value.tuple (([] : (List Py.Value)).map Py.toValue))
+  Py.setAttr «self» "requirement_text_kept" (Py.Value.tuple (([] : (List String)).map Py.toValue))
+  Py.setAttr «self» "_files_changed" (Py.toValue ([] : (List String)))
+  Py.setAttr «self» "_commands" (Py.toValue ([] : (List (String × String))))
+  return ()
 
-def Py.«logic».«common».«memory».«RequestMemory».«attempts_for» («self» : Py.«logic».«common».«memory».«RequestMemory») («stage» : String) : Py.M (List Py.«logic».«common».«memory».«Attempt») := do
-  return ((«self».«_attempts».filter (fun «item» => («item».«stage» == «stage»))).map (fun «item» => «item»))
+def Py.«logic».«common».«memory».«RequestMemory».«attempts_for» («self» : Py.Value) («stage» : String) : Py.M (List Py.«logic».«common».«memory».«Attempt») := do
+  return (← ((← (do let __v2 ← Py.getAttr «self» "_attempts"; (Py.fromValue __v2 : Py.M (List Py.«logic».«common».«memory».«Attempt»)))).filterMapM (fun «item» => (do if («item».«stage» == «stage») then pure (some «item») else pure none))))
 
-def Py.«logic».«common».«memory».«RequestMemory».«commands_since_change» («self» : Py.«logic».«common».«memory».«RequestMemory») : Py.M (List (String × String)) := do
-  return «self».«_commands»
+def Py.«logic».«common».«memory».«RequestMemory».«commands_since_change» («self» : Py.Value) : Py.M (List (String × String)) := do
+  return (← (do let __v2 ← Py.getAttr «self» "_commands"; (Py.fromValue __v2 : Py.M (List (String × String)))))
 
-def Py.«logic».«common».«memory».«RequestMemory».«files_changed» («self» : Py.«logic».«common».«memory».«RequestMemory») : Py.M (List String) := do
-  return «self».«_files_changed»
+def Py.«logic».«common».«memory».«RequestMemory».«files_changed» («self» : Py.Value) : Py.M (List String) := do
+  return (← (do let __v2 ← Py.getAttr «self» "_files_changed"; (Py.fromValue __v2 : Py.M (List String))))
 
-def Py.«logic».«common».«memory».«RequestMemory».«get» («self» : Py.«logic».«common».«memory».«RequestMemory») («name» : String) («default» : String) : Py.M String := do
-  return («self».«_artifacts».getD «name» «default»)
+def Py.«logic».«common».«memory».«RequestMemory».«get» («self» : Py.Value) («name» : String) («default» : String) : Py.M String := do
+  return (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_artifacts"; (Py.fromValue __v1 : Py.M (Py.Dict String String))); pure ((__v2.getD «name» «default»))))
 
-def Py.«logic».«common».«memory».«RequestMemory».«has» («self» : Py.«logic».«common».«memory».«RequestMemory») («name» : String) : Py.M Bool := do
-  return («self».«_artifacts».contains «name»)
+def Py.«logic».«common».«memory».«RequestMemory».«has» («self» : Py.Value) («name» : String) : Py.M Bool := do
+  return (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_artifacts"; (Py.fromValue __v1 : Py.M (Py.Dict String String))); pure ((__v2.contains «name»))))
 
-def Py.«logic».«common».«memory».«RequestMemory».«retry_digest» («self» : Py.«logic».«common».«memory».«RequestMemory») («stage» : String) : Py.M String := do
+def Py.«logic».«common».«memory».«RequestMemory».«note_write» («self» : Py.Value) : Py.M Unit := do
+  let _ ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_commands"; (Py.fromValue __v1 : Py.M (List (String × String)))); pure ([])); pure ((Py.toValue (__v3 : (List (String × String)))))); Py.setAttr «self» "_commands" __v4)
+  return ()
+
+def Py.«logic».«common».«memory».«RequestMemory».«note_file_changed» («self» : Py.Value) («path» : String) : Py.M Unit := do
+  let _ ← Py.«logic».«common».«memory».«RequestMemory».«note_write» «self»
+  if (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_files_changed"; (Py.fromValue __v1 : Py.M (List String))); pure (!(__v2.contains «path»)))) then
+    let _ ← (do let __v6 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_files_changed"; (Py.fromValue __v3 : Py.M (List String))); pure ((__v4 ++ [«path»]))); pure ((Py.toValue (__v5 : (List String))))); Py.setAttr «self» "_files_changed" __v6)
+  return ()
+
+def Py.«logic».«common».«memory».«RequestMemory».«put» («self» : Py.Value) («name» : String) («content» : String) : Py.M Unit := do
+  if (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_max_artifact_chars"; (Py.fromValue __v1 : Py.M Int)); pure (decide ((Py.Str.len «content») > __v2)))) then
+    Py.raise "ArtifactTooLargeError" ["ArtifactTooLargeError", "Exception", "BaseException"] (← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_max_artifact_chars"; (Py.fromValue __v3 : Py.M Int)); pure (Py.PyStr.str __v4)); pure (("the '" ++ «name» ++ "' artifact is " ++ Py.PyStr.str (Py.Str.len «content») ++ " characters, over the " ++ __v5 ++ " limit for one stage output. Produce a more concise artifact rather than a longer one."))))
+  let _ ← (do let __v9 ← (do let __v8 ← (do let __v7 ← (do let __v6 ← Py.getAttr «self» "_artifacts"; (Py.fromValue __v6 : Py.M (Py.Dict String String))); pure ((__v7.set «name» «content»))); pure ((Py.toValue (__v8 : (Py.Dict String String))))); Py.setAttr «self» "_artifacts" __v9)
+  return ()
+
+def Py.«logic».«common».«memory».«RequestMemory».«retry_digest» («self» : Py.Value) («stage» : String) : Py.M String := do
   let mut «attempts» : (List Py.«logic».«common».«memory».«Attempt») := default
   let mut «lines» : String := default
   «attempts» := (← Py.«logic».«common».«memory».«RequestMemory».«attempts_for» «self» «stage»)
@@ -83,28 +162,35 @@ def Py.«logic».«common».«memory».«RequestMemory».«retry_digest» («sel
   «lines» := (← (do let __v1 ← («attempts».filterMapM (fun «item» => (some <$> Py.«logic».«common».«memory».«Attempt».«render» «item»))); pure ((Py.Str.join "\n" __v1))))
   return ("You have already attempted this stage. Do not repeat these approaches:\n" ++ «lines»)
 
-structure Py.«logic».«common».«memory».«SessionMemory» where
-  «_max_verbatim» : (Option Int)
-  «_max_summary_chars» : (Option Int)
-  «_max_exchange_chars» : (Option Int)
-  «_compress» : (Option Py.Value)
-  «_exchanges» : (List Py.«logic».«common».«memory».«Exchange»)
-  «_summary» : String
-  «dropped» : Int
-  «compression_failures» : Int
-  «last_compression_error» : String
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
-instance : Py.Opaque Py.«logic».«common».«memory».«SessionMemory» := ⟨⟩
+def Py.«logic».«common».«memory».«SessionMemory».«_over_verbatim» («self» : Py.Value) : Py.M Bool := do
+  return (← (do if (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_max_verbatim"; (Py.fromValue __v1 : Py.M (Option Int))); pure (__v2.isSome))) then (do let __v7 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_exchanges"; (Py.fromValue __v3 : Py.M (List Py.«logic».«common».«memory».«Exchange»))); pure ((Py.List.len __v4))); let __v8 ← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "_max_verbatim"; (Py.fromValue __v5 : Py.M (Option Int))); pure ((Py.narrow __v6))); pure (decide (__v7 > __v8))) else pure false))
 
-def Py.«logic».«common».«memory».«SessionMemory».«_over_verbatim» («self» : Py.«logic».«common».«memory».«SessionMemory») : Py.M Bool := do
-  return («self».«_max_verbatim».isSome && decide ((Py.List.len «self».«_exchanges») > (Py.narrow «self».«_max_verbatim»)))
+def Py.«logic».«common».«memory».«SessionMemory».«build_context» («self» : Py.Value) : Py.M (List (Py.Dict Py.Value Py.Value)) := do
+  let mut «messages» : (List (Py.Dict Py.Value Py.Value)) := default
+  «messages» := []
+  if (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_summary"; (Py.fromValue __v1 : Py.M String)); pure (Py.truthy __v2))) then
+    «messages» := (← (do let __v7 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_summary"; (Py.fromValue __v3 : Py.M String)); pure (("Summary of earlier conversation in this session:\n" ++ __v4))); pure ((Py.toValue (__v5 : String)))); pure ((Py.Dict.ofList [((Py.toValue ("role" : String)), (Py.toValue ("user" : String))), ((Py.toValue ("content" : String)), __v6)]))); pure («messages» ++ [__v7])))
+  for «exchange» in (← (do let __v8 ← Py.getAttr «self» "_exchanges"; (Py.fromValue __v8 : Py.M (List Py.«logic».«common».«memory».«Exchange»)))) do
+    «messages» := «messages» ++ [(Py.Dict.ofList [((Py.toValue ("role" : String)), (Py.toValue ("user" : String))), ((Py.toValue ("content" : String)), (Py.toValue («exchange».«prompt» : String)))])]
+    if Py.truthy «exchange».«answer» then
+      «messages» := «messages» ++ [(Py.Dict.ofList [((Py.toValue ("role" : String)), (Py.toValue ("assistant" : String))), ((Py.toValue ("content" : String)), (Py.toValue («exchange».«answer» : String)))])]
+  return «messages»
 
-def Py.«logic».«common».«memory».«SessionMemory».«exchanges» («self» : Py.«logic».«common».«memory».«SessionMemory») : Py.M (List Py.«logic».«common».«memory».«Exchange») := do
-  return «self».«_exchanges»
+def Py.«logic».«common».«memory».«SessionMemory».«clear» («self» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  let _ ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_exchanges"; (Py.fromValue __v1 : Py.M (List Py.«logic».«common».«memory».«Exchange»))); pure ([])); pure ((Py.toValue (__v3 : (List Py.«logic».«common».«memory».«Exchange»))))); Py.setAttr «self» "_exchanges" __v4)
+  Py.setAttr «self» "_summary" (Py.toValue ("" : String))
+  Py.setAttr «self» "dropped" (Py.toValue (0 : Int))
+  Py.setAttr «self» "compression_failures" (Py.toValue (0 : Int))
+  Py.setAttr «self» "last_compression_error" (Py.toValue ("" : String))
+  return ()
 
-def Py.«logic».«common».«memory».«SessionMemory».«summary» («self» : Py.«logic».«common».«memory».«SessionMemory») : Py.M String := do
-  return «self».«_summary»
+def Py.«logic».«common».«memory».«SessionMemory».«exchanges» («self» : Py.Value) : Py.M (List Py.«logic».«common».«memory».«Exchange») := do
+  return (← (do let __v2 ← Py.getAttr «self» "_exchanges"; (Py.fromValue __v2 : Py.M (List Py.«logic».«common».«memory».«Exchange»))))
+
+def Py.«logic».«common».«memory».«SessionMemory».«summary» («self» : Py.Value) : Py.M String := do
+  return (← (do let __v1 ← Py.getAttr «self» "_summary"; (Py.fromValue __v1 : Py.M String)))
 
 def Py.«logic».«common».«memory».«_MAX_COMMANDS_KEPT» : Int :=
   3

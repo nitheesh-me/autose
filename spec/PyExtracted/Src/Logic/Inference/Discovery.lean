@@ -17,6 +17,14 @@ structure Py.«logic».«inference».«discovery».«DetectedRuntime» where
 
 instance : Py.Opaque Py.«logic».«inference».«discovery».«DetectedRuntime» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«inference».«discovery».«DetectedRuntime» := ⟨fun x => .record "logic.inference.discovery.DetectedRuntime" [("provider", Py.toValue x.«provider»), ("base_url", Py.toValue x.«base_url»), ("reachable", Py.toValue x.«reachable»), ("models", Py.toValue x.«models»), ("error", Py.toValue x.«error»), ("description", Py.toValue x.«description»)]⟩
+
+instance : Py.FromValue Py.«logic».«inference».«discovery».«DetectedRuntime» where
+  fromValue
+  | .record _ fs => do pure { «provider» := (← Py.fieldOf "logic.inference.discovery.DetectedRuntime" fs "provider"), «base_url» := (← Py.fieldOf "logic.inference.discovery.DetectedRuntime" fs "base_url"), «reachable» := (← Py.fieldOf "logic.inference.discovery.DetectedRuntime" fs "reachable"), «models» := (← Py.fieldOf "logic.inference.discovery.DetectedRuntime" fs "models"), «error» := (← Py.fieldOf "logic.inference.discovery.DetectedRuntime" fs "error"), «description» := (← Py.fieldOf "logic.inference.discovery.DetectedRuntime" fs "description") }
+  | v => v.typeError "expected logic.inference.discovery.DetectedRuntime, got"
+
 def Py.«logic».«inference».«discovery».«DetectedRuntime».«has_models» («self» : Py.«logic».«inference».«discovery».«DetectedRuntime») : Py.M Bool := do
   return (Py.truthy «self».«models»)
 

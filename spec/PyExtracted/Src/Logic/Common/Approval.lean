@@ -15,11 +15,27 @@ structure Py.«logic».«common».«approval».«ApprovalDecision» where
 
 instance : Py.Opaque Py.«logic».«common».«approval».«ApprovalDecision» := ⟨⟩
 
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«common».«approval».«ApprovalDecision» := ⟨fun x => .record "logic.common.approval.ApprovalDecision" [("approved", Py.toValue x.«approved»), ("reason", Py.toValue x.«reason»)]⟩
+
+instance : Py.FromValue Py.«logic».«common».«approval».«ApprovalDecision» where
+  fromValue
+  | .record _ fs => do pure { «approved» := (← Py.fieldOf "logic.common.approval.ApprovalDecision" fs "approved"), «reason» := (← Py.fieldOf "logic.common.approval.ApprovalDecision" fs "reason") }
+  | v => v.typeError "expected logic.common.approval.ApprovalDecision, got"
+
 structure Py.«logic».«common».«approval».«ApprovalPolicy» where
   «tools» : (List String)
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«common».«approval».«ApprovalPolicy» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«common».«approval».«ApprovalPolicy» := ⟨fun x => .record "logic.common.approval.ApprovalPolicy" [("tools", Py.toValue x.«tools»)]⟩
+
+instance : Py.FromValue Py.«logic».«common».«approval».«ApprovalPolicy» where
+  fromValue
+  | .record _ fs => do pure { «tools» := (← Py.fieldOf "logic.common.approval.ApprovalPolicy" fs "tools") }
+  | v => v.typeError "expected logic.common.approval.ApprovalPolicy, got"
 
 def Py.«logic».«common».«approval».«ApprovalPolicy».«requires» («self» : Py.«logic».«common».«approval».«ApprovalPolicy») («tool_name» : String) : Py.M Bool := do
   return («self».«tools».contains «tool_name»)
@@ -31,20 +47,25 @@ structure Py.«logic».«common».«approval».«ApprovalRequest» where
 
 instance : Py.Opaque Py.«logic».«common».«approval».«ApprovalRequest» := ⟨⟩
 
-structure Py.«logic».«common».«approval».«AutoApproveGate» where
-  «_authorized_by» : String
-  deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«common».«approval».«ApprovalRequest» := ⟨fun x => .record "logic.common.approval.ApprovalRequest" [("tool_name", Py.toValue x.«tool_name»), ("arguments", Py.toValue x.«arguments»)]⟩
 
-instance : Py.Opaque Py.«logic».«common».«approval».«AutoApproveGate» := ⟨⟩
+instance : Py.FromValue Py.«logic».«common».«approval».«ApprovalRequest» where
+  fromValue
+  | .record _ fs => do pure { «tool_name» := (← Py.fieldOf "logic.common.approval.ApprovalRequest" fs "tool_name"), «arguments» := (← Py.fieldOf "logic.common.approval.ApprovalRequest" fs "arguments") }
+  | v => v.typeError "expected logic.common.approval.ApprovalRequest, got"
 
-def Py.«logic».«common».«approval».«AutoApproveGate».«authorized_by» («self» : Py.«logic».«common».«approval».«AutoApproveGate») : Py.M String := do
-  return «self».«_authorized_by»
 
-structure Py.«logic».«common».«approval».«DenyingApprovalGate» where
+def Py.«logic».«common».«approval».«AutoApproveGate».«__init__» («self» : Py.Value) («authorized_by» : String) : Py.M Unit := do
+  let mut «self» := «self»
+  if (!(Py.truthy «authorized_by») || !(Py.truthy (Py.Str.strip «authorized_by»))) then
+    Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] "AutoApproveGate requires an explicit 'authorized_by' identifying who opted into unattended approval for this run."
+  Py.setAttr «self» "_authorized_by" (Py.toValue ((Py.Str.strip «authorized_by») : String))
+  return ()
 
-  deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+def Py.«logic».«common».«approval».«AutoApproveGate».«authorized_by» («self» : Py.Value) : Py.M String := do
+  return (← (do let __v1 ← Py.getAttr «self» "_authorized_by"; (Py.fromValue __v1 : Py.M String)))
 
-instance : Py.Opaque Py.«logic».«common».«approval».«DenyingApprovalGate» := ⟨⟩
 
 def Py.«logic».«common».«approval».«EDIT_APPROVAL_TOOLS» : (List String) :=
   (Py.dedup (Py.dedup ["write_file", "edit_file"]))
