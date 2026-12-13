@@ -1004,6 +1004,9 @@ definitions and how many are translated: the table view behind the charts above.
 .gx.view-m .vmeter.v-c, .gx.view-c .vmeter.v-m { display:none; }
 .gx .vmeter.zero .num { color:var(--crit); font-weight:600; }
 .gx details.gtext pre { font-size:.8em; white-space:pre-wrap; margin:.3em 0; }
+.gx .tmcrumb { position:sticky; top:0; z-index:2; min-height:1.8em; padding:.35em .6em; margin:.4em 0;
+  background:var(--sheet,#fff); border:1px solid var(--edge,#ccc); border-radius:4px; font-size:.9em; }
+.gx .tmcrumb .sep { color:var(--text-2,#888); } .gx .tmcrumb .info { color:var(--text-2,#666); }
 .gx .tm { width:100%; max-width:1180px; height:auto; display:block; }
 .gx .tm rect.d { stroke:var(--sheet,#fff); stroke-width:1; }
 .gx .tm rect.d.on { fill:var(--qf); } .gx .tm rect.d.off { fill:var(--off); }
@@ -1090,8 +1093,9 @@ definitions and how many are translated: the table view behind the charts above.
                     dx, dy, dw, dh = d["rect"]
                     if dw < 0.5 or dh < 0.5:
                         continue
-                    rect = (f'<rect class="d {d["cls"]}" x="{dx:.1f}" y="{dy:.1f}" width="{dw:.1f}" height="{dh:.1f}">'
-                            f'<title>{e(d["tip"])}</title></rect>')
+                    rect = (f'<rect class="d {d["cls"]}" x="{dx:.1f}" y="{dy:.1f}" width="{dw:.1f}" height="{dh:.1f}" '
+                            f'data-pkg="{e(p["name"])}" data-mod="{e(m["name"])}" data-def="{e(d["name"])}" '
+                            f'data-tip="{e(d["tip"])}" tabindex="0"><title>{e(d["tip"])}</title></rect>')
                     if d["name"] in have:
                         rect = f'<a href="../{function_page(d["name"])}" aria-label="{e(d["tip"])}">{rect}</a>'
                     out.append(rect)
@@ -1104,7 +1108,31 @@ definitions and how many are translated: the table view behind the charts above.
             out.append(f'<rect class="p" x="{px + .5:.1f}" y="{py + .5:.1f}" width="{max(0, pw - 1):.1f}" height="{max(0, ph - 1):.1f}"/>')
             if pw > 60:
                 out.append(f'<text class="pl" x="{px + 4:.1f}" y="{py + 13:.1f}">{e(p["name"][: int(pw / 7)])}</text>')
-        return f'<svg class="tm" viewBox="0 0 {W} {H}" role="img" aria-label="{e(aria)}">{"".join(out)}</svg>'
+        crumb = ('<div class="tmcrumb" aria-live="polite"><span class="muted">Hover or focus a tile: '
+                 'package › module › definition</span></div>')
+        script = """<script>
+(function () {
+  document.querySelectorAll("svg.tm").forEach(function (svg) {
+    var bar = svg.previousElementSibling;
+    function show(t) {
+      if (!t || !t.dataset || !t.dataset.def) return;
+      var d = t.dataset, mod = d.mod, name = d.def;
+      var short = name.indexOf(mod + ".") === 0 ? name.slice(mod.length + 1) : name;
+      var rest = d.tip.indexOf(" · ") >= 0 ? d.tip.slice(d.tip.indexOf(" · ") + 3) : "";
+      bar.innerHTML = "";
+      [d.pkg, mod.slice(d.pkg.length + 1) || mod, short].forEach(function (part, i) {
+        if (i) { var sep = document.createElement("span"); sep.className = "sep"; sep.textContent = " › "; bar.appendChild(sep); }
+        var c = document.createElement("code"); c.textContent = part; bar.appendChild(c);
+      });
+      var info = document.createElement("span"); info.className = "info"; info.textContent = "  " + rest; bar.appendChild(info);
+    }
+    svg.addEventListener("mouseover", function (ev) { show(ev.target); });
+    svg.addEventListener("focusin", function (ev) { show(ev.target.closest ? (ev.target.querySelector && ev.target.querySelector("rect.d")) || ev.target : ev.target); });
+  });
+})();
+</script>"""
+        return (crumb + f'<svg class="tm" viewBox="0 0 {W} {H}" role="img" aria-label="{e(aria)}">{"".join(out)}</svg>'
+                + script)
 
     def gx_script(self) -> str:
         """Find/filter/expand for the rule list, opening a rule a link targets, and sorting and
