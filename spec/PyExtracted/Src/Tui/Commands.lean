@@ -3,6 +3,9 @@ import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
 import PyExtracted.Src.Logic.Common.Changes
+import PyExtracted.Src.Logic.Common.Workspace
+import PyExtracted.Src.Logic.Config
+import PyExtracted.Src.Logic.Session
 import PyExtracted.Src.Tui.App
 import PyExtracted.Src.Tui.Render
 import PyExtracted.Src.Tui.Theme
@@ -52,6 +55,27 @@ def Py.«tui».«commands».«_TIPS» : (List String) :=
 def Py.«tui».«commands».«__all__» : (List String) :=
   ["COMMANDS", "dispatch", "command_help", "is_command"]
 
+def Py.«tui».«commands».«_config» («app» : Py.Value) («argument» : String) : Py.M Bool := do
+  let mut «target» : Py.Value := default
+  let mut «written» : Py.Value := default
+  pure ()
+  «target» := (← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «app» "session"; Py.«logic».«session».«Session».«workspace» __v1); pure (__v2.«root»)); Py.ext "pathlib.Path.__truediv__" [__v3, (Py.toValue (".autose" : String))]); Py.ext "pathlib.Path.__truediv__" [__v4, (Py.toValue (Py.«logic».«config».«CONFIG_FILENAME» : String))]))
+  if (← (do let __v5 ← Py.ext "pathlib.Path.exists" [«target»]; (Py.fromValue __v5 : Py.M Bool))) then
+    let _ ← (do let __v12 ← (do let __v10 ← Py.getAttr «app» "console"; let __v11 ← (do let __v9 ← (do let __v8 ← (do let __v7 ← (do let __v6 ← Py.ext "pathlib.Path.__str__" [«target»]; (Py.fromValue __v6 : Py.M String)); pure (("  config already exists: " ++ __v7))); pure ((Py.toValue (__v8 : String)))); Py.ext "rich.text.Text" [__v9, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]); Py.ext "rich.console.Console.print" [__v10, __v11]); (Py.fromValue __v12 : Py.M Unit))
+    return true
+  try
+    «written» := (← Py.«logic».«config».«write_example_config» «target»)
+  catch __e13 =>
+    if __e13.isa "AutoSEError" then
+      let «exc» := __e13
+      let _ ← (do let __v16 ← (do let __v14 ← Py.getAttr «app» "console"; let __v15 ← Py.«tui».«render».«error_panel» «exc».msg "Error"; Py.ext "rich.console.Console.print" [__v14, __v15]); (Py.fromValue __v16 : Py.M Unit))
+      return true
+    else
+      throw __e13
+  let _ ← (do let __v23 ← (do let __v21 ← Py.getAttr «app» "console"; let __v22 ← (do let __v20 ← (do let __v19 ← (do let __v18 ← (do let __v17 ← Py.ext "pathlib.Path.__str__" [«written»]; (Py.fromValue __v17 : Py.M String)); pure (("  wrote " ++ __v18))); pure ((Py.toValue (__v19 : String)))); Py.ext "rich.text.Text" [__v20, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«success» : String)))])]); Py.ext "rich.console.Console.print" [__v21, __v22]); (Py.fromValue __v23 : Py.M Unit))
+  let _ ← (do let __v26 ← (do let __v24 ← Py.getAttr «app» "console"; let __v25 ← Py.ext "rich.text.Text" [(Py.toValue ("  every setting is at its current default — edit what you need, delete a key to restore it" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]; Py.ext "rich.console.Console.print" [__v24, __v25]); (Py.fromValue __v26 : Py.M Unit))
+  return true
+
 def Py.«tui».«commands».«command_help»  : Py.M (Py.Dict String String) := do
   return (Py.Dict.ofList ((Py.«tui».«commands».«COMMANDS».values).map (fun «command» => (("/" ++ «command».«name»), «command».«description»))))
 
@@ -74,6 +98,10 @@ def Py.«tui».«commands».«_resolve_model» («argument» : String) («names�
     return (some «argument»)
   «matches» := ((«names».filter (fun «name» => (Py.Str.startswith «name» «argument»))).map (fun «name» => «name»))
   return (← (do if (← (do let __v3 ← Py.len «matches»; pure ((← Py.__eq__ __v3 1)))) then (do let __v4 ← Py.List.getItem «matches» 0; pure ((some __v4))) else pure none))
+
+def Py.«tui».«commands».«_status» («app» : Py.Value) («argument» : String) : Py.M Bool := do
+  let _ ← Py.«tui».«app».«App».«print_status» «app»
+  return true
 
 def Py.«tui».«commands».«dispatch» [Py.Funcs] («app» : Py.Value) («line» : String) : Py.M Bool := do
   let mut «name» : String := default

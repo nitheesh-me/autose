@@ -148,6 +148,15 @@ def Py.«logic».«workflows».«staged».«_DETERMINERS» : (String × String �
   ("any", "the", "my", "a")
 
 
+def Py.«logic».«workflows».«staged».«_Emitter».«__init__» («self» : Py.Value) («events» : Py.Value) («tier» : String) : Py.M Unit := do
+  let mut «self» := «self»
+  Py.setAttr «self» "_events" «events»
+  Py.setAttr «self» "_tier" (Py.toValue («tier» : String))
+  pure ()
+  Py.setAttr «self» "usage" (Py.toValue (({ «prompt_tokens» := 0, «completion_tokens» := 0 } : Py.«logic».«inference».«types».«Usage») : Py.«logic».«inference».«types».«Usage»))
+  Py.setAttr «self» "route" (Py.toValue ([] : (List (Py.Dict String String))))
+  return ()
+
 
 def Py.«logic».«workflows».«staged».«_FOLDED_KINDS» : ((String × String) × (String × String) × (String × String)) :=
   (("malformed ledger line:", "malformed:"), ("duplicate requirement id:", "duplicate:"), ("the requirement ids changed:", "ids-changed:"))

@@ -23,6 +23,11 @@ def Py.«gui».«payloads».«ARTIFACT_CHARS» : Int :=
 def Py.«gui».«payloads».«__all__» : (List String) :=
   ["ARTIFACT_CHARS", "change_payload", "connection_payload", "diagnosis_payload", "event_payload", "model_payload", "record_payload", "revert_payload", "runtime_payload", "session_title", "tier_payloads", "trace_payload", "turn_payload", "warnings_payload"]
 
+def Py.«gui».«payloads».«_clip» («value» : String) («limit» : Int) : Py.M String := do
+  if (← (do let __v1 ← Py.len «value»; pure (decide (__v1 ≤ «limit»)))) then
+    return «value»
+  return (← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.len «value»; pure ((__v2 - «limit»))); Py.formatInt __v3 ","); pure (((Py.Str.slice «value» none (some «limit»)) ++ "\n… (" ++ __v4 ++ " more characters)"))))
+
 def Py.«gui».«payloads».«model_payload» («info» : (Option Py.«logic».«inference».«catalog».«ModelInfo»)) : Py.M (Option (Py.Dict String Py.Value)) := do
   if «info».isNone then
     return none

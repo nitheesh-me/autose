@@ -184,6 +184,33 @@ def Py.«logic».«config».«_prompt_overrides» («section» : Py.Value) : Py.
     Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] "config section 'prompts' must be a mapping of name to text"
   return (← (do let __v4 ← (List.flatten <$> ((← (do let __v1 ← (Py.fromValue «section» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v1.items))))).mapM (fun («name», «text») => ((fun __x => [__x]) <$> (do let __v2 ← Py.Value.strM «name»; let __v3 ← Py.Value.strM «text»; pure ((__v2, __v3)))))); pure ((Py.Dict.ofList __v4))))
 
+def Py.«logic».«config».«_read_yaml» («path» : Py.Value) : Py.M (Py.Dict String Py.Value) := do
+  let mut «loaded» : Py.Value := default
+  try
+    pure ()
+  catch __e1 =>
+    if __e1.isa "ModuleNotFoundError" then
+      let «exc» := __e1
+      Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] "PyYAML is required to read a config file; install autose's dependencies."
+    else
+      throw __e1
+  try
+    «loaded» := (← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.ext "pathlib.Path.read_text" [«path», (Py.Value.dict [(Py.Value.str "encoding", (Py.toValue ("utf-8" : String)))])]; (Py.fromValue __v3 : Py.M String)); pure ((Py.toValue (__v4 : String)))); Py.ext "yaml.safe_load" [__v5]))
+  catch __e2 =>
+    if __e2.isa "YAMLError" then
+      let «exc» := __e2
+      Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] (← (do let __v7 ← (do let __v6 ← Py.ext "pathlib.Path.__str__" [«path»]; (Py.fromValue __v6 : Py.M String)); pure ((__v7 ++ " is not valid YAML: " ++ «exc».msg))))
+    else if __e2.isa "OSError" then
+      let «exc» := __e2
+      Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] (← (do let __v9 ← (do let __v8 ← Py.ext "pathlib.Path.__str__" [«path»]; (Py.fromValue __v8 : Py.M String)); pure (("could not read " ++ __v9 ++ ": " ++ «exc».msg))))
+    else
+      throw __e2
+  if «loaded».isNone then
+    return (Py.Dict.ofList [])
+  if !(Py.Value.isa «loaded» "dict") then
+    Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] (← (do let __v11 ← (do let __v10 ← Py.ext "pathlib.Path.__str__" [«path»]; (Py.fromValue __v10 : Py.M String)); pure ((__v11 ++ " must contain a YAML mapping at the top level"))))
+  return (← (do let __v12 ← (Py.fromValue «loaded» : Py.M (Py.Dict Py.Value Py.Value)); (Py.fromValue (Py.toValue (__v12 : (Py.Dict Py.Value Py.Value))) : Py.M (Py.Dict String Py.Value))))
+
 def Py.«logic».«config».«_same_target» («inference» : Py.«logic».«inference».«settings».«InferenceSettings») («target» : (String × String)) : Py.M Bool := do
   let mut «provider» : String := default
   let mut «base_url» : String := default

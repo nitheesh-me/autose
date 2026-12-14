@@ -24,6 +24,7 @@ import PyExtracted.Src.Logic.Inference.Types
 import PyExtracted.Src.Logic.Persistence
 import PyExtracted.Src.Logic.Saved_allowances
 import PyExtracted.Src.Logic.Tuning
+import PyExtracted.Src.Logic.Workflows.Base
 import PyExtracted.Src.Logic.Workflows.Review
 
 set_option linter.unusedVariables false
@@ -146,6 +147,9 @@ def Py.«logic».«session».«Session».«dropped_allowances» («self» : Py.V
 
 def Py.«logic».«session».«Session».«history» («self» : Py.Value) : Py.M (List Py.«logic».«session».«Turn») := do
   return (← (do let __v2 ← Py.getAttr «self» "_turns"; (Py.fromValue __v2 : Py.M (List Py.«logic».«session».«Turn»))))
+
+def Py.«logic».«session».«Session».«implemented_tiers» («self» : Py.Value) : Py.M (List String) := do
+  return (← Py.«logic».«workflows».«base».«available_tiers»)
 
 def Py.«logic».«session».«Session».«inference» («self» : Py.Value) : Py.M Py.«logic».«inference».«settings».«InferenceSettings» := do
   return (← (do let __v1 ← Py.getAttr «self» "_inference"; (Py.fromValue __v1 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)))

@@ -95,6 +95,14 @@ instance : PyObject String where
   __bool__ s := pure (s != "")
   __lt__ a b := pure (decide (a < b))
 
+instance : PyObject Bytes where
+  typeName := "bytes"
+  __repr__ b := pure (bytesRepr b.data)
+  __eq__ a b := pure (a == b)
+  __len__ := some fun b => pure b.data.length
+  __bool__ b := pure (!b.data.isEmpty)
+  __lt__ a b := pure (decide ((a.data.map UInt8.toNat) < (b.data.map UInt8.toNat)))
+
 instance {α} [PyObject α] : PyObject (List α) where
   typeName := "list"
   __repr__ xs := do return "[" ++ ", ".intercalate (← xs.mapM __repr__) ++ "]"

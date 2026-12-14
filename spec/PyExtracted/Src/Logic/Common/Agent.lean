@@ -82,6 +82,26 @@ def Py.«logic».«common».«agent».«BaseAgent».«_final_stop_reason» («co
       return "empty_answer"
   return "answered"
 
+def Py.«logic».«common».«agent».«_is_error_result» («content» : String) : Py.M Bool := do
+  let mut «head» : String := default
+  «head» := (Py.Str.lower (Py.Str.slice (Py.Str.lstrip «content») none (some 40)))
+  return (Py.Str.startswithAny «head» [("error", "refused", "not run").1, ("error", "refused", "not run").2.1, ("error", "refused", "not run").2.2])
+
+def Py.«logic».«common».«agent».«BaseAgent».«_is_new_evidence» («self» : Py.Value) («call» : Py.«logic».«inference».«types».«ToolCall») («content» : String) («seen» : Py.Value) («copies» : (Option (Py.Dict String String))) : Py.M Bool := do
+  let mut «content» := «content»
+  let mut «seen» := «seen»
+  let mut «digest» : String := default
+  for «copy» in (← (do let __v4 ← (do let __v1 ← (do if (← Py.__bool__ «copies») then pure (Py.toValue («copies» : (Option (Py.Dict String String)))) else pure (Py.Value.tuple (([] : (List Unit)).map Py.toValue))); Py.Value.iter __v1); Py.sortByKey (fun (__k2 : Py.Value) => ((do let __v3 ← Py.len __k2; pure ((Py.toValue (__v3 : Int)))) : Py.M Py.Value)) true __v4)) do
+    «content» := (← (do let __v7 ← (Py.fromValue «copy» : Py.M String); let __v8 ← (do let __v5 ← (do if (← Py.__bool__ «copies») then pure (Py.narrow «copies») else pure (Py.Dict.ofList [])); let __v6 ← (Py.fromValue «copy» : Py.M String); Py.Dict.getItem __v5 __v6); pure ((Py.Str.replace «content» __v7 __v8))))
+  «content» := (← (do let __v9 ← Py.ext "re.Pattern.sub" [(Py.Value.handle "re.Pattern" 958653403), (Py.toValue ("<time>" : String)), (Py.toValue («content» : String))]; (Py.fromValue __v9 : Py.M String)))
+  if (← Py.«logic».«common».«agent».«_is_error_result» «content») then
+    «content» := (← (do let __v10 ← Py.ext "re.Pattern.sub" [(Py.Value.handle "re.Pattern" 1268168270), (Py.toValue ("<n>" : String)), (Py.toValue («content» : String))]; (Py.fromValue __v10 : Py.M String)))
+  «digest» := (← (do let __v14 ← (do let __v13 ← (do let __v12 ← (do let __v11 ← Py.Str.encode («call».«name» ++ "\x00" ++ «content») "utf-8" "replace"; pure ((Py.toValue (__v11 : Py.Bytes)))); Py.ext "hashlib.sha256" [__v12]); Py.ext "_hashlib.HASH.hexdigest" [__v13]); (Py.fromValue __v14 : Py.M String)))
+  if (← (do let __v15 ← (do let __v ← Py.contents «seen»; (Py.fromValue __v : Py.M (List String))); pure ((__v15.contains «digest»)))) then
+    return false
+  let _ ← Py.cAdd «seen» (Py.toValue («digest» : String))
+  return true
+
 def Py.«logic».«common».«agent».«_PATH_ARGUMENT_NAMES» : (List String) :=
   (Py.dedup (Py.dedup ["path", "directory"]))
 
@@ -103,6 +123,9 @@ def Py.«logic».«common».«agent».«BaseAgent».«_repeat_key» («call» : 
     else
       throw __e1
   return none
+
+def Py.«logic».«common».«agent».«BaseAgent».«_shape_digest» («data» : Py.Bytes) : Py.M String := do
+  return (← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "re.Pattern.sub" [(Py.Value.handle "re.Pattern" 4294108422), (Py.toValue ((⟨[35]⟩ : Py.Bytes) : Py.Bytes)), (Py.toValue («data» : Py.Bytes))]; (Py.fromValue __v1 : Py.M Py.Bytes)); pure ((Py.toValue (__v2 : Py.Bytes)))); Py.ext "hashlib.sha256" [__v3]); Py.ext "_hashlib.HASH.hexdigest" [__v4]); (Py.fromValue __v5 : Py.M String)))
 
 def Py.«logic».«common».«agent».«BaseAgent».«cancel_token» («self» : Py.Value) : Py.M Py.Value := do
   return (← Py.getAttr «self» "_cancel")
@@ -237,11 +260,6 @@ def Py.«logic».«common».«agent».«__all__» : (List String) :=
 
 def Py.«logic».«common».«agent».«_add_usage» («total» : Py.«logic».«inference».«types».«Usage») («addition» : Py.«logic».«inference».«types».«Usage») : Py.M Py.«logic».«inference».«types».«Usage» := do
   return ({ «prompt_tokens» := («total».«prompt_tokens» + «addition».«prompt_tokens»), «completion_tokens» := («total».«completion_tokens» + «addition».«completion_tokens») } : Py.«logic».«inference».«types».«Usage»)
-
-def Py.«logic».«common».«agent».«_is_error_result» («content» : String) : Py.M Bool := do
-  let mut «head» : String := default
-  «head» := (Py.Str.lower (Py.Str.slice (Py.Str.lstrip «content») none (some 40)))
-  return (Py.Str.startswithAny «head» [("error", "refused", "not run").1, ("error", "refused", "not run").2.1, ("error", "refused", "not run").2.2])
 
 def Py.«logic».«common».«agent».«_looks_truncated» («metrics» : (Option Py.«logic».«common».«context».«ContextMetrics»)) («usage» : Py.«logic».«inference».«types».«Usage») : Py.M Bool := do
   let mut «estimated» : Int := default

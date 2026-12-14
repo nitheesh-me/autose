@@ -97,7 +97,8 @@ abbrev FC := Py.«logic».«common».«changes».«FileChange»
 
 /-- A `FileChange` cast back from its value is itself. -/
 theorem fromValue_toValue_fc (fc : FC) : (fromValue (toValue fc) : M FC) = pure fc := by
-  cases fc; rfl
+  obtain ⟨_, before, after, _⟩ := fc
+  cases before <;> cases after <;> rfl
 
 /-- So is a dict of them by path. -/
 theorem fromValue_toValue_dict_fc (d : Py.Dict String FC) :

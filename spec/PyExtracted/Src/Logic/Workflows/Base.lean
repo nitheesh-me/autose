@@ -10,6 +10,7 @@ import PyExtracted.Src.Logic.Common.Processes
 import PyExtracted.Src.Logic.Common.Workspace
 import PyExtracted.Src.Logic.Inference.Base
 import PyExtracted.Src.Logic.Inference.Types
+import PyExtracted.Src.Logic.Tiers
 import PyExtracted.Src.Logic.Tuning
 import PyExtracted.Src.Logic.Workflows.Review
 
@@ -45,7 +46,7 @@ structure Py.«logic».«workflows».«base».«WorkflowOutcome» where
   «changes» : (List Py.«logic».«common».«changes».«FileChange»)
   «requirements» : (List (Py.Dict String String))
   «route» : (List (Py.Dict String String))
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+  deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
 instance : Py.Opaque Py.«logic».«workflows».«base».«WorkflowOutcome» := ⟨⟩
 
@@ -119,6 +120,10 @@ def Py.«logic».«workflows».«base».«WorkflowOutcome».«succeeded» («sel
 
 def Py.«logic».«workflows».«base».«__all__» : (List String) :=
   ["ReviewChanges", "TERMINAL_REVIEW_CHANGES", "WorkflowRequest", "WorkflowOutcome", "Workflow", "WorkflowFactory", "UnavailableTierError", "register_workflow", "create_workflow", "available_tiers", "supports_tier"]
+
+def Py.«logic».«workflows».«base».«available_tiers»  : Py.M (List String) := do
+  pure ()
+  return (← (do let __v10 ← (do let __v7 ← (do let __v6 ← (Py.readGlobal "logic.workflows.base._WORKFLOWS"); (Py.fromValue __v6 : Py.M (Py.Dict String Py.Value))); pure (__v7.keys)); Py.sortByKey (fun («tier» : String) => ((do let __v9 ← Py.Dict.getItem Py.«logic».«tiers».«TIER_RANK» «tier»; pure ((Py.toValue (__v9 : Int)))) : Py.M Py.Value)) false __v10))
 
 def Py.«logic».«workflows».«base».«supports_tier» («tier» : String) : Py.M Bool := do
   return (← (do let __v2 ← (do let __v1 ← (Py.readGlobal "logic.workflows.base._WORKFLOWS"); (Py.fromValue __v1 : Py.M (Py.Dict String Py.Value))); pure ((__v2.contains «tier»))))

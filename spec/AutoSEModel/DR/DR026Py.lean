@@ -41,9 +41,9 @@ theorem extracted_safe_id_cannot_escape (s : String) :
 open Py Py.Effects in
 section
 /-- `_existed`, as a value. -/
-def existed (c : Value) (p : String) : Bool := !c.isNone || !(["", "absent"].contains p)
+def existed (c : Option Py.Bytes) (p : String) : Bool := c.isSome || !(["", "absent"].contains p)
 
-theorem existed_eq (c : Value) (p : String) :
+theorem existed_eq (c : Option Py.Bytes) (p : String) :
     Py.«logic».«common».«changes».«_existed» c p = pure (existed c p) := rfl
 
 /-- A fingerprint of held content, `size:digest`, is neither unknown nor `ABSENT`. -/
@@ -54,35 +54,34 @@ theorem colon_ne (a b : String) : a ++ ":" ++ b ≠ "" ∧ a ++ ":" ++ b ≠ "ab
     have hm : ':' ∈ (a ++ ":" ++ b).toList := by simp
     rw [this] at hm; revert hm; decide
 
-theorem fingerprint_held {G : List (String × Value) → Prop} {P : Call → Prop} (c : Value)
-    (hc : c.isNone = false) (hP : ∀ n a, P ⟨n, a⟩) :
-    Triple G (Py.«logic».«common».«changes».«fingerprint» c)
+theorem fingerprint_held {G : List (String × Value) → Prop} {P : Call → Prop} (b : Py.Bytes)
+    (hP : ∀ n a, P ⟨n, a⟩) :
+    Triple G (Py.«logic».«common».«changes».«fingerprint» (some b))
       (fun s => s ≠ "" ∧ s ≠ "absent") P := by
   unfold Py.«logic».«common».«changes».«fingerprint»
-  simp only [hc, Bool.false_eq_true, ite_false]
+  simp only [Option.isNone_some, Bool.false_eq_true, ite_false]
   refine triple_seq ?_ fun a => triple_seq ?_ fun b => triple_pure _ (colon_ne _ _)
-  · exact triple_seq (triple_seq (triple_ext _ _ (hP _ _)) fun v => quiet_int v G P)
-      fun _ => triple_pure _ trivial
+  · exact triple_seq (triple_pure _ trivial) fun _ => triple_pure _ trivial
   · exact triple_seq (triple_seq (triple_ext _ _ (hP _ _)) fun v => triple_ext _ _ (hP _ _))
       fun v => quiet_string v G P
 
-theorem isNone_none : Value.isNone .none = true := rfl
-
-theorem side_print_existed {G : List (String × Value) → Prop} {P : Call → Prop} (c : Value)
-    (p : String) (held : Bool) (hP : ∀ n a, P ⟨n, a⟩) :
+theorem side_print_existed {G : List (String × Value) → Prop} {P : Call → Prop}
+    (c : Option Py.Bytes) (p : String) (held : Bool) (hP : ∀ n a, P ⟨n, a⟩) :
     Triple G (Py.«logic».«common».«changes».«_side_print» c p held)
       (fun s => existed .none s = existed c p) P := by
   unfold Py.«logic».«common».«changes».«_side_print»
-  cases hc : c.isNone
-  · simp only [Bool.not_false, ite_true]
-    refine triple_weaken (fingerprint_held c hc hP) (fun s ⟨h1, h2⟩ => ?_) (fun _ h => h)
-    simp [existed, hc, isNone_none, h1, h2]
-  · simp only [Bool.not_true, Bool.false_eq_true, ite_false, Py.bool_string]
+  cases c with
+  | some b =>
+    simp only [Option.isSome_some, ite_true]
+    refine triple_weaken (fingerprint_held b hP) (fun s ⟨h1, h2⟩ => ?_) (fun _ h => h)
+    simp [existed, h1, h2]
+  | none =>
+    simp only [Option.isSome_none, Bool.false_eq_true, ite_false, Py.bool_string]
     by_cases hp : p = ""
     · subst hp
-      cases held <;> simp [Py.truthy] <;> exact triple_pure _ (by simp [existed, isNone_none, hc, Py.«logic».«common».«changes».«ABSENT»])
+      cases held <;> simp [Py.truthy] <;> exact triple_pure _ (by simp [existed, Py.«logic».«common».«changes».«ABSENT»])
     · simp [Py.truthy, hp]
-      exact triple_pure _ (by simp [existed, isNone_none, hc])
+      exact triple_pure _ (by simp [existed])
 
 
 /-- `FileChange.kind`, as a value: from whether each side existed. -/

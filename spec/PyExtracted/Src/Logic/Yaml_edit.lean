@@ -106,6 +106,16 @@ def Py.«logic».«yaml_edit».«_last_content» («lines» : (List Py.Value)) (
       return (some «index»)
   return none
 
+def Py.«logic».«yaml_edit».«_render» («value» : Py.Value) : Py.M (Option String) := do
+  let mut «dumped» : String := default
+  let mut «text» : String := default
+  pure ()
+  if (← (do if !(Py.Value.isa «value» "str" || Py.Value.isa «value» "int" || Py.Value.isa «value» "float" || Py.Value.isa «value» "bool") then (do let __v1 ← (Py.fromValue «value» : Py.M Unit); pure (false)) else pure false)) then
+    return none
+  «dumped» := (← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.ishl 1 30; pure ((Py.toValue (__v2 : Int)))); Py.ext "yaml.safe_dump" [(Py.toValue ((Py.Dict.ofList [((Py.toValue ("k" : String)), «value»)]) : (Py.Dict Py.Value Py.Value))), (Py.Value.dict [(Py.Value.str "default_flow_style", (Py.toValue (false : Bool))), (Py.Value.str "allow_unicode", (Py.toValue (true : Bool))), (Py.Value.str "width", __v3)])]); (Py.fromValue __v4 : Py.M String)))
+  «text» := (← (do let __v6 ← (do let __v5 ← Py.len "k: "; pure ((Py.Str.slice «dumped» (some __v5) none))); pure ((Py.Str.rstripChars __v6 "\n"))))
+  return (if (Py.Str.contains «text» "\n") then none else (some «text»))
+
 def Py.«logic».«yaml_edit».«_split_value» («rest» : String) : Py.M (Option (String × String)) := do
   let mut «text» : String := default
   let mut «opener» : String := default

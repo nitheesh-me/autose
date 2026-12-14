@@ -4,9 +4,15 @@ import PyExtracted.Object
 import PyExtracted.Builtins
 import PyExtracted.Src.Logic.Common.Approval
 import PyExtracted.Src.Logic.Common.Changes
+import PyExtracted.Src.Logic.Common.Workspace
 import PyExtracted.Src.Logic.Followups
 import PyExtracted.Src.Logic.Inference.Catalog
 import PyExtracted.Src.Logic.Inference.Discovery
+import PyExtracted.Src.Logic.Inference.Settings
+import PyExtracted.Src.Logic.Inference.Types
+import PyExtracted.Src.Logic.Limits
+import PyExtracted.Src.Logic.Session
+import PyExtracted.Src.Logic.Tiers
 import PyExtracted.Src.Tui.Theme
 
 set_option linter.unusedVariables false
@@ -36,6 +42,27 @@ def Py.«tui».«render».«_SUMMARISED_KEYS» : (List String) :=
 
 def Py.«tui».«render».«__all__» : (List String) :=
   ["banner", "stage_header", "requirements_table", "verdict_panel", "loopback_notice", "classification_line", "outcome_panel", "follow_ups_line", "changes_summary", "diff_panel", "revert_report", "session_table", "runtime_table", "model_table", "tier_table", "tool_table", "status_line", "approval_panel", "APPROVAL_CHOICES", "denied_line", "thinking_block", "thinking_hidden_line", "queued_input_line", "thinking_summary", "reasoning_transcript", "warning_text", "error_panel", "answer_markdown", "tool_line", "help_table", "format_tokens"]
+
+def Py.«tui».«render».«format_tokens» («count» : Int) : Py.M String := do
+  if decide («count» ≥ 1000000) then
+    return (← (do let __v2 ← (do let __v1 ← Py.fdiv (Float.ofInt «count») (Float.ofInt 1000000); Py.formatFloat __v1 ".1f"); pure ((__v2 ++ "M"))))
+  if decide («count» ≥ 1000) then
+    return (← (do let __v4 ← (do let __v3 ← Py.fdiv (Float.ofInt «count») (Float.ofInt 1000); Py.formatFloat __v3 ".1f"); pure ((__v4 ++ "k"))))
+  return (← Py.__str__ «count»)
+
+def Py.«tui».«render».«_abbreviate» («count» : Int) : Py.M String := do
+  return (← Py.«tui».«render».«format_tokens» «count»)
+
+def Py.«tui».«render».«_ago» («timestamp» : Float) : Py.M String := do
+  let mut «seconds» : Int := default
+  pure ()
+  if !(Py.truthy «timestamp») then
+    return "—"
+  «seconds» := (← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "time.time" []; (Py.fromValue __v1 : Py.M Float)); pure ((__v2 - «timestamp»))); Py.floatToInt __v3); pure ((max 0 __v4))))
+  for («size», «label») in [((86400, "d"), (3600, "h"), (60, "m")).1, ((86400, "d"), (3600, "h"), (60, "m")).2.1, ((86400, "d"), (3600, "h"), (60, "m")).2.2] do
+    if decide («seconds» ≥ «size») then
+      return (← (do let __v6 ← (do let __v5 ← Py.floordiv «seconds» «size»; pure (Py.PyStr.str __v5)); pure ((__v6 ++ «label» ++ " ago"))))
+  return "just now"
 
 def Py.«tui».«render».«_append_block» («body» : Py.Value) («block» : String) («marker» : String) («style» : String) : Py.M Unit := do
   let mut «body» := «body»
@@ -189,6 +216,13 @@ def Py.«tui».«render».«help_table» («commands» : (Py.Dict String String)
     let _ ← (do let __v3 ← Py.ext "rich.table.Table.add_row" [«table», (Py.toValue («name» : String)), (Py.toValue («description» : String))]; (Py.fromValue __v3 : Py.M Unit))
   return «table»
 
+def Py.«tui».«render».«loopback_notice» («data» : (Py.Dict Py.Value Py.Value)) : Py.M Py.Value := do
+  let mut «line» : Py.Value := default
+  «line» := (← Py.ext "rich.text.Text" [])
+  let _ ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.Value.strM («data».getD (Py.toValue ("target" : String)) (Py.toValue ("?" : String))); pure (("  ↻ back to " ++ __v1))); pure ((Py.toValue (__v2 : String)))); Py.ext "rich.text.Text.append" [«line», __v3, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«warning» : String)))])])
+  let _ ← (do let __v8 ← (do let __v7 ← (do let __v5 ← Py.Value.strM («data».getD (Py.toValue ("iteration" : String)) (Py.toValue (0 : Int))); let __v6 ← (do let __v4 ← (Py.fromValue («data».getD (Py.toValue ("cap" : String)) Py.Value.none) : Py.M (Option Float)); Py.«logic».«limits».«describe_limit» __v4 ""); pure (("  (attempt " ++ __v5 ++ " of " ++ __v6 ++ ")"))); pure ((Py.toValue (__v7 : String)))); Py.ext "rich.text.Text.append" [«line», __v8, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])])
+  return «line»
+
 def Py.«tui».«render».«model_table» («models» : (List Py.«logic».«inference».«catalog».«ModelInfo»)) («current» : String) : Py.M Py.Value := do
   let mut «table» : Py.Value := default
   let mut «tools» : Py.Value := default
@@ -278,6 +312,22 @@ def Py.«tui».«render».«stage_header» («stage» : String) («title» : Str
     let _ ← Py.ext "rich.text.Text.append" [«label», (Py.toValue (("attempt " ++ Py.PyStr.str «iteration» ++ " ") : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«warning» : String)))])]
   return (← Py.ext "rich.panel.Panel" [«label», (Py.Value.dict [(Py.Value.str "border_style", (Py.toValue (Py.«tui».«theme».«THEME».«rule» : String))), (Py.Value.str "padding", (Py.toValue ((0, 0) : (Int × Int)))), (Py.Value.str "expand", (Py.toValue (false : Bool)))])])
 
+def Py.«tui».«render».«status_line» («session» : Py.Value) : Py.M Py.Value := do
+  let mut «line» : Py.Value := default
+  let mut «limit» : (Option Int) := default
+  let mut «total» : Int := default
+  «line» := (← Py.ext "rich.text.Text" [])
+  let _ ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.«logic».«session».«Session».«inference» «session»; pure (__v1.«model»)); pure ((" " ++ __v2 ++ " "))); pure ((Py.toValue (__v3 : String)))); Py.ext "rich.text.Text.append" [«line», __v4, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (("bold " ++ Py.«tui».«theme».«THEME».«accent») : String)))])])
+  let _ ← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.«logic».«session».«Session».«tier» «session»; pure ((Py.«tui».«theme».«THEME».«bullet» ++ " " ++ __v5 ++ " "))); pure ((Py.toValue (__v6 : String)))); Py.ext "rich.text.Text.append" [«line», __v7, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«accent_dim» : String)))])])
+  let _ ← (do let __v14 ← (do let __v13 ← (do let __v12 ← (do let __v11 ← (do let __v10 ← (do let __v9 ← (do let __v8 ← Py.«logic».«session».«Session».«workspace» «session»; pure (__v8.«root»)); Py.ext "pathlib.Path.__str__" [__v9]); (Py.fromValue __v10 : Py.M String)); Py.«tui».«render».«_short_path» __v11 40); pure ((Py.«tui».«theme».«THEME».«bullet» ++ " " ++ __v12 ++ " "))); pure ((Py.toValue (__v13 : String)))); Py.ext "rich.text.Text.append" [«line», __v14, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])])
+  «limit» := (← Py.«logic».«session».«Session».«context_limit» «session»)
+  if (← Py.__bool__ «limit») then
+    let _ ← (do let __v17 ← (do let __v16 ← (do let __v15 ← Py.«tui».«render».«_context» (some (Py.narrow «limit»)); pure ((Py.«tui».«theme».«THEME».«bullet» ++ " " ++ __v15 ++ " ctx "))); pure ((Py.toValue (__v16 : String)))); Py.ext "rich.text.Text.append" [«line», __v17, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])])
+  «total» := (← (do let __v18 ← Py.«logic».«session».«Session».«usage» «session»; Py.«logic».«inference».«types».«Usage».«total_tokens» __v18))
+  if (← Py.__bool__ «total») then
+    let _ ← (do let __v21 ← (do let __v20 ← (do let __v19 ← Py.«tui».«render».«format_tokens» «total»; pure ((Py.«tui».«theme».«THEME».«bullet» ++ " " ++ __v19 ++ " tokens"))); pure ((Py.toValue (__v20 : String)))); Py.ext "rich.text.Text.append" [«line», __v21, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])])
+  return «line»
+
 def Py.«tui».«render».«thinking_hidden_line» («hint» : String) : Py.M Py.Value := do
   let mut «line» : Py.Value := default
   «line» := (← Py.ext "rich.text.Text" [])
@@ -285,6 +335,30 @@ def Py.«tui».«render».«thinking_hidden_line» («hint» : String) : Py.M Py
   if (← Py.__bool__ «hint») then
     let _ ← Py.ext "rich.text.Text.append" [«line», (Py.toValue (("  " ++ «hint») : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]
   return «line»
+
+def Py.«tui».«render».«thinking_summary» («chars» : Int) («seconds» : Float) («label» : String) : Py.M Py.Value := do
+  let mut «line» : Py.Value := default
+  «line» := (← Py.ext "rich.text.Text" [])
+  let _ ← Py.ext "rich.text.Text.append" [«line», (Py.toValue (("  " ++ Py.«tui».«theme».«THEME».«think_glyph» ++ " " ++ «label») : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«thinking» : String)))])]
+  let _ ← (do let __v4 ← (do let __v3 ← (do let __v1 ← Py.formatFloat «seconds» ".0f"; let __v2 ← Py.«tui».«render».«_abbreviate» «chars»; pure ((" for " ++ __v1 ++ "s  " ++ Py.«tui».«theme».«THEME».«bullet» ++ " " ++ __v2 ++ " chars  " ++ Py.«tui».«theme».«THEME».«bullet» ++ " /thinking to read it"))); pure ((Py.toValue (__v3 : String)))); Py.ext "rich.text.Text.append" [«line», __v4, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])])
+  return «line»
+
+def Py.«tui».«render».«tier_table» («session» : Py.Value) : Py.M Py.Value := do
+  let mut «table» : Py.Value := default
+  let mut «implemented» : (List String) := default
+  let mut «spec» : Py.«logic».«tiers».«TierSpec» := default
+  let mut «ready» : Bool := default
+  «table» := (← Py.ext "rich.table.Table" [(Py.Value.dict [(Py.Value.str "border_style", (Py.toValue (Py.«tui».«theme».«THEME».«rule» : String)))])])
+  let _ ← (do let __v1 ← Py.ext "rich.table.Table.add_column" [«table», (Py.toValue ("" : String)), (Py.Value.dict [(Py.Value.str "width", (Py.toValue (1 : Int)))])]; (Py.fromValue __v1 : Py.M Unit))
+  let _ ← (do let __v2 ← Py.ext "rich.table.Table.add_column" [«table», (Py.toValue ("Tier" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«accent_dim» : String)))])]; (Py.fromValue __v2 : Py.M Unit))
+  let _ ← (do let __v3 ← Py.ext "rich.table.Table.add_column" [«table», (Py.toValue ("Workflow" : String))]; (Py.fromValue __v3 : Py.M Unit))
+  let _ ← (do let __v4 ← Py.ext "rich.table.Table.add_column" [«table», (Py.toValue ("Status" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]; (Py.fromValue __v4 : Py.M Unit))
+  «implemented» := (← (do let __v5 ← Py.«logic».«session».«Session».«implemented_tiers» «session»; pure ((Py.dedup __v5))))
+  for «tier» in Py.«logic».«tiers».«TIERS» do
+    «spec» := (← Py.Dict.getItem Py.«logic».«tiers».«TIER_SPECS» «tier»)
+    «ready» := («implemented».contains «tier»)
+    let _ ← (do let __v12 ← (do let __v10 ← (do let __v9 ← (do let __v8 ← (do let __v7 ← (do let __v6 ← Py.«logic».«session».«Session».«tier» «session»; pure ((← Py.__eq__ «tier» __v6))); pure ((if __v7 then Py.«tui».«theme».«THEME».«bullet» else ""))); pure ((Py.toValue (__v8 : String)))); Py.ext "rich.text.Text" [__v9, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«accent» : String)))])]); let __v11 ← (do if «ready» then Py.ext "rich.text.Text" [(Py.toValue ("ready" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«success» : String)))])] else Py.ext "rich.text.Text" [(Py.toValue ("not implemented yet" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«warning» : String)))])]); Py.ext "rich.table.Table.add_row" [«table», __v10, (Py.toValue («tier» : String)), (Py.toValue («spec».«summary» : String)), __v11]); (Py.fromValue __v12 : Py.M Unit))
+  return «table»
 
 def Py.«tui».«render».«tool_line» («name» : String) («detail» : String) : Py.M Py.Value := do
   let mut «line» : Py.Value := default

@@ -16,24 +16,89 @@ def Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel
   Py.setAttr «self» "_reached" (Py.toValue (false : Bool))
   return ()
 
-def Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_parse_sse_line» («raw_line» : Py.Value) : Py.M (Option (Py.Dict Py.Value Py.Value)) := do
+def Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_build_request» («self» : Py.Value) («body» : (Py.Dict Py.Value Py.Value)) : Py.M Py.Value := do
+  let mut «headers» : (Py.Dict String String) := default
+  «headers» := (Py.Dict.ofList [("Content-Type", "application/json")])
+  if (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_settings"; (Py.fromValue __v1 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v2.«api_key»)); Py.__bool__ __v3)) then
+    «headers» := (← (do let __v7 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← Py.getAttr «self» "_settings"; (Py.fromValue __v4 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v5.«api_key»)); pure (("Bearer " ++ __v6))); pure («headers».set "Authorization" __v7)))
+  return (← (do let __v15 ← (do let __v13 ← (do let __v10 ← (do let __v9 ← (do let __v8 ← Py.getAttr «self» "_settings"; (Py.fromValue __v8 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v9.«base_url»)); pure ((__v10 ++ "/chat/completions"))); pure ((Py.toValue (__v13 : String)))); let __v16 ← (do let __v14 ← (do let __v12 ← (do let __v11 ← Py.ext "json.dumps" [(Py.toValue («body» : (Py.Dict Py.Value Py.Value)))]; (Py.fromValue __v11 : Py.M String)); Py.Str.encode __v12 "utf-8" "strict"); pure ((Py.toValue (__v14 : Py.Bytes)))); Py.ext "urllib.request.Request" [__v15, (Py.Value.dict [(Py.Value.str "data", __v16), (Py.Value.str "headers", (Py.toValue («headers» : (Py.Dict String String)))), (Py.Value.str "method", (Py.toValue ("POST" : String)))])]))
+
+def Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_parse_sse_line» («raw_line» : Py.Bytes) : Py.M (Option (Py.Dict Py.Value Py.Value)) := do
   let mut «line» : String := default
   let mut «data» : String := default
   let mut «payload» : Py.Value := default
-  «line» := (← (do let __v2 ← (do let __v1 ← Py.ext "builtins.bytes.decode" [«raw_line», (Py.toValue ("utf-8" : String)), (Py.Value.dict [(Py.Value.str "errors", (Py.toValue ("replace" : String)))])]; (Py.fromValue __v1 : Py.M String)); pure ((Py.Str.strip __v2))))
+  «line» := (← (do let __v1 ← Py.Bytes.decode «raw_line» "utf-8" "replace"; pure ((Py.Str.strip __v1))))
   if !(Py.Str.startswith «line» "data:") then
     return none
-  «data» := (← (do let __v4 ← (do let __v3 ← Py.len "data:"; pure ((Py.Str.slice «line» (some __v3) none))); pure ((Py.Str.strip __v4))))
+  «data» := (← (do let __v3 ← (do let __v2 ← Py.len "data:"; pure ((Py.Str.slice «line» (some __v2) none))); pure ((Py.Str.strip __v3))))
   if (← (do if !(Py.truthy «data») then pure true else Py.__eq__ «data» "[DONE]")) then
     return none
   try
     «payload» := (← Py.ext "json.loads" [(Py.toValue («data» : String))])
-  catch __e5 =>
-    if __e5.isa "JSONDecodeError" then
+  catch __e4 =>
+    if __e4.isa "JSONDecodeError" then
       return none
     else
-      throw __e5
-  return (← (do if (Py.Value.isa «payload» "dict") then (do let __v6 ← (Py.fromValue «payload» : Py.M (Py.Dict Py.Value Py.Value)); pure ((some __v6))) else pure none))
+      throw __e4
+  return (← (do if (Py.Value.isa «payload» "dict") then (do let __v5 ← (Py.fromValue «payload» : Py.M (Py.Dict Py.Value Py.Value)); pure ((some __v5))) else pure none))
+
+def Py.«logic».«inference».«openai_compatible».«_CONTEXT_ERROR_CODES» : (List Int) :=
+  (Py.dedup (Py.dedup [400, 413, 422]))
+
+def Py.«logic».«inference».«openai_compatible».«_CONTEXT_ERROR_HINTS» : (String × String × String × String × String) :=
+  ("context", "token", "length", "exceed", "maximum")
+
+def Py.«logic».«inference».«openai_compatible».«_RATE_LIMIT_CODE» : String :=
+  "rate_limit_exceeded"
+
+def Py.«logic».«inference».«openai_compatible».«_error_fields» («body» : String) : Py.M (String × String × String) := do
+  let mut «decoded» : Py.Value := default
+  let mut «error» : Py.Value := default
+  let mut «fields» : (Py.Dict Py.Value Py.Value) := default
+  try
+    «decoded» := (← Py.ext "json.loads" [(Py.toValue («body» : String))])
+  catch __e1 =>
+    if __e1.isa "Exception" then
+      return ("", "", "")
+    else
+      throw __e1
+  if !(Py.Value.isa «decoded» "dict") then
+    return ("", "", "")
+  «error» := (← (do let __v2 ← (Py.fromValue «decoded» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v2.getD (Py.toValue ("error" : String)) Py.Value.none))))
+  «fields» := (← (do if (Py.Value.isa «error» "dict") then (Py.fromValue «error» : Py.M (Py.Dict Py.Value Py.Value)) else (Py.fromValue «decoded» : Py.M (Py.Dict Py.Value Py.Value))))
+  return (← (do match (← (List.flatten <$> ([("code", "type", "message").1, ("code", "type", "message").2.1, ("code", "type", "message").2.2]).mapM (fun «name» => ((fun __x => [__x]) <$> (do let __v4 ← (do if (← Py.__bool__ («fields».getD (Py.toValue («name» : String)) Py.Value.none)) then pure («fields».getD (Py.toValue («name» : String)) Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v4))))) with | [__x5, __x6, __x7] => pure (__x5, __x6, __x7) | _ => Py.Value.castError "a sequence of another length than declared" Py.Value.none))
+
+def Py.«logic».«inference».«openai_compatible».«_raise_for_per_minute_limit» («status» : Int) («body» : String) : Py.M Unit := do
+  let mut «code» : String := default
+  let mut «kind» : String := default
+  let mut «message» : String := default
+  if (← (do pure (!(← Py.__eq__ «status» 413)))) then
+    return ()
+  let __t1 ← Py.«logic».«inference».«openai_compatible».«_error_fields» «body»
+  «code» := __t1.1
+  «kind» := __t1.2.1
+  «message» := __t1.2.2
+  if !([(«code», «kind»).1, («code», «kind»).2].contains Py.«logic».«inference».«openai_compatible».«_RATE_LIMIT_CODE») then
+    return ()
+  Py.raise "ProviderRateLimitError" ["ProviderRateLimitError", "InferenceError", "AutoSEError", "Exception", "BaseException"] (← (do let __v3 ← (do let __v2 ← Py.__bool__ «message»; pure ((if __v2 then (" The provider said: " ++ «message») else ""))); pure (("the provider refused the request as larger than its per-minute token limit (HTTP 413). Send less (a narrower request, or a smaller context window), or raise the limit with the provider." ++ __v3))))
+
+def Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_raise_for_http_error» («exc» : Py.Value) : Py.M Unit := do
+  let mut «body» : String := default
+  let mut «lowered» : String := default
+  if (← (do let __v2 ← (do let __v1 ← Py.ext "urllib.error.HTTPError.code" [«exc»]; (Py.fromValue __v1 : Py.M Int)); pure (!(Py.«logic».«inference».«openai_compatible».«_CONTEXT_ERROR_CODES».contains __v2)))) then
+    return ()
+  try
+    «body» := (← (do let __v5 ← (do let __v4 ← Py.ext "urllib.error.HTTPError.read" [«exc»]; (Py.fromValue __v4 : Py.M Py.Bytes)); Py.Bytes.decode __v5 "utf-8" "replace"))
+  catch __e3 =>
+    if __e3.isa "Exception" then
+      «body» := ""
+    else
+      throw __e3
+  let _ ← (do let __c7 ← (do let __v6 ← Py.ext "urllib.error.HTTPError.code" [«exc»]; (Py.fromValue __v6 : Py.M Int)); Py.«logic».«inference».«openai_compatible».«_raise_for_per_minute_limit» __c7 «body» : Py.M Unit)
+  «lowered» := (Py.Str.lower «body»)
+  if (([Py.«logic».«inference».«openai_compatible».«_CONTEXT_ERROR_HINTS».1, Py.«logic».«inference».«openai_compatible».«_CONTEXT_ERROR_HINTS».2.1, Py.«logic».«inference».«openai_compatible».«_CONTEXT_ERROR_HINTS».2.2.1, Py.«logic».«inference».«openai_compatible».«_CONTEXT_ERROR_HINTS».2.2.2.1, Py.«logic».«inference».«openai_compatible».«_CONTEXT_ERROR_HINTS».2.2.2.2].map (fun «hint» => (Py.toValue ((Py.Str.contains «lowered» «hint») : Bool)))).any Py.truthy) then
+    Py.raise "ProviderContextLengthError" ["ProviderContextLengthError", "InferenceError", "AutoSEError", "Exception", "BaseException"] (← (do if (← Py.__bool__ «body») then pure «body» else (do let __v10 ← (do let __v9 ← (do let __v8 ← Py.ext "urllib.error.HTTPError.code" [«exc»]; (Py.fromValue __v8 : Py.M Int)); pure (Py.PyStr.str __v9)); pure (("HTTP " ++ __v10)))))
+  return ()
 
 def Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_request_body» («self» : Py.Value) («messages» : (List (Py.Dict Py.Value Py.Value))) («tools» : (Option (List (Py.Dict Py.Value Py.Value)))) («max_output_tokens» : (Option Int)) («stream» : Bool) («reasoning_effort» : (Option String)) : Py.M (Py.Dict String Py.Value) := do
   let mut «body» : (Py.Dict String Py.Value) := default
@@ -57,12 +122,6 @@ def Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel
 
 def Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«settings» («self» : Py.Value) : Py.M Py.«logic».«inference».«settings».«InferenceSettings» := do
   return (← (do let __v1 ← Py.getAttr «self» "_settings"; (Py.fromValue __v1 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)))
-
-def Py.«logic».«inference».«openai_compatible».«_CONTEXT_ERROR_CODES» : (List Int) :=
-  (Py.dedup (Py.dedup [400, 413, 422]))
-
-def Py.«logic».«inference».«openai_compatible».«_CONTEXT_ERROR_HINTS» : (String × String × String × String × String) :=
-  ("context", "token", "length", "exceed", "maximum")
 
 
 
@@ -88,9 +147,6 @@ def Py.«logic».«inference».«openai_compatible».«_ControlTokenFilter».«f
   «held» := «_ds_1»
   Py.setAttr «self» "_held" (Py.toValue («_ds_2» : String))
   return «held»
-
-def Py.«logic».«inference».«openai_compatible».«_RATE_LIMIT_CODE» : String :=
-  "rate_limit_exceeded"
 
 def Py.«logic».«inference».«openai_compatible».«_REASONING_FIELDS» : (String × String × String) :=
   ("reasoning", "reasoning_content", "thinking")

@@ -26,6 +26,8 @@ inductive Value where
   | int (i : Int)
   | float (f : Float)
   | str (s : String)
+  /-- A `bytes` object: its octets. -/
+  | bytes (bs : List UInt8)
   | list (xs : List Value)
   | tuple (xs : List Value)
   | dict (es : List (Value × Value))
@@ -122,6 +124,8 @@ def builtinMro : String → List String
   | "AssertionError" => ["AssertionError", "Exception", "BaseException"]
   | "StopIteration" => ["StopIteration", "Exception", "BaseException"]
   | "RuntimeError" => ["RuntimeError", "Exception", "BaseException"]
+  | "UnicodeEncodeError" => ["UnicodeEncodeError", "UnicodeError", "ValueError", "Exception", "BaseException"]
+  | "UnicodeDecodeError" => ["UnicodeDecodeError", "UnicodeError", "ValueError", "Exception", "BaseException"]
   | c => [c, "Exception", "BaseException"]
 
 def builtinRaise {α} (cls : String) (msg : String := "") : M α := raise cls (builtinMro cls) msg
@@ -568,8 +572,11 @@ def splitWs (s : String) : List String :=
 def join (sep : String) (xs : List String) : String :=
   String.ofList (sep.toList.intercalate (xs.map String.toList))
 
+/-- `s.replace(old, new)`. An empty `old` matches before every character and at the end, as in
+CPython: `"ab".replace("", "-")` is `"-a-b-"`. -/
 def replace (s old new : String) : String :=
-  if old.isEmpty then s else new.intercalate ((splitOnList old.toList s.toList).map String.ofList)
+  if old.isEmpty then new ++ String.join (s.toList.map fun c => c.toString ++ new)
+  else new.intercalate ((splitOnList old.toList s.toList).map String.ofList)
 
 def len (s : String) : Int := s.length
 
@@ -683,10 +690,47 @@ namespace Py
 
 open Lean
 
+/-! ### bytes -/
+
+/-- `repr(b)` for bytes, as CPython writes it: `b'…'`, `"` quotes when only `'` appears. -/
+def bytesRepr (bs : List UInt8) : String :=
+  let sq := bs.contains 39 && !bs.contains 34
+  let q : Char := if sq then '"' else '\''
+  let hex (n : Nat) : Char := "0123456789abcdef".toList[n]!
+  let one (b : UInt8) : String :=
+    let n := b.toNat
+    if n == q.toNat || n == 92 then "\\" ++ (Char.ofNat n).toString
+    else if n == 9 then "\\t" else if n == 10 then "\\n" else if n == 13 then "\\r"
+    else if n < 32 || n ≥ 127 then "\\x" ++ (hex (n / 16)).toString ++ (hex (n % 16)).toString
+    else (Char.ofNat n).toString
+  "b" ++ q.toString ++ String.join (bs.map one) ++ q.toString
+
+/-- Lowercase hex, two digits an octet (the tests' JSON form). -/
+def hexOf (bs : List UInt8) : String :=
+  let hex (n : Nat) : Char := "0123456789abcdef".toList[n]!
+  String.ofList (bs.flatMap fun b => [hex (b.toNat / 16), hex (b.toNat % 16)])
+
+def hexDigit? (c : Char) : Option Nat :=
+  if c.isDigit then some (c.toNat - '0'.toNat)
+  else if 'a' ≤ c && c ≤ 'f' then some (c.toNat - 'a'.toNat + 10)
+  else if 'A' ≤ c && c ≤ 'F' then some (c.toNat - 'A'.toNat + 10)
+  else none
+
+def ofHex? (s : String) : Option (List UInt8) :=
+  let rec go : List Char → Option (List UInt8)
+    | [] => some []
+    | a :: b :: r => do
+      let x ← hexDigit? a
+      let y ← hexDigit? b
+      pure ((x * 16 + y).toUInt8 :: (← go r))
+    | [_] => none
+  go s.toList
+
 namespace Value
 
 def typeName : Value → String
   | none => "NoneType" | bool _ => "bool" | int _ => "int" | float _ => "float" | str _ => "str"
+  | bytes _ => "bytes"
   | list _ => "list" | tuple _ => "tuple" | dict _ => "dict"
   | handle cls _ => cls | ref cls _ => cls | record cls _ => cls | enumv cls _ => cls
 
@@ -706,6 +750,7 @@ def num? : Value → Option (Sum Int Float)
 partial def pyEq : Value → Value → Bool
   | none, none => true
   | str a, str b => a == b
+  | bytes a, bytes b => a == b
   | list as, list bs => as.length == bs.length && (as.zip bs).all fun (a, b) => pyEq a b
   | tuple as, tuple bs => as.length == bs.length && (as.zip bs).all fun (a, b) => pyEq a b
   | dict as, dict bs => as.length == bs.length && as.all fun (k, v) =>
@@ -731,6 +776,7 @@ point, tuples and lists lexicographically (skipping equal items, as Python does)
 Python's `<` raises `TypeError`. -/
 partial def pyCmp? : Value → Value → Option Ordering
   | str a, str b => some (compare a b)
+  | bytes a, bytes b => some (compareOfLessAndEq (a.map UInt8.toNat) (b.map UInt8.toNat))
   | tuple as, tuple bs => pyCmpLex as bs
   | list as, list bs => pyCmpLex as bs
   | a, b =>
@@ -751,6 +797,7 @@ end
 
 def truthy : Value → Bool
   | none => false | bool b => b | int i => i != 0 | float f => f != 0 | str s => s != ""
+  | bytes bs => !bs.isEmpty
   | list xs => !xs.isEmpty | tuple xs => !xs.isEmpty | dict es => !es.isEmpty
   | handle _ _ | ref _ _ | record _ _ | enumv _ _ => true
 
@@ -759,6 +806,7 @@ partial def pyRepr : Value → String
   | none => "None" | bool b => if b then "True" else "False" | int i => toString i
   | float f => floatRepr f
   | str s => Str.repr s
+  | bytes bs => bytesRepr bs
   | list xs => "[" ++ ", ".intercalate (xs.map pyRepr) ++ "]"
   | tuple [x] => "(" ++ pyRepr x ++ ",)"
   | tuple xs => "(" ++ ", ".intercalate (xs.map pyRepr) ++ ")"
@@ -895,9 +943,27 @@ instance {κ ν} [FromValue κ] [FromValue ν] : FromValue (Dict κ ν) :=
   ⟨fun | .dict es => do pure ⟨← es.mapM fun (k, v) => do pure (← fromValue k, ← fromValue v)⟩
        | v => v.castError "expected dict, got"⟩
 
+/-- A Python `bytes` whose type is known: its octets. -/
+structure Bytes where
+  data : List UInt8
+  deriving BEq, DecidableEq, Inhabited, Repr
+
+instance : ToValue Bytes := ⟨fun b => .bytes b.data⟩
+instance : FromValue Bytes := ⟨fun | .bytes bs => pure ⟨bs⟩ | v => v.castError "expected bytes, got"⟩
+instance : ToJson Bytes := ⟨fun b => Json.mkObj [("bytes", Json.str (hexOf b.data))]⟩
+instance : FromJson Bytes := ⟨fun j => do
+  let h ← j.getObjValAs? String "bytes"
+  match ofHex? h with
+  | some bs => pure ⟨bs⟩
+  | none => throw "bad bytes hex"⟩
+instance : Truthy Bytes := ⟨(!·.data.isEmpty)⟩
+instance : PyStr Bytes := ⟨fun b => bytesRepr b.data⟩
+instance : Append Bytes := ⟨fun a b => ⟨a.data ++ b.data⟩⟩
+
 /-- Tagged JSON, so the tests can tell a list from a tuple and an int from a float. -/
 partial def Value.toJson : Value → Json
   | .none => Json.null | .bool b => b | .int i => i | .float f => Lean.toJson f | .str s => s
+  | .bytes bs => Json.mkObj [("bytes", Json.str (hexOf bs))]
   | .list xs => Json.mkObj [("list", Json.arr (xs.map Value.toJson).toArray)]
   | .tuple xs => Json.mkObj [("tuple", Json.arr (xs.map Value.toJson).toArray)]
   | .dict es => Json.mkObj [("dict", Json.arr (es.map fun (k, v) =>
@@ -917,6 +983,10 @@ partial def Value.fromJson? (j : Json) : Except String Value :=
   | .arr _ => throw "untagged array"
   | .obj _ => do
     if let .ok bits := j.getObjValAs? Nat "f64" then return .float (Float.ofBits bits.toUInt64)
+    if let .ok h := j.getObjValAs? String "bytes" then
+      match ofHex? h with
+      | some bs => return .bytes bs
+      | Option.none => throw "bad bytes hex"
     if let .ok xs := j.getObjValAs? (Array Json) "list" then
       return .list (← xs.toList.mapM Value.fromJson?)
     if let .ok xs := j.getObjValAs? (Array Json) "tuple" then
@@ -1076,7 +1146,7 @@ def extremeByKey {α} (key : α → M Value) (isMax : Bool) : List α → M α
 /-- How a formal parameter takes arguments. -/
 inductive ParamKind where
   | posOnly | posOrKw | varPos | kwOnly | varKw
-  deriving BEq, Inhabited, Repr
+  deriving BEq, DecidableEq, Inhabited, Repr
 
 /-- A formal parameter: name, kind, and its default (evaluated where the function is defined). -/
 structure Param where

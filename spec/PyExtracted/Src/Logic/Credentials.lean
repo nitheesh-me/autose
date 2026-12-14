@@ -19,8 +19,72 @@ def Py.«logic».«credentials».«CredentialStore».«__init__» («self» : Py
   let _ ← (do let __v1 ← Py.ext "threading.Lock" []; Py.setAttr «self» "_lock" __v1)
   return ()
 
+def Py.«logic».«credentials».«CredentialStore».«path» («self» : Py.Value) : Py.M Py.Value := do
+  return (← (do let __b2 ← Py.getAttr «self» "_path"; (do if (← Py.__bool__ __b2) then pure __b2 else (do let __v1 ← Py.«logic».«user_config».«user_config_dir»; Py.ext "pathlib.Path.__truediv__" [__v1, (Py.toValue (Py.«logic».«credentials».«CREDENTIALS_FILENAME» : String))]))))
+
+def Py.«logic».«credentials».«CredentialStore».«_keys» («self» : Py.Value) : Py.M (Py.Dict String String) := do
+  let mut «document» : (Py.Dict String Py.Value) := default
+  let mut «section» : Py.Value := default
+  let mut «keys» : (Py.Dict String String) := default
+  let mut «value» : Py.Value := default
+  «document» := (← (do let __v1 ← Py.«logic».«credentials».«CredentialStore».«path» «self»; Py.«logic».«user_config».«read_yaml_mapping» __v1))
+  «section» := («document».getD "providers" Py.Value.none)
+  if !(Py.Value.isa «section» "dict") then
+    return (Py.Dict.ofList [])
+  «keys» := (Py.Dict.ofList [])
+  for («name», «entry») in (← (do let __v2 ← (Py.fromValue «section» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v2.items)))) do
+    «value» := (← (do if (Py.Value.isa «entry» "dict") then (do let __v3 ← (Py.fromValue «entry» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v3.getD (Py.toValue ("api_key" : String)) Py.Value.none))) else pure (Py.toValue (() : Unit))))
+    if (← (do let __v6 ← (do if (Py.Value.isa «value» "str") then (do let __v5 ← (do let __v4 ← (Py.fromValue «value» : Py.M String); pure ((Py.Str.strip __v4))); pure ((Py.toValue (__v5 : String)))) else pure (Py.toValue ((Py.Value.isa «value» "str") : Bool))); Py.__bool__ __v6)) then
+      «keys» := (← (do let __v10 ← (do let __v8 ← (do let __v7 ← Py.Value.strM «name»; pure ((Py.Str.strip __v7))); pure ((Py.Str.lower __v8))); let __v11 ← (do let __v9 ← (Py.fromValue «value» : Py.M String); pure ((Py.Str.strip __v9))); pure («keys».set __v10 __v11)))
+  return «keys»
+
+def Py.«logic».«credentials».«CredentialStore».«_keys_or_empty» («self» : Py.Value) : Py.M (Py.Dict String String) := do
+  try
+    return (← Py.«logic».«credentials».«CredentialStore».«_keys» «self»)
+  catch __e1 =>
+    if __e1.isa "ConfigurationError" then
+      return (Py.Dict.ofList [])
+    else
+      throw __e1
+  Py.builtinRaise "RuntimeError" "fell off the end"
+
+def Py.«logic».«credentials».«_HEADER» : String :=
+  "# AutoSE API keys. Written by AutoSE; readable by you alone (0600).\n# Never commit or share this file. Delete a key from the dashboard's settings,\n# or remove its entry here.\n"
+
+def Py.«logic».«credentials».«CredentialStore».«_write» («self» : Py.Value) («keys» : (Py.Dict String String)) : Py.M Unit := do
+  let mut «document» : (Py.Dict String (Py.Dict String (Py.Dict String String))) := default
+  pure ()
+  «document» := (← (do let __v4 ← (do let __v3 ← (List.flatten <$> ((Py.sorted «keys».keys)).mapM (fun «name» => ((fun __x => [__x]) <$> (do let __v2 ← (do let __v1 ← Py.Dict.getItem «keys» «name»; pure ((Py.Dict.ofList [("api_key", __v1)]))); pure ((«name», __v2)))))); pure ((Py.Dict.ofList __v3))); pure ((Py.Dict.ofList [("providers", __v4)]))))
+  let _ ← (do let __c5 ← Py.«logic».«credentials».«CredentialStore».«path» «self»; let __c8 ← (do let __v7 ← (do let __v6 ← Py.ext "yaml.safe_dump" [(Py.toValue («document» : (Py.Dict String (Py.Dict String (Py.Dict String String))))), (Py.Value.dict [(Py.Value.str "sort_keys", (Py.toValue (false : Bool)))])]; (Py.fromValue __v6 : Py.M String)); pure ((Py.«logic».«credentials».«_HEADER» ++ __v7))); Py.«logic».«user_config».«atomic_write_text» __c5 __c8 384 : Py.M Unit)
+  return ()
+
 def Py.«logic».«credentials».«_name» («provider» : String) : Py.M String := do
   return (← (do let __v2 ← (do let __v1 ← (do if (← Py.__bool__ «provider») then pure «provider» else pure ""); pure ((Py.Str.strip __v1))); pure ((Py.Str.lower __v2))))
+
+def Py.«logic».«credentials».«CredentialStore».«delete» («self» : Py.Value) («provider» : String) : Py.M Bool := do
+  let mut «name» : String := default
+  let mut «keys» : (Py.Dict String String) := default
+  «name» := (← Py.«logic».«credentials».«_name» «provider»)
+  let __cm1 ← Py.getAttr «self» "_lock"
+  let _ ← Py.ext "_thread.LockType.__enter__" [__cm1]
+  let __tok1 ← Py.token
+  try
+    «keys» := (← Py.«logic».«credentials».«CredentialStore».«_keys_or_empty» «self»)
+    if !(«keys».contains «name») then
+      return false
+    if !(«keys».contains «name») then
+      Py.builtinRaise "KeyError" ""
+    «keys» := «keys».erase «name»
+    let _ ← Py.«logic».«credentials».«CredentialStore».«_write» «self» «keys»
+    pure ()
+  catch __e1 =>
+    Py.markExited __tok1
+    if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
+      throw __e1
+  finally
+    if !(← Py.exitedQ __tok1) then
+      let _ ← Py.ext "_thread.LockType.__exit__" [__cm1, Py.Value.none]
+  return true
 
 def Py.«logic».«credentials».«_variable» («provider» : String) : Py.M String := do
   let mut «registered» : (Option Py.«logic».«inference».«registry».«Provider») := default
@@ -32,8 +96,28 @@ def Py.«logic».«credentials».«CredentialStore».«environment» («self» :
   «variable» := (← Py.«logic».«credentials».«_variable» «provider»)
   return (← (do if (← Py.__bool__ «variable») then (do let __v2 ← (do let __v1 ← Py.ext "os._Environ.get" [(Py.Value.handle "os._Environ" 1113311576), (Py.toValue («variable» : String)), (Py.toValue ("" : String))]; (Py.fromValue __v1 : Py.M String)); pure ((Py.Str.strip __v2))) else pure ""))
 
-def Py.«logic».«credentials».«CredentialStore».«path» («self» : Py.Value) : Py.M Py.Value := do
-  return (← (do let __b2 ← Py.getAttr «self» "_path"; (do if (← Py.__bool__ __b2) then pure __b2 else (do let __v1 ← Py.«logic».«user_config».«user_config_dir»; Py.ext "pathlib.Path.__truediv__" [__v1, (Py.toValue (Py.«logic».«credentials».«CREDENTIALS_FILENAME» : String))]))))
+def Py.«logic».«credentials».«CredentialStore».«providers» («self» : Py.Value) : Py.M (List String) := do
+  try
+    return (← (do let __v5 ← (do let __v4 ← Py.«logic».«credentials».«CredentialStore».«_keys» «self»; pure (__v4.keys)); pure ((Py.sorted __v5))))
+  catch __e1 =>
+    if __e1.isa "ConfigurationError" then
+      return []
+    else
+      throw __e1
+  Py.builtinRaise "RuntimeError" "fell off the end"
+
+def Py.«logic».«credentials».«CredentialStore».«stored» («self» : Py.Value) («provider» : String) : Py.M String := do
+  try
+    return (← (do let __v2 ← Py.«logic».«credentials».«CredentialStore».«_keys» «self»; let __v3 ← Py.«logic».«credentials».«_name» «provider»; pure ((__v2.getD __v3 ""))))
+  catch __e1 =>
+    if __e1.isa "ConfigurationError" then
+      return ""
+    else
+      throw __e1
+  Py.builtinRaise "RuntimeError" "fell off the end"
+
+def Py.«logic».«credentials».«CredentialStore».«resolve» («self» : Py.Value) («provider» : String) : Py.M String := do
+  return (← (do let __b1 ← Py.«logic».«credentials».«CredentialStore».«stored» «self» «provider»; (do if (← Py.__bool__ __b1) then pure __b1 else Py.«logic».«credentials».«CredentialStore».«environment» «self» «provider»)))
 
 def Py.«logic».«credentials».«CredentialStore».«stamp» («self» : Py.Value) : Py.M (Option (Int × Int × Int)) := do
   let mut «info» : Py.Value := default
@@ -64,6 +148,26 @@ instance : Py.FromValue Py.«logic».«credentials».«KeyView» where
   | .record _ fs => do pure { «has_key» := (← Py.fieldOf "logic.credentials.KeyView" fs "has_key"), «masked» := (← Py.fieldOf "logic.credentials.KeyView" fs "masked"), «source» := (← Py.fieldOf "logic.credentials.KeyView" fs "source"), «saved» := (← Py.fieldOf "logic.credentials.KeyView" fs "saved"), «saved_is_shown» := (← Py.fieldOf "logic.credentials.KeyView" fs "saved_is_shown") }
   | v => v.castError "expected logic.credentials.KeyView, got"
 
+def Py.«logic».«credentials».«mask_key» («key» : String) : Py.M String := do
+  if !(Py.truthy «key») then
+    return ""
+  return (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.len «key»; pure (decide (__v1 ≥ 12))); pure ((if __v2 then (Py.Str.slice «key» (some (-4)) none) else ""))); pure (("••••" ++ __v3))))
+
+def Py.«logic».«credentials».«CredentialStore».«view» («self» : Py.Value) («provider» : String) («configured» : String) («configured_source» : String) : Py.M Py.«logic».«credentials».«KeyView» := do
+  let mut «stored» : String := default
+  let mut «environment» : String := default
+  «stored» := (← Py.«logic».«credentials».«CredentialStore».«stored» «self» «provider»)
+  if (← (do let __v3 ← (do if (← Py.__bool__ «configured») then (do let __b2 ← Py.__eq__ «configured_source» "environment"; (do if __b2 then pure (Py.toValue (__b2 : Bool)) else (do if (← Py.__bool__ «stored») then (do let __v1 ← (do pure (!(← Py.__eq__ «stored» «configured»))); pure ((Py.toValue (__v1 : Bool)))) else pure (Py.toValue («stored» : String))))) else pure (Py.toValue («configured» : String))); Py.__bool__ __v3)) then
+    return (← (do let __v4 ← Py.«logic».«credentials».«mask_key» «configured»; let __v5 ← Py.«logic».«credentials».«mask_key» «stored»; let __v6 ← (do if (← Py.__bool__ «stored») then Py.__eq__ «stored» «configured» else pure false); pure (({ «has_key» := true, «masked» := __v4, «source» := «configured_source», «saved» := __v5, «saved_is_shown» := __v6 } : Py.«logic».«credentials».«KeyView»))))
+  if (← Py.__bool__ «stored») then
+    return (← (do let __v7 ← Py.«logic».«credentials».«mask_key» «stored»; pure (({ «has_key» := true, «masked» := __v7, «source» := "stored", «saved» := "", «saved_is_shown» := false } : Py.«logic».«credentials».«KeyView»))))
+  «environment» := (← Py.«logic».«credentials».«CredentialStore».«environment» «self» «provider»)
+  if (← Py.__bool__ «environment») then
+    return (← (do let __v8 ← Py.«logic».«credentials».«mask_key» «environment»; pure (({ «has_key» := true, «masked» := __v8, «source» := "environment", «saved» := "", «saved_is_shown» := false } : Py.«logic».«credentials».«KeyView»))))
+  if (← Py.__bool__ «configured») then
+    return (← (do let __v9 ← Py.«logic».«credentials».«mask_key» «configured»; pure (({ «has_key» := true, «masked» := __v9, «source» := «configured_source», «saved» := "", «saved_is_shown» := false } : Py.«logic».«credentials».«KeyView»))))
+  return ({ «has_key» := false, «masked» := "", «source» := "", «saved» := "", «saved_is_shown» := false } : Py.«logic».«credentials».«KeyView»)
+
 instance : Py.PyObject Py.«logic».«credentials».«KeyView» where
   typeName := "KeyView"
   mro := ["KeyView", "object"]
@@ -77,16 +181,19 @@ instance : Py.PyObject Py.«logic».«credentials».«KeyView» where
     return true
 
 
-def Py.«logic».«credentials».«_HEADER» : String :=
-  "# AutoSE API keys. Written by AutoSE; readable by you alone (0600).\n# Never commit or share this file. Delete a key from the dashboard's settings,\n# or remove its entry here.\n"
+def Py.«logic».«credentials».«ProviderKey».«__init__» («self» : Py.Value) («store» : Py.Value) («provider» : String) («key» : String) («elsewhere» : String) («pinned» : Bool) : Py.M Unit := do
+  let mut «self» := «self»
+  Py.setAttr «self» "_store" «store»
+  let _ ← (do let __v2 ← (do let __v1 ← Py.«logic».«credentials».«_name» «provider»; pure ((Py.toValue (__v1 : String)))); Py.setAttr «self» "provider" __v2)
+  Py.setAttr «self» "key" (Py.toValue («key» : String))
+  let _ ← (do let __v4 ← (do let __v3 ← Py.«logic».«credentials».«CredentialStore».«stamp» «store»; pure ((Py.toValue (__v3 : (Option (Int × Int × Int)))))); Py.setAttr «self» "_stamp" __v4)
+  let _ ← (do let __v8 ← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "provider"; (Py.fromValue __v5 : Py.M String)); Py.«logic».«credentials».«CredentialStore».«resolve» «store» __v6); pure ((Py.toValue (__v7 : String)))); Py.setAttr «self» "_seen" __v8)
+  let _ ← (do let __v13 ← (do let __v12 ← (do if (← Py.__bool__ «elsewhere») then pure «elsewhere» else (do let __v11 ← (do let __v10 ← (do let __v9 ← Py.getAttr «self» "_seen"; (Py.fromValue __v9 : Py.M String)); pure (!(← Py.__eq__ «key» __v10))); pure ((if __v11 then «key» else "")))); pure ((Py.toValue (__v12 : String)))); Py.setAttr «self» "_elsewhere" __v13)
+  Py.setAttr «self» "_pinned" (Py.toValue («pinned» : Bool))
+  return ()
 
 def Py.«logic».«credentials».«_MAX_KEY_LENGTH» : Int :=
   4096
 
 def Py.«logic».«credentials».«__all__» : (List String) :=
   ["CREDENTIALS_FILENAME", "checked_key", "CredentialStore", "KeyView", "ProviderKey", "mask_key", "validate_api_key"]
-
-def Py.«logic».«credentials».«mask_key» («key» : String) : Py.M String := do
-  if !(Py.truthy «key») then
-    return ""
-  return (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.len «key»; pure (decide (__v1 ≥ 12))); pure ((if __v2 then (Py.Str.slice «key» (some (-4)) none) else ""))); pure (("••••" ++ __v3))))

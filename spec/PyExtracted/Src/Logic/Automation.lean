@@ -98,6 +98,46 @@ def Py.«logic».«automation».«AutomationStore».«_watcher» («self» : Py.
 def Py.«logic».«automation».«AutomationStore».«path» («self» : Py.Value) : Py.M Py.Value := do
   return (← Py.getAttr «self» "_path")
 
+
+def Py.«logic».«automation».«_digest» («output» : String) : Py.M String := do
+  return (← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.Str.encode «output» "utf-8" "replace"; pure ((Py.toValue (__v1 : Py.Bytes)))); Py.ext "hashlib.sha256" [__v2]); Py.ext "_hashlib.HASH.hexdigest" [__v3]); (Py.fromValue __v4 : Py.M String)))
+
+def Py.«logic».«automation».«RememberedTrust».«allows» («self» : Py.Value) («command» : String) : Py.M Bool := do
+  return (← (do let __v2 ← Py.«logic».«automation».«_digest» «command»; let __v3 ← (do let __v1 ← Py.getAttr «self» "_digests"; (Py.fromValue __v1 : Py.M (List String))); pure ((__v3.contains __v2))))
+
+
+def Py.«logic».«automation».«TrustFile».«_read» («self» : Py.Value) : Py.M (Py.Dict String (List String)) := do
+  let mut «loaded» : Py.Value := default
+  try
+    «loaded» := (← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_path"; Py.ext "pathlib.Path.read_text" [__v2, (Py.Value.dict [(Py.Value.str "encoding", (Py.toValue ("utf-8" : String)))])]); (Py.fromValue __v3 : Py.M String)); pure ((Py.toValue (__v4 : String)))); Py.ext "json.loads" [__v5]))
+  catch __e1 =>
+    if __e1.isa "OSError" || __e1.isa "ValueError" then
+      return (Py.Dict.ofList [])
+    else
+      throw __e1
+  if !(Py.Value.isa «loaded» "dict") then
+    return (Py.Dict.ofList [])
+  return (← (do let __v9 ← (List.flatten <$> ((← (do let __v6 ← (Py.fromValue «loaded» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v6.items))))).mapM (fun («key», «value») => (do if (Py.Value.isa «value» "list") then ((fun __x => [__x]) <$> (do let __v7 ← Py.Value.strM «key»; let __v8 ← (List.flatten <$> ((← (Py.fromValue «value» : Py.M (List Py.Value)))).mapM (fun «item» => ((fun __x => [__x]) <$> Py.Value.strM «item»))); pure ((__v7, __v8)))) else pure []))); pure ((Py.Dict.ofList __v9))))
+
+def Py.«logic».«automation».«TrustFile».«allows» («self» : Py.Value) («command» : String) : Py.M Bool := do
+  let __cm1 ← Py.getAttr «self» "_lock"
+  let _ ← Py.ext "_thread.LockType.__enter__" [__cm1]
+  let __tok1 ← Py.token
+  try
+    return (← (do let __v5 ← Py.«logic».«automation».«_digest» «command»; let __v6 ← (do let __v3 ← Py.«logic».«automation».«TrustFile».«_read» «self»; let __v4 ← (do let __v2 ← Py.getAttr «self» "_key"; (Py.fromValue __v2 : Py.M String)); pure ((__v3.getD __v4 []))); pure ((__v6.contains __v5))))
+    pure ()
+  catch __e1 =>
+    Py.markExited __tok1
+    if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
+      throw __e1
+  finally
+    if !(← Py.exitedQ __tok1) then
+      let _ ← Py.ext "_thread.LockType.__exit__" [__cm1, Py.Value.none]
+  Py.builtinRaise "RuntimeError" "fell off the end"
+
+def Py.«logic».«automation».«AutomationStore».«trusted» («self» : Py.Value) («watcher» : Py.Value) : Py.M Bool := do
+  return (← (do let __o := (← Py.getAttr «self» "_trust"); match Py.Value.typeName __o with | "logic.automation.RememberedTrust" => (do let __v2 ← (do let __v1 ← Py.getAttr «watcher» "command"; (Py.fromValue __v1 : Py.M String)); Py.«logic».«automation».«RememberedTrust».«allows» __o __v2) | "logic.automation.TrustFile" => (do let __v4 ← (do let __v3 ← Py.getAttr «watcher» "command"; (Py.fromValue __v3 : Py.M String)); Py.«logic».«automation».«TrustFile».«allows» __o __v4) | _ => (do let __v8 ← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.getAttr «watcher» "command"; (Py.fromValue __v5 : Py.M String)); pure ((Py.toValue (__v6 : String)))); Py.ext "logic.automation.CommandTrust.allows" [__o, __v7]); (Py.fromValue __v8 : Py.M Bool))))
+
 def Py.«logic».«automation».«AutomationStore».«workspace_root» («self» : Py.Value) : Py.M Py.Value := do
   return (← Py.getAttr «self» "_root")
 
@@ -320,12 +360,14 @@ def Py.«logic».«automation».«OnFailure».«fires» («self» : Py.Value) (�
     return false
   return (← (do if (← Py.__eq__ «previous».«exit_code» 0) then pure true else (do pure (!(← Py.__eq__ «previous».«digest» «current».«digest»)))))
 
-
 def Py.«logic».«automation».«RememberedTrust».«__init__» («self» : Py.Value) : Py.M Unit := do
   let mut «self» := «self»
   Py.setAttr «self» "_digests" (Py.toValue ([] : (List String)))
   return ()
 
+def Py.«logic».«automation».«RememberedTrust».«trust» («self» : Py.Value) («command» : String) : Py.M Unit := do
+  let _ ← (do let __v5 ← (do let __v4 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_digests"; (Py.fromValue __v1 : Py.M (List String))); let __v3 ← Py.«logic».«automation».«_digest» «command»; pure ((if __v2.contains __v3 then __v2 else __v2 ++ [__v3]))); pure ((Py.toValue (__v4 : (List String))))); Py.setAttr «self» "_digests" __v5)
+  return ()
 
 
 
@@ -336,18 +378,31 @@ def Py.«logic».«automation».«TrustFile».«__init__» («self» : Py.Value)
   let _ ← (do let __v5 ← Py.ext "threading.Lock" []; Py.setAttr «self» "_lock" __v5)
   return ()
 
-def Py.«logic».«automation».«TrustFile».«_read» («self» : Py.Value) : Py.M (Py.Dict String (List String)) := do
-  let mut «loaded» : Py.Value := default
+def Py.«logic».«automation».«TrustFile».«trust» («self» : Py.Value) («command» : String) : Py.M Unit := do
+  let mut «document» : (Py.Dict String (List String)) := default
+  let mut «known» : (List String) := default
+  let mut «digest» : String := default
+  let __cm1 ← Py.getAttr «self» "_lock"
+  let _ ← Py.ext "_thread.LockType.__enter__" [__cm1]
+  let __tok1 ← Py.token
   try
-    «loaded» := (← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_path"; Py.ext "pathlib.Path.read_text" [__v2, (Py.Value.dict [(Py.Value.str "encoding", (Py.toValue ("utf-8" : String)))])]); (Py.fromValue __v3 : Py.M String)); pure ((Py.toValue (__v4 : String)))); Py.ext "json.loads" [__v5]))
+    «document» := (← Py.«logic».«automation».«TrustFile».«_read» «self»)
+    «known» := (← (do let __v5 ← (do let __v4 ← Py.getAttr «self» "_key"; (Py.fromValue __v4 : Py.M String)); pure ((«document».getD __v5 []))))
+    «digest» := (← Py.«logic».«automation».«_digest» «command»)
+    if («known».contains «digest») then
+      return ()
+    «known» := «known» ++ [«digest»]
+    «document» := (← (do let __v7 ← (do let __v6 ← Py.getAttr «self» "_key"; (Py.fromValue __v6 : Py.M String)); pure («document».set __v7 (Py.List.slice «known» (some (-200)) none))))
+    let _ ← (do let __c8 ← Py.getAttr «self» "_path"; let __c10 ← (do let __v9 ← Py.ext "json.dumps" [(Py.toValue («document» : (Py.Dict String (List String)))), (Py.Value.dict [(Py.Value.str "indent", (Py.toValue (1 : Int)))])]; (Py.fromValue __v9 : Py.M String)); Py.«logic».«user_config».«atomic_write_text» __c8 __c10 384 : Py.M Unit)
+    pure ()
   catch __e1 =>
-    if __e1.isa "OSError" || __e1.isa "ValueError" then
-      return (Py.Dict.ofList [])
-    else
+    Py.markExited __tok1
+    if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
       throw __e1
-  if !(Py.Value.isa «loaded» "dict") then
-    return (Py.Dict.ofList [])
-  return (← (do let __v9 ← (List.flatten <$> ((← (do let __v6 ← (Py.fromValue «loaded» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v6.items))))).mapM (fun («key», «value») => (do if (Py.Value.isa «value» "list") then ((fun __x => [__x]) <$> (do let __v7 ← Py.Value.strM «key»; let __v8 ← (List.flatten <$> ((← (Py.fromValue «value» : Py.M (List Py.Value)))).mapM (fun «item» => ((fun __x => [__x]) <$> Py.Value.strM «item»))); pure ((__v7, __v8)))) else pure []))); pure ((Py.Dict.ofList __v9))))
+  finally
+    if !(← Py.exitedQ __tok1) then
+      let _ ← Py.ext "_thread.LockType.__exit__" [__cm1, Py.Value.none]
+  return ()
 
 structure Py.«logic».«automation».«UnknownAutomationError» where
 

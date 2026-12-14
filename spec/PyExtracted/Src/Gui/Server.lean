@@ -56,6 +56,25 @@ def Py.«gui».«server».«DashboardHandler».«_plan» («self» : Py.Value) (
     (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := "which plan? an id is required"; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 400; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
   return (← (do let __c3 ← (do let __v2 ← (do if (← Py.__bool__ («body».getD "action" Py.Value.none)) then pure («body».getD "action" Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v2); let __c5 ← (do let __v4 ← (do if (← Py.__bool__ («body».getD "feedback" Py.Value.none)) then pure («body».getD "feedback" Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v4); let __c7 ← (do let __v6 ← (do if (← Py.__bool__ («body».getD "plan" Py.Value.none)) then pure («body».getD "plan" Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v6); (do let __v8 ← Py.«gui».«server».«DashboardHandler».«_bridge» «self»; Py.«gui».«bridge».«SessionBridge».«resolve_plan» __v8 «identifier» __c3 __c5 __c7) : Py.M (Py.Dict String Py.Value)))
 
+def Py.«gui».«server».«_dump» («payload» : Py.Value) : Py.M String := do
+  try
+    return (← (do let __v2 ← Py.ext "json.dumps" [«payload», (Py.Value.dict [(Py.Value.str "ensure_ascii", (Py.toValue (false : Bool))), (Py.Value.str "default", (Py.Value.record "builtins.type" [("__qualname__", Py.Value.str "builtins.str")]))])]; (Py.fromValue __v2 : Py.M String)))
+  catch __e1 =>
+    if __e1.isa "Exception" then
+      return (← (do let __v3 ← Py.ext "json.dumps" [(Py.toValue ((Py.Dict.ofList [((Py.toValue ("error" : String)), (Py.toValue ("a payload could not be serialised" : String)))]) : (Py.Dict Py.Value Py.Value)))]; (Py.fromValue __v3 : Py.M String)))
+    else
+      throw __e1
+  Py.builtinRaise "RuntimeError" "fell off the end"
+
+def Py.«gui».«server».«DashboardHandler».«_write_frame» («self» : Py.Value) («sequence» : Int) («frame» : (Py.Dict String Py.Value)) : Py.M Unit := do
+  let mut «payload» : String := default
+  let mut «prefix» : String := default
+  «payload» := (← Py.«gui».«server».«_dump» (Py.toValue («frame» : (Py.Dict String Py.Value))))
+  «prefix» := (← (do let __v1 ← Py.__bool__ «sequence»; pure ((if __v1 then ("id: " ++ Py.PyStr.str «sequence» ++ "\n") else ""))))
+  let _ ← (do let __v5 ← (do let __v3 ← Py.ext "socketserver.StreamRequestHandler.wfile" [«self»]; let __v4 ← (do let __v2 ← Py.Str.encode («prefix» ++ "data: " ++ «payload» ++ "\n\n") "utf-8" "strict"; pure ((Py.toValue (__v2 : Py.Bytes)))); Py.ext "io.BufferedIOBase.write" [__v3, __v4]); (Py.fromValue __v5 : Py.M Int))
+  let _ ← (do let __v7 ← (do let __v6 ← Py.ext "socketserver.StreamRequestHandler.wfile" [«self»]; Py.ext "io.BufferedIOBase.flush" [__v6]); (Py.fromValue __v7 : Py.M Unit))
+  return ()
+
 def Py.«gui».«server».«DashboardHandler».«protocol_version» : String :=
   "HTTP/1.1"
 
@@ -81,16 +100,6 @@ def Py.«gui».«server».«_STREAM_PING_SECONDS» : Float :=
 
 def Py.«gui».«server».«__all__» : (List String) :=
   ["Dashboard", "create_dashboard", "STATIC_ROOT"]
-
-def Py.«gui».«server».«_dump» («payload» : Py.Value) : Py.M String := do
-  try
-    return (← (do let __v2 ← Py.ext "json.dumps" [«payload», (Py.Value.dict [(Py.Value.str "ensure_ascii", (Py.toValue (false : Bool))), (Py.Value.str "default", (Py.Value.record "builtins.type" [("__qualname__", Py.Value.str "builtins.str")]))])]; (Py.fromValue __v2 : Py.M String)))
-  catch __e1 =>
-    if __e1.isa "Exception" then
-      return (← (do let __v3 ← Py.ext "json.dumps" [(Py.toValue ((Py.Dict.ofList [((Py.toValue ("error" : String)), (Py.toValue ("a payload could not be serialised" : String)))]) : (Py.Dict Py.Value Py.Value)))]; (Py.fromValue __v3 : Py.M String)))
-    else
-      throw __e1
-  Py.builtinRaise "RuntimeError" "fell off the end"
 
 def Py.«gui».«server».«_first» («values» : (Option (List String))) : Py.M String := do
   return (← (do if (← Py.__bool__ «values») then Py.List.getItem (Py.narrow «values») 0 else pure ""))

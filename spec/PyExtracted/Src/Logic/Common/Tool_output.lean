@@ -68,6 +68,15 @@ def Py.«logic».«common».«tool_output».«FileToolOutputStore».«__init__»
   let _ ← (do let __v2 ← (do let __v1 ← Py.«logic».«limits».«count_limit» «max_artifacts» 1; pure ((Py.toValue (__v1 : (Option Int))))); Py.setAttr «self» "_max_artifacts" __v2)
   return ()
 
+def Py.«logic».«common».«tool_output».«FileToolOutputStore».«_artifact_name» («tool_name» : String) («arguments» : (Py.Dict String Py.Value)) («result» : String) : Py.M String := do
+  let mut «payload» : Py.Bytes := default
+  let mut «digest» : String := default
+  let mut «safe» : String := default
+  «payload» := (← (do let __v7 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← (Py.fromValue (Py.toValue («arguments» : (Py.Dict String Py.Value))) : Py.M (Py.Dict Py.Value Py.Value)); pure ((Py.Dict.ofList ((__v1.entries))))); pure ((Py.toValue (__v2 : (Py.Dict Py.Value Py.Value))))); pure ((Py.Dict.ofList [((Py.toValue ("tool" : String)), (Py.toValue («tool_name» : String))), ((Py.toValue ("arguments" : String)), __v3), ((Py.toValue ("result" : String)), (Py.toValue («result» : String)))]))); pure ((Py.toValue (__v4 : (Py.Dict Py.Value Py.Value))))); Py.ext "json.dumps" [__v5, (Py.Value.dict [(Py.Value.str "ensure_ascii", (Py.toValue (false : Bool))), (Py.Value.str "sort_keys", (Py.toValue (true : Bool))), (Py.Value.str "separators", (Py.toValue ((",", ":") : (String × String)))), (Py.Value.str "default", (Py.Value.record "builtins.type" [("__qualname__", Py.Value.str "builtins.str")]))])]); (Py.fromValue __v6 : Py.M String)); Py.Str.encode __v7 "utf-8" "strict"))
+  «digest» := (← (do let __v10 ← (do let __v9 ← (do let __v8 ← Py.ext "hashlib.sha256" [(Py.toValue («payload» : Py.Bytes))]; Py.ext "_hashlib.HASH.hexdigest" [__v8]); (Py.fromValue __v9 : Py.M String)); pure ((Py.Str.slice __v10 none (some 16)))))
+  «safe» := (← (do let __b13 ← (do let __v12 ← (do let __v11 ← Py.ext "re.Pattern.sub" [(Py.Value.handle "re.Pattern" 3757781008), (Py.toValue ("-" : String)), (Py.toValue («tool_name» : String))]; (Py.fromValue __v11 : Py.M String)); pure ((Py.Str.stripChars __v12 "-."))); (do if (← Py.__bool__ __b13) then pure __b13 else pure "tool")))
+  return («safe» ++ "-" ++ «digest» ++ ".txt")
+
 def Py.«logic».«common».«tool_output».«FileToolOutputStore».«_ensure_ignored» («directory» : Py.Value) : Py.M Unit := do
   let mut «marker» : Py.Value := default
   «marker» := (← (do let __v1 ← Py.ext "pathlib.Path.parent" [«directory»]; Py.ext "pathlib.Path.__truediv__" [__v1, (Py.toValue (".gitignore" : String))]))

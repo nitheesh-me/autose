@@ -2,6 +2,7 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
+import PyExtracted.Src.Logic.User_config
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -33,6 +34,37 @@ instance : Py.PyObject Py.«logic».«common».«workspace».«SettingsFolder» 
     if !(← Py.__eq__ a.«identity» b.«identity») then return false
     return true
 
+def Py.«logic».«common».«workspace».«_folded» («path» : Py.Value) : Py.M Py.Value := do
+  return (← (do let __v7 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "pathlib.Path.__str__" [«path»]; (Py.fromValue __v1 : Py.M String)); pure ((Py.toValue (__v2 : String)))); Py.ext "unicodedata.normalize" [(Py.toValue ("NFC" : String)), __v3]); (Py.fromValue __v4 : Py.M String)); pure ((Py.Str.casefold __v5))); pure ((Py.toValue (__v6 : String)))); Py.ext "pathlib.Path" [__v7]))
+
+def Py.«logic».«common».«workspace».«_settings_folder»  : Py.M Py.Value := do
+  pure ()
+  try
+    return (← (do let __v3 ← (do let __v2 ← Py.«logic».«user_config».«user_config_dir»; Py.ext "pathlib.Path.expanduser" [__v2]); Py.ext "pathlib.Path.resolve" [__v3]))
+  catch __e1 =>
+    if __e1.isa "OSError" || __e1.isa "RuntimeError" then
+      return Py.Value.none
+    else
+      throw __e1
+  return Py.Value.none
+
+def Py.«logic».«common».«workspace».«SettingsFolder».«find»  : Py.M Py.«logic».«common».«workspace».«SettingsFolder» := do
+  let mut «settings» : Py.Value := default
+  let mut «info» : Py.Value := default
+  let mut «identity» : (Option (Int × Int)) := default
+  «settings» := (← Py.«logic».«common».«workspace».«_settings_folder»)
+  if «settings».isNone then
+    return ({ «path» := Py.Value.none, «folded» := Py.Value.none, «identity» := none } : Py.«logic».«common».«workspace».«SettingsFolder»)
+  try
+    «info» := (← Py.ext "pathlib.Path.stat" [«settings»])
+    «identity» := (← (do let __v6 ← (do let __v4 ← (do let __v2 ← Py.ext "os.stat_result.st_dev" [«info»]; (Py.fromValue __v2 : Py.M Int)); let __v5 ← (do let __v3 ← Py.ext "os.stat_result.st_ino" [«info»]; (Py.fromValue __v3 : Py.M Int)); pure ((__v4, __v5))); pure ((some __v6))))
+  catch __e1 =>
+    if __e1.isa "OSError" then
+      «identity» := none
+    else
+      throw __e1
+  return (← (do let __v7 ← Py.«logic».«common».«workspace».«_folded» «settings»; pure (({ «path» := «settings», «folded» := __v7, «identity» := «identity» } : Py.«logic».«common».«workspace».«SettingsFolder»))))
+
 def Py.«logic».«common».«workspace».«SettingsFolder».«is_folder» («self» : Py.«logic».«common».«workspace».«SettingsFolder») («path» : Py.Value) : Py.M Bool := do
   let mut «info» : Py.Value := default
   if «self».«identity».isNone then
@@ -45,9 +77,6 @@ def Py.«logic».«common».«workspace».«SettingsFolder».«is_folder» («se
     else
       throw __e1
   return (← (do let __v6 ← (do let __v4 ← (do let __v2 ← Py.ext "os.stat_result.st_dev" [«info»]; (Py.fromValue __v2 : Py.M Int)); let __v5 ← (do let __v3 ← Py.ext "os.stat_result.st_ino" [«info»]; (Py.fromValue __v3 : Py.M Int)); pure ((__v4, __v5))); pure ((← Py.__eq__ __v6 (Py.narrow «self».«identity»)))))
-
-def Py.«logic».«common».«workspace».«_folded» («path» : Py.Value) : Py.M Py.Value := do
-  return (← (do let __v7 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "pathlib.Path.__str__" [«path»]; (Py.fromValue __v1 : Py.M String)); pure ((Py.toValue (__v2 : String)))); Py.ext "unicodedata.normalize" [(Py.toValue ("NFC" : String)), __v3]); (Py.fromValue __v4 : Py.M String)); pure ((Py.Str.casefold __v5))); pure ((Py.toValue (__v6 : String)))); Py.ext "pathlib.Path" [__v7]))
 
 def Py.«logic».«common».«workspace».«_within» («path» : Py.Value) («folder» : Py.Value) : Py.M Bool := do
   return (← (do if (← Py.__eq__ «path» «folder») then pure true else (do let __v2 ← (do let __v1 ← Py.ext "pathlib.Path.parents" [«path»]; (Py.fromValue __v1 : Py.M (List Py.Value))); pure ((__v2.contains «folder»)))))
@@ -142,6 +171,16 @@ def Py.«logic».«common».«workspace».«Workspace».«git_refusal» («self�
   if (← (do let __v1 ← Py.«logic».«common».«workspace».«Workspace».«_in_git_folder» «self» «path»; pure (!__v1))) then
     return ""
   return (← (do let __v2 ← Py.«logic».«common».«workspace».«Workspace».«display» «self» «path»; pure (("Error: " ++ __v2 ++ " is in git's own folder; the agent does not write there, since git runs programs its config names. Say what you need and the person can make the change."))))
+
+def Py.«logic».«common».«workspace».«Workspace».«in_settings» («self» : Py.«logic».«common».«workspace».«Workspace») («path» : Py.Value) : Py.M Bool := do
+  return (← (do let __v1 ← Py.«logic».«common».«workspace».«SettingsFolder».«find»; Py.«logic».«common».«workspace».«SettingsFolder».«holds» __v1 «path»))
+
+def Py.«logic».«common».«workspace».«Workspace».«settings_refusal» («self» : Py.«logic».«common».«workspace».«Workspace») («path» : Py.Value) («reading» : Bool) : Py.M String := do
+  let mut «verb» : String := default
+  if (← (do let __v1 ← Py.«logic».«common».«workspace».«Workspace».«in_settings» «self» «path»; pure (!__v1))) then
+    return ""
+  «verb» := (if «reading» then "read" else "write")
+  return (← (do let __v4 ← Py.«logic».«common».«workspace».«Workspace».«display» «self» «path»; let __v5 ← (do let __v3 ← (do let __v2 ← Py.«logic».«common».«workspace».«_settings_folder»; Py.ext "pathlib.Path.__str__" [__v2]); (Py.fromValue __v3 : Py.M String)); pure (("Error: " ++ __v4 ++ " is in AutoSE's own settings folder (" ++ __v5 ++ "); the agent does not " ++ «verb» ++ " there. Say what you need from it and the person can look or make the change."))))
 
 def Py.«logic».«common».«workspace».«__all__» : (List String) :=
   ["SettingsFolder", "Workspace", "WORKSPACE_ESCAPE_MESSAGE"]

@@ -9,3 +9,47 @@ set_option maxRecDepth 4096
 -- tui.cli
 def Py.«tui».«cli».«__all__» : (List String) :=
   ["main", "parse_args"]
+
+def Py.«tui».«cli».«_invoking_user»  : Py.M String := do
+  pure ()
+  pure ()
+  try
+    return (← (do let __v3 ← (do let __v2 ← Py.ext "getpass.getuser" []; (Py.fromValue __v2 : Py.M String)); pure ((__v3 ++ " (--json --yes)"))))
+  catch __e1 =>
+    if __e1.isa "Exception" then
+      return (← (do let __v5 ← (do let __v4 ← Py.ext "os._Environ.get" [(Py.Value.handle "os._Environ" 3667108009), (Py.toValue ("USER" : String)), (Py.toValue ("unknown" : String))]; (Py.fromValue __v4 : Py.M String)); pure ((__v5 ++ " (--json --yes)"))))
+    else
+      throw __e1
+  Py.builtinRaise "RuntimeError" "fell off the end"
+
+def Py.«tui».«cli».«_run_dashboard» («args» : Py.Value) : Py.M Int := do
+  let mut «forwarded» : (List String) := default
+  let mut «exit_code» : Int := default
+  pure ()
+  pure ()
+  if (← (do let __v1 ← Py.ext "importlib.util.find_spec" [(Py.toValue ("gui" : String))]; pure (__v1.isNone))) then
+    let _ ← (do let __v3 ← (do let __v2 ← (Py.readGlobal "sys.stderr"); Py.ext "builtins.print" [(Py.toValue ("this build has no web dashboard (src/gui/ is missing); the terminal and JSON interfaces still work. Reinstall AutoSE to get the dashboard back." : String)), (Py.Value.dict [(Py.Value.str "file", __v2)])]); (Py.fromValue __v3 : Py.M Unit))
+    return 2
+  «forwarded» := []
+  if (← (do let __v4 ← Py.ext "argparse.Namespace.config" [«args»]; pure (!__v4.isNone))) then
+    «forwarded» := (← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.ext "argparse.Namespace.config" [«args»]; Py.Value.strM __v5); pure (["--config", __v6])); pure ((«forwarded» ++ __v7))))
+  if (← (do let __v8 ← Py.ext "argparse.Namespace.workspace" [«args»]; pure (!__v8.isNone))) then
+    «forwarded» := (← (do let __v11 ← (do let __v10 ← (do let __v9 ← Py.ext "argparse.Namespace.workspace" [«args»]; Py.Value.strM __v9); pure (["--workspace", __v10])); pure ((«forwarded» ++ __v11))))
+  if (← (do let __v12 ← Py.ext "argparse.Namespace.tier" [«args»]; Py.__bool__ __v12)) then
+    «forwarded» := (← (do let __v15 ← (do let __v14 ← (do let __v13 ← Py.ext "argparse.Namespace.tier" [«args»]; (Py.fromValue __v13 : Py.M String)); pure (["--tier", __v14])); pure ((«forwarded» ++ __v15))))
+  if (← (do let __v16 ← Py.ext "argparse.Namespace.auto_approve" [«args»]; Py.__bool__ __v16)) then
+    «forwarded» := «forwarded» ++ ["--yes"]
+  if (← (do let __v17 ← Py.ext "argparse.Namespace.resume" [«args»]; Py.__bool__ __v17)) then
+    «forwarded» := (← (do let __v20 ← (do let __v19 ← (do let __v18 ← Py.ext "argparse.Namespace.resume" [«args»]; (Py.fromValue __v18 : Py.M String)); pure (["--resume", __v19])); pure ((«forwarded» ++ __v20))))
+  if (← (do let __v21 ← Py.ext "argparse.Namespace.host" [«args»]; Py.__bool__ __v21)) then
+    «forwarded» := (← (do let __v24 ← (do let __v23 ← (do let __v22 ← Py.ext "argparse.Namespace.host" [«args»]; (Py.fromValue __v22 : Py.M String)); pure (["--host", __v23])); pure ((«forwarded» ++ __v24))))
+  if (← (do let __v25 ← Py.ext "argparse.Namespace.port" [«args»]; pure (!__v25.isNone))) then
+    «forwarded» := (← (do let __v28 ← (do let __v27 ← (do let __v26 ← Py.ext "argparse.Namespace.port" [«args»]; Py.Value.strM __v26); pure (["--port", __v27])); pure ((«forwarded» ++ __v28))))
+  if (← (do let __v30 ← (do let __v29 ← Py.ext "argparse.Namespace.open_browser" [«args»]; pure (Py.truthy __v29)); pure (!__v30))) then
+    «forwarded» := «forwarded» ++ ["--no-browser"]
+  if (← (do let __v31 ← Py.ext "argparse.Namespace.service" [«args»]; Py.__bool__ __v31)) then
+    «forwarded» := «forwarded» ++ ["--service"]
+  if (← (do let __v32 ← Py.ext "argparse.Namespace.install_service" [«args»]; Py.__bool__ __v32)) then
+    «forwarded» := «forwarded» ++ ["--install-service"]
+  «exit_code» := (← (do let __v34 ← (do let __v33 ← Py.ext "importlib.import_module" [(Py.toValue ("gui.cli" : String))]; Py.ext "types.ModuleType.main" [__v33, (Py.toValue («forwarded» : (List String)))]); (Py.fromValue __v34 : Py.M Int)))
+  return «exit_code»

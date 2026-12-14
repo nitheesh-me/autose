@@ -2,6 +2,8 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
+import PyExtracted.Src.Logic.Errors
+import PyExtracted.Src.Logic.Inference.Ollama
 import PyExtracted.Src.Logic.Inference.Openai_compatible
 import PyExtracted.Src.Logic.Inference.Settings
 import PyExtracted.Src.Logic.Inference.Types
@@ -10,6 +12,47 @@ set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
 -- logic.inference.ollama_chat
+
+def Py.«logic».«inference».«ollama_chat».«OllamaChatModel».«_build_request» («self» : Py.Value) («body» : (Py.Dict Py.Value Py.Value)) : Py.M Py.Value := do
+  let mut «headers» : (Py.Dict String String) := default
+  «headers» := (Py.Dict.ofList [("Content-Type", "application/json")])
+  if (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_settings"; (Py.fromValue __v1 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v2.«api_key»)); Py.__bool__ __v3)) then
+    «headers» := (← (do let __v7 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← Py.getAttr «self» "_settings"; (Py.fromValue __v4 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v5.«api_key»)); pure (("Bearer " ++ __v6))); pure («headers».set "Authorization" __v7)))
+  return (← (do let __v16 ← (do let __v14 ← (do let __v11 ← (do let __v10 ← (do let __v9 ← (do let __v8 ← Py.getAttr «self» "_settings"; (Py.fromValue __v8 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v9.«base_url»)); Py.«logic».«inference».«ollama».«native_root» __v10); pure ((__v11 ++ "/api/chat"))); pure ((Py.toValue (__v14 : String)))); let __v17 ← (do let __v15 ← (do let __v13 ← (do let __v12 ← Py.ext "json.dumps" [(Py.toValue («body» : (Py.Dict Py.Value Py.Value)))]; (Py.fromValue __v12 : Py.M String)); Py.Str.encode __v13 "utf-8" "strict"); pure ((Py.toValue (__v15 : Py.Bytes)))); Py.ext "urllib.request.Request" [__v16, (Py.Value.dict [(Py.Value.str "data", __v17), (Py.Value.str "headers", (Py.toValue («headers» : (Py.Dict String String)))), (Py.Value.str "method", (Py.toValue ("POST" : String)))])]))
+
+def Py.«logic».«inference».«ollama_chat».«_CONTEXT_ERROR_HINTS» : (String × String × String × String) :=
+  ("context", "num_ctx", "too long", "exceed")
+
+def Py.«logic».«inference».«ollama_chat».«_RATE_LIMIT_HINT» : String :=
+  "rate limit"
+
+def Py.«logic».«inference».«ollama_chat».«_TOOL_CALL_ERROR_HINTS» : (String × String × String × String) :=
+  ("xml syntax error", "tool call", "parsing tool", "parse tool")
+
+def Py.«logic».«inference».«ollama_chat».«_raise_for_error_text» («text» : String) («context» : Bool) («status» : (Option Int)) («in_stream» : Bool) : Py.M Unit := do
+  let mut «lowered» : String := default
+  «lowered» := (Py.Str.lower «text»)
+  if (([Py.«logic».«inference».«ollama_chat».«_TOOL_CALL_ERROR_HINTS».1, Py.«logic».«inference».«ollama_chat».«_TOOL_CALL_ERROR_HINTS».2.1, Py.«logic».«inference».«ollama_chat».«_TOOL_CALL_ERROR_HINTS».2.2.1, Py.«logic».«inference».«ollama_chat».«_TOOL_CALL_ERROR_HINTS».2.2.2].map (fun «hint» => (Py.toValue ((Py.Str.contains «lowered» «hint») : Bool)))).any Py.truthy) then
+    (do let __o ← Py.alloc "logic.errors.MalformedToolCallError"; let __a0 := «text»; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«logic».«errors».«MalformedToolCallError».«__init__» __o __a0 ""; Py.raiseObj "MalformedToolCallError" ["MalformedToolCallError", "InferenceError", "AutoSEError", "Exception", "BaseException"] __o)
+  if «status».isSome then
+    let _ ← Py.«logic».«inference».«openai_compatible».«_raise_for_per_minute_limit» (Py.narrow «status») «text»
+  if («in_stream» && (Py.Str.contains «lowered» Py.«logic».«inference».«ollama_chat».«_RATE_LIMIT_HINT»)) then
+    Py.raise "_RateLimitedInStream" ["_RateLimitedInStream", "InferenceError", "AutoSEError", "Exception", "BaseException"] ("ollama: " ++ «text»)
+  if («context» && (([Py.«logic».«inference».«ollama_chat».«_CONTEXT_ERROR_HINTS».1, Py.«logic».«inference».«ollama_chat».«_CONTEXT_ERROR_HINTS».2.1, Py.«logic».«inference».«ollama_chat».«_CONTEXT_ERROR_HINTS».2.2.1, Py.«logic».«inference».«ollama_chat».«_CONTEXT_ERROR_HINTS».2.2.2].map (fun «hint» => (Py.toValue ((Py.Str.contains «lowered» «hint») : Bool)))).any Py.truthy)) then
+    Py.raise "ProviderContextLengthError" ["ProviderContextLengthError", "InferenceError", "AutoSEError", "Exception", "BaseException"] (← (do if (← Py.__bool__ «text») then pure «text» else pure "context window exceeded"))
+  return ()
+
+def Py.«logic».«inference».«ollama_chat».«OllamaChatModel».«_raise_for_http_error» («exc» : Py.Value) : Py.M Unit := do
+  let mut «body» : String := default
+  try
+    «body» := (← (do let __v3 ← (do let __v2 ← Py.ext "urllib.error.HTTPError.read" [«exc»]; (Py.fromValue __v2 : Py.M Py.Bytes)); Py.Bytes.decode __v3 "utf-8" "replace"))
+  catch __e1 =>
+    if __e1.isa "Exception" then
+      «body» := ""
+    else
+      throw __e1
+  let _ ← (do let __c6 ← (do let __v5 ← (do let __v4 ← Py.ext "urllib.error.HTTPError.code" [«exc»]; (Py.fromValue __v4 : Py.M Int)); pure ((Py.«logic».«inference».«openai_compatible».«_CONTEXT_ERROR_CODES».contains __v5))); let __c8 ← (do let __v7 ← Py.ext "urllib.error.HTTPError.code" [«exc»]; (Py.fromValue __v7 : Py.M Int)); Py.«logic».«inference».«ollama_chat».«_raise_for_error_text» «body» __c6 (some __c8) false : Py.M Unit)
+  return ()
 
 def Py.«logic».«inference».«ollama_chat».«_arguments_of» («function» : (Py.Dict Py.Value Py.Value)) : Py.M (Py.Dict Py.Value Py.Value) := do
   let mut «raw» : Py.Value := default
@@ -88,9 +131,6 @@ def Py.«logic».«inference».«ollama_chat».«OllamaChatModel».«_request_bo
     «body» := «body».set "think" (Py.toValue (false : Bool))
   return «body»
 
-def Py.«logic».«inference».«ollama_chat».«_CONTEXT_ERROR_HINTS» : (String × String × String × String) :=
-  ("context", "num_ctx", "too long", "exceed")
-
 
 def Py.«logic».«inference».«ollama_chat».«_NativeAccumulator».«finish» («self» : Py.Value) : Py.M Py.«logic».«inference».«types».«CompletionResult» := do
   let mut «trailing» : String := default
@@ -98,9 +138,6 @@ def Py.«logic».«inference».«ollama_chat».«_NativeAccumulator».«finish»
   if (← Py.__bool__ «trailing») then
     let _ ← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_reasoning"; (Py.fromValue __v2 : Py.M (List String))); pure ((__v3 ++ [«trailing»]))); pure ((Py.toValue (__v4 : (List String))))); Py.setAttr «self» "_reasoning" __v5)
   return (← (do let __v18 ← (do let __v8 ← (do let __v7 ← Py.getAttr «self» "_content"; (Py.fromValue __v7 : Py.M (List String))); pure ((Py.Str.join "" __v8))); let __v19 ← (do let __v10 ← Py.getAttr «self» "_calls"; (Py.fromValue __v10 : Py.M (List Py.«logic».«inference».«types».«ToolCall»))); let __v20 ← (do let __v11 ← Py.getAttr «self» "_usage"; (Py.fromValue __v11 : Py.M Py.«logic».«inference».«types».«Usage»)); let __v21 ← (do if (← (do let __v13 ← (do let __v12 ← Py.getAttr «self» "_calls"; (Py.fromValue __v12 : Py.M (List Py.«logic».«inference».«types».«ToolCall»))); Py.__bool__ __v13)) then pure "tool_calls" else (do let __v14 ← Py.getAttr «self» "_done_reason"; (Py.fromValue __v14 : Py.M String))); let __v22 ← (do let __v17 ← (do let __v16 ← Py.getAttr «self» "_reasoning"; (Py.fromValue __v16 : Py.M (List String))); pure ((Py.Str.join "" __v17))); pure (({ «content» := __v18, «tool_calls» := __v19, «usage» := __v20, «finish_reason» := __v21, «reasoning» := __v22 } : Py.«logic».«inference».«types».«CompletionResult»))))
-
-def Py.«logic».«inference».«ollama_chat».«_RATE_LIMIT_HINT» : String :=
-  "rate limit"
 
 structure Py.«logic».«inference».«ollama_chat».«_RateLimitedInStream» where
 
@@ -116,23 +153,20 @@ instance : Py.FromValue Py.«logic».«inference».«ollama_chat».«_RateLimite
   | .record _ fs => do pure {  }
   | v => v.castError "expected logic.inference.ollama_chat._RateLimitedInStream, got"
 
-def Py.«logic».«inference».«ollama_chat».«_TOOL_CALL_ERROR_HINTS» : (String × String × String × String) :=
-  ("xml syntax error", "tool call", "parsing tool", "parse tool")
-
 def Py.«logic».«inference».«ollama_chat».«__all__» : (List String) :=
   ["OllamaChatModel", "to_native_messages"]
 
-def Py.«logic».«inference».«ollama_chat».«_parse_ndjson_line» («raw_line» : Py.Value) : Py.M (Option (Py.Dict Py.Value Py.Value)) := do
+def Py.«logic».«inference».«ollama_chat».«_parse_ndjson_line» («raw_line» : Py.Bytes) : Py.M (Option (Py.Dict Py.Value Py.Value)) := do
   let mut «line» : String := default
   let mut «payload» : Py.Value := default
-  «line» := (← (do let __v2 ← (do let __v1 ← Py.ext "builtins.bytes.decode" [«raw_line», (Py.toValue ("utf-8" : String)), (Py.Value.dict [(Py.Value.str "errors", (Py.toValue ("replace" : String)))])]; (Py.fromValue __v1 : Py.M String)); pure ((Py.Str.strip __v2))))
+  «line» := (← (do let __v1 ← Py.Bytes.decode «raw_line» "utf-8" "replace"; pure ((Py.Str.strip __v1))))
   if !(Py.truthy «line») then
     return none
   try
     «payload» := (← Py.ext "json.loads" [(Py.toValue («line» : String))])
-  catch __e3 =>
-    if __e3.isa "JSONDecodeError" then
+  catch __e2 =>
+    if __e2.isa "JSONDecodeError" then
       return none
     else
-      throw __e3
-  return (← (do if (Py.Value.isa «payload» "dict") then (do let __v4 ← (Py.fromValue «payload» : Py.M (Py.Dict Py.Value Py.Value)); pure ((some __v4))) else pure none))
+      throw __e2
+  return (← (do if (Py.Value.isa «payload» "dict") then (do let __v3 ← (Py.fromValue «payload» : Py.M (Py.Dict Py.Value Py.Value)); pure ((some __v3))) else pure none))

@@ -307,7 +307,7 @@ theorem quietS_prod {α β} [FromValue α] [FromValue β] (ha : QuietS α) (hb :
   intro v
   have two : ∀ a b : Value, Still (do pure ((← (fromValue a : M α)), (← (fromValue b : M β)))) :=
     fun a b => still_bind (ha a) fun _ => still_bind (hb b) fun _ => still_pure _
-  rcases v with _ | _ | _ | _ | _ | xs | xs | _ | _ | _ | _ | _
+  rcases v with _ | _ | _ | _ | _ | _ | xs | xs | _ | _ | _ | _ | _
   all_goals first
     | exact still_castError _ _
     | (rcases xs with _ | ⟨a, _ | ⟨b, _ | ⟨c, rest⟩⟩⟩

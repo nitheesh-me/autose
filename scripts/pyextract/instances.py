@@ -55,7 +55,7 @@ def _changes_generated_methods(info: N.TypeInfo) -> bool:
 
 def has_instance(t: LTy, ok: set[str]) -> bool:
     k = t.kind
-    if k in ("str", "int", "bool", "float", "unit", "any", "ext", "ref"):
+    if k in ("str", "int", "bool", "float", "bytes", "unit", "any", "ext", "ref"):
         return True
     if k == "opt":
         return has_instance(t.args[0], ok)

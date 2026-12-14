@@ -244,6 +244,17 @@ def Py.«logic».«common».«memory».«SessionMemory».«__init__» («self» 
 def Py.«logic».«common».«memory».«SessionMemory».«_over_verbatim» («self» : Py.Value) : Py.M Bool := do
   return (← (do if (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_max_verbatim"; (Py.fromValue __v1 : Py.M (Option Int))); pure (__v2.isSome))) then (do let __v7 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_exchanges"; (Py.fromValue __v3 : Py.M (List Py.«logic».«common».«memory».«Exchange»))); Py.len __v4); let __v8 ← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "_max_verbatim"; (Py.fromValue __v5 : Py.M (Option Int))); pure ((Py.narrow __v6))); pure (decide (__v7 > __v8))) else pure false))
 
+def Py.«logic».«common».«memory».«cut_marker» («cap» : Int) : Py.M String := do
+  return (← (do let __v1 ← Py.formatInt «cap» ","; pure (("\n[… cut from the stored copy at " ++ __v1 ++ " characters]"))))
+
+def Py.«logic».«common».«memory».«_cut» («text» : String) («cap» : (Option Int)) : Py.M String := do
+  if (← (do if «cap».isNone then pure true else (do let __v1 ← Py.len «text»; pure (decide (__v1 ≤ (Py.narrow «cap»)))))) then
+    return «text»
+  return (← (do let __v2 ← Py.«logic».«common».«memory».«cut_marker» (Py.narrow «cap»); pure (((Py.Str.slice «text» none (some (Py.narrow «cap»))) ++ __v2))))
+
+def Py.«logic».«common».«memory».«SessionMemory».«_stored» («self» : Py.Value) («prompt» : String) («answer» : String) : Py.M Py.«logic».«common».«memory».«Exchange» := do
+  return (← (do let __v5 ← (do let __c2 ← (do let __v1 ← Py.getAttr «self» "_max_exchange_chars"; (Py.fromValue __v1 : Py.M (Option Int))); Py.«logic».«common».«memory».«_cut» «prompt» __c2 : Py.M String); let __v6 ← (do let __c4 ← (do let __v3 ← Py.getAttr «self» "_max_exchange_chars"; (Py.fromValue __v3 : Py.M (Option Int))); Py.«logic».«common».«memory».«_cut» «answer» __c4 : Py.M String); pure (({ «prompt» := __v5, «answer» := __v6 } : Py.«logic».«common».«memory».«Exchange»))))
+
 def Py.«logic».«common».«memory».«SessionMemory».«build_context» («self» : Py.Value) : Py.M (List (Py.Dict Py.Value Py.Value)) := do
   let mut «messages» : (List (Py.Dict Py.Value Py.Value)) := default
   «messages» := []

@@ -41,6 +41,15 @@ def Py.«logic».«persistence».«FileSessionStore».«_files» («self» : Py.
       throw __e1
   Py.builtinRaise "RuntimeError" "fell off the end"
 
+def Py.«logic».«persistence».«FileSessionStore».«_note» («self» : Py.Value) («problem» : String) : Py.M Unit := do
+  let mut «problem» := «problem»
+  «problem» := (← (do let __v1 ← Py.Str.encode «problem» "utf-8" "backslashreplace"; Py.Bytes.decode __v1 "utf-8" "strict"))
+  if (← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "problems"; (Py.fromValue __v2 : Py.M (List String))); pure ((__v3.contains «problem»)))) then
+    return ()
+  let _ ← (do let __v7 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← Py.getAttr «self» "problems"; (Py.fromValue __v4 : Py.M (List String))); pure ((__v5 ++ [«problem»]))); pure ((Py.toValue (__v6 : (List String))))); Py.setAttr «self» "problems" __v7)
+  let _ ← (do let __v11 ← (do let __v10 ← (do let __v9 ← (do let __v8 ← Py.getAttr «self» "problems"; (Py.fromValue __v8 : Py.M (List String))); pure ((Py.List.delSlice __v9 none (some (-10))))); pure ((Py.toValue (__v10 : (List String))))); Py.setAttr «self» "problems" __v11)
+  return ()
+
 def Py.«logic».«persistence».«_safe_id» («session_id» : String) : Py.M String := do
   let mut «cleaned» : String := default
   «cleaned» := (Py.Str.join "" (((«session_id».toList.map String.singleton).filter (fun «character» => ((Py.Str.isalnum «character») || (Py.Str.contains "-_" «character»)))).map (fun «character» => «character»)))
@@ -266,8 +275,8 @@ instance : Py.PyObject Py.«logic».«persistence».«SessionRecord» where
 def Py.«logic».«persistence».«_ROUTE_KEYS» : (String × String × String × String) :=
   ("kind", "stage", "title", "unmet")
 
-def Py.«logic».«persistence».«_encode» («content» : Py.Value) : Py.M (Option String) := do
-  return (← (do if «content».isNone then pure none else (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "base64.b64encode" [«content»]; Py.ext "builtins.bytes.decode" [__v1, (Py.toValue ("ascii" : String))]); (Py.fromValue __v2 : Py.M String)); pure ((some __v3)))))
+def Py.«logic».«persistence».«_encode» («content» : (Option Py.Bytes)) : Py.M (Option String) := do
+  return (← (do if «content».isNone then pure none else (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "base64.b64encode" [(Py.toValue ((Py.narrow «content») : Py.Bytes))]; (Py.fromValue __v1 : Py.M Py.Bytes)); Py.Bytes.decode __v2 "ascii" "strict"); pure ((some __v3)))))
 
 def Py.«logic».«persistence».«_change_to_dict» («change» : Py.«logic».«common».«changes».«FileChange») : Py.M (Py.Dict String Py.Value) := do
   return (← (do let __v3 ← (do let __v1 ← Py.«logic».«persistence».«_encode» «change».«before»; pure ((Py.toValue (__v1 : (Option String))))); let __v4 ← (do let __v2 ← Py.«logic».«persistence».«_encode» «change».«after»; pure ((Py.toValue (__v2 : (Option String))))); pure ((Py.Dict.ofList [("path", (Py.toValue («change».«path» : String))), ("before", __v3), ("after", __v4), ("tool", (Py.toValue («change».«tool» : String))), ("restorable", (Py.toValue («change».«restorable» : Bool))), ("reason", (Py.toValue («change».«reason» : String))), ("edited_outside", (Py.toValue («change».«edited_outside» : Bool))), ("before_print", (Py.toValue («change».«before_print» : String))), ("after_print", (Py.toValue («change».«after_print» : String)))]))))
@@ -334,14 +343,50 @@ def Py.«logic».«persistence».«_TRACE_DEPTH» : Int :=
 def Py.«logic».«persistence».«__all__» : (List String) :=
   ["SESSION_FORMAT_VERSION", "SessionRecord", "TurnRecord", "SessionStore", "SessionStoreError", "QueuedRequest", "FileSessionStore", "NullSessionStore", "SESSIONS_DIRECTORY", "new_session_id", "same_session_file"]
 
+def Py.«logic».«persistence».«_bound_changes» («changes» : (List Py.«logic».«common».«changes».«FileChange»)) («max_change_bytes» : Int) («budget» : Int) : Py.M ((List Py.«logic».«common».«changes».«FileChange») × Int) := do
+  let mut «budget» := «budget»
+  let mut «kept» : (List Py.«logic».«common».«changes».«FileChange») := default
+  let mut «size» : Int := default
+  «kept» := []
+  for «change» in «changes» do
+    «size» := (← (do let __v3 ← (do let __v1 ← (do if (← Py.__bool__ «change».«before») then pure (Py.narrow «change».«before») else pure (⟨[]⟩ : Py.Bytes)); Py.len __v1); let __v4 ← (do let __v2 ← (do if (← Py.__bool__ «change».«after») then pure (Py.narrow «change».«after») else pure (⟨[]⟩ : Py.Bytes)); Py.len __v2); pure ((__v3 + __v4))))
+    if (!«change».«restorable» || (decide («size» > «max_change_bytes») || decide («size» > «budget»))) then
+      «kept» := (← (do let __v5 ← Py.«logic».«common».«changes».«FileChange».«without_content» «change» "its contents were too large to store with the session"; pure («kept» ++ [__v5])))
+      continue
+    «budget» := («budget» - «size»)
+    «kept» := «kept» ++ [«change»]
+  return («kept», «budget»)
+
+def Py.«logic».«persistence».«_decode» («value» : Py.Value) : Py.M (Option Py.Bytes) := do
+  if !(Py.Value.isa «value» "str") then
+    return none
+  try
+    return (← (do let __v6 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (Py.fromValue «value» : Py.M String); Py.Str.encode __v2 "ascii" "strict"); pure ((Py.toValue (__v3 : Py.Bytes)))); Py.ext "base64.b64decode" [__v4, (Py.Value.dict [(Py.Value.str "validate", (Py.toValue (true : Bool)))])]); (Py.fromValue __v5 : Py.M Py.Bytes)); pure ((some __v6))))
+  catch __e1 =>
+    if __e1.isa "ValueError" || __e1.isa "UnicodeEncodeError" then
+      return none
+    else
+      throw __e1
+  return none
+
+def Py.«logic».«persistence».«_text» («value» : Py.Value) : Py.M String := do
+  return (← (do if (Py.Value.isa «value» "str") then (Py.fromValue «value» : Py.M String) else pure ""))
+
+def Py.«logic».«persistence».«_change_from_dict» («document» : Py.Value) : Py.M Py.«logic».«common».«changes».«FileChange» := do
+  if !(Py.Value.isa «document» "dict") then
+    return ({ «path» := "", «before» := none, «after» := none, «tool» := "", «restorable» := false, «reason» := "unreadable record", «edited_outside» := false, «before_print» := "", «after_print» := "" } : Py.«logic».«common».«changes».«FileChange»)
+  return (← (do let __v21 ← (do let __v2 ← (do let __v1 ← (Py.fromValue «document» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v1.getD (Py.toValue ("path" : String)) (Py.toValue ("" : String))))); Py.Value.strM __v2); let __v22 ← (do let __v4 ← (do let __v3 ← (Py.fromValue «document» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v3.getD (Py.toValue ("before" : String)) Py.Value.none))); Py.«logic».«persistence».«_decode» __v4); let __v23 ← (do let __v6 ← (do let __v5 ← (Py.fromValue «document» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v5.getD (Py.toValue ("after" : String)) Py.Value.none))); Py.«logic».«persistence».«_decode» __v6); let __v24 ← (do let __v8 ← (do let __v7 ← (Py.fromValue «document» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v7.getD (Py.toValue ("tool" : String)) (Py.toValue ("" : String))))); Py.Value.strM __v8); let __v25 ← (do let __v11 ← (do let __v10 ← (Py.fromValue «document» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v10.getD (Py.toValue ("restorable" : String)) (Py.toValue (true : Bool))))); Py.__bool__ __v11); let __v26 ← (do let __v13 ← (do let __v12 ← (Py.fromValue «document» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v12.getD (Py.toValue ("reason" : String)) (Py.toValue ("" : String))))); Py.Value.strM __v13); let __v27 ← (do let __v16 ← (do let __v15 ← (Py.fromValue «document» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v15.getD (Py.toValue ("edited_outside" : String)) (Py.toValue (false : Bool))))); Py.__bool__ __v16); let __v28 ← (do let __v18 ← (do let __v17 ← (Py.fromValue «document» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v17.getD (Py.toValue ("before_print" : String)) Py.Value.none))); Py.«logic».«persistence».«_text» __v18); let __v29 ← (do let __v20 ← (do let __v19 ← (Py.fromValue «document» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v19.getD (Py.toValue ("after_print" : String)) Py.Value.none))); Py.«logic».«persistence».«_text» __v20); pure (({ «path» := __v21, «before» := __v22, «after» := __v23, «tool» := __v24, «restorable» := __v25, «reason» := __v26, «edited_outside» := __v27, «before_print» := __v28, «after_print» := __v29 } : Py.«logic».«common».«changes».«FileChange»))))
+
 def Py.«logic».«persistence».«_is_format» («version» : Py.Value) : Py.M Bool := do
   return (← (do if (Py.Value.isa «version» "int") then (do if !(Py.Value.isa «version» "bool") then (do let __v1 ← (Py.fromValue «version» : Py.M Int); pure ((← Py.__eq__ __v1 Py.«logic».«persistence».«SESSION_FORMAT_VERSION»))) else pure false) else pure false))
 
 def Py.«logic».«persistence».«_list» («value» : Py.Value) : Py.M (List Py.Value) := do
   return (← (do if (Py.Value.isa «value» "list") then (Py.fromValue «value» : Py.M (List Py.Value)) else pure []))
 
-def Py.«logic».«persistence».«_text» («value» : Py.Value) : Py.M String := do
-  return (← (do if (Py.Value.isa «value» "str") then (Py.fromValue «value» : Py.M String) else pure ""))
+def Py.«logic».«persistence».«_trace_size» («trace» : Py.«logic».«common».«trace».«RunTrace») : Py.M Int := do
+  let mut «text» : String := default
+  «text» := (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.«logic».«common».«trace».«RunTrace».«to_dict» «trace»; pure ((Py.toValue (__v1 : (Py.Dict String Py.Value))))); Py.ext "json.dumps" [__v2, (Py.Value.dict [(Py.Value.str "ensure_ascii", (Py.toValue (false : Bool))), (Py.Value.str "indent", (Py.toValue (1 : Int)))])]); (Py.fromValue __v3 : Py.M String)))
+  return (← (do let __v5 ← (do let __v4 ← Py.Str.encode «text» "utf-8" "strict"; Py.len __v4); pure ((__v5 + (Py.«logic».«persistence».«_TRACE_DEPTH» * (Py.Str.count «text» "\n"))))))
 
 def Py.«logic».«persistence».«_version_refusal» («version» : Py.Value) : Py.M String := do
   let mut «shown» : String := default

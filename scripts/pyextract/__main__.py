@@ -393,7 +393,11 @@ def emit_funcs(items: dict[str, FnResult], size: int = 200) -> str:
     is CPython's TypeError. One `partial def` per chunk of arms, mutually recursive (a table entry
     may itself call through the table)."""
     arms = []
+    # Only functions some translated code names as a value can be called through the table.
+    wanted = {f for r in items.values() if r.ok for f in r.fn_values}
     for full, r in sorted(items.items()):
+        if full not in wanted:
+            continue
         if not r.ok or r.kind in ("global", "outside-global", "const") or r.generator or \
                 r.varargs or r.varkw or r.kwonly or r.ret is None or not r.lean.lstrip().startswith("def "):
             continue
@@ -586,6 +590,8 @@ def build_manifest(items: dict[str, FnResult], types: dict[str, TypeResult], fil
                 e["varargs"] = r.varargs
             if r.varkw:
                 e["varkw"] = r.varkw
+            if r.inout:
+                e["inout"] = r.inout
         else:
             e["reason"] = r.reason
             e["reason_key"] = r.reason_key

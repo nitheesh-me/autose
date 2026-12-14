@@ -26,3 +26,20 @@ def Py.«tui».«interrupt».«_hung_up» («stream» : Py.Value) : Py.M Bool :=
     else
       throw __e1
   return (← (Py.anyM «events» (fun (_, «mask») => (do let __v21 ← (do let __v20 ← (do let __v18 ← (do let __v16 ← (Py.readGlobal "select.POLLHUP"); (Py.fromValue __v16 : Py.M Int)); let __v19 ← (do let __v17 ← (Py.readGlobal "select.POLLERR"); (Py.fromValue __v17 : Py.M Int)); pure ((Py.ior __v18 __v19))); pure ((Py.iand «mask» __v20))); Py.__bool__ __v21))))
+
+def Py.«tui».«interrupt».«_unstick» («stream» : Py.Value) : Py.M Unit := do
+  let mut «unstick_read» : Int := default
+  let mut «unstick_write» : Int := default
+  try
+    let __t3 ← (do let __v2 ← Py.ext "os.pipe" []; (Py.fromValue __v2 : Py.M (Int × Int)))
+    «unstick_read» := __t3.1
+    «unstick_write» := __t3.2
+    let _ ← (do let __v4 ← Py.ext "os.write" [(Py.toValue («unstick_write» : Int)), (Py.toValue ((⟨[10]⟩ : Py.Bytes) : Py.Bytes))]; (Py.fromValue __v4 : Py.M Int))
+    let _ ← (do let __v8 ← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.ext "typing.TextIO.fileno" [«stream»]; (Py.fromValue __v5 : Py.M Int)); pure ((Py.toValue (__v6 : Int)))); Py.ext "os.dup2" [(Py.toValue («unstick_read» : Int)), __v7]); (Py.fromValue __v8 : Py.M Int))
+    let _ ← (do let __v9 ← Py.ext "os.close" [(Py.toValue («unstick_read» : Int))]; (Py.fromValue __v9 : Py.M Unit))
+  catch __e1 =>
+    if __e1.isa "OSError" || __e1.isa "ValueError" || __e1.isa "AttributeError" then
+      pure ()
+    else
+      throw __e1
+  return ()

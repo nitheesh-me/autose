@@ -167,6 +167,17 @@ instance : Py.PyObject Py.«logic».«common».«sandbox».«_Inputs» where
 def Py.«logic».«common».«sandbox».«__all__» : (List String) :=
   ["MODES", "Mount", "SandboxSettings", "SandboxStatus", "HOME_TOOLS", "HOME_SECRETS", "configure", "current_settings", "mount_table", "resolve_mount", "shell", "status", "table_for", "wrap", "refusal", "notice", "auto_approval_notice"]
 
+def Py.«logic».«common».«sandbox».«_account_home»  : Py.M String := do
+  try
+    pure ()
+    return (← (do let __v6 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.ext "os.getuid" []; (Py.fromValue __v2 : Py.M Int)); pure ((Py.toValue (__v3 : Int)))); Py.ext "pwd.getpwuid" [__v4]); Py.ext "pwd.struct_passwd.pw_dir" [__v5]); (Py.fromValue __v6 : Py.M String)))
+  catch __e1 =>
+    if __e1.isa "ImportError" || __e1.isa "KeyError" || __e1.isa "AttributeError" then
+      return ""
+    else
+      throw __e1
+  Py.builtinRaise "RuntimeError" "fell off the end"
+
 def Py.«logic».«common».«sandbox».«_command_flags» («network» : Bool) («die_with_parent» : Bool) : Py.M (List String) := do
   let mut «flags» : (List String) := default
   «flags» := ["--unshare-pid", "--unshare-ipc", "--unshare-uts", "--unshare-cgroup-try"]

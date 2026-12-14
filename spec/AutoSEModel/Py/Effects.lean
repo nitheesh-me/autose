@@ -234,7 +234,7 @@ theorem quiet_prod {α β} [FromValue α] [FromValue β] (ha : Quiet α) (hb : Q
   have two : ∀ a b : Value, Triple G (do pure ((← (fromValue a : M α)), (← (fromValue b : M β))))
       (fun _ => True) P := fun a b =>
     triple_bind (ha a G P) fun _ _ => triple_bind (hb b G P) fun _ _ => triple_pure _ trivial
-  rcases v with _ | _ | _ | _ | _ | xs | xs | _ | _ | _ | _ | _
+  rcases v with _ | _ | _ | _ | _ | _ | xs | xs | _ | _ | _ | _ | _
   all_goals first
     | exact triple_castError _ _
     | (rcases xs with _ | ⟨a, _ | ⟨b, _ | ⟨c, rest⟩⟩⟩

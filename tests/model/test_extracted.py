@@ -34,6 +34,9 @@ from hypothesis import HealthCheck, Phase, assume, given, settings  # noqa: E402
 from hypothesis import strategies as st  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
+# Held apart: a function's local `from importlib import import_module` has its stand-in installed
+# on the importlib module itself while the stand-ins are put in place.
+_import_module = importlib.import_module
 MANIFEST = ROOT / "spec" / "PyExtracted" / "manifest.json"
 BINARY = ROOT / "spec" / ".lake" / "build" / "bin" / "py-extracted"
 
@@ -80,7 +83,7 @@ def resolve(fullname: str) -> Any:
     parts = fullname.split(".")
     for i in range(len(parts), 0, -1):
         try:
-            obj = importlib.import_module(".".join(parts[:i]))
+            obj = _import_module(".".join(parts[:i]))
         except ImportError:
             continue
         for p in parts[i:]:
@@ -140,6 +143,8 @@ def strategy(ty: dict, module: str, depth: int = 0) -> st.SearchStrategy:
         return st.one_of(st.integers(-3, 12), st.integers(-(2**40), 2**40))
     if k == "bool":
         return st.booleans()
+    if k == "bytes":
+        return st.one_of(st.binary(max_size=12), TEXT.map(lambda s: s.encode("utf-8")))
     if k == "float":
         return st.one_of(st.floats(-1e6, 1e6), st.floats(allow_nan=False, allow_infinity=False),
                          st.sampled_from([0.0, -0.0, 0.5, 1.5, 2.5, -2.5]))
@@ -275,6 +280,8 @@ def encode(ty: dict, v: Any) -> Any:
         return v
     if k == "float":
         return {"f64": struct.unpack("<Q", struct.pack("<d", float(v)))[0]}
+    if k == "bytes":
+        return {"bytes": bytes(v).hex()}
     if k in ("any", "ext", "ref"):
         return encode_any(v)
     if k == "unit":
@@ -312,6 +319,8 @@ def encode_any(v: Any) -> Any:
         return v
     if isinstance(v, float):
         return encode({"kind": "float"}, v)
+    if isinstance(v, bytes):
+        return {"bytes": v.hex()}
     if isinstance(v, list):
         return {"list": [encode_any(x) for x in v]}
     if isinstance(v, tuple):
@@ -403,6 +412,17 @@ class Heap:
             self.keep.append(obj)
             self.objs.append([cls, []])
             self.objs[a][1] = [[k, encode_any(v)] for k, v in attributes(obj, cls)]
+        return {"ref": [cls, self.addr[id(obj)]]}
+
+    def box(self, obj: Any, kind: str) -> dict:
+        """A container parameter the function mutates: on the heap, as the Lean side has it
+        (`Py.contents`), so the change shows in the heap after the call."""
+        cls = {"list": "builtins.list", "set": "builtins.set", "dict": "builtins.dict"}[kind]
+        if id(obj) not in self.addr:
+            a = len(self.objs)
+            self.addr[id(obj)] = a
+            self.keep.append(obj)
+            self.objs.append([cls, [["__items__", encode_any(obj)]]])
         return {"ref": [cls, self.addr[id(obj)]]}
 
     #: Opaque objects' handle numbers start here, apart from the stand-ins' (World.new_handle).
@@ -669,7 +689,7 @@ def outside_world(functions: list[str]) -> Any:
                 except (TypeError, AttributeError):
                     continue
         for (module, glob), table in routes.items():
-            mod = importlib.import_module(module)
+            mod = _import_module(module)
             missing = glob not in mod.__dict__
             old = mod.__dict__.get(glob)
             saved.append((mod, glob, missing, old))
@@ -763,7 +783,12 @@ def normalise_fields(cls: str, fields: list) -> list:
 
 
 def normalise_heap(heap: list) -> list:
-    return [[cls, normalise_fields(cls, attrs)] for cls, attrs in heap]
+    def one(cls: str, attrs: list) -> list:
+        if cls == "builtins.set":  # a set's items have no order
+            return [[k, {"list": sorted(v["list"], key=json.dumps)} if isinstance(v, dict) and "list" in v else v]
+                    for k, v in attrs]
+        return normalise_fields(cls, attrs)
+    return [[cls, one(cls, attrs)] for cls, attrs in heap]
 
 
 def call_python(full: str, entry: dict, args: list[Any]) -> Any:
@@ -809,7 +834,7 @@ def installed(values: dict[str, Any]) -> Any:
     try:
         for full, v in values.items():
             mod_name, _, name = full.rpartition(".")
-            mod = importlib.import_module(mod_name)
+            mod = _import_module(mod_name)
             saved.append((mod, name, getattr(mod, name)))
             setattr(mod, name, v)
         yield
@@ -855,7 +880,11 @@ def test_extracted_agrees_with_python(full: str, lean: Lean) -> None:
                      for f in closure(full) for g in FUNCS[f].get("globals", []) if FUNCS.get(g, {}).get("state")}
             # Encode the arguments before the call mutates them.
             Heap.current = Heap()
-            before = [encode(t, a) for (_, t), a in zip(params, args, strict=False)]
+            inout = set(entry.get("inout", []))
+
+            def enc_arg(p: list, a: Any) -> Any:
+                return Heap.current.box(a, p[1]["kind"]) if p[0] in inout else encode(p[1], a)
+            before = [enc_arg(p, a) for p, a in zip(params, args, strict=False)]
             state_enc = {g: encode_any(v) for g, v in state.items()}  # a Py.Value, as globals are
             before_heap = copy.deepcopy(Heap.current.objs)  # a snapshot: encoding during the call appends
             with outside_world(closure(full)), installed(state):
@@ -877,7 +906,7 @@ def test_extracted_agrees_with_python(full: str, lean: Lean) -> None:
                     want = ("raise", type(e).__name__)
             # The state after: arguments and result, through a fresh registry.
             Heap.current = Heap()
-            after_args = [encode(t, a) for (_, t), a in zip(params, args, strict=False)]
+            after_args = [enc_arg(p, a) for p, a in zip(params, args, strict=False)]
             if want[0] == "ok":
                 want = ("ok", encode(entry["ret"], result))
             after_heap = Heap.current.objs

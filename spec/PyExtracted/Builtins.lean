@@ -464,4 +464,351 @@ partial_fixpoint
 instance : ForIn M Forever Unit where
   forIn _ b f := foreverLoop f b
 
+
+/-! ## Format specifications: `format(x, spec)` and f-string `{x:spec}`
+
+CPython's mini-language, `[[fill]align][sign][z][#][0][width][grouping][.precision][type]`, for
+int, bool, float and str. A spec CPython refuses (its ValueError), and the few it accepts that are
+not modelled here (locale `n`, `c`), are flagged as not modelled, never guessed. -/
+
+namespace Fmt
+
+structure Spec where
+  fill : Option Char := none
+  align : Option Char := none
+  sign : Char := '-'
+  noNegZero : Bool := false
+  alt : Bool := false
+  zero : Bool := false
+  width : Nat := 0
+  group : Option Char := none
+  prec : Option Nat := none
+  ty : Option Char := none
+deriving Inhabited
+
+def takeDigits : List Char → List Char × List Char
+  | c :: cs => if c.isDigit then let (d, r) := takeDigits cs; (c :: d, r) else ([], c :: cs)
+  | [] => ([], [])
+
+def digitsVal (ds : List Char) : Nat := ds.foldl (fun n c => n * 10 + (c.toNat - '0'.toNat)) 0
+
+def isAlign (c : Char) : Bool := c == '<' || c == '>' || c == '=' || c == '^'
+
+/-- The spec, as CPython's parser reads it; `none` where it refuses the text. -/
+def parse (s : String) : Option Spec := do
+  let cs := s.toList
+  let (fill, align, cs) : Option Char × Option Char × List Char := match cs with
+    | f :: a :: r => if isAlign a then (some f, some a, r)
+        else if isAlign f then (none, some f, a :: r) else (none, none, cs)
+    | [a] => if isAlign a then (none, some a, []) else (none, none, cs)
+    | [] => (none, none, [])
+  let (sign, cs) : Char × List Char := match cs with
+    | c :: r => if c == '+' || c == '-' || c == ' ' then (c, r) else ('-', cs)
+    | [] => ('-', [])
+  let (z, cs) : Bool × List Char := match cs with | 'z' :: r => (true, r) | _ => (false, cs)
+  let (alt, cs) : Bool × List Char := match cs with | '#' :: r => (true, r) | _ => (false, cs)
+  -- `0` before the width: a fill of zeros, unless a fill was given.
+  let (zero, cs) : Bool × List Char := match fill, cs with
+    | none, '0' :: r => (true, r) | _, _ => (false, cs)
+  let (wd, cs) := takeDigits cs
+  let (group, cs) : Option Char × List Char := match cs with
+    | ',' :: r => (some ',', r) | '_' :: r => (some '_', r) | _ => (none, cs)
+  if let c :: _ := cs then if c == ',' || c == '_' then failure
+  let (prec, cs) ← match cs with
+    | '.' :: r => let (pd, r) := takeDigits r
+                  if pd.isEmpty then (none : Option (Option Nat × List Char)) else some (some (digitsVal pd), r)
+    | _ => some (none, cs)
+  let ty ← match cs with
+    | [] => some none
+    | [t] => some (some t)
+    | _ => (none : Option (Option Char))
+  pure { fill, align, sign, noNegZero := z, alt, zero, width := digitsVal wd, group, prec, ty }
+
+def zeros (k : Nat) : String := String.ofList (List.replicate k '0')
+
+/-- Digits grouped from the right, `k` to a group; zero-padded (CPython's `0` fill) until the
+result is at least `minWidth` long, never starting with a separator. -/
+def groupDigits (ds : List Char) (sep : Char) (k : Nat) (minWidth : Nat) : String :=
+  let render (ds : List Char) : List Char :=
+    let rec go (rev : List Char) (fuel : Nat) : List Char :=
+      match fuel with
+      | 0 => []
+      | fuel + 1 =>
+        if rev.length ≤ k then rev.reverse
+        else go (rev.drop k) fuel ++ [sep] ++ (rev.take k).reverse
+    go ds.reverse (ds.length + 1)
+  let rec pad (ds : List Char) : Nat → List Char
+    | 0 => render ds
+    | fuel + 1 => if (render ds).length ≥ minWidth then render ds else pad ('0' :: ds) fuel
+  String.ofList (pad ds (minWidth + 1))
+
+/-- Lay out a number: sign, prefix (`0x`), integer digits (grouped), the rest (fraction,
+exponent, `%`), padded to the width. -/
+def layout (sp : Spec) (signStr pre : String) (ds : List Char) (rest : String) : String :=
+  let fill := if sp.zero then '0' else sp.fill.getD ' '
+  let align := sp.align.getD (if sp.zero then '=' else '>')
+  let gk := if sp.ty == some 'x' || sp.ty == some 'X' || sp.ty == some 'o' || sp.ty == some 'b' then 4 else 3
+  let lead := signStr.length + pre.length + rest.length
+  let minW := if fill == '0' && align == '=' && sp.width > lead then sp.width - lead else 0
+  let digits := match sp.group with
+    | some g => groupDigits ds g gk minW
+    | none => String.ofList (List.replicate (minW - ds.length) '0' ++ ds)
+  let body := digits ++ rest
+  let n := signStr.length + pre.length + body.length
+  let padN := sp.width - n
+  let fills (k : Nat) := String.ofList (List.replicate k fill)
+  match align with
+  | '<' => signStr ++ pre ++ body ++ fills padN
+  | '^' => fills (padN / 2) ++ signStr ++ pre ++ body ++ fills (padN - padN / 2)
+  | '=' => signStr ++ pre ++ fills padN ++ body
+  | _ => fills padN ++ signStr ++ pre ++ body
+
+def signOf (sp : Spec) (neg : Bool) : String :=
+  if neg then "-" else if sp.sign == '+' then "+" else if sp.sign == ' ' then " " else ""
+
+def natDigits (n base : Nat) (upper : Bool) : List Char :=
+  (Nat.toDigits base n).map fun c => if upper then c.toUpper else c
+
+/-- `|x|` (finite) with `p` digits after the point, rounded half-even on its exact value. -/
+def fixedDigits (x : Float) (p : Nat) : String × String :=
+  let (n, d) := floatExact x
+  let q := toString (divRoundEven (n * 10 ^ p) d)
+  let q := zeros (p + 1 - q.length) ++ q
+  (String.ofList (q.toList.take (q.length - p)), String.ofList (q.toList.drop (q.length - p)))
+
+/-- `|x|` (finite) to `p` significant digits (`p ≥ 1`), rounded half-even on its exact value, with
+the decimal exponent of the first: `x ≈ d₁.d₂… × 10 ^ e`. -/
+def sciDigits (x : Float) (p : Nat) : String × Int :=
+  if x == 0 then (zeros p, 0) else
+  let (n, d) := floatExact x
+  let k := decPoint n d
+  let sh : Int := (p : Int) - k
+  let q := if sh ≥ 0 then divRoundEven (n * 10 ^ sh.toNat) d else divRoundEven n (d * 10 ^ (-sh).toNat)
+  if q == 10 ^ p then (toString (10 ^ (p - 1)), k) else (toString q, k - 1)
+
+def expStr (e : Int) (upper : Bool) : String :=
+  let es := toString e.natAbs
+  (if upper then "E" else "e") ++ (if e < 0 then "-" else "+") ++ (if es.length < 2 then "0" ++ es else es)
+
+def stripZeros (frac : List Char) : List Char := (frac.reverse.dropWhile (· == '0')).reverse
+
+/-- A finite, non-negative float's digits: (integer-part digits, the rest). -/
+def floatBody (sp : Spec) (x : Float) : M (List Char × String) := do
+  let upper := sp.ty == some 'E' || sp.ty == some 'G'
+  let dot (frac : String) : String := if frac.isEmpty && !sp.alt then "" else "." ++ frac
+  -- 'g', and no type with a precision (at least one digit after the point there).
+  let general (p : Nat) (dot0 : Bool) : List Char × String :=
+    let p := if p == 0 then 1 else p
+    let (ds, e) := sciDigits x p
+    let decpt := e + 1
+    if decpt ≤ -4 || decpt > (if dot0 then (p : Int) - 1 else p) then
+      let m := ds.toList
+      let frac := if sp.alt then m.drop 1 else stripZeros (m.drop 1)
+      (m.take 1, dot (String.ofList frac) ++ expStr e upper)
+    else
+      let m := ds.toList
+      let (ip, fp) : List Char × List Char :=
+        if decpt ≤ 0 then (['0'], List.replicate decpt.natAbs '0' ++ m)
+        else (m.take decpt.toNat ++ List.replicate (decpt.toNat - m.length) '0', m.drop decpt.toNat)
+      let fp := if sp.alt then fp else stripZeros fp
+      (ip, if fp.isEmpty && dot0 && !sp.alt then ".0" else dot (String.ofList fp))
+  match sp.ty with
+  | some 'f' | some 'F' =>
+    let (i, f) := fixedDigits x (sp.prec.getD 6)
+    pure (i.toList, dot f)
+  | some '%' =>
+    let (i, f) := fixedDigits (x * 100) (sp.prec.getD 6)
+    pure (i.toList, dot f ++ "%")
+  | some 'e' | some 'E' =>
+    let p := sp.prec.getD 6
+    let (ds, e) := sciDigits x (p + 1)
+    pure (ds.toList.take 1, dot (String.ofList (ds.toList.drop 1)) ++ expStr e upper)
+  | some 'g' | some 'G' => pure (general (sp.prec.getD 6) false)
+  | none => match sp.prec with
+    | some p => pure (general p true)
+    | none =>
+      let r := floatRepr x
+      let (ip, rest) := r.toList.span (·.isDigit)
+      pure (ip, String.ofList rest)
+  | _ => Value.castError "a float format type that is not modelled" (.str (toString sp.ty))
+
+def floatFmt (sp : Spec) (x : Float) : M String := do
+  if sp.ty == some 'c' || sp.ty == some 'n' || sp.ty == some 'd' || sp.ty == some 's' ||
+     sp.ty == some 'x' || sp.ty == some 'X' || sp.ty == some 'o' || sp.ty == some 'b' then
+    Value.castError "a float format type that is not modelled" (.float x)
+  else
+  let neg := x < 0 || (x == 0 && 1 / x < 0)
+  if x.isNaN || x.isInf then
+    let upper := sp.ty == some 'F' || sp.ty == some 'E' || sp.ty == some 'G'
+    let w := if x.isNaN then "nan" else "inf"
+    let w := if upper then w.toUpper else w
+    let w := if sp.ty == some '%' then w ++ "%" else w
+    pure (layout { sp with group := none } (signOf sp (neg && !x.isNaN)) "" w.toList "")
+  else
+    let (ip, rest) ← floatBody sp x.abs
+    -- `-0` after rounding stays negative, unless `z`.
+    let isZero := (ip ++ rest.toList).all (fun c => !c.isDigit || c == '0')
+    pure (layout sp (signOf sp (neg && !(sp.noNegZero && isZero))) "" ip rest)
+
+def intFmt (sp : Spec) (i : Int) : M String :=
+  match sp.ty with
+  | some 'e' | some 'E' | some 'f' | some 'F' | some 'g' | some 'G' | some '%' => do
+    floatFmt sp (← intToFloat i)
+  | none => floatless 10 "" false
+  | some 'd' => floatless 10 "" false
+  | some 'x' => floatless 16 "0x" false
+  | some 'X' => floatless 16 "0X" true
+  | some 'o' => floatless 8 "0o" false
+  | some 'b' => floatless 2 "0b" false
+  | _ => Value.castError "an int format type that is not modelled" (.int i)
+where
+  floatless (base : Nat) (pre : String) (upper : Bool) : M String :=
+    if sp.prec.isSome || sp.noNegZero || (base != 10 && sp.group == some ',') then
+      Value.castError "an int format spec CPython refuses" (.int i)
+    else
+      pure (layout sp (signOf sp (i < 0)) (if sp.alt then pre else "") (natDigits i.natAbs base upper) "")
+
+def strFmt (sp : Spec) (s : String) : M String :=
+  if !(sp.ty == none || sp.ty == some 's') || sp.sign != '-' || sp.alt || sp.noNegZero ||
+     sp.group.isSome || sp.align == some '=' then
+    Value.castError "a str format spec CPython refuses" (.str s)
+  else
+    let s := match sp.prec with | some p => String.ofList (s.toList.take p) | none => s
+    let fill := if sp.zero then '0' else sp.fill.getD ' '
+    let padN := sp.width - s.length
+    let fills (k : Nat) := String.ofList (List.replicate k fill)
+    pure <| match sp.align.getD '<' with
+      | '>' => fills padN ++ s
+      | '^' => fills (padN / 2) ++ s ++ fills (padN - padN / 2)
+      | _ => s ++ fills padN
+
+def withSpec {α} (spec : String) (v : Value) (k : Spec → M α) : M α :=
+  match parse spec with
+  | some sp => k sp
+  | none => Value.castError s!"a format spec CPython refuses ({spec})" v
+
+end Fmt
+
+/-- `format(i, spec)` for an int. -/
+def formatInt (i : Int) (spec : String) : M String :=
+  if spec.isEmpty then pure (toString i) else Fmt.withSpec spec (.int i) (Fmt.intFmt · i)
+
+/-- `format(b, spec)` for a bool: `str(b)` for an empty spec, else as the int. -/
+def formatBool (b : Bool) (spec : String) : M String :=
+  if spec.isEmpty then pure (if b then "True" else "False") else formatInt (if b then 1 else 0) spec
+
+/-- `format(x, spec)` for a float. -/
+def formatFloat (x : Float) (spec : String) : M String :=
+  if spec.isEmpty then pure (floatRepr x) else Fmt.withSpec spec (.float x) (Fmt.floatFmt · x)
+
+/-- `format(s, spec)` for a str. -/
+def formatStr (s : String) (spec : String) : M String :=
+  if spec.isEmpty then pure s else Fmt.withSpec spec (.str s) (Fmt.strFmt · s)
+
+/-- `format(v, spec)` for a dynamic value: by its type. -/
+def Value.format (v : Value) (spec : String) : M String :=
+  match v with
+  | .int i => formatInt i spec
+  | .bool b => formatBool b spec
+  | .float x => formatFloat x spec
+  | .str s => formatStr s spec
+  | .none => if spec.isEmpty then pure "None"
+      else builtinRaise "TypeError" "unsupported format string passed to NoneType.__format__"
+  | v => if spec.isEmpty then pure (pyStr v) else Value.castError "format() of this value is not modelled" v
+
+
+/-! ## `str.encode` and `bytes.decode`
+
+The two codecs the sources use, UTF-8 and ASCII, with CPython's error handlers. A Lean string holds
+no lone surrogates, so every string encodes to UTF-8 whatever the handler. Another codec, and a
+handler outside these, is flagged as not modelled, never guessed. -/
+
+/-- The codec an encoding name stands for, as CPython's lookup normalises it: `utf-8` or `ascii`. -/
+def codecOf (enc : String) : Option String :=
+  let e := String.ofList (enc.toLower.toList.map fun c => if c == '-' || c == ' ' then '_' else c)
+  if ["utf_8", "utf8", "u8", "utf", "cp65001"].contains e then some "utf-8"
+  else if ["ascii", "us_ascii", "646", "us"].contains e then some "ascii"
+  else none
+
+/-- A character as CPython's messages show it: `\xe9`, `€`, `\U0001f600`. -/
+def charEscape (c : Char) : String :=
+  let n := c.toNat
+  let hex (k : Nat) : String :=
+    let h := String.ofList (Nat.toDigits 16 n)
+    "".pushn '0' (k - h.length) ++ h
+  if n < 0x100 then "\\x" ++ hex 2 else if n < 0x10000 then "\\u" ++ hex 4 else "\\U" ++ hex 8
+
+def asciiEncode (s : String) (errors : String) : M Bytes := do
+  let cs := s.toList
+  let ok (c : Char) : Bool := c.toNat < 128
+  match cs.findIdx? (!ok ·) with
+  | none => pure ⟨cs.map (·.toNat.toUInt8)⟩
+  | some i =>
+    let bytesOf (t : String) : List UInt8 := t.toList.map (·.toNat.toUInt8)
+    let each (f : Char → List UInt8) : M Bytes :=
+      pure ⟨cs.flatMap fun c => if ok c then [c.toNat.toUInt8] else f c⟩
+    match errors with
+    | "strict" =>
+      let run := ((cs.drop i).takeWhile (!ok ·)).length
+      let what := if run == 1 then s!"character '{charEscape cs[i]!}' in position {i}"
+        else s!"characters in position {i}-{i + run - 1}"
+      builtinRaise "UnicodeEncodeError" s!"'ascii' codec can't encode {what}: ordinal not in range(128)"
+    | "ignore" => each fun _ => []
+    | "replace" => each fun _ => [63]
+    | "backslashreplace" => each fun c => bytesOf (charEscape c)
+    | "xmlcharrefreplace" => each fun c => bytesOf s!"&#{c.toNat};"
+    | h => Value.castError s!"the error handler {h} is not modelled" (.str s)
+
+/-- `s.encode(encoding, errors)`. -/
+def Str.encode (s : String) (encoding : String := "utf-8") (errors : String := "strict") : M Bytes :=
+  match codecOf encoding with
+  | some "utf-8" => pure ⟨s.toUTF8.data.toList⟩
+  | some "ascii" => asciiEncode s errors
+  | _ => Value.castError s!"the codec {encoding} is not modelled" (.str s)
+
+/-- `b.decode(encoding, errors)`. -/
+def Bytes.decode (b : Bytes) (encoding : String := "utf-8") (errors : String := "strict") : M String :=
+  match codecOf encoding with
+  | some "utf-8" =>
+    match String.fromUTF8? (ByteArray.mk b.data.toArray) with
+    | some s => pure s
+    | none =>
+      if errors == "strict" then builtinRaise "UnicodeDecodeError" "'utf-8' codec can't decode bytes"
+      else Value.castError s!"decoding malformed UTF-8 with {errors} is not modelled" (.bytes b.data)
+  | some "ascii" =>
+    let ch (x : UInt8) : Char := Char.ofNat x.toNat
+    match b.data.findIdx? (·.toNat ≥ 128) with
+    | none => pure (String.ofList (b.data.map ch))
+    | some i =>
+      let each (f : UInt8 → String) : M String :=
+        pure (String.join (b.data.map fun x => if x.toNat < 128 then (ch x).toString else f x))
+      match errors with
+      | "strict" =>
+        let hex := String.ofList (Nat.toDigits 16 b.data[i]!.toNat)
+        builtinRaise "UnicodeDecodeError"
+          s!"'ascii' codec can't decode byte 0x{hex} in position {i}: ordinal not in range(128)"
+      | "ignore" => each fun _ => ""
+      | "replace" => each fun _ => "�"
+      | "backslashreplace" => each fun x => charEscape (Char.ofNat x.toNat)
+      | h => Value.castError s!"the error handler {h} is not modelled" (.bytes b.data)
+  | _ => Value.castError s!"the codec {encoding} is not modelled" (.bytes b.data)
+
+/-- `bytes.fromhex(s)`: pairs of hex digits, spaces between pairs; CPython's ValueError else. -/
+def Bytes.fromhex (s : String) : M Bytes :=
+  let rec go : List Char → Nat → Option (List UInt8)
+    | [], _ => some []
+    | c :: r, k + 1 =>
+      if c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\x0b' || c == '\x0c' then go r k else
+      match r with
+      | d :: r' => do
+        let x ← hexDigit? c
+        let y ← hexDigit? d
+        pure ((x * 16 + y).toUInt8 :: (← go r' k))
+      | [] => none
+    | _ :: _, 0 => none
+  match go s.toList (s.length + 1) with
+  | some bs => pure ⟨bs⟩
+  | none => builtinRaise "ValueError" "non-hexadecimal number found in fromhex() arg"
+
+
 end Py

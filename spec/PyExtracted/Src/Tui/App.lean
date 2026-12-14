@@ -47,6 +47,10 @@ def Py.«tui».«app».«App».«offer» («self» : Py.Value) («text» : Strin
   let _ ← (do let __v3 ← (do let __v2 ← (do let __v1 ← (List.flatten <$> ((Py.Str.splitlines «text»)).mapM (fun «part» => (do if (← Py.__bool__ (Py.Str.strip «part»)) then pure [(Py.Str.strip «part»)] else pure []))); pure ((Py.Str.join " " __v1))); pure ((Py.toValue (__v2 : String)))); Py.setAttr «self» "_carried" __v3)
   return ()
 
+def Py.«tui».«app».«App».«print_status» («self» : Py.Value) : Py.M Unit := do
+  let _ ← (do let __v4 ← (do let __v2 ← Py.getAttr «self» "console"; let __v3 ← (do let __v1 ← Py.getAttr «self» "session"; Py.«tui».«render».«status_line» __v1); Py.ext "rich.console.Console.print" [__v2, __v3]); (Py.fromValue __v4 : Py.M Unit))
+  return ()
+
 def Py.«tui».«app».«__all__» : (List String) :=
   ["App", "run", "print_sessions"]
 

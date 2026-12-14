@@ -16,6 +16,34 @@ def Py.«logic».«user_config».«_DIRECTORY_MODE» : Int :=
 def Py.«logic».«user_config».«__all__» : (List String) :=
   ["USER_CONFIG_FILENAME", "user_config_dir", "user_config_file", "atomic_write_text", "ensure_private_dir", "read_yaml_mapping", "save_default_inference", "update_yaml_scalars"]
 
+def Py.«logic».«user_config».«_means» («text» : String) («expected» : (Py.Dict String Py.Value)) : Py.M Bool := do
+  pure ()
+  try
+    return (← (do let __v3 ← Py.ext "yaml.safe_load" [(Py.toValue («text» : String))]; pure ((__v3 == (Py.toValue «expected»)))))
+  catch __e1 =>
+    if __e1.isa "YAMLError" then
+      return false
+    else
+      throw __e1
+  Py.builtinRaise "RuntimeError" "fell off the end"
+
+def Py.«logic».«user_config».«_parse_mapping» («text» : String) («path» : Py.Value) : Py.M (Py.Dict String Py.Value) := do
+  let mut «loaded» : Py.Value := default
+  pure ()
+  try
+    «loaded» := (← Py.ext "yaml.safe_load" [(Py.toValue («text» : String))])
+  catch __e1 =>
+    if __e1.isa "YAMLError" then
+      let «exc» := __e1
+      Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] (← (do let __v3 ← (do let __v2 ← Py.ext "pathlib.Path.__str__" [«path»]; (Py.fromValue __v2 : Py.M String)); pure ((__v3 ++ " is not valid YAML: " ++ «exc».msg))))
+    else
+      throw __e1
+  if «loaded».isNone then
+    return (Py.Dict.ofList [])
+  if !(Py.Value.isa «loaded» "dict") then
+    Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] (← (do let __v5 ← (do let __v4 ← Py.ext "pathlib.Path.__str__" [«path»]; (Py.fromValue __v4 : Py.M String)); pure ((__v5 ++ " must contain a YAML mapping at the top level"))))
+  return (← (do let __v6 ← (Py.fromValue «loaded» : Py.M (Py.Dict Py.Value Py.Value)); (Py.fromValue (Py.toValue (__v6 : (Py.Dict Py.Value Py.Value))) : Py.M (Py.Dict String Py.Value))))
+
 def Py.«logic».«user_config».«_read_text» («path» : Py.Value) : Py.M String := do
   if (← (do let __v2 ← (do let __v1 ← Py.ext "pathlib.Path.is_file" [«path»]; (Py.fromValue __v1 : Py.M Bool)); pure (!__v2))) then
     return ""
@@ -87,6 +115,9 @@ def Py.«logic».«user_config».«atomic_write_text» («path» : Py.Value) («
     else
       throw __e9
   return ()
+
+def Py.«logic».«user_config».«read_yaml_mapping» («path» : Py.Value) : Py.M (Py.Dict String Py.Value) := do
+  return (← (do let __c1 ← Py.«logic».«user_config».«_read_text» «path»; Py.«logic».«user_config».«_parse_mapping» __c1 «path» : Py.M (Py.Dict String Py.Value)))
 
 def Py.«logic».«user_config».«user_config_dir»  : Py.M Py.Value := do
   let mut «appdata» : (Option String) := default

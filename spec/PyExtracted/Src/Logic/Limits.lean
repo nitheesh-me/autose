@@ -21,6 +21,13 @@ def Py.«logic».«limits».«count_limit» («value» : (Option Int)) («minimu
     return none
   return (some (max «minimum» (Py.narrow «value»)))
 
+def Py.«logic».«limits».«describe_limit» («value» : (Option Float)) («unit» : String) : Py.M String := do
+  let mut «number» : String := default
+  if (← Py.«logic».«limits».«is_unlimited» «value») then
+    return "unlimited"
+  «number» := (← Py.Value.format (Py.toValue («value» : (Option Float))) "g")
+  return (Py.Str.strip («number» ++ " " ++ «unit»))
+
 def Py.«logic».«limits».«duration_limit» («value» : (Option Float)) : Py.M (Option Float) := do
   if (← (do let __v1 ← Py.«logic».«limits».«is_unlimited» «value»; pure ((__v1 || !(Py.truthy «value»))))) then
     return none

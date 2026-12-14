@@ -15,6 +15,7 @@ import PyExtracted.Src.Logic.Common.Trace
 import PyExtracted.Src.Logic.Config
 import PyExtracted.Src.Logic.Credentials
 import PyExtracted.Src.Logic.Inference.Catalog
+import PyExtracted.Src.Logic.Inference.Discovery
 import PyExtracted.Src.Logic.Inference.Registry
 import PyExtracted.Src.Logic.Inference.Settings
 import PyExtracted.Src.Logic.Inference.Types
@@ -90,6 +91,16 @@ def Py.«gui».«bridge».«SessionBridge».«_deny_pending» («self» : Py.Val
     if !(← Py.exitedQ __tok1) then
       let _ ← Py.ext "_thread.RLock.__exit__" [__cm1, Py.Value.none]
   return ()
+
+def Py.«gui».«bridge».«SessionBridge».«_offer_payload» («self» : Py.Value) : Py.M (Option (Py.Dict String Py.Value)) := do
+  let mut «setup» : (Option Py.«logic».«session».«SessionSetup») := default
+  let mut «offer» : (Option Py.«logic».«inference».«discovery».«DetectedRuntime») := default
+  pure ()
+  «setup» := (← (do let __v1 ← Py.getAttr «self» "_setup"; (Py.fromValue __v1 : Py.M (Option Py.«logic».«session».«SessionSetup»))))
+  «offer» := (← (do if «setup».isSome then Py.«logic».«session».«shared_offer» ((Py.narrow «setup»).«runtimes») else pure none))
+  if («offer».isNone || !(Py.truthy ((Py.narrow «offer»).«models»))) then
+    return none
+  return (← (do let __v8 ← (do let __v6 ← (do let __v3 ← (do let __v2 ← Py.List.getItem ((Py.narrow «offer»).«models») 0; pure (__v2.«name»)); pure ((Py.toValue (__v3 : String)))); let __v7 ← (do let __v5 ← (do let __v4 ← Py.«logic».«inference».«registry».«get_provider» ((Py.narrow «offer»).«provider»); pure (__v4.«description»)); pure ((Py.toValue (__v5 : String)))); pure ((Py.Dict.ofList [("provider", (Py.toValue ((Py.narrow «offer»).«provider» : String))), ("base_url", (Py.toValue ((Py.narrow «offer»).«base_url» : String))), ("model", __v6), ("description", __v7)]))); pure ((some __v8))))
 
 def Py.«gui».«bridge».«SessionBridge».«_process» («self» : Py.Value) («process_id» : String) : Py.M Py.Value := do
   let mut «sessions» : (List Py.Value) := default
@@ -550,6 +561,20 @@ def Py.«gui».«bridge».«_id_of» («fields» : (Py.Dict String Py.Value)) : 
   if !(Py.truthy «identifier») then
     (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := "which one? an id is required"; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 400; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
   return «identifier»
+
+def Py.«gui».«bridge».«_remote_host» («base_url» : String) : Py.M String := do
+  let mut «host» : String := default
+  pure ()
+  try
+    «host» := (← (do let __v5 ← (do let __b4 ← (do let __v3 ← (do let __v2 ← Py.ext "urllib.parse.urlsplit" [(Py.toValue («base_url» : String))]; Py.ext "urllib.parse.SplitResult.hostname" [__v2]); (Py.fromValue __v3 : Py.M (Option String))); (do if (← Py.__bool__ __b4) then pure (Py.narrow __b4) else pure "")); pure ((Py.Str.lower __v5))))
+  catch __e1 =>
+    if __e1.isa "ValueError" then
+      return ""
+    else
+      throw __e1
+  if (← (do if !(Py.truthy «host») then pure true else (do if (← Py.__eq__ «host» "localhost") then pure true else (do if (Py.Str.startswith «host» "127.") then pure true else Py.__eq__ «host» "::1")))) then
+    return ""
+  return «host»
 
 def Py.«gui».«bridge».«_require_scope» («scope» : String) : Py.M Unit := do
   if !([("session", "workspace").1, ("session", "workspace").2].contains «scope») then

@@ -80,3 +80,9 @@ def Py.«logic».«common».«tools».«editing».«_text_of» («edit» : (Py.D
   let mut «text» : String := default
   «text» := (← (do let __v1 ← Py.Dict.getItem «edit» (Py.toValue ("old_str" : String)); Py.Value.strM __v1))
   return (if «crlf_only» then (Py.Str.replace «text» "\r\n" "\n") else «text»)
+
+def Py.«logic».«common».«tools».«editing».«_write_once» («target» : Py.Value) («content» : String) («has_bom» : Bool) : Py.M Unit := do
+  let mut «prefix» : Py.Bytes := default
+  «prefix» := (← (do if «has_bom» then (do let __v1 ← (Py.readGlobal "codecs.BOM_UTF8"); (Py.fromValue __v1 : Py.M Py.Bytes)) else pure (⟨[]⟩ : Py.Bytes)))
+  let _ ← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.Str.encode «content» "utf-8" "strict"; pure ((«prefix» ++ __v2))); pure ((Py.toValue (__v3 : Py.Bytes)))); Py.ext "pathlib.Path.write_bytes" [«target», __v4]); (Py.fromValue __v5 : Py.M Int))
+  return ()
