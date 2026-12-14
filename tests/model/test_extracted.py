@@ -14,6 +14,7 @@ from __future__ import annotations
 import ast
 import builtins
 import contextlib
+import copy
 import enum
 import functools
 import importlib
@@ -149,18 +150,25 @@ def strategy(ty: dict, module: str, depth: int = 0) -> st.SearchStrategy:
         return st.just(None).map(lambda _: World.current.new_handle(ty))
     if k == "ref":
         info = MAN["types"][ty["name"]]
+        if info.get("kind") == "protocol":
+            # Whatever implements a Protocol; one from outside src/ answers its methods through the
+            # oracle, as the translation's dispatch does for any object not of a src/ class.
+            return st.just(None).map(lambda _: World.current.new_handle({"name": ty["name"]}))
         cls = resolve(ty["name"])
         fields = info["fields"]
-        if depth > 2:
+        if depth > 4:
             return st.nothing()
         sub = [strategy(ft, info["module"], depth + 1) for _, ft in fields]
         return st.tuples(*sub).map(lambda vals: build(cls, [f for f, _ in fields], vals))
     if k == "unit":
         return st.none()
     if k == "opt":
-        return st.one_of(st.none(), strategy(ty["args"][0], module, depth))
+        inner = strategy(ty["args"][0], module, depth)
+        return st.none() if inner.is_empty else st.one_of(st.none(), inner)
     if k in ("list", "set"):
         inner = strategy(ty["args"][0], module, depth + 1)
+        if inner.is_empty:
+            return st.just(set() if k == "set" else [])  # nothing to put in it at this depth
         xs = st.lists(inner, max_size=4 if depth < 2 else 1)
         return xs.map(set) if k == "set" else xs
     if k == "tuple":
@@ -169,8 +177,10 @@ def strategy(ty: dict, module: str, depth: int = 0) -> st.SearchStrategy:
         key = ty["args"][0]
         keys = st.one_of(st.none(), st.booleans(), st.integers(-3, 9), TEXT) if key["kind"] == "any" \
             else strategy(key, module, depth + 1)
-        return st.dictionaries(keys,
-                               strategy(ty["args"][1], module, depth + 1), max_size=3 if depth < 2 else 1)
+        vals = strategy(ty["args"][1], module, depth + 1)
+        if vals.is_empty or keys.is_empty:
+            return st.just({})
+        return st.dictionaries(keys, vals, max_size=3 if depth < 2 else 1)
     if k == "user":
         name = ty["name"]
         info = MAN["types"][name]
@@ -183,9 +193,67 @@ def strategy(ty: dict, module: str, depth: int = 0) -> st.SearchStrategy:
     raise AssertionError(k)
 
 
+def _outside_bases() -> dict[str, type]:
+    """The outside classes some src/ class derives from, by full name."""
+    out: dict[str, type] = {}
+    for name in MAN["types"]:
+        try:
+            cls = resolve(name)
+        except Exception:
+            continue
+        for b in getattr(cls, "__mro__", ())[1:]:
+            if b.__module__.split(".")[0] not in ("gui", "logic", "tui", "builtins", "abc", "typing"):
+                out[f"{b.__module__}.{b.__qualname__}"] = b
+    return out
+
+
+OUTSIDE_BASES = _outside_bases()
+
+_OUTSIDE_VIEW: dict[type, type] = {}
+
+
+def outside_view(cls: type) -> type:
+    """`cls` as the translation sees it when it has a base class from outside src/ (an HTTP
+    handler, an HTMLParser): what it inherits from there — attributes and methods — is the outside
+    object's own, answered by the stand-in world (as the Lean side's outside calls are), while
+    everything src/ defines stays itself. Same name, so it encodes as `cls`."""
+    if cls in _OUTSIDE_VIEW:
+        return _OUTSIDE_VIEW[cls]
+    ns: dict[str, Any] = {}
+    own = {f for f, _ in MAN["types"].get(f"{cls.__module__}.{cls.__qualname__}", {}).get("fields", [])}
+    for name, site in EXT_SITES.items():
+        owner, _, attr = name.rpartition(".")
+        if attr.startswith("__") or attr in own:
+            continue  # the class's own fields stay its own
+        first = next((c for c in cls.__mro__ if attr in c.__dict__), None)
+        if first is None or first.__module__.split(".")[0] in ("gui", "logic", "tui"):
+            if first is not None or not any(f"{c.__module__}.{c.__qualname__}" == owner for c in cls.__mro__):
+                continue
+        elif f"{first.__module__}.{first.__qualname__}" != owner:
+            continue
+        if site["kind"] == "attr":
+            ns[attr] = property(lambda self, n=name: _world().call(n, [self]))
+        # Methods are patched on the outside class itself while a test runs (outside_world), so
+        # `super().__init__()` reaches the stand-in too.
+    outside_base = any(b.__module__.split(".")[0] not in ("gui", "logic", "tui", "builtins", "abc", "typing")
+                       for b in cls.__mro__[1:])
+    if outside_base and "__repr__" not in cls.__dict__:
+        # The outside base's repr reads its own state (threading.Event's `_flag`), which an object
+        # built here never got: a plain one, for the test framework's reports.
+        ns["__repr__"] = lambda self: f"<{type(self).__qualname__} object>"
+    if not ns:
+        _OUTSIDE_VIEW[cls] = cls
+        return cls
+    view = type(cls.__name__, (cls,), ns)
+    view.__module__, view.__qualname__ = cls.__module__, cls.__qualname__
+    _OUTSIDE_VIEW[cls] = view
+    return view
+
+
 def build(cls: type, names: list[str], vals: tuple) -> Any:
     if issubclass(cls, tuple):
         return cls(*vals)
+    cls = outside_view(cls)
     # An exception must come from its own `__new__` (which sets `args`), not `object.__new__`.
     obj = cls.__new__(cls) if issubclass(cls, BaseException) else object.__new__(cls)
     for n, v in zip(names, vals, strict=False):
@@ -568,7 +636,25 @@ def outside_world(functions: list[str]) -> Any:
             glob, *path = dotted.split(".")
             routes.setdefault((module, glob), {})[tuple(path)] = Handle(cls, zlib.crc32(key.encode()))
     saved = []
+    patched: list[tuple[type, str, Any]] = []
     try:
+        # A method of an outside base class of a src/ class (threading.Event.__init__ under
+        # CancelToken): the stand-in answers it, however it is reached (`super()` included).
+        for f in functions:
+            for name, site in FUNCS[f].get("ext", {}).items():
+                owner, _, attr = name.rpartition(".")
+                base = OUTSIDE_BASES.get(owner)
+                if base is None or site["kind"] == "attr" or attr not in base.__dict__:
+                    continue
+                if any(b is base and a == attr for b, a, _ in patched):
+                    continue
+                stand_in = (lambda n: lambda self, *a, **k: _world().call(n, [self, *a], k))(name)
+                try:
+                    old_attr = base.__dict__[attr]
+                    setattr(base, attr, stand_in)
+                    patched.append((base, attr, old_attr))
+                except (TypeError, AttributeError):
+                    continue
         for (module, glob), table in routes.items():
             mod = importlib.import_module(module)
             missing = glob not in mod.__dict__
@@ -583,6 +669,8 @@ def outside_world(functions: list[str]) -> Any:
             setattr(mod, glob, proxy)
         yield
     finally:
+        for base, attr, old_attr in reversed(patched):
+            setattr(base, attr, old_attr)
         for mod, glob, missing, old in reversed(saved):
             if missing:
                 delattr(mod, glob)
@@ -613,6 +701,25 @@ def normalise(ty: dict | None, j: Any) -> Any:
     if isinstance(j, list):
         return [normalise(None, x) for x in j]
     return j
+
+
+def renumber_new(j: Any, n_before: int) -> Any:
+    """`j` with the heap objects made after the first `n_before` renumbered by first appearance."""
+    seen: dict[int, int] = {}
+
+    def walk(x: Any) -> Any:
+        if isinstance(x, dict) and set(x) == {"ref"}:
+            cls, addr = x["ref"]
+            if addr >= n_before:
+                addr = n_before + seen.setdefault(addr, len(seen))
+            return {"ref": [cls, addr]}
+        if isinstance(x, dict):
+            return {a: walk(b) for a, b in x.items()}
+        if isinstance(x, list):
+            return [walk(y) for y in x]
+        return x
+
+    return walk(j)
 
 
 def normalise_value(v: Any) -> Any:
@@ -713,7 +820,9 @@ def test_extracted_agrees_with_python(full: str, lean: Lean) -> None:
     params = entry.get("params", [])
     module = entry["module"]
 
-    @settings(max_examples=30, deadline=None, database=None,
+    # No shrinking: objects drawn several levels deep (a SessionBridge holding sessions holding
+    # agents) make it search without end; a failure still fails, with the example as drawn.
+    @settings(max_examples=30, deadline=None, database=None, phases=[Phase.explicit, Phase.generate],
               suppress_health_check=list(HealthCheck), derandomize=True)
     @given(st.data())
     def check(data: st.DataObject) -> None:
@@ -729,7 +838,7 @@ def test_extracted_agrees_with_python(full: str, lean: Lean) -> None:
             Heap.current = Heap()
             before = [encode(t, a) for (_, t), a in zip(params, args, strict=False)]
             state_enc = {g: encode_any(v) for g, v in state.items()}  # a Py.Value, as globals are
-            before_heap = Heap.current.objs
+            before_heap = copy.deepcopy(Heap.current.objs)  # a snapshot: encoding during the call appends
             with outside_world(closure(full)), installed(state):
                 result = None
                 try:
@@ -759,10 +868,17 @@ def test_extracted_agrees_with_python(full: str, lean: Lean) -> None:
         # answer of the wrong shape only fails on the Lean side. Such examples prove nothing.
         assume(not reply.get("cast_failed"))
         if want[0] == "ok" and got[0] == "ok":
-            assert normalise(entry["ret"], got[1]) == normalise(entry["ret"], want[1]), (full, args)
+            # A result holding heap objects is compared below, through the canonical heap: the two
+            # sides number their objects independently.
+            if '"ref"' not in json.dumps(entry["ret"]):
+                assert normalise(entry["ret"], got[1]) == normalise(entry["ret"], want[1]), (full, args)
         else:
             assert got == want, (full, args, reply)
-        assert reply.get("trace", []) == world.calls, ("outside calls differ", full, args)
+        # Objects the call creates are numbered on each side by its own heap; in the trace they are
+        # compared by first appearance (objects from before the call keep their shared numbers).
+        n_before = len(before_heap)
+        assert renumber_new(reply.get("trace", []), n_before) == renumber_new(world.calls, n_before), \
+            ("outside calls differ", full, args)
         got_roots = before + ([reply["ok"]] if "ok" in reply else [])
         want_roots = after_args + ([want[1]] if want[0] == "ok" else [])
         if before_heap or after_heap or reply.get("heap"):

@@ -2,12 +2,16 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
+import PyExtracted.Src.Logic.Common.Cancel
 import PyExtracted.Src.Logic.Common.Context
+import PyExtracted.Src.Logic.Common.Events
 import PyExtracted.Src.Logic.Common.Execution
 import PyExtracted.Src.Logic.Common.Memory
 import PyExtracted.Src.Logic.Common.Tool
 import PyExtracted.Src.Logic.Common.Tools
 import PyExtracted.Src.Logic.Common.Tools.Background
+import PyExtracted.Src.Logic.Common.Workspace
+import PyExtracted.Src.Logic.Inference.Base
 import PyExtracted.Src.Logic.Inference.Types
 import PyExtracted.Src.Logic.Limits
 
@@ -69,6 +73,7 @@ def Py.«logic».«common».«agent».«AgentStream».«collect» («self» : Py
 def Py.«logic».«common».«agent».«AgentStream».«result» («self» : Py.Value) : Py.M (Option Py.«logic».«common».«agent».«AgentResult») := do
   return (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_holder"; (Py.fromValue __v1 : Py.M (Py.Dict String Py.«logic».«common».«agent».«AgentResult»))); pure ((__v2.get? "result"))))
 
+
 def Py.«logic».«common».«agent».«BaseAgent».«_final_stop_reason» («completion» : Py.«logic».«inference».«types».«CompletionResult») («memory» : Py.Value) : Py.M String := do
   if (← Py.«logic».«inference».«types».«CompletionResult».«is_empty» «completion») then
     if (← Py.__eq__ «completion».«finish_reason» "length") then
@@ -76,6 +81,35 @@ def Py.«logic».«common».«agent».«BaseAgent».«_final_stop_reason» («co
     if (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «memory» "last_content"; (Py.fromValue __v1 : Py.M String)); pure (Py.truthy __v2)); pure (!__v3))) then
       return "empty_answer"
   return "answered"
+
+def Py.«logic».«common».«agent».«BaseAgent».«cancel_token» («self» : Py.Value) : Py.M Py.Value := do
+  return (← Py.getAttr «self» "_cancel")
+
+def Py.«logic».«common».«agent».«BaseAgent».«executor» («self» : Py.Value) : Py.M Py.Value := do
+  return (← Py.getAttr «self» "_executor")
+
+def Py.«logic».«common».«agent».«BaseAgent».«has_tool» («self» : Py.Value) («name» : String) : Py.M Bool := do
+  return (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_tools"; (Py.fromValue __v1 : Py.M (Py.Dict String Py.Value))); pure ((__v2.contains «name»))))
+
+def Py.«logic».«common».«agent».«BaseAgent».«instrument» («self» : Py.Value) («name» : String) («wrap» : Py.Value) : Py.M Unit := do
+  let mut «tool» : Py.Value := default
+  «tool» := (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_tools"; (Py.fromValue __v1 : Py.M (Py.Dict String Py.Value))); pure ((__v2.getD «name» Py.Value.none))))
+  if «tool».isNone then
+    return ()
+  let _ ← (do let __v4 ← (do let __v3 ← Py.getAttr «tool» "fn"; Py.ext "callable.__call__" [«wrap», __v3]); Py.setAttr «tool» "fn" __v4)
+  return ()
+
+def Py.«logic».«common».«agent».«BaseAgent».«max_tool_rounds» («self» : Py.Value) : Py.M (Option Int) := do
+  return (← (do let __v1 ← Py.getAttr «self» "_max_tool_rounds"; (Py.fromValue __v1 : Py.M (Option Int))))
+
+def Py.«logic».«common».«agent».«BaseAgent».«stage_rules» («self» : Py.Value) : Py.M String := do
+  return ""
+
+def Py.«logic».«common».«agent».«BaseAgent».«tool_names» («self» : Py.Value) : Py.M (List String) := do
+  return (← (do let __v8 ← (do let __v7 ← (do let __v6 ← Py.getAttr «self» "_tools"; (Py.fromValue __v6 : Py.M (Py.Dict String Py.Value))); pure (__v7.keys)); pure ((Py.sorted __v8))))
+
+def Py.«logic».«common».«agent».«BaseAgent».«workspace» («self» : Py.Value) : Py.M Py.«logic».«common».«workspace».«Workspace» := do
+  return (← (do let __v1 ← Py.getAttr «self» "_workspace"; (Py.fromValue __v1 : Py.M Py.«logic».«common».«workspace».«Workspace»)))
 
 def Py.«logic».«common».«agent».«DEFAULT_MAX_EMPTY_TURN_NUDGES» : Int :=
   2

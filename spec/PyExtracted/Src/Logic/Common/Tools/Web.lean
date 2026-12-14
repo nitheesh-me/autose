@@ -8,6 +8,12 @@ set_option maxRecDepth 4096
 
 -- logic.common.tools.web
 
+def Py.«logic».«common».«tools».«web».«BlockedRedirectError».«__init__» («self» : Py.Value) («url» : String) («reason» : String) : Py.M Unit := do
+  let mut «self» := «self»
+  let _ ← (do let __v1 ← Py.ext "urllib.error.HTTPError.__init__" [«self», (Py.toValue («url» : String)), (Py.toValue (403 : Int)), (Py.toValue («reason» : String)), (Py.toValue ((Py.Dict.ofList []) : (Py.Dict Unit Unit))), (Py.toValue (() : Unit))]; (Py.fromValue __v1 : Py.M Unit))
+  Py.setAttr «self» "blocked_reason" (Py.toValue («reason» : String))
+  return ()
+
 
 def Py.«logic».«common».«tools».«web».«NonPublicAddressError».«__init__» («self» : Py.Value) («reason» : String) : Py.M Unit := do
   let mut «self» := «self»
@@ -16,8 +22,13 @@ def Py.«logic».«common».«tools».«web».«NonPublicAddressError».«__init
   return ()
 
 
+
+
+
+
 def Py.«logic».«common».«tools».«web».«_DEFAULT_FETCH_CHARS» : Int :=
   6000
+
 
 
 def Py.«logic».«common».«tools».«web».«_MAX_FETCH_BYTES» : Int :=
@@ -32,6 +43,17 @@ def Py.«logic».«common».«tools».«web».«_MAX_SEARCH_RESULTS» : Int :=
 def Py.«logic».«common».«tools».«web».«_REQUEST_TIMEOUT» : Int :=
   15
 
+
+
+def Py.«logic».«common».«tools».«web».«_TextExtractor».«handle_data» («self» : Py.Value) («data» : String) : Py.M Unit := do
+  if (← (do let __v4 ← (do let __b3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_skip_depth"; (Py.fromValue __v1 : Py.M Int)); pure ((← Py.__eq__ __v2 0))); pure (if __b3 then (Py.toValue ((Py.Str.strip «data») : String)) else (Py.toValue (__b3 : Bool)))); Py.__bool__ __v4)) then
+    let _ ← (do let __v8 ← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "chunks"; (Py.fromValue __v5 : Py.M (List String))); pure ((__v6 ++ [(Py.Str.strip «data»)]))); pure ((Py.toValue (__v7 : (List String))))); Py.setAttr «self» "chunks" __v8)
+  return ()
+
+def Py.«logic».«common».«tools».«web».«_TextExtractor».«text» («self» : Py.Value) : Py.M String := do
+  let mut «joined» : String := default
+  «joined» := (← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "chunks"; (Py.fromValue __v2 : Py.M (List String))); pure ((Py.Str.join " " __v3))))
+  return (← (do let __v8 ← (do let __v7 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← Py.ext "re.sub" [(Py.toValue ("\\n\\s*" : String)), (Py.toValue ("\n" : String)), (Py.toValue («joined» : String))]; (Py.fromValue __v4 : Py.M String)); pure ((Py.toValue (__v5 : String)))); Py.ext "re.sub" [(Py.toValue ("[ \\t]+" : String)), (Py.toValue (" " : String)), __v6]); (Py.fromValue __v7 : Py.M String)); pure ((Py.Str.strip __v8))))
 
 
 def Py.«logic».«common».«tools».«web».«_USER_AGENT» : String :=

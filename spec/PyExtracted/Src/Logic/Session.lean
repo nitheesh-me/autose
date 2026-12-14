@@ -3,15 +3,28 @@ import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
 import PyExtracted.Src.Logic.Classifier
+import PyExtracted.Src.Logic.Common.Allowances
+import PyExtracted.Src.Logic.Common.Approval
+import PyExtracted.Src.Logic.Common.Cancel
 import PyExtracted.Src.Logic.Common.Changes
+import PyExtracted.Src.Logic.Common.Events
+import PyExtracted.Src.Logic.Common.Memory
+import PyExtracted.Src.Logic.Common.Processes
 import PyExtracted.Src.Logic.Common.Trace
+import PyExtracted.Src.Logic.Common.Workspace
 import PyExtracted.Src.Logic.Config
 import PyExtracted.Src.Logic.Connections
+import PyExtracted.Src.Logic.Credentials
+import PyExtracted.Src.Logic.Inference.Base
 import PyExtracted.Src.Logic.Inference.Catalog
 import PyExtracted.Src.Logic.Inference.Discovery
 import PyExtracted.Src.Logic.Inference.Registry
 import PyExtracted.Src.Logic.Inference.Settings
 import PyExtracted.Src.Logic.Inference.Types
+import PyExtracted.Src.Logic.Persistence
+import PyExtracted.Src.Logic.Saved_allowances
+import PyExtracted.Src.Logic.Tuning
+import PyExtracted.Src.Logic.Workflows.Review
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -49,6 +62,146 @@ instance : Py.PyObject Py.«logic».«session».«RecordedModel» where
     if !(← Py.__eq__ a.«notice» b.«notice») then return false
     return true
 
+structure Py.«logic».«session».«Turn» where
+  «prompt» : String
+  «answer» : String
+  «tier» : String
+  «stop_reason» : String
+  «usage» : Py.«logic».«inference».«types».«Usage»
+  «classification» : (Option Py.«logic».«classifier».«Classification»)
+  «artifacts» : (Py.Dict String String)
+  «files_changed» : (List String)
+  «changes» : (List Py.«logic».«common».«changes».«FileChange»)
+  «requirements» : (List (Py.Dict String String))
+  «route» : (List (Py.Dict String String))
+  «undone» : (List Py.«logic».«common».«changes».«FileChange»)
+  «trace» : (Option Py.«logic».«common».«trace».«RunTrace»)
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«session».«Turn» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«session».«Turn» := ⟨fun x => .record "logic.session.Turn" [("prompt", Py.toValue x.«prompt»), ("answer", Py.toValue x.«answer»), ("tier", Py.toValue x.«tier»), ("stop_reason", Py.toValue x.«stop_reason»), ("usage", Py.toValue x.«usage»), ("classification", Py.toValue x.«classification»), ("artifacts", Py.toValue x.«artifacts»), ("files_changed", Py.toValue x.«files_changed»), ("changes", Py.toValue x.«changes»), ("requirements", Py.toValue x.«requirements»), ("route", Py.toValue x.«route»), ("undone", Py.toValue x.«undone»), ("trace", Py.toValue x.«trace»)]⟩
+
+instance : Py.FromValue Py.«logic».«session».«Turn» where
+  fromValue
+  | .record _ fs => do pure { «prompt» := (← Py.fieldOf "logic.session.Turn" fs "prompt"), «answer» := (← Py.fieldOf "logic.session.Turn" fs "answer"), «tier» := (← Py.fieldOf "logic.session.Turn" fs "tier"), «stop_reason» := (← Py.fieldOf "logic.session.Turn" fs "stop_reason"), «usage» := (← Py.fieldOf "logic.session.Turn" fs "usage"), «classification» := (← Py.fieldOf "logic.session.Turn" fs "classification"), «artifacts» := (← Py.fieldOf "logic.session.Turn" fs "artifacts"), «files_changed» := (← Py.fieldOf "logic.session.Turn" fs "files_changed"), «changes» := (← Py.fieldOf "logic.session.Turn" fs "changes"), «requirements» := (← Py.fieldOf "logic.session.Turn" fs "requirements"), «route» := (← Py.fieldOf "logic.session.Turn" fs "route"), «undone» := (← Py.fieldOf "logic.session.Turn" fs "undone"), «trace» := (← Py.fieldOf "logic.session.Turn" fs "trace") }
+  | v => v.castError "expected logic.session.Turn, got"
+
+
+def Py.«logic».«session».«Session».«_allowances_file» («self» : Py.Value) : Py.M Py.Value := do
+  let mut «self» := «self»
+  if (← (do let __v1 ← Py.getAttr «self» "_allowance_file"; pure (__v1.isNone))) then
+    let _ ← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_workspace"; (Py.fromValue __v2 : Py.M Py.«logic».«common».«workspace».«Workspace»)); pure (__v3.«root»)); Py.«logic».«saved_allowances».«AllowanceFile».«for_workspace» __v4); Py.setAttr «self» "_allowance_file" __v5)
+  return (← Py.getAttr «self» "_allowance_file")
+
+instance : Py.PyObject Py.«logic».«session».«Turn» where
+  typeName := "Turn"
+  mro := ["Turn", "object"]
+  __repr__ x := do return "Turn(" ++ "prompt=" ++ (← Py.__repr__ x.«prompt») ++ ", " ++ "answer=" ++ (← Py.__repr__ x.«answer») ++ ", " ++ "tier=" ++ (← Py.__repr__ x.«tier») ++ ", " ++ "stop_reason=" ++ (← Py.__repr__ x.«stop_reason») ++ ", " ++ "usage=" ++ (← Py.__repr__ x.«usage») ++ ", " ++ "classification=" ++ (← Py.__repr__ x.«classification») ++ ", " ++ "artifacts=" ++ (← Py.__repr__ x.«artifacts») ++ ", " ++ "files_changed=" ++ (← Py.__repr__ x.«files_changed») ++ ", " ++ "changes=" ++ (← Py.__repr__ x.«changes») ++ ", " ++ "requirements=" ++ (← Py.__repr__ x.«requirements») ++ ", " ++ "route=" ++ (← Py.__repr__ x.«route») ++ ", " ++ "undone=" ++ (← Py.__repr__ x.«undone») ++ ", " ++ "trace=" ++ (← Py.__repr__ x.«trace») ++ ")"
+  __eq__ a b := do
+    if !(← Py.__eq__ a.«prompt» b.«prompt») then return false
+    if !(← Py.__eq__ a.«answer» b.«answer») then return false
+    if !(← Py.__eq__ a.«tier» b.«tier») then return false
+    if !(← Py.__eq__ a.«stop_reason» b.«stop_reason») then return false
+    if !(← Py.__eq__ a.«usage» b.«usage») then return false
+    if !(← Py.__eq__ a.«classification» b.«classification») then return false
+    if !(← Py.__eq__ a.«artifacts» b.«artifacts») then return false
+    if !(← Py.__eq__ a.«files_changed» b.«files_changed») then return false
+    if !(← Py.__eq__ a.«changes» b.«changes») then return false
+    if !(← Py.__eq__ a.«requirements» b.«requirements») then return false
+    if !(← Py.__eq__ a.«route» b.«route») then return false
+    if !(← Py.__eq__ a.«undone» b.«undone») then return false
+    if !(← Py.__eq__ a.«trace» b.«trace») then return false
+    return true
+
+def Py.«logic».«session».«Session».«_later_change» («self» : Py.Value) («turn» : Int) («path» : String) : Py.M (Option Int) := do
+  let mut «_ds_16» : (Option Int) := default
+  «_ds_16» := none
+  for «_ds_15» in (← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_turns"; (Py.fromValue __v1 : Py.M (List Py.«logic».«session».«Turn»))); Py.len __v2); pure ((__v3 - 1))); Py.rangeOf __v4 «turn» (-1))) do
+    if (← (do Py.anyM (← (do let __v11 ← (do let __v10 ← (do let __v9 ← Py.getAttr «self» "_turns"; (Py.fromValue __v9 : Py.M (List Py.«logic».«session».«Turn»))); Py.List.getItem __v10 «_ds_15»); pure (__v11.«changes»))) (fun «item» => Py.__eq__ «item».«path» «path»))) then
+      «_ds_16» := (some «_ds_15»)
+      break
+  return «_ds_16»
+
+def Py.«logic».«session».«Session».«allowances» («self» : Py.Value) : Py.M (List Py.«logic».«common».«allowances».«Allowance») := do
+  return (← (do let __v1 ← Py.getAttr «self» "_allowances"; (Py.fromValue __v1 : Py.M (List Py.«logic».«common».«allowances».«Allowance»))))
+
+def Py.«logic».«session».«Session».«approval_policy» («self» : Py.Value) : Py.M Py.«logic».«common».«approval».«ApprovalPolicy» := do
+  return (← (do let __v1 ← Py.getAttr «self» "_approval_policy"; (Py.fromValue __v1 : Py.M Py.«logic».«common».«approval».«ApprovalPolicy»)))
+
+def Py.«logic».«session».«Session».«cancel_token» («self» : Py.Value) : Py.M Py.Value := do
+  return (← Py.getAttr «self» "_cancel")
+
+def Py.«logic».«session».«Session».«context_floor» («self» : Py.Value) : Py.M Int := do
+  return (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_tuning"; (Py.fromValue __v1 : Py.M Py.«logic».«tuning».«Tuning»)); pure (__v2.«context»)); Py.«logic».«tuning».«ContextTuning».«usable_floor» __v3))
+
+def Py.«logic».«session».«Session».«context_limit» («self» : Py.Value) : Py.M (Option Int) := do
+  if (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_inference"; (Py.fromValue __v1 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v2.«context_limit»)); Py.__bool__ __v3)) then
+    return (← (do let __v7 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← Py.getAttr «self» "_inference"; (Py.fromValue __v4 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v5.«context_limit»)); pure ((Py.narrow __v6))); pure ((some __v7))))
+  return (← (do if (← (do let __v9 ← (do let __v8 ← Py.getAttr «self» "_model_info"; (Py.fromValue __v8 : Py.M (Option Py.«logic».«inference».«catalog».«ModelInfo»))); Py.__bool__ __v9)) then (do let __v12 ← (do let __v11 ← (do let __v10 ← Py.getAttr «self» "_model_info"; (Py.fromValue __v10 : Py.M (Option Py.«logic».«inference».«catalog».«ModelInfo»))); pure ((Py.narrow __v11))); pure (__v12.«context_length»)) else pure none))
+
+def Py.«logic».«session».«Session».«dropped_allowances» («self» : Py.Value) : Py.M (List String) := do
+  return (← (do let __v1 ← Py.getAttr «self» "_dropped_allowances"; (Py.fromValue __v1 : Py.M (List String))))
+
+def Py.«logic».«session».«Session».«history» («self» : Py.Value) : Py.M (List Py.«logic».«session».«Turn») := do
+  return (← (do let __v2 ← Py.getAttr «self» "_turns"; (Py.fromValue __v2 : Py.M (List Py.«logic».«session».«Turn»))))
+
+def Py.«logic».«session».«Session».«inference» («self» : Py.Value) : Py.M Py.«logic».«inference».«settings».«InferenceSettings» := do
+  return (← (do let __v1 ← Py.getAttr «self» "_inference"; (Py.fromValue __v1 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)))
+
+def Py.«logic».«session».«Session».«keyless_addresses» («self» : Py.Value) : Py.M (Py.Dict String String) := do
+  return (← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_keyless"; (Py.fromValue __v2 : Py.M (Py.Dict String String))); pure ((Py.Dict.ofList ((__v3.entries))))))
+
+def Py.«logic».«session».«Session».«memory» («self» : Py.Value) : Py.M Py.Value := do
+  return (← Py.getAttr «self» "_memory")
+
+def Py.«logic».«session».«Session».«model_info» («self» : Py.Value) : Py.M (Option Py.«logic».«inference».«catalog».«ModelInfo») := do
+  return (← (do let __v1 ← Py.getAttr «self» "_model_info"; (Py.fromValue __v1 : Py.M (Option Py.«logic».«inference».«catalog».«ModelInfo»))))
+
+def Py.«logic».«session».«Session».«name» («self» : Py.Value) : Py.M String := do
+  return (← (do let __v1 ← Py.getAttr «self» "_name"; (Py.fromValue __v1 : Py.M String)))
+
+def Py.«logic».«session».«Session».«processes» («self» : Py.Value) : Py.M Py.Value := do
+  return (← Py.getAttr «self» "_processes")
+
+def Py.«logic».«session».«Session».«queued» («self» : Py.Value) : Py.M (List Py.«logic».«persistence».«QueuedRequest») := do
+  return (← (do let __v1 ← Py.getAttr «self» "_queued"; (Py.fromValue __v1 : Py.M (List Py.«logic».«persistence».«QueuedRequest»))))
+
+def Py.«logic».«session».«Session».«review_changes_with» («self» : Py.Value) («words» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  Py.setAttr «self» "_review_changes" «words»
+  return ()
+
+def Py.«logic».«session».«Session».«review_plans_with» («self» : Py.Value) («gate» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  Py.setAttr «self» "_plan_review" «gate»
+  return ()
+
+def Py.«logic».«session».«Session».«reviews_plans» («self» : Py.Value) : Py.M Bool := do
+  return (← (do let __v1 ← Py.getAttr «self» "_plan_review"; pure (!__v1.isNone)))
+
+def Py.«logic».«session».«Session».«session_id» («self» : Py.Value) : Py.M String := do
+  return (← (do let __v1 ← Py.getAttr «self» "_id"; (Py.fromValue __v1 : Py.M String)))
+
+def Py.«logic».«session».«Session».«stop_requested» («self» : Py.Value) : Py.M Bool := do
+  return (← (do let __v1 ← Py.getAttr «self» "_cancel"; Py.«logic».«common».«cancel».«CancelToken».«requested» __v1))
+
+def Py.«logic».«session».«Session».«store» («self» : Py.Value) : Py.M Py.Value := do
+  return (← Py.getAttr «self» "_store")
+
+def Py.«logic».«session».«Session».«tier» («self» : Py.Value) : Py.M String := do
+  return (← (do let __v1 ← Py.getAttr «self» "_tier"; (Py.fromValue __v1 : Py.M String)))
+
+def Py.«logic».«session».«Session».«usage» («self» : Py.Value) : Py.M Py.«logic».«inference».«types».«Usage» := do
+  return (← (do let __v1 ← Py.getAttr «self» "_usage"; (Py.fromValue __v1 : Py.M Py.«logic».«inference».«types».«Usage»)))
+
+def Py.«logic».«session».«Session».«window_matched» («self» : Py.Value) : Py.M Bool := do
+  return (← (do let __v1 ← Py.getAttr «self» "_window_matched"; (Py.fromValue __v1 : Py.M Bool)))
+
+def Py.«logic».«session».«Session».«workspace» («self» : Py.Value) : Py.M Py.«logic».«common».«workspace».«Workspace» := do
+  return (← (do let __v1 ← Py.getAttr «self» "_workspace"; (Py.fromValue __v1 : Py.M Py.«logic».«common».«workspace».«Workspace»)))
+
 structure Py.«logic».«session».«SessionSetup» where
   «config» : Py.«logic».«config».«AutoSEConfig»
   «runtimes» : (List Py.«logic».«inference».«discovery».«DetectedRuntime»)
@@ -85,52 +238,6 @@ def Py.«logic».«session».«SessionSetup».«available_models» («self» : P
 
 def Py.«logic».«session».«SessionSetup».«is_ready» («self» : Py.«logic».«session».«SessionSetup») : Py.M Bool := do
   return (← (do if «self».«inference».isSome then Py.«logic».«inference».«settings».«InferenceSettings».«is_ready» (Py.narrow «self».«inference») else pure false))
-
-structure Py.«logic».«session».«Turn» where
-  «prompt» : String
-  «answer» : String
-  «tier» : String
-  «stop_reason» : String
-  «usage» : Py.«logic».«inference».«types».«Usage»
-  «classification» : (Option Py.«logic».«classifier».«Classification»)
-  «artifacts» : (Py.Dict String String)
-  «files_changed» : (List String)
-  «changes» : (List Py.«logic».«common».«changes».«FileChange»)
-  «requirements» : (List (Py.Dict String String))
-  «route» : (List (Py.Dict String String))
-  «undone» : (List Py.«logic».«common».«changes».«FileChange»)
-  «trace» : (Option Py.«logic».«common».«trace».«RunTrace»)
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
-
-instance : Py.Opaque Py.«logic».«session».«Turn» := ⟨⟩
-
-/-- As a dynamic value: field by field. -/
-instance : Py.ToValue Py.«logic».«session».«Turn» := ⟨fun x => .record "logic.session.Turn" [("prompt", Py.toValue x.«prompt»), ("answer", Py.toValue x.«answer»), ("tier", Py.toValue x.«tier»), ("stop_reason", Py.toValue x.«stop_reason»), ("usage", Py.toValue x.«usage»), ("classification", Py.toValue x.«classification»), ("artifacts", Py.toValue x.«artifacts»), ("files_changed", Py.toValue x.«files_changed»), ("changes", Py.toValue x.«changes»), ("requirements", Py.toValue x.«requirements»), ("route", Py.toValue x.«route»), ("undone", Py.toValue x.«undone»), ("trace", Py.toValue x.«trace»)]⟩
-
-instance : Py.FromValue Py.«logic».«session».«Turn» where
-  fromValue
-  | .record _ fs => do pure { «prompt» := (← Py.fieldOf "logic.session.Turn" fs "prompt"), «answer» := (← Py.fieldOf "logic.session.Turn" fs "answer"), «tier» := (← Py.fieldOf "logic.session.Turn" fs "tier"), «stop_reason» := (← Py.fieldOf "logic.session.Turn" fs "stop_reason"), «usage» := (← Py.fieldOf "logic.session.Turn" fs "usage"), «classification» := (← Py.fieldOf "logic.session.Turn" fs "classification"), «artifacts» := (← Py.fieldOf "logic.session.Turn" fs "artifacts"), «files_changed» := (← Py.fieldOf "logic.session.Turn" fs "files_changed"), «changes» := (← Py.fieldOf "logic.session.Turn" fs "changes"), «requirements» := (← Py.fieldOf "logic.session.Turn" fs "requirements"), «route» := (← Py.fieldOf "logic.session.Turn" fs "route"), «undone» := (← Py.fieldOf "logic.session.Turn" fs "undone"), «trace» := (← Py.fieldOf "logic.session.Turn" fs "trace") }
-  | v => v.castError "expected logic.session.Turn, got"
-
-instance : Py.PyObject Py.«logic».«session».«Turn» where
-  typeName := "Turn"
-  mro := ["Turn", "object"]
-  __repr__ x := do return "Turn(" ++ "prompt=" ++ (← Py.__repr__ x.«prompt») ++ ", " ++ "answer=" ++ (← Py.__repr__ x.«answer») ++ ", " ++ "tier=" ++ (← Py.__repr__ x.«tier») ++ ", " ++ "stop_reason=" ++ (← Py.__repr__ x.«stop_reason») ++ ", " ++ "usage=" ++ (← Py.__repr__ x.«usage») ++ ", " ++ "classification=" ++ (← Py.__repr__ x.«classification») ++ ", " ++ "artifacts=" ++ (← Py.__repr__ x.«artifacts») ++ ", " ++ "files_changed=" ++ (← Py.__repr__ x.«files_changed») ++ ", " ++ "changes=" ++ (← Py.__repr__ x.«changes») ++ ", " ++ "requirements=" ++ (← Py.__repr__ x.«requirements») ++ ", " ++ "route=" ++ (← Py.__repr__ x.«route») ++ ", " ++ "undone=" ++ (← Py.__repr__ x.«undone») ++ ", " ++ "trace=" ++ (← Py.__repr__ x.«trace») ++ ")"
-  __eq__ a b := do
-    if !(← Py.__eq__ a.«prompt» b.«prompt») then return false
-    if !(← Py.__eq__ a.«answer» b.«answer») then return false
-    if !(← Py.__eq__ a.«tier» b.«tier») then return false
-    if !(← Py.__eq__ a.«stop_reason» b.«stop_reason») then return false
-    if !(← Py.__eq__ a.«usage» b.«usage») then return false
-    if !(← Py.__eq__ a.«classification» b.«classification») then return false
-    if !(← Py.__eq__ a.«artifacts» b.«artifacts») then return false
-    if !(← Py.__eq__ a.«files_changed» b.«files_changed») then return false
-    if !(← Py.__eq__ a.«changes» b.«changes») then return false
-    if !(← Py.__eq__ a.«requirements» b.«requirements») then return false
-    if !(← Py.__eq__ a.«route» b.«route») then return false
-    if !(← Py.__eq__ a.«undone» b.«undone») then return false
-    if !(← Py.__eq__ a.«trace» b.«trace») then return false
-    return true
 
 def Py.«logic».«session».«Turn».«changed_anything» («self» : Py.«logic».«session».«Turn») : Py.M Bool := do
   return (← Py.__bool__ «self».«changes»)

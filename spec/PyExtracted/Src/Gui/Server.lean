@@ -9,6 +9,35 @@ set_option maxRecDepth 4096
 
 -- gui.server
 
+def Py.«gui».«server».«Dashboard».«url» («self» : Py.Value) : Py.M String := do
+  let mut «bound» : Py.Value := default
+  let mut «_ds_1» : String := default
+  let mut «_ds_2» : Int := default
+  let mut «host» : String := default
+  let mut «port» : Int := default
+  let mut «shown» : String := default
+  «bound» := (← Py.ext "socketserver.TCPServer.server_address" [«self»])
+  «_ds_1» := (← (do let __v1 ← Py.Value.getItem «bound» (Py.toValue (0 : Int)); Py.Value.strM __v1))
+  «_ds_2» := (← (do let __v2 ← Py.Value.getItem «bound» (Py.toValue (1 : Int)); (Py.fromValue __v2 : Py.M Int)))
+  «host» := «_ds_1»
+  «port» := «_ds_2»
+  «shown» := (if ([("127.0.0.1", "::1").1, ("127.0.0.1", "::1").2].contains «host») then "localhost" else «host»)
+  if (Py.Str.contains «shown» ":") then
+    «shown» := ("[" ++ «shown» ++ "]")
+  return (← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "token"; (Py.fromValue __v3 : Py.M String)); pure (("http://" ++ «shown» ++ ":" ++ Py.PyStr.str «port» ++ "/?token=" ++ __v4))))
+
+
+def Py.«gui».«server».«DashboardHandler».«_bridge» («self» : Py.Value) : Py.M Py.Value := do
+  return (← (do let __v1 ← Py.ext "socketserver.BaseRequestHandler.server" [«self»]; Py.ext "socketserver.BaseServer.bridge" [__v1]))
+
+def Py.«gui».«server».«DashboardHandler».«_plan» («self» : Py.Value) («body» : (Py.Dict String Py.Value)) : Py.M (Py.Dict String Py.Value) := do
+  let mut «identifier» : String := default
+  «identifier» := (← (do let __v1 ← (do if (← Py.__bool__ («body».getD "id" Py.Value.none)) then pure («body».getD "id" Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v1))
+  if !(Py.truthy «identifier») then
+    (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := "which plan? an id is required"; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 400; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
+  return (← (do let __c3 ← (do let __v2 ← (do if (← Py.__bool__ («body».getD "action" Py.Value.none)) then pure («body».getD "action" Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v2); let __c5 ← (do let __v4 ← (do if (← Py.__bool__ («body».getD "feedback" Py.Value.none)) then pure («body».getD "feedback" Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v4); let __c7 ← (do let __v6 ← (do if (← Py.__bool__ («body».getD "plan" Py.Value.none)) then pure («body».getD "plan" Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v6); (do let __v8 ← Py.«gui».«server».«DashboardHandler».«_bridge» «self»; Py.«gui».«bridge».«SessionBridge».«resolve_plan» __v8 «identifier» __c3 __c5 __c7) : Py.M (Py.Dict String Py.Value)))
+
+
 def Py.«gui».«server».«_ASSETS» : (Py.Dict String (String × String)) :=
   (Py.Dict.ofList [("/", ("index.html", "text/html; charset=utf-8")), ("/index.html", ("index.html", "text/html; charset=utf-8")), ("/app.css", ("app.css", "text/css; charset=utf-8")), ("/app.js", ("app.js", "text/javascript; charset=utf-8")), ("/inspector.js", ("inspector.js", "text/javascript; charset=utf-8")), ("/settings.js", ("settings.js", "text/javascript; charset=utf-8")), ("/notify.js", ("notify.js", "text/javascript; charset=utf-8")), ("/route.js", ("route.js", "text/javascript; charset=utf-8")), ("/life.js", ("life.js", "text/javascript; charset=utf-8")), ("/diff.js", ("diff.js", "text/javascript; charset=utf-8")), ("/files.js", ("files.js", "text/javascript; charset=utf-8")), ("/palette.js", ("palette.js", "text/javascript; charset=utf-8")), ("/automation.js", ("automation.js", "text/javascript; charset=utf-8")), ("/steps.js", ("steps.js", "text/javascript; charset=utf-8")), ("/terminals.js", ("terminals.js", "text/javascript; charset=utf-8")), ("/favicon.svg", ("favicon.svg", "image/svg+xml")), ("/fonts/space-grotesk-latin-wght-normal.woff2", ("fonts/space-grotesk-latin-wght-normal.woff2", "font/woff2")), ("/fonts/ibm-plex-mono-latin-400-normal.woff2", ("fonts/ibm-plex-mono-latin-400-normal.woff2", "font/woff2")), ("/fonts/allerta-stencil-latin-400-normal.woff2", ("fonts/allerta-stencil-latin-400-normal.woff2", "font/woff2")), ("/fonts/atkinson-hyperlegible-latin-400-normal.woff2", ("fonts/atkinson-hyperlegible-latin-400-normal.woff2", "font/woff2")), ("/fonts/atkinson-hyperlegible-latin-700-normal.woff2", ("fonts/atkinson-hyperlegible-latin-700-normal.woff2", "font/woff2")), ("/fonts/architects-daughter-latin-400-normal.woff2", ("fonts/architects-daughter-latin-400-normal.woff2", "font/woff2"))])
 
@@ -35,7 +64,7 @@ def Py.«gui».«server».«_optional_url» («value» : Py.Value) : Py.M (Optio
   «text» := (← (do let __v1 ← Py.Value.strM «value»; pure ((Py.Str.strip __v1))))
   «parsed» := (← Py.ext "urllib.parse.urlparse" [(Py.toValue («text» : String))])
   if (← (do if (← (do let __v3 ← (do let __v2 ← Py.ext "urllib.parse.ParseResult.scheme" [«parsed»]; (Py.fromValue __v2 : Py.M String)); pure (!([("http", "https").1, ("http", "https").2].contains __v3)))) then pure true else (do let __v6 ← (do let __v5 ← (do let __v4 ← Py.ext "urllib.parse.ParseResult.netloc" [«parsed»]; (Py.fromValue __v4 : Py.M String)); pure (Py.truthy __v5)); pure (!__v6)))) then
-    (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := "base_url must be an http:// or https:// address"; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 400; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o : Py.M Unit)
+    (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := "base_url must be an http:// or https:// address"; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 400; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
   return (some «text»)
 
 def Py.«gui».«server».«_turn_of» («query» : (Py.Dict String (List String))) : Py.M (Option Int) := do
@@ -47,7 +76,7 @@ def Py.«gui».«server».«_turn_of» («query» : (Py.Dict String (List String
     return (← (do let __v2 ← Py.parseInt «raw»; pure ((some __v2))))
   catch __e1 =>
     if __e1.isa "ValueError" then
-      (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := "turn must be a whole number"; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 400; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o : Py.M Unit)
+      (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := "turn must be a whole number"; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 400; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
     else
       throw __e1
   return none

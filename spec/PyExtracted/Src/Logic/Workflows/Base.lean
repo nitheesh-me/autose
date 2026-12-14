@@ -2,8 +2,16 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
+import PyExtracted.Src.Logic.Common.Approval
+import PyExtracted.Src.Logic.Common.Cancel
 import PyExtracted.Src.Logic.Common.Changes
+import PyExtracted.Src.Logic.Common.Events
+import PyExtracted.Src.Logic.Common.Processes
+import PyExtracted.Src.Logic.Common.Workspace
+import PyExtracted.Src.Logic.Inference.Base
 import PyExtracted.Src.Logic.Inference.Types
+import PyExtracted.Src.Logic.Tuning
+import PyExtracted.Src.Logic.Workflows.Review
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -67,6 +75,34 @@ instance : Py.PyObject Py.«logic».«workflows».«base».«WorkflowOutcome» w
 
 def Py.«logic».«workflows».«base».«WorkflowOutcome».«succeeded» («self» : Py.«logic».«workflows».«base».«WorkflowOutcome») : Py.M Bool := do
   return (← Py.__eq__ «self».«stop_reason» "completed")
+
+structure Py.«logic».«workflows».«base».«WorkflowRequest» where
+  «prompt» : String
+  «workspace» : Py.«logic».«common».«workspace».«Workspace»
+  «model» : Py.Value
+  «events» : Py.Value
+  «approval_gate» : Py.Value
+  «approval_policy» : Py.«logic».«common».«approval».«ApprovalPolicy»
+  «cancel» : Py.Value
+  «journal» : Py.Value
+  «session_context» : (List (Py.Dict Py.Value Py.Value))
+  «context_limit» : (Option Int)
+  «tuning» : Py.«logic».«tuning».«Tuning»
+  «prompt_overrides» : (Py.Dict String String)
+  «plan_review» : Py.Value
+  «processes» : Py.Value
+  «review_changes» : Py.Value
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«workflows».«base».«WorkflowRequest» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«workflows».«base».«WorkflowRequest» := ⟨fun x => .record "logic.workflows.base.WorkflowRequest" [("prompt", Py.toValue x.«prompt»), ("workspace", Py.toValue x.«workspace»), ("model", Py.toValue x.«model»), ("events", Py.toValue x.«events»), ("approval_gate", Py.toValue x.«approval_gate»), ("approval_policy", Py.toValue x.«approval_policy»), ("cancel", Py.toValue x.«cancel»), ("journal", Py.toValue x.«journal»), ("session_context", Py.toValue x.«session_context»), ("context_limit", Py.toValue x.«context_limit»), ("tuning", Py.toValue x.«tuning»), ("prompt_overrides", Py.toValue x.«prompt_overrides»), ("plan_review", Py.toValue x.«plan_review»), ("processes", Py.toValue x.«processes»), ("review_changes", Py.toValue x.«review_changes»)]⟩
+
+instance : Py.FromValue Py.«logic».«workflows».«base».«WorkflowRequest» where
+  fromValue
+  | .record _ fs => do pure { «prompt» := (← Py.fieldOf "logic.workflows.base.WorkflowRequest" fs "prompt"), «workspace» := (← Py.fieldOf "logic.workflows.base.WorkflowRequest" fs "workspace"), «model» := (← Py.fieldOf "logic.workflows.base.WorkflowRequest" fs "model"), «events» := (← Py.fieldOf "logic.workflows.base.WorkflowRequest" fs "events"), «approval_gate» := (← Py.fieldOf "logic.workflows.base.WorkflowRequest" fs "approval_gate"), «approval_policy» := (← Py.fieldOf "logic.workflows.base.WorkflowRequest" fs "approval_policy"), «cancel» := (← Py.fieldOf "logic.workflows.base.WorkflowRequest" fs "cancel"), «journal» := (← Py.fieldOf "logic.workflows.base.WorkflowRequest" fs "journal"), «session_context» := (← Py.fieldOf "logic.workflows.base.WorkflowRequest" fs "session_context"), «context_limit» := (← Py.fieldOf "logic.workflows.base.WorkflowRequest" fs "context_limit"), «tuning» := (← Py.fieldOf "logic.workflows.base.WorkflowRequest" fs "tuning"), «prompt_overrides» := (← Py.fieldOf "logic.workflows.base.WorkflowRequest" fs "prompt_overrides"), «plan_review» := (← Py.fieldOf "logic.workflows.base.WorkflowRequest" fs "plan_review"), «processes» := (← Py.fieldOf "logic.workflows.base.WorkflowRequest" fs "processes"), «review_changes» := (← Py.fieldOf "logic.workflows.base.WorkflowRequest" fs "review_changes") }
+  | v => v.castError "expected logic.workflows.base.WorkflowRequest, got"
 
 
 def Py.«logic».«workflows».«base».«__all__» : (List String) :=

@@ -3,6 +3,7 @@ import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
 import PyExtracted.Src.Logic.Common.Changes
+import PyExtracted.Src.Tui.App
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -45,6 +46,9 @@ def Py.«tui».«commands».«_TIPS» : (List String) :=
 
 def Py.«tui».«commands».«__all__» : (List String) :=
   ["COMMANDS", "dispatch", "command_help", "is_command"]
+
+def Py.«tui».«commands».«_quit» («app» : Py.Value) («argument» : String) : Py.M Bool := do
+  return false
 
 def Py.«tui».«commands».«_resolve_model» («argument» : String) («names» : (List String)) : Py.M (Option String) := do
   let mut «index» : Int := default

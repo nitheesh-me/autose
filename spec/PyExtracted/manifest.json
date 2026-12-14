@@ -643,22 +643,73 @@
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._default_payload": {
-   "blocked_by": "gui.bridge.SessionBridge",
    "end_line": 2159,
+   "kind": "method",
+   "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_default_payload\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 2148,
+   "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
-   "ok": false,
-   "reason": "uses type gui.bridge.SessionBridge",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "gui.bridge.SessionBridge"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "str"
+     },
+     {
+      "kind": "any"
+     }
+    ],
+    "kind": "dict"
+   },
+   "source_sha": "31abb577f6de647a"
   },
   "gui.bridge.SessionBridge._default_window": {
-   "blocked_by": "logic.session.Session",
+   "calls": [
+    "gui.bridge.SessionBridge._on_default_provider"
+   ],
    "end_line": 2165,
+   "kind": "method",
+   "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_default_window\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 2161,
+   "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
-   "ok": false,
-   "reason": "uses type logic.session.Session",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "gui.bridge.SessionBridge"
+     }
+    ],
+    [
+     "session",
+     {
+      "kind": "ref",
+      "name": "logic.session.Session"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "int"
+     }
+    ],
+    "kind": "opt"
+   },
+   "source_sha": "c614fde19a0459c9"
   },
   "gui.bridge.SessionBridge._delete_schedule": {
    "blocked_by": "logic.automation.AutomationStore.delete_schedule",
@@ -679,13 +730,70 @@
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._deny_pending": {
-   "blocked_by": "gui.bridge._Live",
+   "calls": [
+    "logic.common.approval.ApprovalDecision.deny",
+    "logic.workflows.review.PlanDecision.stop"
+   ],
    "end_line": 2832,
+   "ext": {
+    "_thread.RLock.__enter__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": []
+    },
+    "_thread.RLock.__exit__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": []
+    },
+    "threading.Event.set": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "unit"
+     },
+     "targets": []
+    }
+   },
+   "kind": "method",
+   "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_deny_pending\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 2822,
+   "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
-   "ok": false,
-   "reason": "uses type gui.bridge._Live",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "gui.bridge.SessionBridge"
+     }
+    ],
+    [
+     "live",
+     {
+      "kind": "ref",
+      "name": "gui.bridge._Live"
+     }
+    ],
+    [
+     "reason",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "23b32669953884e8"
   },
   "gui.bridge.SessionBridge._keep_allowances": {
    "blocked_by": "logic.session.Session.keep_allowances",
@@ -721,13 +829,37 @@
    "reason_key": "local-import"
   },
   "gui.bridge.SessionBridge._on_default_provider": {
-   "blocked_by": "logic.session.Session",
+   "calls": [
+    "logic.session.Session.inference"
+   ],
    "end_line": 2173,
+   "kind": "method",
+   "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_on_default_provider\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 2167,
+   "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
-   "ok": false,
-   "reason": "uses type logic.session.Session",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "gui.bridge.SessionBridge"
+     }
+    ],
+    [
+     "session",
+     {
+      "kind": "ref",
+      "name": "logic.session.Session"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "cdc6a006e3e7340a"
   },
   "gui.bridge.SessionBridge._on_event": {
    "blocked_by": "gui.bridge._Live.record",
@@ -765,67 +897,280 @@
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._process": {
-   "blocked_by": "logic.session.Session",
+   "calls": [
+    "gui.bridge.BridgeError.__init__",
+    "logic.common.processes.ProcessManager.get",
+    "logic.session.Session.processes"
+   ],
    "end_line": 2593,
+   "ext": {
+    "_thread.RLock.__enter__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": []
+    },
+    "_thread.RLock.__exit__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": []
+    }
+   },
+   "kind": "method",
+   "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_process\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 2584,
+   "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
-   "ok": false,
-   "reason": "uses type logic.session.Session",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "gui.bridge.SessionBridge"
+     }
+    ],
+    [
+     "process_id",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "any"
+   },
+   "source_sha": "1d462ef696143e96"
   },
   "gui.bridge.SessionBridge._publish": {
-   "blocked_by": "gui.bridge.SessionBridge",
+   "calls": [
+    "gui.bridge._Bus.publish"
+   ],
    "end_line": 2867,
+   "kind": "method",
+   "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_publish\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 2865,
+   "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
-   "ok": false,
-   "reason": "uses type gui.bridge.SessionBridge",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "gui.bridge.SessionBridge"
+     }
+    ],
+    [
+     "frame",
+     {
+      "args": [
+       {
+        "kind": "str"
+       },
+       {
+        "kind": "any"
+       }
+      ],
+      "kind": "dict"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "ca60d58371c7adbb"
   },
   "gui.bridge.SessionBridge._publish_for": {
-   "blocked_by": "gui.bridge._Live.id",
+   "calls": [
+    "gui.bridge._Bus.publish",
+    "gui.bridge._Live.id"
+   ],
    "end_line": 2871,
+   "kind": "method",
+   "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_publish_for\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 2869,
+   "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
-   "ok": false,
-   "reason": "calls gui.bridge._Live.id (type-blocked)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "gui.bridge.SessionBridge"
+     }
+    ],
+    [
+     "live",
+     {
+      "kind": "ref",
+      "name": "gui.bridge._Live"
+     }
+    ],
+    [
+     "frame",
+     {
+      "args": [
+       {
+        "kind": "str"
+       },
+       {
+        "kind": "any"
+       }
+      ],
+      "kind": "dict"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "71bc1928227f3d12"
   },
   "gui.bridge.SessionBridge._registered": {
-   "blocked_by": "gui.bridge.SessionBridge",
+   "calls": [
+    "gui.bridge.BridgeError.__init__",
+    "logic.inference.registry.get_provider"
+   ],
    "end_line": 2067,
+   "kind": "method",
+   "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_registered\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 2060,
+   "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
-   "ok": false,
-   "reason": "uses type gui.bridge.SessionBridge",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "gui.bridge.SessionBridge"
+     }
+    ],
+    [
+     "provider",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "23fe96bf16be5aa3"
   },
   "gui.bridge.SessionBridge._require_desk_room": {
-   "blocked_by": "gui.bridge._Live",
+   "calls": [
+    "gui.bridge.BridgeError.__init__",
+    "gui.bridge.MAX_OPEN_SESSIONS"
+   ],
    "end_line": 2904,
+   "kind": "method",
+   "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_require_desk_room\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 2899,
+   "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
-   "ok": false,
-   "reason": "uses type gui.bridge._Live",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "gui.bridge.SessionBridge"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "ca9f4b8dfa32a383"
   },
   "gui.bridge.SessionBridge._require_idle": {
-   "blocked_by": "gui.bridge._Live",
+   "calls": [
+    "gui.bridge.BridgeError.__init__"
+   ],
    "end_line": 2897,
+   "kind": "method",
+   "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_require_idle\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 2893,
+   "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
-   "ok": false,
-   "reason": "uses type gui.bridge._Live",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "gui.bridge.SessionBridge"
+     }
+    ],
+    [
+     "live",
+     {
+      "kind": "ref",
+      "name": "gui.bridge._Live"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "9c6603199a795eff"
   },
   "gui.bridge.SessionBridge._require_nothing_running": {
-   "blocked_by": "gui.bridge._Live.id",
+   "calls": [
+    "gui.bridge.BridgeError.__init__",
+    "gui.bridge._Live.id"
+   ],
    "end_line": 2921,
+   "kind": "method",
+   "kwonly": [
+    "ignoring"
+   ],
+   "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_require_nothing_running\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 2906,
+   "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
-   "ok": false,
-   "reason": "calls gui.bridge._Live.id (type-blocked)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "gui.bridge.SessionBridge"
+     }
+    ],
+    [
+     "action",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "ignoring",
+     {
+      "kind": "ref",
+      "name": "gui.bridge._Live"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "22f7cec5b28d8c2d"
   },
   "gui.bridge.SessionBridge._resolve": {
    "blocked_by": "gui.bridge.SessionBridge._open_session",
@@ -908,13 +1253,60 @@
    "reason_key": "method:insert"
   },
   "gui.bridge.SessionBridge._target": {
-   "blocked_by": "gui.bridge._Live",
+   "calls": [
+    "gui.bridge.BridgeError.__init__"
+   ],
    "end_line": 2891,
+   "ext": {
+    "_thread.RLock.__enter__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": []
+    },
+    "_thread.RLock.__exit__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": []
+    }
+   },
+   "kind": "method",
+   "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_target\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 2878,
+   "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
-   "ok": false,
-   "reason": "uses type gui.bridge._Live",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "gui.bridge.SessionBridge"
+     }
+    ],
+    [
+     "session_id",
+     {
+      "args": [
+       {
+        "kind": "str"
+       }
+      ],
+      "kind": "opt"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "ref",
+    "name": "gui.bridge._Live"
+   },
+   "source_sha": "0ebb862ff05d5f43"
   },
   "gui.bridge.SessionBridge._update_schedule": {
    "blocked_by": "logic.automation.AutomationStore.update_schedule",
@@ -952,13 +1344,32 @@
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._workspace_rules": {
-   "blocked_by": "gui.bridge.SessionBridge",
+   "calls": [
+    "logic.config.AutoSEConfig.resolve_workspace_root",
+    "logic.saved_allowances.AllowanceFile.for_workspace"
+   ],
    "end_line": 1750,
+   "kind": "method",
+   "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_workspace_rules\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 1744,
+   "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
-   "ok": false,
-   "reason": "uses type gui.bridge.SessionBridge",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "gui.bridge.SessionBridge"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "ref",
+    "name": "logic.saved_allowances.AllowanceFile"
+   },
+   "source_sha": "401b9d1b11700e94"
   },
   "gui.bridge.SessionBridge.add_allowance": {
    "blocked_by": "gui.bridge.SessionBridge._add_workspace_allowance",
@@ -1093,13 +1504,51 @@
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.is_running": {
-   "blocked_by": "gui.bridge._Live",
    "end_line": 2455,
+   "ext": {
+    "_thread.RLock.__enter__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": []
+    },
+    "_thread.RLock.__exit__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": []
+    }
+   },
+   "kind": "method",
+   "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abis_running\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 2452,
+   "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
-   "ok": false,
-   "reason": "uses type gui.bridge._Live",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "gui.bridge.SessionBridge"
+     }
+    ],
+    [
+     "session_id",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "d66de91149071b89"
   },
   "gui.bridge.SessionBridge.new_session": {
    "blocked_by": "gui.bridge.SessionBridge._broadcast_state",
@@ -1188,13 +1637,93 @@
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.resolve_plan": {
-   "blocked_by": "gui.bridge._Live",
+   "calls": [
+    "gui.bridge.BridgeError.__init__"
+   ],
    "end_line": 1614,
+   "ext": {
+    "_thread.RLock.__enter__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": []
+    },
+    "_thread.RLock.__exit__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": []
+    },
+    "threading.Event.set": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "unit"
+     },
+     "targets": []
+    }
+   },
+   "kind": "method",
+   "kwonly": [
+    "action",
+    "feedback",
+    "plan"
+   ],
+   "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abresolve_plan\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 1580,
+   "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
-   "ok": false,
-   "reason": "uses type gui.bridge._Live",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "gui.bridge.SessionBridge"
+     }
+    ],
+    [
+     "plan_id",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "action",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "feedback",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "plan",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "str"
+     },
+     {
+      "kind": "any"
+     }
+    ],
+    "kind": "dict"
+   },
+   "source_sha": "c8af851954f3aaee"
   },
   "gui.bridge.SessionBridge.resume": {
    "blocked_by": "gui.bridge.SessionBridge._broadcast_state",
@@ -1328,13 +1857,67 @@
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.steps": {
-   "blocked_by": "logic.session.Session",
+   "calls": [
+    "gui.bridge.BridgeError.__init__",
+    "gui.bridge.SessionBridge._target",
+    "gui.payloads.trace_payload",
+    "logic.session.Session.history",
+    "logic.session.Session.session_id"
+   ],
    "end_line": 1334,
+   "kind": "method",
+   "kwonly": [
+    "turn"
+   ],
+   "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00absteps\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 1314,
+   "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
-   "ok": false,
-   "reason": "uses type logic.session.Session",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "gui.bridge.SessionBridge"
+     }
+    ],
+    [
+     "session_id",
+     {
+      "args": [
+       {
+        "kind": "str"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "turn",
+     {
+      "args": [
+       {
+        "kind": "int"
+       }
+      ],
+      "kind": "opt"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "str"
+     },
+     {
+      "kind": "any"
+     }
+    ],
+    "kind": "dict"
+   },
+   "source_sha": "f6379944085d97be"
   },
   "gui.bridge.SessionBridge.submit": {
    "end_line": 1456,
@@ -1345,13 +1928,40 @@
    "reason_key": "attr"
   },
   "gui.bridge.SessionBridge.subscribe": {
-   "blocked_by": "gui.bridge.SessionBridge",
+   "calls": [
+    "gui.bridge._Bus.subscribe"
+   ],
    "end_line": 2837,
+   "kind": "method",
+   "kwonly": [
+    "since"
+   ],
+   "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00absubscribe\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 2836,
+   "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
-   "ok": false,
-   "reason": "uses type gui.bridge.SessionBridge",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "gui.bridge.SessionBridge"
+     }
+    ],
+    [
+     "since",
+     {
+      "kind": "int"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "ref",
+    "name": "gui.bridge._Subscriber"
+   },
+   "source_sha": "83721a0bde65ace4"
   },
   "gui.bridge.SessionBridge.undo": {
    "blocked_by": "gui.bridge.SessionBridge._broadcast_state",
@@ -1776,13 +2386,66 @@
    "source_sha": ""
   },
   "gui.bridge._Live.__init__": {
-   "blocked_by": "logic.session.Session",
+   "calls": [
+    "logic.common.allowances.Allowance.key",
+    "logic.session.Session.allowances"
+   ],
    "end_line": 423,
+   "ext": {
+    "time.time": {
+     "kind": "call",
+     "raises": [],
+     "ret": {
+      "kind": "float"
+     },
+     "targets": [
+      {
+       "global": "time",
+       "module": "gui.bridge",
+       "path": [
+        "time"
+       ]
+      }
+     ]
+    }
+   },
+   "kind": "method",
+   "kwonly": [
+    "events"
+   ],
+   "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_Live\u00bb.\u00ab__init__\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 374,
+   "method_of": "gui.bridge._Live",
    "module": "gui.bridge",
-   "ok": false,
-   "reason": "uses type logic.session.Session",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "gui.bridge._Live"
+     }
+    ],
+    [
+     "session",
+     {
+      "kind": "ref",
+      "name": "logic.session.Session"
+     }
+    ],
+    [
+     "events",
+     {
+      "kind": "ref",
+      "name": "logic.common.events.EventSink"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "cd64ce53ed8d1cbe"
   },
   "gui.bridge._Live._note_strip": {
    "end_line": 491,
@@ -1793,13 +2456,30 @@
    "reason_key": "binop"
   },
   "gui.bridge._Live.id": {
-   "blocked_by": "logic.session.Session",
+   "calls": [
+    "logic.session.Session.session_id"
+   ],
    "end_line": 526,
+   "kind": "property",
+   "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_Live\u00bb.\u00abid\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 524,
+   "method_of": "gui.bridge._Live",
    "module": "gui.bridge",
-   "ok": false,
-   "reason": "uses type logic.session.Session",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "gui.bridge._Live"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "360ee2738b585f11"
   },
   "gui.bridge._Live.mark": {
    "end_line": 455,
@@ -1810,13 +2490,35 @@
    "reason_key": "del"
   },
   "gui.bridge._Live.queue_payload": {
-   "blocked_by": "gui.bridge._Live",
    "end_line": 430,
+   "kind": "method",
+   "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_Live\u00bb.\u00abqueue_payload\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 425,
+   "method_of": "gui.bridge._Live",
    "module": "gui.bridge",
-   "ok": false,
-   "reason": "uses type gui.bridge._Live",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "gui.bridge._Live"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "str"
+     },
+     {
+      "kind": "any"
+     }
+    ],
+    "kind": "dict"
+   },
+   "source_sha": "20d3715eafebf937"
   },
   "gui.bridge._Live.record": {
    "end_line": 522,
@@ -1827,13 +2529,27 @@
    "reason_key": "coerce"
   },
   "gui.bridge._Live.reset_turn": {
-   "blocked_by": "gui.bridge._Live",
    "end_line": 440,
+   "kind": "method",
+   "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_Live\u00bb.\u00abreset_turn\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 432,
+   "method_of": "gui.bridge._Live",
    "module": "gui.bridge",
-   "ok": false,
-   "reason": "uses type gui.bridge._Live",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "gui.bridge._Live"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "296f4db57103594a"
   },
   "gui.bridge._Live.strip_payload": {
    "end_line": 464,
@@ -2202,13 +2918,43 @@
    "source_sha": ""
   },
   "gui.bridge._allowances_payload": {
-   "blocked_by": "gui.bridge._Live",
+   "calls": [
+    "logic.common.allowances.Allowance.key",
+    "logic.common.allowances.Allowance.to_dict"
+   ],
    "end_line": 3084,
+   "kind": "function",
+   "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_allowances_payload\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 3083,
    "module": "gui.bridge",
-   "ok": false,
-   "reason": "uses type gui.bridge._Live",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "live",
+     {
+      "kind": "ref",
+      "name": "gui.bridge._Live"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "args": [
+       {
+        "kind": "str"
+       },
+       {
+        "kind": "str"
+       }
+      ],
+      "kind": "dict"
+     }
+    ],
+    "kind": "list"
+   },
+   "source_sha": "c8bf6794557045ad"
   },
   "gui.bridge._apply_overrides": {
    "end_line": 2969,
@@ -2322,13 +3068,48 @@
    "source_sha": "adc7695048362ea3"
   },
   "gui.bridge._restore_queue": {
-   "blocked_by": "logic.session.Session",
+   "calls": [
+    "logic.session.Session.queued",
+    "logic.tiers.is_tier"
+   ],
    "end_line": 3080,
+   "ext": {
+    "secrets.token_hex": {
+     "kind": "call",
+     "raises": [],
+     "ret": {
+      "kind": "str"
+     },
+     "targets": [
+      {
+       "global": "secrets",
+       "module": "gui.bridge",
+       "path": [
+        "token_hex"
+       ]
+      }
+     ]
+    }
+   },
+   "kind": "function",
+   "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_restore_queue\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 3050,
    "module": "gui.bridge",
-   "ok": false,
-   "reason": "uses type logic.session.Session",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "live",
+     {
+      "kind": "ref",
+      "name": "gui.bridge._Live"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "16d973681342c4bb"
   },
   "gui.bridge._setup_with_window": {
    "blocked_by": "logic.session.adopt_context_window",
@@ -2974,280 +3755,399 @@
    "line": 105,
    "module": "gui.server",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.server.Dashboard: outside-base-class: gui.server.Dashboard(http.server.ThreadingHTTPServer)",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "name: gui.server.DashboardHandler (line 118)",
+   "reason_key": "name"
   },
   "gui.server.Dashboard.allowed_hosts": {
+   "blocked_by": "gui.server._serves_every_interface",
    "end_line": 144,
    "line": 131,
    "module": "gui.server",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.server.Dashboard: outside-base-class: gui.server.Dashboard(http.server.ThreadingHTTPServer)",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "calls gui.server._serves_every_interface (attr-of)",
+   "reason_key": "calls-blocked"
   },
   "gui.server.Dashboard.stop": {
+   "blocked_by": "gui.bridge.SessionBridge.shutdown",
    "end_line": 154,
    "line": 146,
    "module": "gui.server",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.server.Dashboard: outside-base-class: gui.server.Dashboard(http.server.ThreadingHTTPServer)",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "calls gui.bridge.SessionBridge.shutdown (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "gui.server.Dashboard.url": {
    "end_line": 129,
+   "ext": {
+    "socketserver.TCPServer.server_address": {
+     "kind": "attr",
+     "raises": [],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": []
+    }
+   },
+   "kind": "property",
+   "lean": "Py.\u00abgui\u00bb.\u00abserver\u00bb.\u00abDashboard\u00bb.\u00aburl\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Server.lean",
    "line": 120,
+   "method_of": "gui.server.Dashboard",
    "module": "gui.server",
-   "ok": false,
-   "reason": "method-of-unsupported-class: gui.server.Dashboard: outside-base-class: gui.server.Dashboard(http.server.ThreadingHTTPServer)",
-   "reason_key": "method-of-unsupported-class"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "gui.server.Dashboard"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "4e02f4afa184af16"
   },
   "gui.server.DashboardHandler._allowances": {
+   "blocked_by": "gui.bridge.SessionBridge.add_allowance",
    "end_line": 331,
    "line": 312,
    "module": "gui.server",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.server.DashboardHandler: outside-base-class: gui.server.DashboardHandler(http.server.BaseHTTPRequestHandler)",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "calls gui.bridge.SessionBridge.add_allowance (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "gui.server.DashboardHandler._approval": {
+   "blocked_by": "gui.bridge.SessionBridge.resolve_approval",
    "end_line": 294,
    "line": 285,
    "module": "gui.server",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.server.DashboardHandler: outside-base-class: gui.server.DashboardHandler(http.server.BaseHTTPRequestHandler)",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "calls gui.bridge.SessionBridge.resolve_approval (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "gui.server.DashboardHandler._authorized": {
    "end_line": 568,
    "line": 539,
    "module": "gui.server",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.server.DashboardHandler: outside-base-class: gui.server.DashboardHandler(http.server.BaseHTTPRequestHandler)",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "coerce: Py.\u00abhttp\u00bb.\u00abHTTPStatus\u00bb \u2192 Int (line 542)",
+   "reason_key": "coerce"
   },
   "gui.server.DashboardHandler._automation": {
+   "blocked_by": "gui.bridge.SessionBridge.automation_action",
    "end_line": 380,
    "line": 371,
    "module": "gui.server",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.server.DashboardHandler: outside-base-class: gui.server.DashboardHandler(http.server.BaseHTTPRequestHandler)",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "calls gui.bridge.SessionBridge.automation_action (attr)",
+   "reason_key": "calls-blocked"
   },
   "gui.server.DashboardHandler._bridge": {
    "end_line": 519,
+   "ext": {
+    "socketserver.BaseRequestHandler.server": {
+     "kind": "attr",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "socketserver.BaseServer"
+     },
+     "targets": []
+    },
+    "socketserver.BaseServer.bridge": {
+     "kind": "attr",
+     "raises": [],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": []
+    }
+   },
+   "kind": "property",
+   "lean": "Py.\u00abgui\u00bb.\u00abserver\u00bb.\u00abDashboardHandler\u00bb.\u00ab_bridge\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Server.lean",
    "line": 517,
+   "method_of": "gui.server.DashboardHandler",
    "module": "gui.server",
-   "ok": false,
-   "reason": "method-of-unsupported-class: gui.server.DashboardHandler: outside-base-class: gui.server.DashboardHandler(http.server.BaseHTTPRequestHandler)",
-   "reason_key": "method-of-unsupported-class"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "gui.server.DashboardHandler"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "ref",
+    "name": "gui.bridge.SessionBridge"
+   },
+   "source_sha": "4d7e560030ed62f8"
   },
   "gui.server.DashboardHandler._clear": {
+   "blocked_by": "gui.bridge.SessionBridge.clear_history",
    "end_line": 433,
    "line": 432,
    "module": "gui.server",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.server.DashboardHandler: outside-base-class: gui.server.DashboardHandler(http.server.BaseHTTPRequestHandler)",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "calls gui.bridge.SessionBridge.clear_history (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "gui.server.DashboardHandler._context": {
    "end_line": 412,
    "line": 399,
    "module": "gui.server",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.server.DashboardHandler: outside-base-class: gui.server.DashboardHandler(http.server.BaseHTTPRequestHandler)",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "builtin:int (line 401)",
+   "reason_key": "builtin:int"
   },
   "gui.server.DashboardHandler._guarded": {
    "end_line": 537,
    "line": 521,
    "module": "gui.server",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.server.DashboardHandler: outside-base-class: gui.server.DashboardHandler(http.server.BaseHTTPRequestHandler)",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "call-name: call (line 524)",
+   "reason_key": "call-name"
   },
   "gui.server.DashboardHandler._host_allowed": {
+   "blocked_by": "gui.server._hostname",
    "end_line": 575,
    "line": 570,
    "module": "gui.server",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.server.DashboardHandler: outside-base-class: gui.server.DashboardHandler(http.server.BaseHTTPRequestHandler)",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "calls gui.server._hostname (method:str.split)",
+   "reason_key": "calls-blocked"
   },
   "gui.server.DashboardHandler._interrupt": {
+   "blocked_by": "gui.server._session_of",
    "end_line": 283,
    "line": 282,
    "module": "gui.server",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.server.DashboardHandler: outside-base-class: gui.server.DashboardHandler(http.server.BaseHTTPRequestHandler)",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "calls gui.server._session_of (boolop-value)",
+   "reason_key": "calls-blocked"
   },
   "gui.server.DashboardHandler._model": {
+   "blocked_by": "gui.bridge.SessionBridge.select_model",
    "end_line": 342,
    "line": 333,
    "module": "gui.server",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.server.DashboardHandler: outside-base-class: gui.server.DashboardHandler(http.server.BaseHTTPRequestHandler)",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "calls gui.bridge.SessionBridge.select_model (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "gui.server.DashboardHandler._origin_allowed": {
+   "blocked_by": "gui.server._hostname",
    "end_line": 603,
    "line": 577,
    "module": "gui.server",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.server.DashboardHandler: outside-base-class: gui.server.DashboardHandler(http.server.BaseHTTPRequestHandler)",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "calls gui.server._hostname (method:str.split)",
+   "reason_key": "calls-blocked"
   },
   "gui.server.DashboardHandler._plan": {
+   "calls": [
+    "gui.bridge.BridgeError.__init__",
+    "gui.bridge.SessionBridge.resolve_plan",
+    "gui.server.DashboardHandler._bridge"
+   ],
    "end_line": 305,
+   "kind": "method",
+   "lean": "Py.\u00abgui\u00bb.\u00abserver\u00bb.\u00abDashboardHandler\u00bb.\u00ab_plan\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Server.lean",
    "line": 296,
+   "method_of": "gui.server.DashboardHandler",
    "module": "gui.server",
-   "ok": false,
-   "reason": "method-of-unsupported-class: gui.server.DashboardHandler: outside-base-class: gui.server.DashboardHandler(http.server.BaseHTTPRequestHandler)",
-   "reason_key": "method-of-unsupported-class"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "gui.server.DashboardHandler"
+     }
+    ],
+    [
+     "body",
+     {
+      "args": [
+       {
+        "kind": "str"
+       },
+       {
+        "kind": "any"
+       }
+      ],
+      "kind": "dict"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "str"
+     },
+     {
+      "kind": "any"
+     }
+    ],
+    "kind": "dict"
+   },
+   "source_sha": "fb63440d2f9724ba"
   },
   "gui.server.DashboardHandler._plan_review": {
+   "blocked_by": "gui.bridge.SessionBridge.set_plan_review",
    "end_line": 310,
    "line": 307,
    "module": "gui.server",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.server.DashboardHandler: outside-base-class: gui.server.DashboardHandler(http.server.BaseHTTPRequestHandler)",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "calls gui.bridge.SessionBridge.set_plan_review (attr)",
+   "reason_key": "calls-blocked"
   },
   "gui.server.DashboardHandler._processes": {
    "end_line": 397,
    "line": 382,
    "module": "gui.server",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.server.DashboardHandler: outside-base-class: gui.server.DashboardHandler(http.server.BaseHTTPRequestHandler)",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "boolop-value: String or Unit : (Option String) (line 389)",
+   "reason_key": "boolop-value"
   },
   "gui.server.DashboardHandler._prompt": {
+   "blocked_by": "gui.bridge.SessionBridge.submit",
    "end_line": 269,
    "line": 263,
    "module": "gui.server",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.server.DashboardHandler: outside-base-class: gui.server.DashboardHandler(http.server.BaseHTTPRequestHandler)",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "calls gui.bridge.SessionBridge.submit (attr)",
+   "reason_key": "calls-blocked"
   },
   "gui.server.DashboardHandler._providers": {
+   "blocked_by": "gui.bridge.SessionBridge.delete_key",
    "end_line": 369,
    "line": 344,
    "module": "gui.server",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.server.DashboardHandler: outside-base-class: gui.server.DashboardHandler(http.server.BaseHTTPRequestHandler)",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "calls gui.bridge.SessionBridge.delete_key (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "gui.server.DashboardHandler._queue": {
+   "blocked_by": "gui.bridge.SessionBridge.queue_action",
    "end_line": 280,
    "line": 271,
    "module": "gui.server",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.server.DashboardHandler: outside-base-class: gui.server.DashboardHandler(http.server.BaseHTTPRequestHandler)",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "calls gui.bridge.SessionBridge.queue_action (method:insert)",
+   "reason_key": "calls-blocked"
   },
   "gui.server.DashboardHandler._read_body": {
    "end_line": 630,
    "line": 605,
    "module": "gui.server",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.server.DashboardHandler: outside-base-class: gui.server.DashboardHandler(http.server.BaseHTTPRequestHandler)",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "coerce: Py.\u00abhttp\u00bb.\u00abHTTPStatus\u00bb \u2192 Int (line 608)",
+   "reason_key": "coerce"
   },
   "gui.server.DashboardHandler._reload": {
+   "blocked_by": "gui.bridge.SessionBridge.reload",
    "end_line": 436,
    "line": 435,
    "module": "gui.server",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.server.DashboardHandler: outside-base-class: gui.server.DashboardHandler(http.server.BaseHTTPRequestHandler)",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "calls gui.bridge.SessionBridge.reload (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "gui.server.DashboardHandler._respond": {
    "end_line": 678,
    "line": 651,
    "module": "gui.server",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.server.DashboardHandler: outside-base-class: gui.server.DashboardHandler(http.server.BaseHTTPRequestHandler)",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "attribute-assign-undeclared: gui.server.DashboardHandler.close_connection (line 678)",
+   "reason_key": "attribute-assign-undeclared"
   },
   "gui.server.DashboardHandler._send_asset": {
    "end_line": 642,
    "line": 632,
    "module": "gui.server",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.server.DashboardHandler: outside-base-class: gui.server.DashboardHandler(http.server.BaseHTTPRequestHandler)",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "coerce: Py.\u00abhttp\u00bb.\u00abHTTPStatus\u00bb \u2192 Int (line 637)",
+   "reason_key": "coerce"
   },
   "gui.server.DashboardHandler._send_json": {
    "end_line": 649,
    "line": 644,
    "module": "gui.server",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.server.DashboardHandler: outside-base-class: gui.server.DashboardHandler(http.server.BaseHTTPRequestHandler)",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "method:str.encode (line 645)",
+   "reason_key": "method:str.encode"
   },
   "gui.server.DashboardHandler._session": {
    "end_line": 460,
    "line": 438,
    "module": "gui.server",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.server.DashboardHandler: outside-base-class: gui.server.DashboardHandler(http.server.BaseHTTPRequestHandler)",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "attr: gui.bridge.SessionBridge.resume (line 447)",
+   "reason_key": "attr"
   },
   "gui.server.DashboardHandler._stream_events": {
    "end_line": 507,
    "line": 464,
    "module": "gui.server",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.server.DashboardHandler: outside-base-class: gui.server.DashboardHandler(http.server.BaseHTTPRequestHandler)",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "attribute-assign-undeclared: gui.server.DashboardHandler.close_connection (line 483)",
+   "reason_key": "attribute-assign-undeclared"
   },
   "gui.server.DashboardHandler._tier": {
+   "blocked_by": "gui.bridge.SessionBridge.request_tier",
    "end_line": 418,
    "line": 414,
    "module": "gui.server",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.server.DashboardHandler: outside-base-class: gui.server.DashboardHandler(http.server.BaseHTTPRequestHandler)",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "calls gui.bridge.SessionBridge.request_tier (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "gui.server.DashboardHandler._undo": {
+   "blocked_by": "gui.bridge.SessionBridge.undo",
    "end_line": 430,
    "line": 420,
    "module": "gui.server",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.server.DashboardHandler: outside-base-class: gui.server.DashboardHandler(http.server.BaseHTTPRequestHandler)",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "calls gui.bridge.SessionBridge.undo (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "gui.server.DashboardHandler._write_frame": {
    "end_line": 513,
    "line": 509,
    "module": "gui.server",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.server.DashboardHandler: outside-base-class: gui.server.DashboardHandler(http.server.BaseHTTPRequestHandler)",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "method:str.encode (line 512)",
+   "reason_key": "method:str.encode"
   },
   "gui.server.DashboardHandler.do_GET": {
    "end_line": 219,
    "line": 178,
    "module": "gui.server",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.server.DashboardHandler: outside-base-class: gui.server.DashboardHandler(http.server.BaseHTTPRequestHandler)",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "boolop-value: String or Unit : (Option String) (line 195)",
+   "reason_key": "boolop-value"
   },
   "gui.server.DashboardHandler.do_POST": {
    "end_line": 259,
    "line": 221,
    "module": "gui.server",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.server.DashboardHandler: outside-base-class: gui.server.DashboardHandler(http.server.BaseHTTPRequestHandler)",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "attr: gui.server.DashboardHandler._prompt (line 226)",
+   "reason_key": "attr"
   },
   "gui.server.DashboardHandler.log_message": {
    "end_line": 682,
    "line": 680,
    "module": "gui.server",
    "ok": false,
-   "reason": "method-of-unsupported-class: gui.server.DashboardHandler: outside-base-class: gui.server.DashboardHandler(http.server.BaseHTTPRequestHandler)",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "builtin:getattr (line 681)",
+   "reason_key": "builtin:getattr"
   },
   "gui.server.STATIC_ROOT": {
    "end_line": 46,
@@ -3569,12 +4469,13 @@
    "source_sha": "c5f81cba7006c56a"
   },
   "gui.server.create_dashboard": {
+   "blocked_by": "gui.server.Dashboard.__init__",
    "end_line": 166,
    "line": 157,
    "module": "gui.server",
    "ok": false,
-   "reason": "class:gui.server.Dashboard: outside-base-class: gui.server.Dashboard(http.server.ThreadingHTTPServer) (line 166)",
-   "reason_key": "class:gui.server.Dashboard"
+   "reason": "calls gui.server.Dashboard.__init__ (name)",
+   "reason_key": "calls-blocked"
   },
   "gui.service.TOKEN_FILENAME": {
    "end_line": 38,
@@ -6628,49 +7529,166 @@
    "reason_key": "calls-blocked"
   },
   "logic.common.agent.BaseAgent.cancel_token": {
-   "blocked_by": "logic.common.cancel.CancelToken",
    "end_line": 488,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abagent\u00bb.\u00abBaseAgent\u00bb.\u00abcancel_token\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Agent.lean",
    "line": 485,
+   "method_of": "logic.common.agent.BaseAgent",
    "module": "logic.common.agent",
-   "ok": false,
-   "reason": "uses type logic.common.cancel.CancelToken",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.common.agent.BaseAgent"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "ref",
+    "name": "logic.common.cancel.CancelToken"
+   },
+   "source_sha": "f6d67633a79a474e"
   },
   "logic.common.agent.BaseAgent.executor": {
-   "blocked_by": "logic.common.agent.BaseAgent",
    "end_line": 483,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abagent\u00bb.\u00abBaseAgent\u00bb.\u00abexecutor\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Agent.lean",
    "line": 481,
+   "method_of": "logic.common.agent.BaseAgent",
    "module": "logic.common.agent",
-   "ok": false,
-   "reason": "uses type logic.common.agent.BaseAgent",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.common.agent.BaseAgent"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "ref",
+    "name": "logic.common.execution.ToolExecutor"
+   },
+   "source_sha": "a9def4e97725b959"
   },
   "logic.common.agent.BaseAgent.has_tool": {
-   "blocked_by": "logic.common.agent.BaseAgent",
    "end_line": 496,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abagent\u00bb.\u00abBaseAgent\u00bb.\u00abhas_tool\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Agent.lean",
    "line": 495,
+   "method_of": "logic.common.agent.BaseAgent",
    "module": "logic.common.agent",
-   "ok": false,
-   "reason": "uses type logic.common.agent.BaseAgent",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.common.agent.BaseAgent"
+     }
+    ],
+    [
+     "name",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "b7a9caf7b068a585"
   },
   "logic.common.agent.BaseAgent.instrument": {
-   "blocked_by": "logic.common.agent.BaseAgent",
    "end_line": 510,
+   "ext": {
+    "callable.__call__": {
+     "kind": "call",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "callable",
+      "ret": {
+       "kind": "str"
+      }
+     },
+     "targets": []
+    }
+   },
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abagent\u00bb.\u00abBaseAgent\u00bb.\u00abinstrument\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Agent.lean",
    "line": 498,
+   "method_of": "logic.common.agent.BaseAgent",
    "module": "logic.common.agent",
-   "ok": false,
-   "reason": "uses type logic.common.agent.BaseAgent",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.common.agent.BaseAgent"
+     }
+    ],
+    [
+     "name",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "wrap",
+     {
+      "kind": "ext",
+      "name": "callable",
+      "ret": {
+       "kind": "ext",
+       "name": "callable",
+       "ret": {
+        "kind": "str"
+       }
+      }
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "a1e6a0d4bfe21fe5"
   },
   "logic.common.agent.BaseAgent.max_tool_rounds": {
-   "blocked_by": "logic.common.agent.BaseAgent",
    "end_line": 493,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abagent\u00bb.\u00abBaseAgent\u00bb.\u00abmax_tool_rounds\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Agent.lean",
    "line": 490,
+   "method_of": "logic.common.agent.BaseAgent",
    "module": "logic.common.agent",
-   "ok": false,
-   "reason": "uses type logic.common.agent.BaseAgent",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.common.agent.BaseAgent"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "int"
+     }
+    ],
+    "kind": "opt"
+   },
+   "source_sha": "a086dab253fab472"
   },
   "logic.common.agent.BaseAgent.repair_output": {
    "end_line": 1465,
@@ -6689,13 +7707,27 @@
    "reason_key": "inout-arg"
   },
   "logic.common.agent.BaseAgent.stage_rules": {
-   "blocked_by": "logic.common.agent.BaseAgent",
    "end_line": 465,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abagent\u00bb.\u00abBaseAgent\u00bb.\u00abstage_rules\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Agent.lean",
    "line": 458,
+   "method_of": "logic.common.agent.BaseAgent",
    "module": "logic.common.agent",
-   "ok": false,
-   "reason": "uses type logic.common.agent.BaseAgent",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.common.agent.BaseAgent"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "b1b94dfe54d404e8"
   },
   "logic.common.agent.BaseAgent.stream": {
    "end_line": 530,
@@ -6714,22 +7746,56 @@
    "reason_key": "builtin:type"
   },
   "logic.common.agent.BaseAgent.tool_names": {
-   "blocked_by": "logic.common.agent.BaseAgent",
    "end_line": 475,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abagent\u00bb.\u00abBaseAgent\u00bb.\u00abtool_names\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Agent.lean",
    "line": 473,
+   "method_of": "logic.common.agent.BaseAgent",
    "module": "logic.common.agent",
-   "ok": false,
-   "reason": "uses type logic.common.agent.BaseAgent",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.common.agent.BaseAgent"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "str"
+     }
+    ],
+    "kind": "list"
+   },
+   "source_sha": "d661f9c2b2e1c3a7"
   },
   "logic.common.agent.BaseAgent.workspace": {
-   "blocked_by": "logic.common.agent.BaseAgent",
    "end_line": 479,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abagent\u00bb.\u00abBaseAgent\u00bb.\u00abworkspace\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Agent.lean",
    "line": 477,
+   "method_of": "logic.common.agent.BaseAgent",
    "module": "logic.common.agent",
-   "ok": false,
-   "reason": "uses type logic.common.agent.BaseAgent",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.common.agent.BaseAgent"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "user",
+    "name": "logic.common.workspace.Workspace"
+   },
+   "source_sha": "b951567518d6bdb5"
   },
   "logic.common.agent.DEFAULT_MAX_EMPTY_TURN_NUDGES": {
    "end_line": 62,
@@ -8732,85 +9798,353 @@
   },
   "logic.common.cancel.CancelToken.__bool__": {
    "end_line": 118,
+   "ext": {
+    "threading.Event.is_set": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "bool"
+     },
+     "targets": []
+    }
+   },
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abcancel\u00bb.\u00abCancelToken\u00bb.\u00ab__bool__\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Cancel.lean",
    "line": 117,
+   "method_of": "logic.common.cancel.CancelToken",
    "module": "logic.common.cancel",
-   "ok": false,
-   "reason": "call:threading.Event.is_set (line 118)",
-   "reason_key": "call:threading.Event.is_set"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.common.cancel.CancelToken"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "5107ee1c54430df3"
   },
   "logic.common.cancel.CancelToken.__init__": {
+   "calls": [
+    "logic.common.cancel._Request.__init__"
+   ],
    "end_line": 60,
+   "ext": {
+    "threading.RLock": {
+     "kind": "call",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "_thread.RLock"
+     },
+     "targets": [
+      {
+       "global": "threading",
+       "module": "logic.common.cancel",
+       "path": [
+        "RLock"
+       ]
+      }
+     ]
+    }
+   },
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abcancel\u00bb.\u00abCancelToken\u00bb.\u00ab__init__\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Cancel.lean",
    "line": 57,
+   "method_of": "logic.common.cancel.CancelToken",
    "module": "logic.common.cancel",
-   "ok": false,
-   "reason": "class:logic.common.cancel._Request: outside-base-class: logic.common.cancel._Request(threading.Event) (line 58)",
-   "reason_key": "class:logic.common.cancel._Request"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.common.cancel.CancelToken"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "4b86f096d0a2a574"
   },
   "logic.common.cancel.CancelToken.__repr__": {
-   "blocked_by": "logic.common.cancel.CancelToken.reason",
+   "calls": [
+    "logic.common.cancel.CancelToken.reason",
+    "logic.common.cancel.CancelToken.requested"
+   ],
    "end_line": 122,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abcancel\u00bb.\u00abCancelToken\u00bb.\u00ab__repr__\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Cancel.lean",
    "line": 120,
+   "method_of": "logic.common.cancel.CancelToken",
    "module": "logic.common.cancel",
-   "ok": false,
-   "reason": "calls logic.common.cancel.CancelToken.reason (class:logic.common.cancel._Request)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.common.cancel.CancelToken"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "a040872e8faa4510"
   },
   "logic.common.cancel.CancelToken.cause": {
-   "blocked_by": "logic.common.cancel.CancelToken",
    "end_line": 106,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abcancel\u00bb.\u00abCancelToken\u00bb.\u00abcause\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Cancel.lean",
    "line": 98,
+   "method_of": "logic.common.cancel.CancelToken",
    "module": "logic.common.cancel",
-   "ok": false,
-   "reason": "uses type logic.common.cancel.CancelToken",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.common.cancel.CancelToken"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "355ba0e7d4bf2888"
   },
   "logic.common.cancel.CancelToken.clear": {
+   "calls": [
+    "logic.common.cancel._Request.__init__"
+   ],
    "end_line": 86,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abcancel\u00bb.\u00abCancelToken\u00bb.\u00abclear\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Cancel.lean",
    "line": 79,
+   "method_of": "logic.common.cancel.CancelToken",
    "module": "logic.common.cancel",
-   "ok": false,
-   "reason": "class:logic.common.cancel._Request: outside-base-class: logic.common.cancel._Request(threading.Event) (line 86)",
-   "reason_key": "class:logic.common.cancel._Request"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.common.cancel.CancelToken"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "6760639473d0a7e7"
   },
   "logic.common.cancel.CancelToken.reason": {
    "end_line": 96,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abcancel\u00bb.\u00abCancelToken\u00bb.\u00abreason\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Cancel.lean",
    "line": 93,
+   "method_of": "logic.common.cancel.CancelToken",
    "module": "logic.common.cancel",
-   "ok": false,
-   "reason": "class:logic.common.cancel._Request: outside-base-class: logic.common.cancel._Request(threading.Event) (line 96)",
-   "reason_key": "class:logic.common.cancel._Request"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.common.cancel.CancelToken"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "1192ac6af65c382b"
   },
   "logic.common.cancel.CancelToken.request": {
    "end_line": 77,
+   "ext": {
+    "_thread.RLock.__enter__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": []
+    },
+    "_thread.RLock.__exit__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": []
+    },
+    "threading.Event.is_set": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "bool"
+     },
+     "targets": []
+    },
+    "threading.Event.set": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "unit"
+     },
+     "targets": []
+    }
+   },
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abcancel\u00bb.\u00abCancelToken\u00bb.\u00abrequest\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Cancel.lean",
    "line": 62,
+   "method_of": "logic.common.cancel.CancelToken",
    "module": "logic.common.cancel",
-   "ok": false,
-   "reason": "call:threading.Event.is_set (line 73)",
-   "reason_key": "call:threading.Event.is_set"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.common.cancel.CancelToken"
+     }
+    ],
+    [
+     "reason",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "5761839bb73874dd"
   },
   "logic.common.cancel.CancelToken.requested": {
    "end_line": 91,
+   "ext": {
+    "threading.Event.is_set": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "bool"
+     },
+     "targets": []
+    }
+   },
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abcancel\u00bb.\u00abCancelToken\u00bb.\u00abrequested\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Cancel.lean",
    "line": 88,
+   "method_of": "logic.common.cancel.CancelToken",
    "module": "logic.common.cancel",
-   "ok": false,
-   "reason": "call:threading.Event.is_set (line 91)",
-   "reason_key": "call:threading.Event.is_set"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.common.cancel.CancelToken"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "93977ade510e23c7"
   },
   "logic.common.cancel.CancelToken.wait": {
    "end_line": 115,
+   "ext": {
+    "threading.Event.wait": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "bool"
+     },
+     "targets": []
+    }
+   },
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abcancel\u00bb.\u00abCancelToken\u00bb.\u00abwait\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Cancel.lean",
    "line": 108,
+   "method_of": "logic.common.cancel.CancelToken",
    "module": "logic.common.cancel",
-   "ok": false,
-   "reason": "call:threading.Event.wait (line 115)",
-   "reason_key": "call:threading.Event.wait"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.common.cancel.CancelToken"
+     }
+    ],
+    [
+     "timeout",
+     {
+      "args": [
+       {
+        "kind": "float"
+       }
+      ],
+      "kind": "opt"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "4d98e3cf72d20a6b"
   },
   "logic.common.cancel._Request.__init__": {
    "end_line": 49,
+   "ext": {
+    "threading.Event.__init__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "unit"
+     },
+     "targets": []
+    }
+   },
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abcancel\u00bb.\u00ab_Request\u00bb.\u00ab__init__\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Cancel.lean",
    "line": 47,
+   "method_of": "logic.common.cancel._Request",
    "module": "logic.common.cancel",
-   "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.cancel._Request: outside-base-class: logic.common.cancel._Request(threading.Event)",
-   "reason_key": "method-of-unsupported-class"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.common.cancel._Request"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "ac54a775628c54ed"
   },
   "logic.common.cancel.__all__": {
    "end_line": 41,
@@ -19752,11 +21086,48 @@
   },
   "logic.common.tools.web.BlockedRedirectError.__init__": {
    "end_line": 252,
+   "ext": {
+    "urllib.error.HTTPError.__init__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "unit"
+     },
+     "targets": []
+    }
+   },
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abweb\u00bb.\u00abBlockedRedirectError\u00bb.\u00ab__init__\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Tools/Web.lean",
    "line": 250,
+   "method_of": "logic.common.tools.web.BlockedRedirectError",
    "module": "logic.common.tools.web",
-   "ok": false,
-   "reason": "super-call: __init__ (line 251)",
-   "reason_key": "super-call"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.common.tools.web.BlockedRedirectError"
+     }
+    ],
+    [
+     "url",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "reason",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "80ee2cb58441e8b3"
   },
   "logic.common.tools.web.NonPublicAddressError.__init__": {
    "end_line": 150,
@@ -19806,8 +21177,8 @@
    "line": 207,
    "module": "logic.common.tools.web",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.tools.web._CheckedHTTPConnection: outside-base-class: logic.common.tools.web._CheckedHTTPConnection(http.client.HTTPConnection)",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "super-call: outside keywords (line 208)",
+   "reason_key": "super-call"
   },
   "logic.common.tools.web._CheckedHTTPHandler.http_open": {
    "end_line": 235,
@@ -19822,8 +21193,8 @@
    "line": 216,
    "module": "logic.common.tools.web",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.tools.web._CheckedHTTPSConnection: outside-base-class: logic.common.tools.web._CheckedHTTPSConnection(http.client.HTTPSConnection)",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "super-call: outside keywords (line 217)",
+   "reason_key": "super-call"
   },
   "logic.common.tools.web._CheckedHTTPSHandler.https_open": {
    "end_line": 244,
@@ -19944,40 +21315,94 @@
    "line": 72,
    "module": "logic.common.tools.web",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.tools.web._TextExtractor: outside-base-class: logic.common.tools.web._TextExtractor(html.parser.HTMLParser)",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "super-call: outside keywords (line 73)",
+   "reason_key": "super-call"
   },
   "logic.common.tools.web._TextExtractor.handle_data": {
    "end_line": 89,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abweb\u00bb.\u00ab_TextExtractor\u00bb.\u00abhandle_data\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Tools/Web.lean",
    "line": 87,
+   "method_of": "logic.common.tools.web._TextExtractor",
    "module": "logic.common.tools.web",
-   "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.tools.web._TextExtractor: outside-base-class: logic.common.tools.web._TextExtractor(html.parser.HTMLParser)",
-   "reason_key": "method-of-unsupported-class"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.common.tools.web._TextExtractor"
+     }
+    ],
+    [
+     "data",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "7688a29e82371f08"
   },
   "logic.common.tools.web._TextExtractor.handle_endtag": {
    "end_line": 85,
    "line": 83,
    "module": "logic.common.tools.web",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.tools.web._TextExtractor: outside-base-class: logic.common.tools.web._TextExtractor(html.parser.HTMLParser)",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "attr: logic.common.tools.web._TextExtractor._SKIP_TAGS (line 84)",
+   "reason_key": "attr"
   },
   "logic.common.tools.web._TextExtractor.handle_starttag": {
    "end_line": 81,
    "line": 77,
    "module": "logic.common.tools.web",
    "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.tools.web._TextExtractor: outside-base-class: logic.common.tools.web._TextExtractor(html.parser.HTMLParser)",
-   "reason_key": "method-of-unsupported-class"
+   "reason": "attr: logic.common.tools.web._TextExtractor._SKIP_TAGS (line 78)",
+   "reason_key": "attr"
   },
   "logic.common.tools.web._TextExtractor.text": {
    "end_line": 93,
+   "ext": {
+    "re.sub": {
+     "kind": "call",
+     "raises": [],
+     "ret": {
+      "kind": "str"
+     },
+     "targets": [
+      {
+       "global": "re",
+       "module": "logic.common.tools.web",
+       "path": [
+        "sub"
+       ]
+      }
+     ]
+    }
+   },
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abweb\u00bb.\u00ab_TextExtractor\u00bb.\u00abtext\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Tools/Web.lean",
    "line": 91,
+   "method_of": "logic.common.tools.web._TextExtractor",
    "module": "logic.common.tools.web",
-   "ok": false,
-   "reason": "method-of-unsupported-class: logic.common.tools.web._TextExtractor: outside-base-class: logic.common.tools.web._TextExtractor(html.parser.HTMLParser)",
-   "reason_key": "method-of-unsupported-class"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.common.tools.web._TextExtractor"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "3e4c4caab78efdbe"
   },
   "logic.common.tools.web._URL_PREFIX": {
    "end_line": 55,
@@ -30686,13 +32111,31 @@
    "reason_key": "module-attr"
   },
   "logic.session.Session._allowances_file": {
-   "blocked_by": "logic.session.Session",
+   "calls": [
+    "logic.saved_allowances.AllowanceFile.for_workspace"
+   ],
    "end_line": 974,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00ab_allowances_file\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Session.lean",
    "line": 971,
+   "method_of": "logic.session.Session",
    "module": "logic.session",
-   "ok": false,
-   "reason": "uses type logic.session.Session",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.session.Session"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "ref",
+    "name": "logic.saved_allowances.AllowanceFile"
+   },
+   "source_sha": "0f3357962172faf1"
   },
   "logic.session.Session._blocker": {
    "end_line": 1569,
@@ -30728,13 +32171,44 @@
    "reason_key": "calls-blocked"
   },
   "logic.session.Session._later_change": {
-   "blocked_by": "logic.session.Session",
    "end_line": 1558,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00ab_later_change\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Session.lean",
    "line": 1549,
+   "method_of": "logic.session.Session",
    "module": "logic.session",
-   "ok": false,
-   "reason": "uses type logic.session.Session",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.session.Session"
+     }
+    ],
+    [
+     "turn",
+     {
+      "kind": "int"
+     }
+    ],
+    [
+     "path",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "int"
+     }
+    ],
+    "kind": "opt"
+   },
+   "source_sha": "881ca88b1a831c18"
   },
   "logic.session.Session._later_reason": {
    "blocked_by": "logic.session.Session._blocker",
@@ -30823,22 +32297,57 @@
    "reason_key": "method:update"
   },
   "logic.session.Session.allowances": {
-   "blocked_by": "logic.session.Session",
    "end_line": 953,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00aballowances\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Session.lean",
    "line": 950,
+   "method_of": "logic.session.Session",
    "module": "logic.session",
-   "ok": false,
-   "reason": "uses type logic.session.Session",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.session.Session"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "user",
+      "name": "logic.common.allowances.Allowance"
+     }
+    ],
+    "kind": "list"
+   },
+   "source_sha": "ab60da5111f8cc1e"
   },
   "logic.session.Session.approval_policy": {
-   "blocked_by": "logic.session.Session",
    "end_line": 776,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abapproval_policy\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Session.lean",
    "line": 774,
+   "method_of": "logic.session.Session",
    "module": "logic.session",
-   "ok": false,
-   "reason": "uses type logic.session.Session",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.session.Session"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "user",
+    "name": "logic.common.approval.ApprovalPolicy"
+   },
+   "source_sha": "5d475a0c811313d2"
   },
   "logic.session.Session.available_models": {
    "blocked_by": "logic.inference.catalog.OpenAICompatibleCatalog.list_models",
@@ -30850,13 +32359,28 @@
    "reason_key": "calls-blocked"
   },
   "logic.session.Session.cancel_token": {
-   "blocked_by": "logic.common.cancel.CancelToken",
    "end_line": 729,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abcancel_token\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Session.lean",
    "line": 726,
+   "method_of": "logic.session.Session",
    "module": "logic.session",
-   "ok": false,
-   "reason": "uses type logic.common.cancel.CancelToken",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.session.Session"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "ref",
+    "name": "logic.common.cancel.CancelToken"
+   },
+   "source_sha": "2b4191086fc62872"
   },
   "logic.session.Session.choose_tier": {
    "blocked_by": "logic.session.Session._set_tier",
@@ -30902,31 +32426,86 @@
    "reason_key": "calls-blocked"
   },
   "logic.session.Session.context_floor": {
-   "blocked_by": "logic.session.Session",
+   "calls": [
+    "logic.tuning.ContextTuning.usable_floor"
+   ],
    "end_line": 998,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abcontext_floor\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Session.lean",
    "line": 992,
+   "method_of": "logic.session.Session",
    "module": "logic.session",
-   "ok": false,
-   "reason": "uses type logic.session.Session",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.session.Session"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "int"
+   },
+   "source_sha": "2d23074c3a155b68"
   },
   "logic.session.Session.context_limit": {
-   "blocked_by": "logic.session.Session",
    "end_line": 1003,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abcontext_limit\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Session.lean",
    "line": 1000,
+   "method_of": "logic.session.Session",
    "module": "logic.session",
-   "ok": false,
-   "reason": "uses type logic.session.Session",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.session.Session"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "int"
+     }
+    ],
+    "kind": "opt"
+   },
+   "source_sha": "9b70363cd6af7c44"
   },
   "logic.session.Session.dropped_allowances": {
-   "blocked_by": "logic.session.Session",
    "end_line": 958,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abdropped_allowances\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Session.lean",
    "line": 955,
+   "method_of": "logic.session.Session",
    "module": "logic.session",
-   "ok": false,
-   "reason": "uses type logic.session.Session",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.session.Session"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "str"
+     }
+    ],
+    "kind": "list"
+   },
+   "source_sha": "37b030f263258a9e"
   },
   "logic.session.Session.from_setup": {
    "blocked_by": "logic.config.key_from_elsewhere",
@@ -30938,13 +32517,33 @@
    "reason_key": "calls-blocked"
   },
   "logic.session.Session.history": {
-   "blocked_by": "logic.session.Session",
    "end_line": 724,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abhistory\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Session.lean",
    "line": 722,
+   "method_of": "logic.session.Session",
    "module": "logic.session",
-   "ok": false,
-   "reason": "uses type logic.session.Session",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.session.Session"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "user",
+      "name": "logic.session.Turn"
+     }
+    ],
+    "kind": "list"
+   },
+   "source_sha": "45d4e2da9cb7fe89"
   },
   "logic.session.Session.implemented_tiers": {
    "blocked_by": "logic.workflows.base.available_tiers",
@@ -30956,13 +32555,28 @@
    "reason_key": "calls-blocked"
   },
   "logic.session.Session.inference": {
-   "blocked_by": "logic.session.Session",
    "end_line": 707,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abinference\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Session.lean",
    "line": 705,
+   "method_of": "logic.session.Session",
    "module": "logic.session",
-   "ok": false,
-   "reason": "uses type logic.session.Session",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.session.Session"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "user",
+    "name": "logic.inference.settings.InferenceSettings"
+   },
+   "source_sha": "20e89c21d5d82a11"
   },
   "logic.session.Session.keep_allowances": {
    "end_line": 969,
@@ -30982,13 +32596,35 @@
    "reason_key": "calls-blocked"
   },
   "logic.session.Session.keyless_addresses": {
-   "blocked_by": "logic.session.Session",
    "end_line": 1210,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abkeyless_addresses\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Session.lean",
    "line": 1206,
+   "method_of": "logic.session.Session",
    "module": "logic.session",
-   "ok": false,
-   "reason": "uses type logic.session.Session",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.session.Session"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "str"
+     },
+     {
+      "kind": "str"
+     }
+    ],
+    "kind": "dict"
+   },
+   "source_sha": "09b0b184f6681e28"
   },
   "logic.session.Session.last_changes": {
    "blocked_by": "logic.session.Session._turn_to_undo",
@@ -31009,31 +32645,80 @@
    "reason_key": "calls-blocked"
   },
   "logic.session.Session.memory": {
-   "blocked_by": "logic.session.Session",
    "end_line": 768,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abmemory\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Session.lean",
    "line": 766,
+   "method_of": "logic.session.Session",
    "module": "logic.session",
-   "ok": false,
-   "reason": "uses type logic.session.Session",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.session.Session"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "ref",
+    "name": "logic.common.memory.SessionMemory"
+   },
+   "source_sha": "1b0f528419ef9b69"
   },
   "logic.session.Session.model_info": {
-   "blocked_by": "logic.session.Session",
    "end_line": 715,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abmodel_info\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Session.lean",
    "line": 713,
+   "method_of": "logic.session.Session",
    "module": "logic.session",
-   "ok": false,
-   "reason": "uses type logic.session.Session",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.session.Session"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "user",
+      "name": "logic.inference.catalog.ModelInfo"
+     }
+    ],
+    "kind": "opt"
+   },
+   "source_sha": "606f69422cb77c5c"
   },
   "logic.session.Session.name": {
-   "blocked_by": "logic.session.Session",
    "end_line": 913,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abname\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Session.lean",
    "line": 910,
+   "method_of": "logic.session.Session",
    "module": "logic.session",
-   "ok": false,
-   "reason": "uses type logic.session.Session",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.session.Session"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "6bdf7dcfb7407804"
   },
   "logic.session.Session.persist": {
    "blocked_by": "logic.persistence.FileSessionStore.save",
@@ -31045,22 +32730,57 @@
    "reason_key": "calls-blocked"
   },
   "logic.session.Session.processes": {
-   "blocked_by": "logic.session.Session",
    "end_line": 789,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abprocesses\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Session.lean",
    "line": 786,
+   "method_of": "logic.session.Session",
    "module": "logic.session",
-   "ok": false,
-   "reason": "uses type logic.session.Session",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.session.Session"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "ref",
+    "name": "logic.common.processes.ProcessManager"
+   },
+   "source_sha": "db6464e123e8ef36"
   },
   "logic.session.Session.queued": {
-   "blocked_by": "logic.session.Session",
    "end_line": 932,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abqueued\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Session.lean",
    "line": 929,
+   "method_of": "logic.session.Session",
    "module": "logic.session",
-   "ok": false,
-   "reason": "uses type logic.session.Session",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.session.Session"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "user",
+      "name": "logic.persistence.QueuedRequest"
+     }
+    ],
+    "kind": "list"
+   },
+   "source_sha": "b7be133c65a01487"
   },
   "logic.session.Session.refresh_api_key": {
    "blocked_by": "logic.inference.settings.InferenceSettings.__post_init__",
@@ -31090,12 +32810,12 @@
    "reason_key": "calls-blocked"
   },
   "logic.session.Session.request_stop": {
-   "blocked_by": "logic.common.cancel.CancelToken.request",
+   "blocked_by": "logic.session.Session._emit",
    "end_line": 764,
    "line": 746,
    "module": "logic.session",
    "ok": false,
-   "reason": "calls logic.common.cancel.CancelToken.request (call:threading.Event.is_set)",
+   "reason": "calls logic.session.Session._emit (field-default)",
    "reason_key": "calls-blocked"
   },
   "logic.session.Session.request_tier": {
@@ -31124,31 +32844,86 @@
    "reason_key": "coerce"
   },
   "logic.session.Session.review_changes_with": {
-   "blocked_by": "logic.session.Session",
    "end_line": 1390,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abreview_changes_with\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Session.lean",
    "line": 1380,
+   "method_of": "logic.session.Session",
    "module": "logic.session",
-   "ok": false,
-   "reason": "uses type logic.session.Session",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.session.Session"
+     }
+    ],
+    [
+     "words",
+     {
+      "kind": "any"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "74616d489b8cafc1"
   },
   "logic.session.Session.review_plans_with": {
-   "blocked_by": "logic.session.Session",
    "end_line": 1378,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abreview_plans_with\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Session.lean",
    "line": 1372,
+   "method_of": "logic.session.Session",
    "module": "logic.session",
-   "ok": false,
-   "reason": "uses type logic.session.Session",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.session.Session"
+     }
+    ],
+    [
+     "gate",
+     {
+      "kind": "ref",
+      "name": "logic.workflows.review.PlanReviewGate"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "53763bf4c56cf721"
   },
   "logic.session.Session.reviews_plans": {
-   "blocked_by": "logic.session.Session",
    "end_line": 1394,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abreviews_plans\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Session.lean",
    "line": 1392,
+   "method_of": "logic.session.Session",
    "module": "logic.session",
-   "ok": false,
-   "reason": "uses type logic.session.Session",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.session.Session"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "21eb886db3580563"
   },
   "logic.session.Session.run": {
    "end_line": 1636,
@@ -31168,13 +32943,27 @@
    "reason_key": "calls-blocked"
   },
   "logic.session.Session.session_id": {
-   "blocked_by": "logic.session.Session",
    "end_line": 780,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00absession_id\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Session.lean",
    "line": 778,
+   "method_of": "logic.session.Session",
    "module": "logic.session",
-   "ok": false,
-   "reason": "uses type logic.session.Session",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.session.Session"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "70a4df0d7ab50e57"
   },
   "logic.session.Session.set_context_window": {
    "end_line": 1301,
@@ -31194,22 +32983,54 @@
    "reason_key": "calls-blocked"
   },
   "logic.session.Session.stop_requested": {
-   "blocked_by": "logic.common.cancel.CancelToken.requested",
+   "calls": [
+    "logic.common.cancel.CancelToken.requested"
+   ],
    "end_line": 733,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abstop_requested\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Session.lean",
    "line": 731,
+   "method_of": "logic.session.Session",
    "module": "logic.session",
-   "ok": false,
-   "reason": "calls logic.common.cancel.CancelToken.requested (call:threading.Event.is_set)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.session.Session"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "a079fe0aa3f3e99c"
   },
   "logic.session.Session.store": {
-   "blocked_by": "logic.session.Session",
    "end_line": 784,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abstore\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Session.lean",
    "line": 782,
+   "method_of": "logic.session.Session",
    "module": "logic.session",
-   "ok": false,
-   "reason": "uses type logic.session.Session",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.session.Session"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "ref",
+    "name": "logic.persistence.SessionStore"
+   },
+   "source_sha": "3319ccc937160abd"
   },
   "logic.session.Session.stream": {
    "end_line": 1691,
@@ -31220,13 +33041,27 @@
    "reason_key": "method:clear"
   },
   "logic.session.Session.tier": {
-   "blocked_by": "logic.session.Session",
    "end_line": 720,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abtier\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Session.lean",
    "line": 717,
+   "method_of": "logic.session.Session",
    "module": "logic.session",
-   "ok": false,
-   "reason": "uses type logic.session.Session",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.session.Session"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "85ddb02551fc7ef0"
   },
   "logic.session.Session.undo_file": {
    "end_line": 1547,
@@ -31254,13 +33089,28 @@
    "reason_key": "calls-blocked"
   },
   "logic.session.Session.usage": {
-   "blocked_by": "logic.session.Session",
    "end_line": 772,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abusage\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Session.lean",
    "line": 770,
+   "method_of": "logic.session.Session",
    "module": "logic.session",
-   "ok": false,
-   "reason": "uses type logic.session.Session",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.session.Session"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "user",
+    "name": "logic.inference.types.Usage"
+   },
+   "source_sha": "ebe594298b608e32"
   },
   "logic.session.Session.use_provider": {
    "end_line": 1131,
@@ -31271,22 +33121,51 @@
    "reason_key": "method:setdefault"
   },
   "logic.session.Session.window_matched": {
-   "blocked_by": "logic.session.Session",
    "end_line": 1306,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abwindow_matched\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Session.lean",
    "line": 1303,
+   "method_of": "logic.session.Session",
    "module": "logic.session",
-   "ok": false,
-   "reason": "uses type logic.session.Session",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.session.Session"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "89c63fb14daa5dba"
   },
   "logic.session.Session.workspace": {
-   "blocked_by": "logic.session.Session",
    "end_line": 711,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abworkspace\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Session.lean",
    "line": 709,
+   "method_of": "logic.session.Session",
    "module": "logic.session",
-   "ok": false,
-   "reason": "uses type logic.session.Session",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.session.Session"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "user",
+    "name": "logic.common.workspace.Workspace"
+   },
+   "source_sha": "b951567518d6bdb5"
   },
   "logic.session.SessionSetup.available_models": {
    "calls": [
@@ -34284,13 +36163,38 @@
    "reason_key": "calls-blocked"
   },
   "logic.workflows.staged.StagedWorkflow._bounds_for": {
-   "blocked_by": "logic.workflows.base.WorkflowRequest",
+   "calls": [
+    "logic.workflows.staged._bounds_from_tuning"
+   ],
    "end_line": 536,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00abStagedWorkflow\u00bb.\u00ab_bounds_for\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Workflows/Staged.lean",
    "line": 535,
+   "method_of": "logic.workflows.staged.StagedWorkflow",
    "module": "logic.workflows.staged",
-   "ok": false,
-   "reason": "uses type logic.workflows.base.WorkflowRequest",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.workflows.staged.StagedWorkflow"
+     }
+    ],
+    [
+     "request",
+     {
+      "kind": "user",
+      "name": "logic.workflows.base.WorkflowRequest"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "user",
+    "name": "logic.workflows.staged.WorkflowBounds"
+   },
+   "source_sha": "45cf16b08286402d"
   },
   "logic.workflows.staged.StagedWorkflow._build_agent": {
    "end_line": 1141,
@@ -34309,12 +36213,12 @@
    "reason_key": "iterate"
   },
   "logic.workflows.staged.StagedWorkflow._check_cancelled": {
-   "blocked_by": "logic.common.cancel.CancelToken.reason",
+   "blocked_by": "logic.workflows.base.WorkflowRequest.review_words",
    "end_line": 1321,
    "line": 1302,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "calls logic.common.cancel.CancelToken.reason (class:logic.common.cancel._Request)",
+   "reason": "calls logic.workflows.base.WorkflowRequest.review_words (method)",
    "reason_key": "calls-blocked"
   },
   "logic.workflows.staged.StagedWorkflow._check_time": {
@@ -35523,31 +37427,99 @@
    "source_sha": ""
   },
   "logic.workflows.staged._StageStop.__bool__": {
-   "blocked_by": "logic.workflows.staged._StageStop.requested",
+   "calls": [
+    "logic.workflows.staged._StageStop.requested"
+   ],
    "end_line": 355,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00ab_StageStop\u00bb.\u00ab__bool__\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Workflows/Staged.lean",
    "line": 354,
+   "method_of": "logic.workflows.staged._StageStop",
    "module": "logic.workflows.staged",
-   "ok": false,
-   "reason": "calls logic.workflows.staged._StageStop.requested (calls-blocked)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.workflows.staged._StageStop"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "0a5e4c9179bc551d"
   },
   "logic.workflows.staged._StageStop.__init__": {
-   "blocked_by": "logic.common.cancel.CancelToken.__init__",
+   "calls": [
+    "logic.common.cancel.CancelToken.__init__"
+   ],
    "end_line": 321,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00ab_StageStop\u00bb.\u00ab__init__\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Workflows/Staged.lean",
    "line": 317,
+   "method_of": "logic.workflows.staged._StageStop",
    "module": "logic.workflows.staged",
-   "ok": false,
-   "reason": "calls logic.common.cancel.CancelToken.__init__ (class:logic.common.cancel._Request)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.workflows.staged._StageStop"
+     }
+    ],
+    [
+     "parent",
+     {
+      "kind": "ref",
+      "name": "logic.common.cancel.CancelToken"
+     }
+    ],
+    [
+     "expired",
+     {
+      "kind": "ext",
+      "name": "callable",
+      "ret": {
+       "kind": "bool"
+      }
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "db2bd90852dcf9a9"
   },
   "logic.workflows.staged._StageStop.cause": {
-   "blocked_by": "logic.workflows.staged._StageStop.requested",
+   "calls": [
+    "logic.workflows.staged._StageStop.requested"
+   ],
    "end_line": 347,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00ab_StageStop\u00bb.\u00abcause\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Workflows/Staged.lean",
    "line": 345,
+   "method_of": "logic.workflows.staged._StageStop",
    "module": "logic.workflows.staged",
-   "ok": false,
-   "reason": "calls logic.workflows.staged._StageStop.requested (calls-blocked)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.workflows.staged._StageStop"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "c627b488c619766d"
   },
   "logic.workflows.staged._StageStop.clear": {
    "end_line": 327,
@@ -35558,40 +37530,139 @@
    "reason_key": "method:clear"
   },
   "logic.workflows.staged._StageStop.reason": {
-   "blocked_by": "logic.common.cancel.CancelToken.reason",
+   "calls": [
+    "logic.common.cancel.CancelToken.reason",
+    "logic.workflows.staged.TIME_BUDGET_REASON",
+    "logic.workflows.staged._StageStop.requested"
+   ],
    "end_line": 343,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00ab_StageStop\u00bb.\u00abreason\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Workflows/Staged.lean",
    "line": 339,
+   "method_of": "logic.workflows.staged._StageStop",
    "module": "logic.workflows.staged",
-   "ok": false,
-   "reason": "calls logic.common.cancel.CancelToken.reason (class:logic.common.cancel._Request)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.workflows.staged._StageStop"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "70db181ba78611ab"
   },
   "logic.workflows.staged._StageStop.request": {
-   "blocked_by": "logic.common.cancel.CancelToken.request",
+   "calls": [
+    "logic.common.cancel.CancelToken.request",
+    "logic.workflows.staged._StageStop.request"
+   ],
    "end_line": 324,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00ab_StageStop\u00bb.\u00abrequest\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Workflows/Staged.lean",
    "line": 323,
+   "method_of": "logic.workflows.staged._StageStop",
    "module": "logic.workflows.staged",
-   "ok": false,
-   "reason": "calls logic.common.cancel.CancelToken.request (call:threading.Event.is_set)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.workflows.staged._StageStop"
+     }
+    ],
+    [
+     "reason",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "c733fc63e16a3677"
   },
   "logic.workflows.staged._StageStop.requested": {
-   "blocked_by": "logic.common.cancel.CancelToken.requested",
+   "calls": [
+    "logic.common.cancel.CancelToken.requested"
+   ],
    "end_line": 337,
+   "ext": {
+    "callable.__call__": {
+     "kind": "call",
+     "raises": [],
+     "ret": {
+      "kind": "bool"
+     },
+     "targets": []
+    }
+   },
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00ab_StageStop\u00bb.\u00abrequested\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Workflows/Staged.lean",
    "line": 329,
+   "method_of": "logic.workflows.staged._StageStop",
    "module": "logic.workflows.staged",
-   "ok": false,
-   "reason": "calls logic.common.cancel.CancelToken.requested (call:threading.Event.is_set)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.workflows.staged._StageStop"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "d2e9f34b4bad4972"
   },
   "logic.workflows.staged._StageStop.wait": {
-   "blocked_by": "logic.common.cancel.CancelToken.wait",
+   "calls": [
+    "logic.common.cancel.CancelToken.wait",
+    "logic.workflows.staged._StageStop.wait"
+   ],
    "end_line": 352,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00ab_StageStop\u00bb.\u00abwait\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Workflows/Staged.lean",
    "line": 349,
+   "method_of": "logic.workflows.staged._StageStop",
    "module": "logic.workflows.staged",
-   "ok": false,
-   "reason": "calls logic.common.cancel.CancelToken.wait (call:threading.Event.wait)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.workflows.staged._StageStop"
+     }
+    ],
+    [
+     "timeout",
+     {
+      "args": [
+       {
+        "kind": "float"
+       }
+      ],
+      "kind": "opt"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "dd7811505a390ceb"
   },
   "logic.workflows.staged._THEN_END": {
    "end_line": 388,
@@ -36133,13 +38204,34 @@
    "source_sha": "5a1b07f23aabb3e0"
   },
   "logic.workflows.staged._recorded_changes": {
-   "blocked_by": "logic.workflows.base.WorkflowRequest",
+   "calls": [
+    "logic.common.changes.ChangeJournal.changes"
+   ],
    "end_line": 1653,
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00ab_recorded_changes\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Workflows/Staged.lean",
    "line": 1651,
    "module": "logic.workflows.staged",
-   "ok": false,
-   "reason": "uses type logic.workflows.base.WorkflowRequest",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "request",
+     {
+      "kind": "user",
+      "name": "logic.workflows.base.WorkflowRequest"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "any"
+     }
+    ],
+    "kind": "list"
+   },
+   "source_sha": "08a19c3c28acef2d"
   },
   "logic.workflows.staged._remove_scratch": {
    "end_line": 1534,
@@ -36318,13 +38410,70 @@
    "source_sha": "7a6c147160452591"
   },
   "logic.workflows.staged._wait": {
-   "blocked_by": "logic.common.cancel.CancelToken.requested",
+   "calls": [
+    "logic.common.cancel.CancelToken.requested",
+    "logic.workflows.staged._WAIT_SLICE_SECONDS"
+   ],
    "end_line": 185,
+   "ext": {
+    "time.monotonic": {
+     "kind": "call",
+     "raises": [],
+     "ret": {
+      "kind": "float"
+     },
+     "targets": [
+      {
+       "global": "time",
+       "module": "logic.workflows.staged",
+       "path": [
+        "monotonic"
+       ]
+      }
+     ]
+    },
+    "time.sleep": {
+     "kind": "call",
+     "raises": [],
+     "ret": {
+      "kind": "unit"
+     },
+     "targets": [
+      {
+       "global": "time",
+       "module": "logic.workflows.staged",
+       "path": [
+        "sleep"
+       ]
+      }
+     ]
+    }
+   },
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00ab_wait\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Workflows/Staged.lean",
    "line": 172,
    "module": "logic.workflows.staged",
-   "ok": false,
-   "reason": "calls logic.common.cancel.CancelToken.requested (call:threading.Event.is_set)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "cancel",
+     {
+      "kind": "ref",
+      "name": "logic.common.cancel.CancelToken"
+     }
+    ],
+    [
+     "seconds",
+     {
+      "kind": "float"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "6be325b222736b76"
   },
   "logic.workflows.staged._what_was_kept": {
    "blocked_by": "logic.common.changes.ChangeJournal.holds",
@@ -39080,22 +41229,92 @@
    "reason_key": "builtin:getattr"
   },
   "tui.app.App.__init__": {
-   "blocked_by": "logic.session.Session",
    "end_line": 102,
+   "kind": "method",
+   "kwonly": [
+    "console",
+    "approval_gate",
+    "activity"
+   ],
+   "lean": "Py.\u00abtui\u00bb.\u00abapp\u00bb.\u00abApp\u00bb.\u00ab__init__\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Tui/App.lean",
    "line": 83,
+   "method_of": "tui.app.App",
    "module": "tui.app",
-   "ok": false,
-   "reason": "uses type logic.session.Session",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "tui.app.App"
+     }
+    ],
+    [
+     "session",
+     {
+      "kind": "ref",
+      "name": "logic.session.Session"
+     }
+    ],
+    [
+     "console",
+     {
+      "kind": "ext",
+      "name": "rich.console.Console"
+     }
+    ],
+    [
+     "approval_gate",
+     {
+      "kind": "ref",
+      "name": "tui.approval.TerminalApprovalGate"
+     }
+    ],
+    [
+     "activity",
+     {
+      "kind": "ref",
+      "name": "tui.activity.ActivityIndicator"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "1975f3f288e8cdd6"
   },
   "tui.app.App._announce_stop": {
-   "blocked_by": "tui.app.App",
+   "calls": [
+    "tui.activity.ActivityIndicator.note"
+   ],
    "end_line": 294,
+   "kind": "method",
+   "lean": "Py.\u00abtui\u00bb.\u00abapp\u00bb.\u00abApp\u00bb.\u00ab_announce_stop\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Tui/App.lean",
    "line": 283,
+   "method_of": "tui.app.App",
    "module": "tui.app",
-   "ok": false,
-   "reason": "uses type tui.app.App",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "tui.app.App"
+     }
+    ],
+    [
+     "first",
+     {
+      "kind": "bool"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "b8f32179e61c739f"
   },
   "tui.app.App._end_activity": {
    "blocked_by": "tui.activity.ActivityIndicator.finish_turn",
@@ -39140,13 +41359,27 @@
    "reason_key": "attr-of"
   },
   "tui.app.App._take_carried": {
-   "blocked_by": "tui.app.App",
    "end_line": 210,
+   "kind": "method",
+   "lean": "Py.\u00abtui\u00bb.\u00abapp\u00bb.\u00abApp\u00bb.\u00ab_take_carried\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Tui/App.lean",
    "line": 208,
+   "method_of": "tui.app.App",
    "module": "tui.app",
-   "ok": false,
-   "reason": "uses type tui.app.App",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "tui.app.App"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "55622eb64febe722"
   },
   "tui.app.App._turn": {
    "end_line": 275,
@@ -39175,13 +41408,33 @@
    "reason_key": "calls-blocked"
   },
   "tui.app.App.offer": {
-   "blocked_by": "tui.app.App",
    "end_line": 206,
+   "kind": "method",
+   "lean": "Py.\u00abtui\u00bb.\u00abapp\u00bb.\u00abApp\u00bb.\u00aboffer\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Tui/App.lean",
    "line": 200,
+   "method_of": "tui.app.App",
    "module": "tui.app",
-   "ok": false,
-   "reason": "uses type tui.app.App",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "tui.app.App"
+     }
+    ],
+    [
+     "text",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "42c0a6b7f4f38c2b"
   },
   "tui.app.App.print_status": {
    "blocked_by": "tui.render.status_line",
@@ -39271,13 +41524,65 @@
    "source_sha": "9a6f3eb0242158d2"
   },
   "tui.app._report_restored_rules": {
-   "blocked_by": "logic.session.Session.allowances",
+   "calls": [
+    "logic.common.allowances.Allowance.label",
+    "logic.session.Session.allowances",
+    "logic.session.Session.dropped_allowances",
+    "tui.render.warning_text",
+    "tui.theme.THEME"
+   ],
    "end_line": 532,
+   "ext": {
+    "rich.console.Console.print": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "unit"
+     },
+     "targets": []
+    },
+    "rich.text.Text": {
+     "kind": "new",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "rich.text.Text"
+     },
+     "targets": [
+      {
+       "global": "Text",
+       "module": "tui.app",
+       "path": []
+      }
+     ]
+    }
+   },
+   "kind": "function",
+   "lean": "Py.\u00abtui\u00bb.\u00abapp\u00bb.\u00ab_report_restored_rules\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Tui/App.lean",
    "line": 526,
    "module": "tui.app",
-   "ok": false,
-   "reason": "calls logic.session.Session.allowances (type-blocked)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "console",
+     {
+      "kind": "ext",
+      "name": "rich.console.Console"
+     }
+    ],
+    [
+     "session",
+     {
+      "kind": "ref",
+      "name": "logic.session.Session"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "289fe1f454b2cb33"
   },
   "tui.app._resolve": {
    "blocked_by": "logic.session.setup_from_config",
@@ -39971,13 +42276,32 @@
    "reason_key": "calls-blocked"
   },
   "tui.commands._quit": {
-   "blocked_by": "tui.app.App",
    "end_line": 146,
+   "kind": "function",
+   "lean": "Py.\u00abtui\u00bb.\u00abcommands\u00bb.\u00ab_quit\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Tui/Commands.lean",
    "line": 145,
    "module": "tui.commands",
-   "ok": false,
-   "reason": "uses type tui.app.App",
-   "reason_key": "type-blocked"
+   "ok": true,
+   "params": [
+    [
+     "app",
+     {
+      "kind": "ref",
+      "name": "tui.app.App"
+     }
+    ],
+    [
+     "argument",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "51e2cf022d6d7bbc"
   },
   "tui.commands._resolve_model": {
    "end_line": 514,
@@ -42692,10 +45016,166 @@
    "ok": true
   },
   "gui.bridge.SessionBridge": {
+   "fields": [
+    [
+     "_config",
+     {
+      "kind": "user",
+      "name": "logic.config.AutoSEConfig"
+     }
+    ],
+    [
+     "_environment_key_for",
+     {
+      "args": [
+       {
+        "kind": "str"
+       },
+       {
+        "kind": "str"
+       }
+      ],
+      "kind": "tuple"
+     }
+    ],
+    [
+     "_credentials",
+     {
+      "kind": "ref",
+      "name": "logic.credentials.CredentialStore"
+     }
+    ],
+    [
+     "_config_path",
+     {
+      "kind": "any"
+     }
+    ],
+    [
+     "_default_tier",
+     {
+      "args": [
+       {
+        "kind": "str"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "_yolo",
+     {
+      "kind": "bool"
+     }
+    ],
+    [
+     "_approval_timeout",
+     {
+      "kind": "float"
+     }
+    ],
+    [
+     "_lock",
+     {
+      "kind": "ext",
+      "name": "_thread.RLock"
+     }
+    ],
+    [
+     "_bus",
+     {
+      "kind": "ref",
+      "name": "gui.bridge._Bus"
+     }
+    ],
+    [
+     "_open",
+     {
+      "args": [
+       {
+        "kind": "str"
+       },
+       {
+        "kind": "ref",
+        "name": "gui.bridge._Live"
+       }
+      ],
+      "kind": "dict"
+     }
+    ],
+    [
+     "_focus",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "_setup",
+     {
+      "args": [
+       {
+        "kind": "user",
+        "name": "logic.session.SessionSetup"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "_store",
+     {
+      "kind": "ref",
+      "name": "logic.persistence.FileSessionStore"
+     }
+    ],
+    [
+     "_problem",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "_automation",
+     {
+      "kind": "ref",
+      "name": "logic.automation.AutomationStore"
+     }
+    ],
+    [
+     "_runner",
+     {
+      "kind": "ref",
+      "name": "gui.automation.AutomationRunner"
+     }
+    ],
+    [
+     "_clock",
+     {
+      "kind": "ext",
+      "name": "callable",
+      "ret": {
+       "kind": "float"
+      }
+     }
+    ],
+    [
+     "_default_key",
+     {
+      "kind": "ref",
+      "name": "logic.credentials.ProviderKey"
+     }
+    ],
+    [
+     "_default_key_at",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
    "kind": "object",
+   "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb",
    "module": "gui.bridge",
-   "ok": false,
-   "reason": "field type gui.bridge._Live"
+   "ok": true
   },
   "gui.bridge._BridgePlanGate": {
    "fields": [
@@ -42757,10 +45237,306 @@
    "ok": true
   },
   "gui.bridge._Live": {
+   "fields": [
+    [
+     "session",
+     {
+      "kind": "ref",
+      "name": "logic.session.Session"
+     }
+    ],
+    [
+     "events",
+     {
+      "kind": "ref",
+      "name": "logic.common.events.EventSink"
+     }
+    ],
+    [
+     "running",
+     {
+      "kind": "bool"
+     }
+    ],
+    [
+     "current",
+     {
+      "args": [
+       {
+        "args": [
+         {
+          "kind": "str"
+         },
+         {
+          "kind": "any"
+         }
+        ],
+        "kind": "dict"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "lane",
+     {
+      "args": [
+       {
+        "args": [
+         {
+          "kind": "float"
+         },
+         {
+          "kind": "str"
+         }
+        ],
+        "kind": "tuple"
+       }
+      ],
+      "kind": "list"
+     }
+    ],
+    [
+     "answer",
+     {
+      "args": [
+       {
+        "kind": "str"
+       }
+      ],
+      "kind": "list"
+     }
+    ],
+    [
+     "pending",
+     {
+      "args": [
+       {
+        "kind": "str"
+       },
+       {
+        "kind": "ref",
+        "name": "gui.bridge._Pending"
+       }
+      ],
+      "kind": "dict"
+     }
+    ],
+    [
+     "opened_at",
+     {
+      "kind": "float"
+     }
+    ],
+    [
+     "timeline",
+     {
+      "args": [
+       {
+        "args": [
+         {
+          "kind": "str"
+         },
+         {
+          "kind": "any"
+         }
+        ],
+        "kind": "dict"
+       }
+      ],
+      "kind": "list"
+     }
+    ],
+    [
+     "stage_names",
+     {
+      "args": [
+       {
+        "kind": "str"
+       }
+      ],
+      "kind": "list"
+     }
+    ],
+    [
+     "stage",
+     {
+      "args": [
+       {
+        "args": [
+         {
+          "kind": "str"
+         },
+         {
+          "kind": "any"
+         }
+        ],
+        "kind": "dict"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "requirement_counts",
+     {
+      "args": [
+       {
+        "args": [
+         {
+          "kind": "str"
+         },
+         {
+          "kind": "int"
+         }
+        ],
+        "kind": "dict"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "context_pct",
+     {
+      "args": [
+       {
+        "kind": "int"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "narration",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "thinking",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "queue",
+     {
+      "args": [
+       {
+        "args": [
+         {
+          "kind": "str"
+         },
+         {
+          "kind": "any"
+         }
+        ],
+        "kind": "dict"
+       }
+      ],
+      "kind": "list"
+     }
+    ],
+    [
+     "queue_held",
+     {
+      "kind": "bool"
+     }
+    ],
+    [
+     "queue_reopened",
+     {
+      "kind": "bool"
+     }
+    ],
+    [
+     "allowances",
+     {
+      "args": [
+       {
+        "kind": "str"
+       },
+       {
+        "kind": "user",
+        "name": "logic.common.allowances.Allowance"
+       }
+      ],
+      "kind": "dict"
+     }
+    ],
+    [
+     "review_plans",
+     {
+      "kind": "bool"
+     }
+    ],
+    [
+     "plan_pending",
+     {
+      "kind": "ref",
+      "name": "gui.bridge._PlanPending"
+     }
+    ],
+    [
+     "models",
+     {
+      "args": [
+       {
+        "args": [
+         {
+          "kind": "user",
+          "name": "logic.inference.catalog.ModelInfo"
+         }
+        ],
+        "kind": "list"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "unattended",
+     {
+      "kind": "bool"
+     }
+    ],
+    [
+     "origin",
+     {
+      "args": [
+       {
+        "args": [
+         {
+          "kind": "str"
+         },
+         {
+          "kind": "any"
+         }
+        ],
+        "kind": "dict"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "title",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "notice",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
    "kind": "object",
+   "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_Live\u00bb",
    "module": "gui.bridge",
-   "ok": false,
-   "reason": "field type logic.session.Session"
+   "ok": true
   },
   "gui.bridge._Pending": {
    "fields": [
@@ -42870,16 +45646,50 @@
    "ok": true
   },
   "gui.server.Dashboard": {
-   "kind": "",
+   "fields": [
+    [
+     "bridge",
+     {
+      "kind": "ref",
+      "name": "gui.bridge.SessionBridge"
+     }
+    ],
+    [
+     "token",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "verbose",
+     {
+      "kind": "bool"
+     }
+    ],
+    [
+     "stopping",
+     {
+      "kind": "bool"
+     }
+    ],
+    [
+     "host",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "kind": "object",
+   "lean": "Py.\u00abgui\u00bb.\u00abserver\u00bb.\u00abDashboard\u00bb",
    "module": "gui.server",
-   "ok": false,
-   "reason": "outside-base-class: gui.server.Dashboard(http.server.ThreadingHTTPServer)"
+   "ok": true
   },
   "gui.server.DashboardHandler": {
-   "kind": "",
+   "fields": [],
+   "kind": "object",
+   "lean": "Py.\u00abgui\u00bb.\u00abserver\u00bb.\u00abDashboardHandler\u00bb",
    "module": "gui.server",
-   "ok": false,
-   "reason": "outside-base-class: gui.server.DashboardHandler(http.server.BaseHTTPRequestHandler)"
+   "ok": true
   },
   "logic.automation.AutomationError": {
    "fields": [],
@@ -43716,10 +46526,110 @@
    "ok": true
   },
   "logic.common.agent.BaseAgent": {
+   "fields": [
+    [
+     "_model",
+     {
+      "kind": "ref",
+      "name": "logic.inference.base.ChatModel"
+     }
+    ],
+    [
+     "_workspace",
+     {
+      "kind": "user",
+      "name": "logic.common.workspace.Workspace"
+     }
+    ],
+    [
+     "_events",
+     {
+      "kind": "ref",
+      "name": "logic.common.events.EventSink"
+     }
+    ],
+    [
+     "_budget",
+     {
+      "kind": "ref",
+      "name": "logic.common.context.ContextBudget"
+     }
+    ],
+    [
+     "_max_tool_rounds",
+     {
+      "args": [
+       {
+        "kind": "int"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "_max_empty_turn_nudges",
+     {
+      "args": [
+       {
+        "kind": "int"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "_cancel",
+     {
+      "kind": "ref",
+      "name": "logic.common.cancel.CancelToken"
+     }
+    ],
+    [
+     "_tools",
+     {
+      "args": [
+       {
+        "kind": "str"
+       },
+       {
+        "kind": "ref",
+        "name": "logic.common.tool.Tool"
+       }
+      ],
+      "kind": "dict"
+     }
+    ],
+    [
+     "_tools_schema",
+     {
+      "args": [
+       {
+        "args": [
+         {
+          "kind": "any"
+         },
+         {
+          "kind": "any"
+         }
+        ],
+        "kind": "dict"
+       }
+      ],
+      "kind": "list"
+     }
+    ],
+    [
+     "_executor",
+     {
+      "kind": "ref",
+      "name": "logic.common.execution.ToolExecutor"
+     }
+    ]
+   ],
    "kind": "object",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abagent\u00bb.\u00abBaseAgent\u00bb",
    "module": "logic.common.agent",
-   "ok": false,
-   "reason": "field type logic.common.cancel.CancelToken"
+   "ok": true
   },
   "logic.common.agent._RoundCancelled": {
    "fields": [],
@@ -43914,16 +46824,40 @@
    "ok": true
   },
   "logic.common.cancel.CancelToken": {
+   "fields": [
+    [
+     "_event",
+     {
+      "kind": "ref",
+      "name": "logic.common.cancel._Request"
+     }
+    ],
+    [
+     "_lock",
+     {
+      "kind": "ext",
+      "name": "_thread.RLock"
+     }
+    ]
+   ],
    "kind": "object",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abcancel\u00bb.\u00abCancelToken\u00bb",
    "module": "logic.common.cancel",
-   "ok": false,
-   "reason": "field type logic.common.cancel._Request"
+   "ok": true
   },
   "logic.common.cancel._Request": {
-   "kind": "",
+   "fields": [
+    [
+     "reason",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "kind": "object",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abcancel\u00bb.\u00ab_Request\u00bb",
    "module": "logic.common.cancel",
-   "ok": false,
-   "reason": "outside-base-class: logic.common.cancel._Request(threading.Event)"
+   "ok": true
   },
   "logic.common.changes.ChangeJournal": {
    "fields": [
@@ -45575,40 +48509,88 @@
    "ok": true
   },
   "logic.common.tools.web._CheckedHTTPConnection": {
-   "kind": "",
+   "fields": [
+    [
+     "_create_connection",
+     {
+      "kind": "ext",
+      "name": "callable",
+      "ret": {
+       "kind": "ext",
+       "name": "socket.socket"
+      }
+     }
+    ]
+   ],
+   "kind": "object",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abweb\u00bb.\u00ab_CheckedHTTPConnection\u00bb",
    "module": "logic.common.tools.web",
-   "ok": false,
-   "reason": "outside-base-class: logic.common.tools.web._CheckedHTTPConnection(http.client.HTTPConnection)"
+   "ok": true
   },
   "logic.common.tools.web._CheckedHTTPHandler": {
-   "kind": "",
+   "fields": [],
+   "kind": "object",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abweb\u00bb.\u00ab_CheckedHTTPHandler\u00bb",
    "module": "logic.common.tools.web",
-   "ok": false,
-   "reason": "outside-base-class: logic.common.tools.web._CheckedHTTPHandler(urllib.request.HTTPHandler)"
+   "ok": true
   },
   "logic.common.tools.web._CheckedHTTPSConnection": {
-   "kind": "",
+   "fields": [
+    [
+     "_create_connection",
+     {
+      "kind": "ext",
+      "name": "callable",
+      "ret": {
+       "kind": "ext",
+       "name": "socket.socket"
+      }
+     }
+    ]
+   ],
+   "kind": "object",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abweb\u00bb.\u00ab_CheckedHTTPSConnection\u00bb",
    "module": "logic.common.tools.web",
-   "ok": false,
-   "reason": "outside-base-class: logic.common.tools.web._CheckedHTTPSConnection(http.client.HTTPSConnection)"
+   "ok": true
   },
   "logic.common.tools.web._CheckedHTTPSHandler": {
-   "kind": "",
+   "fields": [],
+   "kind": "object",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abweb\u00bb.\u00ab_CheckedHTTPSHandler\u00bb",
    "module": "logic.common.tools.web",
-   "ok": false,
-   "reason": "outside-base-class: logic.common.tools.web._CheckedHTTPSHandler(urllib.request.HTTPSHandler)"
+   "ok": true
   },
   "logic.common.tools.web._GuardedRedirectHandler": {
-   "kind": "",
+   "fields": [],
+   "kind": "object",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abweb\u00bb.\u00ab_GuardedRedirectHandler\u00bb",
    "module": "logic.common.tools.web",
-   "ok": false,
-   "reason": "outside-base-class: logic.common.tools.web._GuardedRedirectHandler(urllib.request.HTTPRedirectHandler)"
+   "ok": true
   },
   "logic.common.tools.web._TextExtractor": {
-   "kind": "",
+   "fields": [
+    [
+     "_skip_depth",
+     {
+      "kind": "int"
+     }
+    ],
+    [
+     "chunks",
+     {
+      "args": [
+       {
+        "kind": "str"
+       }
+      ],
+      "kind": "list"
+     }
+    ]
+   ],
+   "kind": "object",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abweb\u00bb.\u00ab_TextExtractor\u00bb",
    "module": "logic.common.tools.web",
-   "ok": false,
-   "reason": "outside-base-class: logic.common.tools.web._TextExtractor(html.parser.HTMLParser)"
+   "ok": true
   },
   "logic.common.trace.RunTrace": {
    "fields": [
@@ -48200,10 +51182,325 @@
    "ok": true
   },
   "logic.session.Session": {
+   "fields": [
+    [
+     "_inference",
+     {
+      "kind": "user",
+      "name": "logic.inference.settings.InferenceSettings"
+     }
+    ],
+    [
+     "_keyless",
+     {
+      "args": [
+       {
+        "kind": "str"
+       },
+       {
+        "kind": "str"
+       }
+      ],
+      "kind": "dict"
+     }
+    ],
+    [
+     "_credentials",
+     {
+      "kind": "ref",
+      "name": "logic.credentials.CredentialStore"
+     }
+    ],
+    [
+     "_key_elsewhere",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "_key",
+     {
+      "kind": "ref",
+      "name": "logic.credentials.ProviderKey"
+     }
+    ],
+    [
+     "_workspace",
+     {
+      "kind": "user",
+      "name": "logic.common.workspace.Workspace"
+     }
+    ],
+    [
+     "_trace",
+     {
+      "kind": "ref",
+      "name": "logic.common.trace.TraceRecorder"
+     }
+    ],
+    [
+     "_events",
+     {
+      "kind": "ref",
+      "name": "logic.common.events.CompositeEventSink"
+     }
+    ],
+    [
+     "_approval_gate",
+     {
+      "kind": "ref",
+      "name": "logic.common.approval.ApprovalGate"
+     }
+    ],
+    [
+     "_approval_policy",
+     {
+      "kind": "user",
+      "name": "logic.common.approval.ApprovalPolicy"
+     }
+    ],
+    [
+     "_model_info",
+     {
+      "args": [
+       {
+        "kind": "user",
+        "name": "logic.inference.catalog.ModelInfo"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "_plan_review",
+     {
+      "kind": "ref",
+      "name": "logic.workflows.review.PlanReviewGate"
+     }
+    ],
+    [
+     "_review_changes",
+     {
+      "kind": "any"
+     }
+    ],
+    [
+     "_chosen_window",
+     {
+      "args": [
+       {
+        "kind": "int"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "_configured_window",
+     {
+      "args": [
+       {
+        "kind": "int"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "_configured_provider",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "_configured_base_url",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "_window_matched",
+     {
+      "kind": "bool"
+     }
+    ],
+    [
+     "_model",
+     {
+      "kind": "ref",
+      "name": "logic.inference.base.ChatModel"
+     }
+    ],
+    [
+     "_turns",
+     {
+      "args": [
+       {
+        "kind": "user",
+        "name": "logic.session.Turn"
+       }
+      ],
+      "kind": "list"
+     }
+    ],
+    [
+     "_tuning",
+     {
+      "kind": "user",
+      "name": "logic.tuning.Tuning"
+     }
+    ],
+    [
+     "_prompt_overrides",
+     {
+      "args": [
+       {
+        "args": [
+         {
+          "kind": "str"
+         },
+         {
+          "kind": "str"
+         }
+        ],
+        "kind": "dict"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "_memory",
+     {
+      "kind": "ref",
+      "name": "logic.common.memory.SessionMemory"
+     }
+    ],
+    [
+     "_tier",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "_usage",
+     {
+      "kind": "user",
+      "name": "logic.inference.types.Usage"
+     }
+    ],
+    [
+     "_store",
+     {
+      "kind": "ref",
+      "name": "logic.persistence.SessionStore"
+     }
+    ],
+    [
+     "_id",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "_save_lock",
+     {
+      "kind": "ext",
+      "name": "_thread.LockType"
+     }
+    ],
+    [
+     "_queued",
+     {
+      "args": [
+       {
+        "kind": "user",
+        "name": "logic.persistence.QueuedRequest"
+       }
+      ],
+      "kind": "list"
+     }
+    ],
+    [
+     "_classifier",
+     {
+      "kind": "ref",
+      "name": "logic.classifier.TaskClassifier"
+     }
+    ],
+    [
+     "_created_at",
+     {
+      "kind": "float"
+     }
+    ],
+    [
+     "_name",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "_allowances",
+     {
+      "args": [
+       {
+        "kind": "user",
+        "name": "logic.common.allowances.Allowance"
+       }
+      ],
+      "kind": "list"
+     }
+    ],
+    [
+     "_dropped_allowances",
+     {
+      "args": [
+       {
+        "kind": "str"
+       }
+      ],
+      "kind": "list"
+     }
+    ],
+    [
+     "_allowance_file",
+     {
+      "kind": "ref",
+      "name": "logic.saved_allowances.AllowanceFile"
+     }
+    ],
+    [
+     "_on_disk",
+     {
+      "kind": "bool"
+     }
+    ],
+    [
+     "_cancel",
+     {
+      "kind": "ref",
+      "name": "logic.common.cancel.CancelToken"
+     }
+    ],
+    [
+     "auto_classify",
+     {
+      "kind": "bool"
+     }
+    ],
+    [
+     "_processes",
+     {
+      "kind": "ref",
+      "name": "logic.common.processes.ProcessManager"
+     }
+    ]
+   ],
    "kind": "object",
+   "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb",
    "module": "logic.session",
-   "ok": false,
-   "reason": "field type logic.common.cancel.CancelToken"
+   "ok": true
   },
   "logic.session.SessionSetup": {
    "fields": [
@@ -48895,10 +52192,138 @@
    "ok": true
   },
   "logic.workflows.base.WorkflowRequest": {
+   "fields": [
+    [
+     "prompt",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "workspace",
+     {
+      "kind": "user",
+      "name": "logic.common.workspace.Workspace"
+     }
+    ],
+    [
+     "model",
+     {
+      "kind": "ref",
+      "name": "logic.inference.base.ChatModel"
+     }
+    ],
+    [
+     "events",
+     {
+      "kind": "ref",
+      "name": "logic.common.events.EventSink"
+     }
+    ],
+    [
+     "approval_gate",
+     {
+      "kind": "ref",
+      "name": "logic.common.approval.ApprovalGate"
+     }
+    ],
+    [
+     "approval_policy",
+     {
+      "kind": "user",
+      "name": "logic.common.approval.ApprovalPolicy"
+     }
+    ],
+    [
+     "cancel",
+     {
+      "kind": "ref",
+      "name": "logic.common.cancel.CancelToken"
+     }
+    ],
+    [
+     "journal",
+     {
+      "kind": "ref",
+      "name": "logic.common.changes.ChangeJournal"
+     }
+    ],
+    [
+     "session_context",
+     {
+      "args": [
+       {
+        "args": [
+         {
+          "kind": "any"
+         },
+         {
+          "kind": "any"
+         }
+        ],
+        "kind": "dict"
+       }
+      ],
+      "kind": "list"
+     }
+    ],
+    [
+     "context_limit",
+     {
+      "args": [
+       {
+        "kind": "int"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "tuning",
+     {
+      "kind": "user",
+      "name": "logic.tuning.Tuning"
+     }
+    ],
+    [
+     "prompt_overrides",
+     {
+      "args": [
+       {
+        "kind": "str"
+       },
+       {
+        "kind": "str"
+       }
+      ],
+      "kind": "dict"
+     }
+    ],
+    [
+     "plan_review",
+     {
+      "kind": "ref",
+      "name": "logic.workflows.review.PlanReviewGate"
+     }
+    ],
+    [
+     "processes",
+     {
+      "kind": "ref",
+      "name": "logic.common.processes.ProcessManager"
+     }
+    ],
+    [
+     "review_changes",
+     {
+      "kind": "any"
+     }
+    ]
+   ],
    "kind": "record",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abbase\u00bb.\u00abWorkflowRequest\u00bb",
    "module": "logic.workflows.base",
-   "ok": false,
-   "reason": "field type logic.common.cancel.CancelToken"
+   "ok": true
   },
   "logic.workflows.craft.CraftWorkflow": {
    "fields": [
@@ -49149,10 +52574,116 @@
    "ok": true
   },
   "logic.workflows.spark.SparkAgent": {
+   "fields": [
+    [
+     "_model",
+     {
+      "kind": "ref",
+      "name": "logic.inference.base.ChatModel"
+     }
+    ],
+    [
+     "_workspace",
+     {
+      "kind": "user",
+      "name": "logic.common.workspace.Workspace"
+     }
+    ],
+    [
+     "_events",
+     {
+      "kind": "ref",
+      "name": "logic.common.events.EventSink"
+     }
+    ],
+    [
+     "_budget",
+     {
+      "kind": "ref",
+      "name": "logic.common.context.ContextBudget"
+     }
+    ],
+    [
+     "_max_tool_rounds",
+     {
+      "args": [
+       {
+        "kind": "int"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "_max_empty_turn_nudges",
+     {
+      "args": [
+       {
+        "kind": "int"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "_cancel",
+     {
+      "kind": "ref",
+      "name": "logic.common.cancel.CancelToken"
+     }
+    ],
+    [
+     "_tools",
+     {
+      "args": [
+       {
+        "kind": "str"
+       },
+       {
+        "kind": "ref",
+        "name": "logic.common.tool.Tool"
+       }
+      ],
+      "kind": "dict"
+     }
+    ],
+    [
+     "_tools_schema",
+     {
+      "args": [
+       {
+        "args": [
+         {
+          "kind": "any"
+         },
+         {
+          "kind": "any"
+         }
+        ],
+        "kind": "dict"
+       }
+      ],
+      "kind": "list"
+     }
+    ],
+    [
+     "_executor",
+     {
+      "kind": "ref",
+      "name": "logic.common.execution.ToolExecutor"
+     }
+    ],
+    [
+     "_system_prompt_template",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
    "kind": "object",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abspark\u00bb.\u00abSparkAgent\u00bb",
    "module": "logic.workflows.spark",
-   "ok": false,
-   "reason": "field type logic.common.cancel.CancelToken"
+   "ok": true
   },
   "logic.workflows.spark.SparkWorkflow": {
    "fields": [],
@@ -49333,16 +52864,168 @@
    "ok": true
   },
   "logic.workflows.staged._StageStop": {
+   "fields": [
+    [
+     "_event",
+     {
+      "kind": "ref",
+      "name": "logic.common.cancel._Request"
+     }
+    ],
+    [
+     "_lock",
+     {
+      "kind": "ext",
+      "name": "_thread.RLock"
+     }
+    ],
+    [
+     "_parent",
+     {
+      "kind": "ref",
+      "name": "logic.common.cancel.CancelToken"
+     }
+    ],
+    [
+     "_expired",
+     {
+      "kind": "ext",
+      "name": "callable",
+      "ret": {
+       "kind": "bool"
+      }
+     }
+    ],
+    [
+     "_fired",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
    "kind": "object",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00ab_StageStop\u00bb",
    "module": "logic.workflows.staged",
-   "ok": false,
-   "reason": "field type logic.common.cancel._Request"
+   "ok": true
   },
   "logic.workflows.stages.StageAgent": {
+   "fields": [
+    [
+     "_model",
+     {
+      "kind": "ref",
+      "name": "logic.inference.base.ChatModel"
+     }
+    ],
+    [
+     "_workspace",
+     {
+      "kind": "user",
+      "name": "logic.common.workspace.Workspace"
+     }
+    ],
+    [
+     "_events",
+     {
+      "kind": "ref",
+      "name": "logic.common.events.EventSink"
+     }
+    ],
+    [
+     "_budget",
+     {
+      "kind": "ref",
+      "name": "logic.common.context.ContextBudget"
+     }
+    ],
+    [
+     "_max_tool_rounds",
+     {
+      "args": [
+       {
+        "kind": "int"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "_max_empty_turn_nudges",
+     {
+      "args": [
+       {
+        "kind": "int"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "_cancel",
+     {
+      "kind": "ref",
+      "name": "logic.common.cancel.CancelToken"
+     }
+    ],
+    [
+     "_tools",
+     {
+      "args": [
+       {
+        "kind": "str"
+       },
+       {
+        "kind": "ref",
+        "name": "logic.common.tool.Tool"
+       }
+      ],
+      "kind": "dict"
+     }
+    ],
+    [
+     "_tools_schema",
+     {
+      "args": [
+       {
+        "args": [
+         {
+          "kind": "any"
+         },
+         {
+          "kind": "any"
+         }
+        ],
+        "kind": "dict"
+       }
+      ],
+      "kind": "list"
+     }
+    ],
+    [
+     "_executor",
+     {
+      "kind": "ref",
+      "name": "logic.common.execution.ToolExecutor"
+     }
+    ],
+    [
+     "spec",
+     {
+      "kind": "user",
+      "name": "logic.workflows.stages.StageSpec"
+     }
+    ],
+    [
+     "_system_prompt_template",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
    "kind": "object",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstages\u00bb.\u00abStageAgent\u00bb",
    "module": "logic.workflows.stages",
-   "ok": false,
-   "reason": "field type logic.common.cancel.CancelToken"
+   "ok": true
   },
   "logic.workflows.stages.StageSpec": {
    "fields": [
@@ -49704,10 +53387,52 @@
    "ok": true
   },
   "tui.app.App": {
+   "fields": [
+    [
+     "session",
+     {
+      "kind": "ref",
+      "name": "logic.session.Session"
+     }
+    ],
+    [
+     "console",
+     {
+      "kind": "ext",
+      "name": "rich.console.Console"
+     }
+    ],
+    [
+     "approval_gate",
+     {
+      "kind": "ref",
+      "name": "tui.approval.TerminalApprovalGate"
+     }
+    ],
+    [
+     "activity",
+     {
+      "kind": "ref",
+      "name": "tui.activity.ActivityIndicator"
+     }
+    ],
+    [
+     "_carried",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "_suggesting",
+     {
+      "kind": "bool"
+     }
+    ]
+   ],
    "kind": "object",
+   "lean": "Py.\u00abtui\u00bb.\u00abapp\u00bb.\u00abApp\u00bb",
    "module": "tui.app",
-   "ok": false,
-   "reason": "field type logic.session.Session"
+   "ok": true
   },
   "tui.approval.TerminalApprovalGate": {
    "fields": [

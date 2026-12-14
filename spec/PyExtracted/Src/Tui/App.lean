@@ -2,12 +2,51 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
+import PyExtracted.Src.Logic.Common.Allowances
 import PyExtracted.Src.Logic.Persistence
+import PyExtracted.Src.Logic.Session
+import PyExtracted.Src.Tui.Activity
+import PyExtracted.Src.Tui.Approval
+import PyExtracted.Src.Tui.Render
+import PyExtracted.Src.Tui.Theme
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
 -- tui.app
+
+def Py.«tui».«app».«App».«__init__» («self» : Py.Value) («session» : Py.Value) («console» : Py.Value) («approval_gate» : Py.Value) («activity» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  Py.setAttr «self» "session" «session»
+  Py.setAttr «self» "console" «console»
+  Py.setAttr «self» "approval_gate" «approval_gate»
+  Py.setAttr «self» "activity" «activity»
+  Py.setAttr «self» "_carried" (Py.toValue ("" : String))
+  Py.setAttr «self» "_suggesting" (Py.toValue (true : Bool))
+  return ()
+
+def Py.«tui».«app».«App».«_announce_stop» («self» : Py.Value) («first» : Bool) : Py.M Unit := do
+  if !«first» then
+    return ()
+  let _ ← (do let __v1 ← Py.getAttr «self» "activity"; Py.«tui».«activity».«ActivityIndicator».«note» __v1 "stopping after the current step — ctrl-c again to abort now" none)
+  return ()
+
+def Py.«tui».«app».«App».«_take_carried» («self» : Py.Value) : Py.M String := do
+  let mut «self» := «self»
+  let mut «_ds_1» : String := default
+  let mut «_ds_2» : String := default
+  let mut «carried» : String := default
+  «_ds_1» := (← (do let __v1 ← Py.getAttr «self» "_carried"; (Py.fromValue __v1 : Py.M String)))
+  «_ds_2» := ""
+  «carried» := «_ds_1»
+  Py.setAttr «self» "_carried" (Py.toValue («_ds_2» : String))
+  return «carried»
+
+def Py.«tui».«app».«App».«offer» («self» : Py.Value) («text» : String) : Py.M Unit := do
+  let mut «self» := «self»
+  let _ ← (do let __v3 ← (do let __v2 ← (do let __v1 ← (List.flatten <$> ((Py.Str.splitlines «text»)).mapM (fun «part» => (do if (← Py.__bool__ (Py.Str.strip «part»)) then pure [(Py.Str.strip «part»)] else pure []))); pure ((Py.Str.join " " __v1))); pure ((Py.toValue (__v2 : String)))); Py.setAttr «self» "_carried" __v3)
+  return ()
+
 def Py.«tui».«app».«__all__» : (List String) :=
   ["App", "run", "print_sessions"]
 
@@ -20,6 +59,15 @@ def Py.«tui».«app».«_invoking_user»  : Py.M String := do
     else
       throw __e1
   Py.builtinRaise "RuntimeError" "fell off the end"
+
+def Py.«tui».«app».«_report_restored_rules» («console» : Py.Value) («session» : Py.Value) : Py.M Unit := do
+  let mut «labels» : String := default
+  if (← (do let __v1 ← Py.«logic».«session».«Session».«allowances» «session»; Py.__bool__ __v1)) then
+    «labels» := (← (do let __v2 ← (List.flatten <$> ((← Py.«logic».«session».«Session».«allowances» «session»)).mapM (fun «item» => ((fun __x => [__x]) <$> Py.«logic».«common».«allowances».«Allowance».«label» «item»))); pure ((Py.Str.join ", " __v2))))
+    let _ ← (do let __v4 ← (do let __v3 ← Py.ext "rich.text.Text" [(Py.toValue (("  " ++ Py.«tui».«theme».«THEME».«ok_glyph» ++ " still allowed: " ++ «labels») : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]; Py.ext "rich.console.Console.print" [«console», __v3]); (Py.fromValue __v4 : Py.M Unit))
+  for «note» in (← Py.«logic».«session».«Session».«dropped_allowances» «session») do
+    let _ ← (do let __v6 ← (do let __v5 ← Py.«tui».«render».«warning_text» ("will ask again: " ++ «note»); Py.ext "rich.console.Console.print" [«console», __v5]); (Py.fromValue __v6 : Py.M Unit))
+  return ()
 
 def Py.«tui».«app».«_store_for» («workspace_root» : Py.Value) : Py.M Py.Value := do
   return (← (do let __o ← Py.alloc "logic.persistence.FileSessionStore"; let _ ← (do let __v1 ← Py.ext "pathlib.Path.__truediv__" [«workspace_root», (Py.Value.handle "pathlib.Path" 3205743740)]; Py.«logic».«persistence».«FileSessionStore».«__init__» __o __v1 Py.«logic».«persistence».«DEFAULT_MAX_SESSIONS» Py.«logic».«persistence».«DEFAULT_MAX_STORED_CHANGE_BYTES» Py.«logic».«persistence».«DEFAULT_MAX_STORED_SESSION_BYTES»); pure __o))

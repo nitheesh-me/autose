@@ -7,5 +7,66 @@ set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
 -- logic.common.cancel
+
+
+def Py.«logic».«common».«cancel».«CancelToken».«__bool__» («self» : Py.Value) : Py.M Bool := do
+  return (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_event"; Py.ext "threading.Event.is_set" [__v1]); (Py.fromValue __v2 : Py.M Bool)))
+
+def Py.«logic».«common».«cancel».«_Request».«__init__» («self» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  let _ ← (do let __v1 ← Py.ext "threading.Event.__init__" [«self»]; (Py.fromValue __v1 : Py.M Unit))
+  Py.setAttr «self» "reason" (Py.toValue ("" : String))
+  return ()
+
+def Py.«logic».«common».«cancel».«CancelToken».«__init__» («self» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  let _ ← (do let __v1 ← (do let __o ← Py.alloc "logic.common.cancel._Request"; let _ ← Py.«logic».«common».«cancel».«_Request».«__init__» __o; pure __o); Py.setAttr «self» "_event" __v1)
+  let _ ← (do let __v2 ← Py.ext "threading.RLock" []; Py.setAttr «self» "_lock" __v2)
+  return ()
+
+def Py.«logic».«common».«cancel».«CancelToken».«reason» («self» : Py.Value) : Py.M String := do
+  return (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_event"; Py.getAttr __v1 "reason"); (Py.fromValue __v2 : Py.M String)))
+
+def Py.«logic».«common».«cancel».«CancelToken».«requested» («self» : Py.Value) : Py.M Bool := do
+  return (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_event"; Py.ext "threading.Event.is_set" [__v1]); (Py.fromValue __v2 : Py.M Bool)))
+
+def Py.«logic».«common».«cancel».«CancelToken».«__repr__» («self» : Py.Value) : Py.M String := do
+  let mut «state» : String := default
+  «state» := (← (do if (← Py.«logic».«common».«cancel».«CancelToken».«requested» «self») then (do let __v2 ← (do let __v1 ← Py.«logic».«common».«cancel».«CancelToken».«reason» «self»; Py.__repr__ __v1); pure (("requested " ++ __v2))) else pure "armed"))
+  return ("<CancelToken " ++ «state» ++ ">")
+
+def Py.«logic».«common».«cancel».«CancelToken».«cause» («self» : Py.Value) : Py.M String := do
+  return ""
+
+def Py.«logic».«common».«cancel».«CancelToken».«clear» («self» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  let _ ← (do let __v1 ← (do let __o ← Py.alloc "logic.common.cancel._Request"; let _ ← Py.«logic».«common».«cancel».«_Request».«__init__» __o; pure __o); Py.setAttr «self» "_event" __v1)
+  return ()
+
+def Py.«logic».«common».«cancel».«CancelToken».«request» («self» : Py.Value) («reason» : String) : Py.M Bool := do
+  let mut «current» : Py.Value := default
+  let mut «first» : Bool := default
+  let __cm1 ← Py.getAttr «self» "_lock"
+  let _ ← Py.ext "_thread.RLock.__enter__" [__cm1]
+  let __tok1 ← Py.token
+  try
+    «current» := (← Py.getAttr «self» "_event")
+    «first» := (← (do let __v3 ← (do let __v2 ← Py.ext "threading.Event.is_set" [«current»]; (Py.fromValue __v2 : Py.M Bool)); pure (!__v3)))
+    if «first» then
+      Py.setAttr «current» "reason" (Py.toValue ((Py.Str.strip «reason») : String))
+      let _ ← (do let __v4 ← Py.ext "threading.Event.set" [«current»]; (Py.fromValue __v4 : Py.M Unit))
+    pure ()
+  catch __e1 =>
+    Py.markExited __tok1
+    if !(Py.truthy (← Py.ext "_thread.RLock.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
+      throw __e1
+  finally
+    if !(← Py.exitedQ __tok1) then
+      let _ ← Py.ext "_thread.RLock.__exit__" [__cm1, Py.Value.none]
+  return «first»
+
+def Py.«logic».«common».«cancel».«CancelToken».«wait» («self» : Py.Value) («timeout» : (Option Float)) : Py.M Bool := do
+  return (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_event"; Py.ext "threading.Event.wait" [__v1, (Py.toValue («timeout» : (Option Float)))]); (Py.fromValue __v2 : Py.M Bool)))
+
 def Py.«logic».«common».«cancel».«__all__» : (List String) :=
   ["CancelToken"]

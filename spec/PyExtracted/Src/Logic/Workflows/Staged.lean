@@ -2,12 +2,15 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
+import PyExtracted.Src.Logic.Common.Cancel
+import PyExtracted.Src.Logic.Common.Changes
 import PyExtracted.Src.Logic.Common.Events
 import PyExtracted.Src.Logic.Common.Memory
 import PyExtracted.Src.Logic.Inference.Types
 import PyExtracted.Src.Logic.Limits
 import PyExtracted.Src.Logic.Requirements
 import PyExtracted.Src.Logic.Tuning
+import PyExtracted.Src.Logic.Workflows.Base
 import PyExtracted.Src.Logic.Workflows.Stages
 import PyExtracted.Src.Logic.Workflows.Verdict
 
@@ -51,6 +54,25 @@ def Py.«logic».«workflows».«staged».«SAME_FAILURE_LIMIT» : Int :=
   5
 
 
+instance : Py.PyObject Py.«logic».«workflows».«staged».«WorkflowBounds» where
+  typeName := "WorkflowBounds"
+  mro := ["WorkflowBounds", "object"]
+  __repr__ x := do return "WorkflowBounds(" ++ "max_validation_iterations=" ++ (← Py.__repr__ x.«max_validation_iterations») ++ ", " ++ "time_budget_seconds=" ++ (← Py.__repr__ x.«time_budget_seconds») ++ ", " ++ "max_format_retries=" ++ (← Py.__repr__ x.«max_format_retries») ++ ", " ++ "max_tool_rounds=" ++ (← Py.__repr__ x.«max_tool_rounds») ++ ")"
+  __eq__ a b := do
+    if !(← Py.__eq__ a.«max_validation_iterations» b.«max_validation_iterations») then return false
+    if !(← Py.__eq__ a.«time_budget_seconds» b.«time_budget_seconds») then return false
+    if !(← Py.__eq__ a.«max_format_retries» b.«max_format_retries») then return false
+    if !(← Py.__eq__ a.«max_tool_rounds» b.«max_tool_rounds») then return false
+    return true
+
+def Py.«logic».«workflows».«staged».«_bounds_from_tuning» («tier» : String) («tuning» : Py.«logic».«tuning».«Tuning») : Py.M Py.«logic».«workflows».«staged».«WorkflowBounds» := do
+  let mut «bounds» : Py.«logic».«tuning».«TierBounds» := default
+  «bounds» := (← Py.«logic».«tuning».«Tuning».«bounds» «tuning» «tier»)
+  return ({ «max_validation_iterations» := «bounds».«max_validation_iterations», «time_budget_seconds» := «bounds».«time_budget_seconds», «max_format_retries» := «bounds».«max_format_retries», «max_tool_rounds» := «bounds».«max_tool_rounds» } : Py.«logic».«workflows».«staged».«WorkflowBounds»)
+
+def Py.«logic».«workflows».«staged».«StagedWorkflow».«_bounds_for» («self» : Py.Value) («request» : Py.«logic».«workflows».«base».«WorkflowRequest») : Py.M Py.«logic».«workflows».«staged».«WorkflowBounds» := do
+  return (← (do let __b4 ← (do let __v1 ← Py.getAttr «self» "_explicit_bounds"; (Py.fromValue __v1 : Py.M (Option Py.«logic».«workflows».«staged».«WorkflowBounds»))); (do if (← Py.__bool__ __b4) then pure (Py.narrow __b4) else (do let __c3 ← (do let __v2 ← Py.getAttr «self» "_tier"; (Py.fromValue __v2 : Py.M String)); Py.«logic».«workflows».«staged».«_bounds_from_tuning» __c3 «request».«tuning» : Py.M Py.«logic».«workflows».«staged».«WorkflowBounds»))))
+
 def Py.«logic».«workflows».«staged».«StagedWorkflow».«_final_answer» («self» : Py.Value) («memory» : Py.Value) : Py.M String := do
   let mut «parts» : (List String) := default
   «parts» := (← (do let __v2 ← (do let __b1 ← Py.«logic».«common».«memory».«RequestMemory».«get» «memory» "execution_summary" ""; (do if (← Py.__bool__ __b1) then pure __b1 else Py.«logic».«common».«memory».«RequestMemory».«get» «memory» "plan" "")); pure ([__v2])))
@@ -69,17 +91,6 @@ def Py.«logic».«workflows».«staged».«StagedWorkflow».«tier» («self» 
 
 def Py.«logic».«workflows».«staged».«TIME_BUDGET_REASON» : String :=
   "the time budget ran out"
-
-instance : Py.PyObject Py.«logic».«workflows».«staged».«WorkflowBounds» where
-  typeName := "WorkflowBounds"
-  mro := ["WorkflowBounds", "object"]
-  __repr__ x := do return "WorkflowBounds(" ++ "max_validation_iterations=" ++ (← Py.__repr__ x.«max_validation_iterations») ++ ", " ++ "time_budget_seconds=" ++ (← Py.__repr__ x.«time_budget_seconds») ++ ", " ++ "max_format_retries=" ++ (← Py.__repr__ x.«max_format_retries») ++ ", " ++ "max_tool_rounds=" ++ (← Py.__repr__ x.«max_tool_rounds») ++ ")"
-  __eq__ a b := do
-    if !(← Py.__eq__ a.«max_validation_iterations» b.«max_validation_iterations») then return false
-    if !(← Py.__eq__ a.«time_budget_seconds» b.«time_budget_seconds») then return false
-    if !(← Py.__eq__ a.«max_format_retries» b.«max_format_retries») then return false
-    if !(← Py.__eq__ a.«max_tool_rounds» b.«max_tool_rounds») then return false
-    return true
 
 def Py.«logic».«workflows».«staged».«WorkflowBounds».«stage_attempts» («self» : Py.«logic».«workflows».«staged».«WorkflowBounds») : Py.M (Option Int) := do
   let mut «retries» : (Option Int) := default
@@ -158,6 +169,47 @@ def Py.«logic».«workflows».«staged».«_NOT_ENDS» : (String × String) :=
 def Py.«logic».«workflows».«staged».«_OBJECTS» : (String × String × String × String × String × String × String × String) :=
   ("file", "files", "code", "anything", "repo", "repository", "codebase", "project")
 
+
+
+def Py.«logic».«workflows».«staged».«_StageStop».«requested» («self» : Py.Value) : Py.M Bool := do
+  let mut «self» := «self»
+  if (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_fired"; (Py.fromValue __v1 : Py.M String)); Py.__bool__ __v2)) then
+    return true
+  if (← (do let __v3 ← Py.getAttr «self» "_parent"; Py.«logic».«common».«cancel».«CancelToken».«requested» __v3)) then
+    Py.setAttr «self» "_fired" (Py.toValue ("person" : String))
+  else
+    if (← (do let __v5 ← (do let __v4 ← Py.getAttr «self» "_expired"; Py.ext "callable.__call__" [__v4]); (Py.fromValue __v5 : Py.M Bool))) then
+      Py.setAttr «self» "_fired" (Py.toValue ("time_budget" : String))
+  return (← (do let __v8 ← (do let __v7 ← Py.getAttr «self» "_fired"; (Py.fromValue __v7 : Py.M String)); Py.__bool__ __v8))
+
+def Py.«logic».«workflows».«staged».«_StageStop».«__bool__» («self» : Py.Value) : Py.M Bool := do
+  return (← Py.«logic».«workflows».«staged».«_StageStop».«requested» «self»)
+
+def Py.«logic».«workflows».«staged».«_StageStop».«__init__» («self» : Py.Value) («parent» : Py.Value) («expired» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  let _ ← Py.«logic».«common».«cancel».«CancelToken».«__init__» «self»
+  Py.setAttr «self» "_parent" «parent»
+  Py.setAttr «self» "_expired" «expired»
+  Py.setAttr «self» "_fired" (Py.toValue ("" : String))
+  return ()
+
+def Py.«logic».«workflows».«staged».«_StageStop».«cause» («self» : Py.Value) : Py.M String := do
+  return (← (do let __v3 ← (do if (← Py.«logic».«workflows».«staged».«_StageStop».«requested» «self») then (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_fired"; (Py.fromValue __v1 : Py.M String)); pure ((← Py.__eq__ __v2 "time_budget"))) else pure false); pure ((if __v3 then "time_budget" else ""))))
+
+def Py.«logic».«workflows».«staged».«_StageStop».«reason» («self» : Py.Value) : Py.M String := do
+  if (← (do let __v1 ← Py.«logic».«workflows».«staged».«_StageStop».«requested» «self»; pure (!__v1))) then
+    return ""
+  return (← (do if (← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_fired"; (Py.fromValue __v2 : Py.M String)); pure ((← Py.__eq__ __v3 "time_budget")))) then pure Py.«logic».«workflows».«staged».«TIME_BUDGET_REASON» else (do let __v4 ← Py.getAttr «self» "_parent"; Py.«logic».«common».«cancel».«CancelToken».«reason» __v4)))
+
+
+def Py.«logic».«workflows».«staged».«_StageStop».«request» («self» : Py.Value) («reason» : String) : Py.M Bool := do
+  return (← (do let __o := (← Py.getAttr «self» "_parent"); match Py.Value.typeName __o with | "logic.common.cancel.CancelToken" => Py.«logic».«common».«cancel».«CancelToken».«request» __o «reason» | "logic.workflows.staged._StageStop" => Py.«logic».«workflows».«staged».«_StageStop».«request» __o «reason» | _ => Py.builtinRaise "TypeError" "no class of logic.common.cancel.CancelToken"))
+partial_fixpoint
+
+
+def Py.«logic».«workflows».«staged».«_StageStop».«wait» («self» : Py.Value) («timeout» : (Option Float)) : Py.M Bool := do
+  return (← (do let __o := (← Py.getAttr «self» "_parent"); match Py.Value.typeName __o with | "logic.common.cancel.CancelToken" => Py.«logic».«common».«cancel».«CancelToken».«wait» __o «timeout» | "logic.workflows.staged._StageStop" => Py.«logic».«workflows».«staged».«_StageStop».«wait» __o «timeout» | _ => Py.builtinRaise "TypeError" "no class of logic.common.cancel.CancelToken"))
+partial_fixpoint
 
 def Py.«logic».«workflows».«staged».«_THEN_END» : (String × String × String) :=
   ("directly", "yourself", "today")
@@ -267,11 +319,6 @@ def Py.«logic».«workflows».«staged».«_asks_at» («words» : (List String
     return (← (do if (← (do let __v21 ← Py.len «words»; pure (decide («k» < __v21)))) then (do if (← (do let __v22 ← Py.List.getItem «words» «k»; pure ((← Py.__eq__ __v22 "changes")))) then Py.«logic».«workflows».«staged».«_changes_end» «words» («k» + 1) else pure false) else pure false))
   return false
 
-def Py.«logic».«workflows».«staged».«_bounds_from_tuning» («tier» : String) («tuning» : Py.«logic».«tuning».«Tuning») : Py.M Py.«logic».«workflows».«staged».«WorkflowBounds» := do
-  let mut «bounds» : Py.«logic».«tuning».«TierBounds» := default
-  «bounds» := (← Py.«logic».«tuning».«Tuning».«bounds» «tuning» «tier»)
-  return ({ «max_validation_iterations» := «bounds».«max_validation_iterations», «time_budget_seconds» := «bounds».«time_budget_seconds», «max_format_retries» := «bounds».«max_format_retries», «max_tool_rounds» := «bounds».«max_tool_rounds» } : Py.«logic».«workflows».«staged».«WorkflowBounds»)
-
 def Py.«logic».«workflows».«staged».«_failure_reason» («complaint» : String) : Py.M String := do
   let mut «text» : String := default
   let mut «missing» : Py.Value := default
@@ -299,6 +346,9 @@ def Py.«logic».«workflows».«staged».«_recheck» («verdict» : Py.«logic
     «feedback» := (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.«logic».«workflows».«staged».«_as_sentence» «verdict».«reason»; pure ((" That pass also failed the work, saying: " ++ __v1))); pure ((__v2 ++ " If that describes a defect in the work, check whether the work really has it, and fail the round on that ground only if it does."))); pure ((«feedback» ++ __v3))))
   return ({ «verdict» with «target» := Py.«logic».«workflows».«stages».«VALIDATE», «feedback» := «feedback» })
 
+def Py.«logic».«workflows».«staged».«_recorded_changes» («request» : Py.«logic».«workflows».«base».«WorkflowRequest») : Py.M (List Py.Value) := do
+  return (← (do pure ((← (do if !«request».«journal».isNone then Py.«logic».«common».«changes».«ChangeJournal».«changes» «request».«journal» else pure [])).map (fun __x1 => (Py.toValue (__x1 : Py.«logic».«common».«changes».«FileChange»))))))
+
 def Py.«logic».«workflows».«staged».«_retry_pause» («attempt» : Int) : Py.M Float := do
   return (if decide («attempt» ≥ 2) then Py.«logic».«workflows».«staged».«RETRY_PAUSE_SECONDS» else (0.0 : Float))
 
@@ -316,6 +366,18 @@ def Py.«logic».«workflows».«staged».«_text_kept_feedback» («ids» : (Li
 
 def Py.«logic».«workflows».«staged».«_unchecked_attempt» («verdict» : Py.«logic».«workflows».«verdict».«Verdict») : Py.M String := do
   return (("It did not check " ++ (Py.Str.join ", " «verdict».«unmet»)) ++ ".")
+
+def Py.«logic».«workflows».«staged».«_wait» («cancel» : Py.Value) («seconds» : Float) : Py.M Unit := do
+  let mut «deadline» : Float := default
+  let mut «left» : Float := default
+  «deadline» := (← (do let __v2 ← (do let __v1 ← Py.ext "time.monotonic" []; (Py.fromValue __v1 : Py.M Float)); pure ((__v2 + «seconds»))))
+  for _ in Py.forever do
+    if !(← (do let __v3 ← Py.«logic».«common».«cancel».«CancelToken».«requested» «cancel»; pure (!__v3))) then break
+    «left» := (← (do let __v5 ← (do let __v4 ← Py.ext "time.monotonic" []; (Py.fromValue __v4 : Py.M Float)); pure ((«deadline» - __v5))))
+    if decide («left» ≤ (Float.ofInt 0)) then
+      return ()
+    let _ ← (do let __v6 ← Py.ext "time.sleep" [(Py.toValue ((Py.fmin Py.«logic».«workflows».«staged».«_WAIT_SLICE_SECONDS» «left») : Float))]; (Py.fromValue __v6 : Py.M Unit))
+  return ()
 
 def Py.«logic».«workflows».«staged».«_with_unconfirmed» («verdict» : Py.«logic».«workflows».«verdict».«Verdict») («reason» : String) («earlier_unmet» : (List String)) : Py.M Py.«logic».«workflows».«verdict».«Verdict» := do
   let mut «reason» := «reason»

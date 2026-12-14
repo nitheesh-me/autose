@@ -196,6 +196,11 @@ def _fresh() -> int:
 
 # --------------------------------------------------------------------------- translator
 
+#: Builtin bases whose subclasses' objects are values (refused); any other outside base is an
+#: object whose own state and methods belong to it (outside calls on the heap object).
+VALUE_BASES = {"builtins.str", "builtins.int", "builtins.float", "builtins.bytes", "builtins.tuple",
+               "builtins.list", "builtins.dict", "builtins.set", "builtins.frozenset", "builtins.bool"}
+
 MUTATING_METHODS = {"append", "extend", "insert", "pop", "remove", "clear", "update", "setdefault",
                     "sort", "reverse", "add", "discard", "popitem"}
 
@@ -680,6 +685,20 @@ class Translator:
             self._mutated_consts = out
         return self._mutated_consts
 
+    def outside_owner(self, info: N.TypeInfo, name: str) -> str | None:
+        """The outside base class `name` resolves to on a src/ class with one (`self.headers` on a
+        BaseHTTPRequestHandler subclass), or None when src/ defines it first."""
+        for b in info.mro:
+            if b.fullname in self.classes:
+                if name in b.names:
+                    return None
+                continue
+            if b.fullname in ("builtins.object", "abc.ABC", "typing.Generic"):
+                continue
+            if name in b.names:
+                return b.fullname
+        return None
+
     def overridden(self, info: N.TypeInfo, name: str) -> bool:
         """Some ``src/`` subclass of ``info`` redefines ``name``: a call needs dispatch."""
         return any(info in c.mro[1:] and name in c.names for c in self.classes.values())
@@ -770,8 +789,10 @@ class Translator:
                     raise Unsupported("generic-class", fullname)
                 outside = [b.fullname for b in info.mro[1:] if b.fullname not in self.classes
                            and b.fullname not in ("builtins.object", "abc.ABC", "typing.Generic")]
-                if outside and not self.is_exception(info) and not info.is_named_tuple and info.tuple_type is None:
-                    # Its objects carry the outside base's own state, which the heap cannot model.
+                if outside and not self.is_exception(info) and not info.is_named_tuple and info.tuple_type is None \
+                        and outside[0] in VALUE_BASES:
+                    # A subclass of str, int, tuple …: its objects are values of that builtin, which
+                    # the heap does not model.
                     raise Unsupported("outside-base-class", f"{fullname}({outside[0]})")
                 fields = []
                 for k, t in self.class_fields(info):
@@ -1900,7 +1921,9 @@ class FnTranslator:
                                          bound=True, coerce_result=False, named_pre=nbound)
             steps.append(f"let _ ← {call_tm.code}")
         steps.append(f"Py.raiseObj {lean_str(info.name)} {mro_code} __o")
-        return "(do " + "; ".join(steps) + " : Py.M Unit)"
+        # No type of its own: raiseObj never returns, so the statement takes the type its place
+        # needs (Unit mid-block, the function's result as its last statement).
+        return "(do " + "; ".join(steps) + ")"
 
     # ---------------------------------------------------------------- expressions
     # ---------------------------------------------------------------- the data model
@@ -2396,6 +2419,10 @@ class FnTranslator:
                 r = bind([base], lambda cs: f"Py.getAttr {par(cs[0])} {lean_str(e.name)}", ANY)
             got = Tm(_flatten_mon(r) if r.mon else r.code, True, ANY)
             return self.coerce(self.coerce(got, ft), self.mtype(e))
+        owner = self.tr.outside_owner(info, e.name)
+        if owner is not None:
+            # An attribute of the outside base class: the outside object's own, read by an outside call.
+            return self.ext(f"{owner}.{e.name}", "attr", [base], self.mtype(e))
         sym = info.get(e.name)
         if sym is not None and isinstance(sym.node, N.Decorator) and sym.node.func.is_property:
             return self.call_function(sym.node.func.fullname, [base], [], e, bound=True)
@@ -2853,6 +2880,13 @@ class FnTranslator:
                     and callee.name in MUTATING_METHODS:
                 return self.cref_mutation(callee.expr.name, callee.name, e.args)
             recv = self.expr(callee.expr)
+            if recv.ty.kind == "ref" and recv.ty.pyname in self.tr.classes and \
+                    (owner := self.tr.outside_owner(self.tr.classes[recv.ty.pyname], callee.name)) is not None:
+                # A method the outside base class defines: an outside call on the object.
+                if any(k != N.ARG_POS for k in e.arg_kinds):
+                    raise Unsupported("outside-method-kwargs", f"{owner}.{callee.name}")
+                return self.ext(f"{owner}.{callee.name}", "method", [recv] + [self.expr(a) for a in e.args],
+                                self.mtype(e))
             if recv.ty.kind == "ref":
                 info = self.tr.classes.get(recv.ty.pyname)
                 sym = info.get(callee.name) if info else None
@@ -2896,6 +2930,16 @@ class FnTranslator:
             # ``super().m(args)``: the method next in the MRO, on ``self``.
             info = callee.info
             for base in (info.mro[1:] if info else []):
+                if base.fullname not in self.tr.classes and not base.fullname.startswith("builtins.") \
+                        and base.fullname not in ("abc.ABC", "typing.Generic") and not self.tr.is_exception(base):
+                    # The first outside base takes it: its real method runs, whatever its stub
+                    # declares (typeshed's threading.Event has no __init__; the class's does).
+                    if any(k != N.ARG_POS for k in e.arg_kinds):
+                        raise Unsupported("super-call", "outside keywords")
+                    me = self.f.arguments[0].variable.name
+                    want = self.mtype(e) if callee.name != "__init__" else UNIT
+                    return self.ext(f"{base.fullname}.{callee.name}", "method",
+                                    [Tm(ident(me), False, self.locals[me])] + [self.expr(a) for a in e.args], want)
                 sym = base.names.get(callee.name)
                 if sym is None:
                     continue
@@ -2918,6 +2962,14 @@ class FnTranslator:
                     me = self.f.arguments[0].variable.name
                     return self.call_function(node.fullname, [Tm(ident(me), False, self.locals[me])], e.args, e,
                                               kinds=e.arg_kinds, names=e.arg_names, bound=True)
+                if base.fullname not in self.tr.classes and not base.fullname.startswith("builtins."):
+                    # `super().__init__(…)` into an outside base class: an outside call on `self`.
+                    if any(k != N.ARG_POS for k in e.arg_kinds):
+                        raise Unsupported("super-call", "outside keywords")
+                    me = self.f.arguments[0].variable.name
+                    want = self.mtype(e) if callee.name != "__init__" else UNIT
+                    return self.ext(f"{base.fullname}.{callee.name}", "method",
+                                    [Tm(ident(me), False, self.locals[me])] + [self.expr(a) for a in e.args], want)
                 break
             raise Unsupported("super-call", callee.name)
         raise Unsupported("call-expr", type(callee).__name__)
