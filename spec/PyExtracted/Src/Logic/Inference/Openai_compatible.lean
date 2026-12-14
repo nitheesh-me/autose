@@ -72,6 +72,17 @@ def Py.«logic».«inference».«openai_compatible».«_ControlTokenFilter».«_
   Py.setAttr «self» "_held" (Py.toValue ("" : String))
   return ()
 
+def Py.«logic».«inference».«openai_compatible».«_ControlTokenFilter».«flush» («self» : Py.Value) : Py.M String := do
+  let mut «self» := «self»
+  let mut «_ds_1» : String := default
+  let mut «_ds_2» : String := default
+  let mut «held» : String := default
+  «_ds_1» := (← (do let __v1 ← Py.getAttr «self» "_held"; (Py.fromValue __v1 : Py.M String)))
+  «_ds_2» := ""
+  «held» := «_ds_1»
+  Py.setAttr «self» "_held" (Py.toValue («_ds_2» : String))
+  return «held»
+
 def Py.«logic».«inference».«openai_compatible».«_RATE_LIMIT_CODE» : String :=
   "rate_limit_exceeded"
 

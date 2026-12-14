@@ -44,8 +44,6 @@ def Py.«logic».«inference».«ollama_cloud».«_TOOLS_CAPABILITY» : String :
 def Py.«logic».«inference».«ollama_cloud».«__all__» : (List String) :=
   ["OLLAMA_CLOUD_BASE_URL", "OLLAMA_CLOUD_KEY_ENV", "OLLAMA_CLOUD_ASSUMED_CONTEXT", "OllamaCloudCatalog"]
 
-def Py.«logic».«inference».«ollama_cloud».«_shown» : (Py.Dict (String × String) ((Option Int) × (Option Bool))) :=
-  (Py.Dict.ofList [])
 
 
 def Py.«logic».«inference».«ollama_cloud».«_tool_support» («capabilities» : Py.Value) : Py.M (Option Bool) := do

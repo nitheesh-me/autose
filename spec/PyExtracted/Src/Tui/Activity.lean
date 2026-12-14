@@ -73,7 +73,7 @@ def Py.«tui».«activity».«ActivityIndicator».«_on_tool_call_repeated» («
 def Py.«tui».«activity».«ActivityIndicator».«_on_workflow_started» («self» : Py.Value) («event» : Py.«logic».«common».«events».«Event») : Py.M Unit := do
   let mut «self» := «self»
   Py.setAttr «self» "staged" (Py.toValue (true : Bool))
-  let _ ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← (do if (← Py.__bool__ («event».«data».getD "stages" Py.Value.none)) then pure («event».«data».getD "stages" Py.Value.none) else pure (Py.Value.tuple (([] : (List Unit)).map Py.toValue))); Py.Value.iter __v1); (Py.fromValue (Py.toValue (__v2 : (List Py.Value))) : Py.M (List String))); pure ((Py.Value.tuple ((__v3 : (List String)).map Py.toValue)))); Py.setAttr «self» "_stages" __v4)
+  let _ ← (do let __v4 ← (do let __v3 ← (do ((← (do let __v1 ← (do if (← Py.__bool__ («event».«data».getD "stages" Py.Value.none)) then pure («event».«data».getD "stages" Py.Value.none) else pure (Py.Value.tuple (([] : (List Unit)).map Py.toValue))); Py.Value.iter __v1))).mapM (fun __x2 => (Py.fromValue __x2 : Py.M String))); pure ((Py.Value.tuple ((__v3 : (List String)).map Py.toValue)))); Py.setAttr «self» "_stages" __v4)
   let _ ← (do let __v12 ← (do let __v11 ← (do let __v10 ← (do let __v8 ← Py.Value.strM («event».«data».getD "tier" (Py.toValue ("" : String))); let __v9 ← (do let __v7 ← (do let __v6 ← Py.getAttr «self» "_stages"; (Py.fromValue __v6 : Py.M (List String))); pure ((Py.Str.join " → " __v7))); pure (("  " ++ __v8 ++ ": " ++ __v9))); pure ((Py.toValue (__v10 : String)))); Py.ext "rich.text.Text" [__v11, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]); Py.«tui».«activity».«ActivityIndicator».«_print_above» «self» __v12)
   return ()
 
@@ -94,9 +94,33 @@ def Py.«tui».«activity».«ActivityIndicator».«elapsed» («self» : Py.Val
 def Py.«tui».«activity».«ActivityIndicator».«ends_on_discarded» («self» : Py.Value) : Py.M Bool := do
   return (← (do let __v1 ← Py.getAttr «self» "_discarded_last"; (Py.fromValue __v1 : Py.M Bool)))
 
+def Py.«tui».«activity».«ActivityIndicator».«flush_notes» («self» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  let mut «_ds_1» : (List Py.Value) := default
+  let mut «_ds_2» : (List Py.Value) := default
+  let mut «held» : (List Py.Value) := default
+  «_ds_1» := (← (do let __v1 ← Py.getAttr «self» "_held"; (Py.fromValue __v1 : Py.M (List Py.Value))))
+  «_ds_2» := []
+  «held» := «_ds_1»
+  Py.setAttr «self» "_held" (Py.toValue («_ds_2» : (List Py.Value)))
+  for «line» in «held» do
+    let _ ← Py.«tui».«activity».«ActivityIndicator».«_print_above» «self» «line»
+  return ()
+
 def Py.«tui».«activity».«ActivityIndicator».«note» («self» : Py.Value) («message» : String) («style» : (Option String)) : Py.M Unit := do
   let _ ← (do let __v3 ← (do let __v2 ← (do let __v1 ← (do if (← Py.__bool__ «style») then pure (Py.narrow «style») else pure Py.«tui».«theme».«THEME».«muted»); pure ((Py.toValue (__v1 : String)))); Py.ext "rich.text.Text" [(Py.toValue (("  " ++ «message») : String)), (Py.Value.dict [(Py.Value.str "style", __v2)])]); Py.«tui».«activity».«ActivityIndicator».«_print_above» «self» __v3)
   return ()
+
+def Py.«tui».«activity».«ActivityIndicator».«take_typed» («self» : Py.Value) : Py.M String := do
+  let mut «self» := «self»
+  let mut «_ds_7» : String := default
+  let mut «_ds_8» : String := default
+  let mut «typed» : String := default
+  «_ds_7» := (← (do let __v1 ← Py.getAttr «self» "_typed"; (Py.fromValue __v1 : Py.M String)))
+  «_ds_8» := ""
+  «typed» := «_ds_7»
+  Py.setAttr «self» "_typed" (Py.toValue («_ds_8» : String))
+  return (Py.Str.strip «typed»)
 
 def Py.«tui».«activity».«ActivityIndicator».«thoughts» («self» : Py.Value) : Py.M (List (String × String)) := do
   let mut «pending» : (List (String × String)) := default

@@ -4,6 +4,7 @@ import PyExtracted.Object
 import PyExtracted.Builtins
 import PyExtracted.Src.Logic.Common.Changes
 import PyExtracted.Src.Logic.Inference.Catalog
+import PyExtracted.Src.Logic.Inference.Discovery
 import PyExtracted.Src.Tui.Theme
 
 set_option linter.unusedVariables false
@@ -130,6 +131,45 @@ def Py.«tui».«render».«requirements_table» («requirements» : (List (Py.D
     let _ ← (do let __v7 ← (do let __v6 ← (do let __v5 ← (Py.fromValue («item».getD (Py.toValue ("status" : String)) (Py.toValue ("" : String))) : Py.M String); Py.«tui».«render».«_status_text» __v5); Py.ext "rich.table.Table.add_row" [«table», («item».getD (Py.toValue ("id" : String)) (Py.toValue ("" : String))), («item».getD (Py.toValue ("description" : String)) (Py.toValue ("" : String))), __v6, («item».getD (Py.toValue ("evidence" : String)) (Py.toValue ("" : String)))]); (Py.fromValue __v7 : Py.M Unit))
   return «table»
 
+def Py.«tui».«render».«runtime_table» («runtimes» : (List Py.«logic».«inference».«discovery».«DetectedRuntime»)) : Py.M Py.Value := do
+  let mut «table» : Py.Value := default
+  let mut «_ds_1» : String := default
+  let mut «_ds_2» : String := default
+  let mut «mark» : String := default
+  let mut «style» : String := default
+  let mut «detail» : String := default
+  let mut «_ds_3» : String := default
+  let mut «_ds_4» : String := default
+  let mut «_ds_5» : String := default
+  let mut «_ds_6» : String := default
+  «table» := (← Py.ext "rich.table.Table" [(Py.Value.dict [(Py.Value.str "title", (Py.toValue ("Local runtimes" : String))), (Py.Value.str "title_style", (Py.toValue (Py.«tui».«theme».«THEME».«accent» : String))), (Py.Value.str "border_style", (Py.toValue (Py.«tui».«theme».«THEME».«rule» : String)))])])
+  let _ ← (do let __v1 ← Py.ext "rich.table.Table.add_column" [«table», (Py.toValue ("" : String)), (Py.Value.dict [(Py.Value.str "width", (Py.toValue (1 : Int)))])]; (Py.fromValue __v1 : Py.M Unit))
+  let _ ← (do let __v2 ← Py.ext "rich.table.Table.add_column" [«table», (Py.toValue ("Runtime" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«accent_dim» : String)))])]; (Py.fromValue __v2 : Py.M Unit))
+  let _ ← (do let __v3 ← Py.ext "rich.table.Table.add_column" [«table», (Py.toValue ("Endpoint" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]; (Py.fromValue __v3 : Py.M Unit))
+  let _ ← (do let __v4 ← Py.ext "rich.table.Table.add_column" [«table», (Py.toValue ("Models" : String)), (Py.Value.dict [(Py.Value.str "justify", (Py.toValue ("right" : String)))])]; (Py.fromValue __v4 : Py.M Unit))
+  for «runtime» in «runtimes» do
+    if (← Py.«logic».«inference».«discovery».«DetectedRuntime».«usable» «runtime») then
+      «_ds_1» := Py.«tui».«theme».«THEME».«ok_glyph»
+      «_ds_2» := Py.«tui».«theme».«THEME».«success»
+      «mark» := «_ds_1»
+      «style» := «_ds_2»
+      «detail» := (← (do let __v5 ← Py.len «runtime».«models»; Py.__str__ __v5))
+    else
+      if «runtime».«reachable» then
+        «_ds_3» := Py.«tui».«theme».«THEME».«warn_glyph»
+        «_ds_4» := Py.«tui».«theme».«THEME».«warning»
+        «mark» := «_ds_3»
+        «style» := «_ds_4»
+        «detail» := "none"
+      else
+        «_ds_5» := Py.«tui».«theme».«THEME».«fail_glyph»
+        «_ds_6» := Py.«tui».«theme».«THEME».«muted»
+        «mark» := «_ds_5»
+        «style» := «_ds_6»
+        «detail» := "—"
+    let _ ← (do let __v7 ← (do let __v6 ← Py.ext "rich.text.Text" [(Py.toValue («mark» : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue («style» : String)))])]; Py.ext "rich.table.Table.add_row" [«table», __v6, (Py.toValue («runtime».«provider» : String)), (Py.toValue («runtime».«base_url» : String)), (Py.toValue («detail» : String))]); (Py.fromValue __v7 : Py.M Unit))
+  return «table»
+
 def Py.«tui».«render».«tool_table» («names» : (List String)) («approval_required» : (List String)) : Py.M Py.Value := do
   let mut «table» : Py.Value := default
   «table» := (← Py.ext "rich.table.Table" [(Py.Value.dict [(Py.Value.str "border_style", (Py.toValue (Py.«tui».«theme».«THEME».«rule» : String)))])])
@@ -142,19 +182,19 @@ def Py.«tui».«render».«tool_table» («names» : (List String)) («approval
 def Py.«tui».«render».«undo_note» («changes» : (List Py.«logic».«common».«changes».«FileChange»)) («index» : Int) («undo_turn» : (Option Int)) : Py.M (Option String) := do
   let mut «reasons» : (List (Option String)) := default
   let mut «never» : Bool := default
-  let mut «_ds_2» : (Option String) := default
+  let mut «_ds_8» : (Option String) := default
   let mut «why» : (Option String) := default
   let mut «note» : String := default
   «reasons» := (← (List.flatten <$> («changes»).mapM (fun «change» => ((fun __x => [__x]) <$> Py.«logic».«common».«changes».«never_restorable» «change»))))
   «never» := (← (do let __v1 ← Py.__bool__ «changes»; pure ((__v1 && («reasons».all Py.truthy)))))
   if (← (do let __v2 ← Py.__eq__ «undo_turn» (some «index»); pure ((__v2 && !«never»)))) then
     return none
-  «_ds_2» := none
-  for «_ds_1» in «reasons» do
-    if (← Py.__bool__ «_ds_1») then
-      «_ds_2» := (some (Py.narrow «_ds_1»))
+  «_ds_8» := none
+  for «_ds_7» in «reasons» do
+    if (← Py.__bool__ «_ds_7») then
+      «_ds_8» := (some (Py.narrow «_ds_7»))
       break
-  «why» := «_ds_2»
+  «why» := «_ds_8»
   «note» := "  /diff to review — these cannot be undone"
   if (← Py.__bool__ «why») then
     «note» := («note» ++ (" (" ++ (Py.narrow «why») ++ ")"))

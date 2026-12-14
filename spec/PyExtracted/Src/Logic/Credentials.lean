@@ -2,6 +2,7 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
+import PyExtracted.Src.Logic.Inference.Registry
 import PyExtracted.Src.Logic.User_config
 
 set_option linter.unusedVariables false
@@ -17,6 +18,19 @@ def Py.«logic».«credentials».«CredentialStore».«__init__» («self» : Py
   Py.setAttr «self» "_path" «path»
   let _ ← (do let __v1 ← Py.ext "threading.Lock" []; Py.setAttr «self» "_lock" __v1)
   return ()
+
+def Py.«logic».«credentials».«_name» («provider» : String) : Py.M String := do
+  return (← (do let __v2 ← (do let __v1 ← (do if (← Py.__bool__ «provider») then pure «provider» else pure ""); pure ((Py.Str.strip __v1))); pure ((Py.Str.lower __v2))))
+
+def Py.«logic».«credentials».«_variable» («provider» : String) : Py.M String := do
+  let mut «registered» : (Option Py.«logic».«inference».«registry».«Provider») := default
+  «registered» := (← (do let __v1 ← Py.«logic».«inference».«registry».«available_providers»; let __v2 ← Py.«logic».«credentials».«_name» «provider»; pure ((__v1.get? __v2))))
+  return (if «registered».isSome then (Py.narrow «registered»).«api_key_env» else "")
+
+def Py.«logic».«credentials».«CredentialStore».«environment» («self» : Py.Value) («provider» : String) : Py.M String := do
+  let mut «variable» : String := default
+  «variable» := (← Py.«logic».«credentials».«_variable» «provider»)
+  return (← (do if (← Py.__bool__ «variable») then (do let __v2 ← (do let __v1 ← Py.ext "os._Environ.get" [(Py.Value.handle "os._Environ" 1113311576), (Py.toValue («variable» : String)), (Py.toValue ("" : String))]; (Py.fromValue __v1 : Py.M String)); pure ((Py.Str.strip __v2))) else pure ""))
 
 def Py.«logic».«credentials».«CredentialStore».«path» («self» : Py.Value) : Py.M Py.Value := do
   return (← (do let __b2 ← Py.getAttr «self» "_path"; (do if (← Py.__bool__ __b2) then pure __b2 else (do let __v1 ← Py.«logic».«user_config».«user_config_dir»; Py.ext "pathlib.Path.__truediv__" [__v1, (Py.toValue (Py.«logic».«credentials».«CREDENTIALS_FILENAME» : String))]))))
@@ -60,9 +74,6 @@ def Py.«logic».«credentials».«_MAX_KEY_LENGTH» : Int :=
 
 def Py.«logic».«credentials».«__all__» : (List String) :=
   ["CREDENTIALS_FILENAME", "checked_key", "CredentialStore", "KeyView", "ProviderKey", "mask_key", "validate_api_key"]
-
-def Py.«logic».«credentials».«_name» («provider» : String) : Py.M String := do
-  return (← (do let __v2 ← (do let __v1 ← (do if (← Py.__bool__ «provider») then pure «provider» else pure ""); pure ((Py.Str.strip __v1))); pure ((Py.Str.lower __v2))))
 
 def Py.«logic».«credentials».«mask_key» («key» : String) : Py.M String := do
   if !(Py.truthy «key») then

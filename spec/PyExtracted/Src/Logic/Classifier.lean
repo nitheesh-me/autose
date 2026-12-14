@@ -2,6 +2,9 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
+import PyExtracted.Src.Logic.Common.Context
+import PyExtracted.Src.Logic.Inference.Base
+import PyExtracted.Src.Logic.Prompt_overrides
 import PyExtracted.Src.Logic.Tiers
 
 set_option linter.unusedVariables false
@@ -37,6 +40,7 @@ instance : Py.PyObject Py.«logic».«classifier».«Classification» where
 def Py.«logic».«classifier».«Classification».«is_confident» («self» : Py.«logic».«classifier».«Classification») : Py.M Bool := do
   return (← Py.__eq__ «self».«source» "model")
 
+
 def Py.«logic».«classifier».«TaskClassifier».«_scan» («text» : String) : Py.M (Option String) := do
   let mut «lowered» : String := default
   «lowered» := (Py.Str.lower «text»)
@@ -45,13 +49,16 @@ def Py.«logic».«classifier».«TaskClassifier».«_scan» («text» : String)
       return (some «tier»)
   return none
 
+def Py.«logic».«classifier».«_USER_PROMPT» : String :=
+  "Classify this request:\n\n<request>\n{prompt}\n</request>\n\nReply with {{\"tier\": \"...\"}} and nothing else.\n"
+
+def Py.«logic».«classifier».«TaskClassifier».«_user_prompt» («self» : Py.Value) : Py.M String := do
+  return (← (do let __c2 ← (do let __v1 ← Py.getAttr «self» "_prompt_overrides"; (Py.fromValue __v1 : Py.M (Option (Py.Dict String String)))); Py.«logic».«prompt_overrides».«resolve_prompt» "classifier_user" Py.«logic».«classifier».«_USER_PROMPT» __c2 : Py.M String))
+
 
 def Py.«logic».«classifier».«_SYSTEM_PROMPT» : String :=
   "You classify a software engineering request by how much work it needs.\n\nAnswer with JSON and nothing else: {{\"tier\": \"<name>\"}}\n\nTiers, from least to most effort:\n{tiers}\n\nGuidance:\n- Judge the work the request implies, not how politely or briefly it is worded.\n{guidance}\n- A short follow-up inside an ongoing task (\"yes, do that\", \"use the other\n  approach\") is part of that task. Judge it by the work it continues.\n\nAnswer with the JSON object only.\n"
 
-
-def Py.«logic».«classifier».«_USER_PROMPT» : String :=
-  "Classify this request:\n\n<request>\n{prompt}\n</request>\n\nReply with {{\"tier\": \"...\"}} and nothing else.\n"
 
 def Py.«logic».«classifier».«__all__» : (List String) :=
   ["Classification", "TaskClassifier"]

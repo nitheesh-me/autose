@@ -25,6 +25,38 @@ def Py.«logic».«common».«tools».«git».«_NOT_A_REPOSITORY» : String :=
 def Py.«logic».«common».«tools».«git».«__all__» : (List String) :=
   ["git_status", "git_diff", "git_log", "GIT_TIMEOUT_SECONDS", "GIT_LOG_DEFAULT_COUNT", "GIT_LOG_MAX_COUNT"]
 
+def Py.«logic».«common».«tools».«git».«_annotate_status» («output» : String) : Py.M String := do
+  let mut «lines» : (List String) := default
+  let mut «_ds_1» : String := default
+  let mut «_ds_2» : String := default
+  let mut «_ds_3» : String := default
+  let mut «index» : String := default
+  let mut «worktree» : String := default
+  let mut «name» : String := default
+  let mut «parts» : (List String) := default
+  «lines» := []
+  for «line» in (Py.Str.splitlines «output») do
+    if (Py.Str.startswith «line» "##") then
+      «lines» := «lines» ++ [("On branch " ++ (Py.Str.strip (Py.Str.slice «line» (some 2) none)))]
+      continue
+    if (← (do let __v1 ← Py.len «line»; pure (decide (__v1 < 3)))) then
+      continue
+    «_ds_1» := (← Py.Str.getItem «line» 0)
+    «_ds_2» := (← Py.Str.getItem «line» 1)
+    «_ds_3» := (Py.Str.slice «line» (some 3) none)
+    «index» := «_ds_1»
+    «worktree» := «_ds_2»
+    «name» := «_ds_3»
+    «parts» := []
+    if (← (do if (← (do pure (!(← Py.__eq__ «index» " ")))) then (do pure (!(← Py.__eq__ «index» "?"))) else pure false)) then
+      «parts» := «parts» ++ [("staged " ++ (Py.«logic».«common».«tools».«git».«_CODES».getD «index» «index»))]
+    if (← (do if (← (do pure (!(← Py.__eq__ «worktree» " ")))) then (do pure (!(← Py.__eq__ «worktree» "?"))) else pure false)) then
+      «parts» := «parts» ++ [("unstaged " ++ (Py.«logic».«common».«tools».«git».«_CODES».getD «worktree» «worktree»))]
+    if (← (do if (← Py.__eq__ «index» "?") then pure true else Py.__eq__ «worktree» "?")) then
+      «parts» := «parts» ++ ["untracked"]
+    «lines» := (← (do let __v3 ← (do let __v2 ← (do if (← Py.__bool__ (Py.Str.join ", " «parts»)) then pure (Py.Str.join ", " «parts») else pure "unchanged"); pure (("  " ++ (Py.Str.slice «line» none (some 2)) ++ "  " ++ «name» ++ "  (" ++ __v2 ++ ")"))); pure («lines» ++ [__v3])))
+  return (Py.Str.join "\n" «lines»)
+
 def Py.«logic».«common».«tools».«git».«_truthy» («value» : Py.Value) : Py.M Bool := do
   if (Py.Value.isa «value» "str") then
     return (← (do let __v3 ← (do let __v2 ← (do let __v1 ← (Py.fromValue «value» : Py.M String); pure ((Py.Str.strip __v1))); pure ((Py.Str.lower __v2))); pure (((Py.dedup ["true", "1", "yes"]).contains __v3))))

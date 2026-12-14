@@ -16,6 +16,11 @@ def Py.«logic».«limits».«__all__» : (List String) :=
 def Py.«logic».«limits».«is_unlimited» («value» : (Option Float)) : Py.M Bool := do
   return («value».isNone || decide ((Py.narrow «value») < (Float.ofInt 0)))
 
+def Py.«logic».«limits».«count_limit» («value» : (Option Int)) («minimum» : Int) : Py.M (Option Int) := do
+  if (← (do if «value».isNone then pure true else Py.«logic».«limits».«is_unlimited» (some (Float.ofInt (Py.narrow «value»))))) then
+    return none
+  return (some (max «minimum» (Py.narrow «value»)))
+
 def Py.«logic».«limits».«duration_limit» («value» : (Option Float)) : Py.M (Option Float) := do
   if (← (do let __v1 ← Py.«logic».«limits».«is_unlimited» «value»; pure ((__v1 || !(Py.truthy «value»))))) then
     return none

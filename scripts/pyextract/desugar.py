@@ -11,6 +11,8 @@ Rewrites so far:
   ``[a] + list(b) + [c]``, each piece evaluated left to right;
 * chained assignment (7.2): ``a = b = e`` evaluates ``e`` once and assigns it to the targets from
   left to right;
+* parallel assignment ``a, b = x, y`` (7.2): every value first, left to right, into a temporary,
+  then the targets in order (so a swap swaps);
 * unpacking with a starred target, or into a single-item tuple (7.2): the items as a list, a
   ``ValueError`` with Python's message when their number does not fit, then indexing and slicing;
 * an assignment expression a condition evaluates first (PEP 572): ``if (x := e) …``, ``elif``,
@@ -155,6 +157,17 @@ class Desugar(ast.NodeTransformer):
         return out
 
     def _assign_one(self, tgt: ast.expr, value: ast.expr, at: ast.stmt) -> list[ast.stmt]:
+        if isinstance(tgt, (ast.Tuple, ast.List)) and isinstance(value, ast.Tuple) and \
+                len(tgt.elts) == len(value.elts) and len(tgt.elts) > 1 and \
+                not any(isinstance(e, ast.Starred) for e in [*tgt.elts, *value.elts]):
+            # 7.2: `a, b = x, y` evaluates the whole right side first, left to right, then assigns
+            # the targets in order (so `a, b = b, a` swaps): a temporary per value, then each target.
+            self.changed = True
+            temps = [self.tmp() for _ in value.elts]
+            stmts: list[ast.stmt] = [ast.Assign([ast.Name(t, ast.Store())], v) for t, v in zip(temps, value.elts, strict=True)]
+            for t_, tv in zip(tgt.elts, temps, strict=True):
+                stmts += self._assign_one(t_, ast.Name(tv, ast.Load()), at)
+            return [ast.copy_location(ast.fix_missing_locations(x), at) for x in stmts]
         if isinstance(tgt, (ast.Tuple, ast.List)) and (
                 any(isinstance(e, ast.Starred) for e in tgt.elts) or len(tgt.elts) == 1):
             # 7.2: iterate the value; the number of items must fit the targets.

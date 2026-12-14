@@ -51,6 +51,15 @@ def translate_const(tr: Translator, full: str) -> FnResult:
             res.lean = ""
             res.ok = True
             return res
+        if full in tr.mutated_consts:
+            # A module container some function changes (a registry filled at import): module
+            # state, not a constant; readers see its value now, from the world's globals.
+            res.kind = "global"
+            res.state = True
+            res.lean = ""
+            res.ok = True
+            tr.env_consts.add(full)
+            return res
         t = ft.expr_as(stmt.rvalue, lt)
         if t.mon:
             # Computed at import by outside calls: an input, read from the world's globals.
@@ -314,6 +323,25 @@ DATA_MODEL_TYPES = {"str": "String", "int": "Int", "bool": "Bool", "float": "Flo
 DATA_MODEL_OPS = {"repr": 1, "str": 1, "bool": 1, "len": 1, "eq": 2, "lt": 2}
 
 
+def _chunked(name: str, arms: list[str], fallback: str, size: int = 250) -> list[str]:
+    """`name0`, `name1`, …: one `match` each of at most `size` arms (one with every arm is too much
+    for Lean's compiler), each falling through to the next and the last to `fallback`."""
+    parts = [arms[i:i + size] for i in range(0, len(arms), size)] or [[]]
+    out: list[str] = []
+    # The last first: Lean needs each defined before the one that falls through to it.
+    for i, part in reversed(list(enumerate(parts))):
+        nxt = f"{name}{i + 1} fn args oracle heap globals" if i + 1 < len(parts) else fallback
+        out += [f"def {name}{i} (fn : String) (args : Array Json) (oracle : List Py.Answer) "
+                   "(heap : List Py.Obj)",
+                   "    (globals : List (String × Py.Value)) :",
+                   "    Except String Json :=",
+                   "  match fn with",
+                   *part,
+                   f"  | _ => {nxt}",
+                   ""]
+    return out
+
+
 def data_model_arms() -> list[str]:
     """``obj.<op>.<type>``: one dunder of one builtin instance, for tests/model/test_extracted.py."""
     calls = {"repr": "Py.__repr__", "str": "Py.__str__", "bool": "Py.__bool__", "len": "Py.len",
@@ -381,21 +409,9 @@ def emit_harness(items: dict[str, FnResult], insts: dict[str, Any] | None = None
         "  fromJson? (args.getD i Json.null)",
         "",
         "/-- The builtin `Py.PyObject` instances, one dunder at a time. -/",
-        "def dispatchObj (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : List Py.Obj)",
-        "    (globals : List (String × Py.Value)) :",
-        "    Except String Json :=",
-        "  match fn with",
-        *data_model_arms(),
-        *class_model_arms(sorted(insts or {})),
-        '  | _ => throw s!"unknown function {fn}"',
-        "",
-        "def dispatch (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : List Py.Obj)",
-        "    (globals : List (String × Py.Value)) :",
-        "    Except String Json :=",
-        "  match fn with",
-        *arms,
-        "  | _ => dispatchObj fn args oracle heap globals",
-        "",
+        *_chunked("dispatchObj", [*data_model_arms(), *class_model_arms(sorted(insts or {}))],
+                  'throw s!"unknown function {fn}"'),
+        *_chunked("dispatch", arms, "dispatchObj0 fn args oracle heap globals"),
         "partial def loop (stdin : IO.FS.Stream) (stdout : IO.FS.Stream) : IO Unit := do",
         "  let line ← stdin.getLine",
         "  if line.isEmpty then return",
@@ -408,7 +424,7 @@ def emit_harness(items: dict[str, FnResult], insts: dict[str, Any] | None = None
         '        let heap : List Py.Obj := (j.getObjValAs? (List Py.Obj) "heap").toOption.getD []',
         '        let globals : List (String × Py.Value) :=',
         '          (j.getObjValAs? (List (String × Py.Value)) "globals").toOption.getD []',
-        "        match dispatch fn args oracle heap globals with",
+        "        match dispatch0 fn args oracle heap globals with",
         "        | .ok r => r",
         '        | .error e => Json.mkObj [("error", e)]',
         '      | _, _ => Json.mkObj [("error", "expected {fn, args}")]',
@@ -488,6 +504,8 @@ def build_manifest(items: dict[str, FnResult], types: dict[str, TypeResult], fil
                 e["while_loop"] = True
             if r.generator:
                 e["generator"] = True
+            if r.state:
+                e["state"] = True
             if r.is_method_of:
                 e["method_of"] = r.is_method_of
             e["kind"] = r.kind

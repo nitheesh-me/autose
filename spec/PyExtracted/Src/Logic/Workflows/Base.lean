@@ -26,6 +26,7 @@ instance : Py.FromValue Py.«logic».«workflows».«base».«UnavailableTierErr
   | .record _ fs => do pure {  }
   | v => v.castError "expected logic.workflows.base.UnavailableTierError, got"
 
+
 structure Py.«logic».«workflows».«base».«WorkflowOutcome» where
   «tier» : String
   «answer» : String
@@ -67,5 +68,9 @@ instance : Py.PyObject Py.«logic».«workflows».«base».«WorkflowOutcome» w
 def Py.«logic».«workflows».«base».«WorkflowOutcome».«succeeded» («self» : Py.«logic».«workflows».«base».«WorkflowOutcome») : Py.M Bool := do
   return (← Py.__eq__ «self».«stop_reason» "completed")
 
+
 def Py.«logic».«workflows».«base».«__all__» : (List String) :=
   ["ReviewChanges", "TERMINAL_REVIEW_CHANGES", "WorkflowRequest", "WorkflowOutcome", "Workflow", "WorkflowFactory", "UnavailableTierError", "register_workflow", "create_workflow", "available_tiers", "supports_tier"]
+
+def Py.«logic».«workflows».«base».«supports_tier» («tier» : String) : Py.M Bool := do
+  return (← (do let __v2 ← (do let __v1 ← (Py.readGlobal "logic.workflows.base._WORKFLOWS"); (Py.fromValue __v1 : Py.M (Py.Dict String Py.Value))); pure ((__v2.contains «tier»))))

@@ -610,14 +610,18 @@ def isspace (s : String) : Bool := !s.isEmpty && s.toList.all isSpaceChar
 
 def mul (s : String) (n : Int) : String := String.join (List.replicate n.toNat s)
 
-/-- `s.splitlines()` for `\n`, `\r\n` and `\r`. -/
+/-- The line boundaries `str.splitlines` splits at (CPython's `Py_UNICODE_ISLINEBREAK`): `\n`,
+`\r` (and `\r\n` as one), `\v`, `\f`, the separators `\x1c` `\x1d` `\x1e`, NEL `\x85`, and
+U+2028 / U+2029. -/
+def isLineBreak (c : Char) : Bool :=
+  c == '\n' || c == '\r' || c == '\x0b' || c == '\x0c' || c == '\x1c' || c == '\x1d' || c == '\x1e' ||
+    c == '\x85' || c == '\u2028' || c == '\u2029'
+
 def splitlines (s : String) : List String :=
   let rec go (cur : List Char) : List Char → List (List Char)
     | [] => if cur.isEmpty then [] else [cur.reverse]
     | '\r' :: '\n' :: rest => cur.reverse :: go [] rest
-    | '\n' :: rest => cur.reverse :: go [] rest
-    | '\r' :: rest => cur.reverse :: go [] rest
-    | c :: rest => go (c :: cur) rest
+    | c :: rest => if isLineBreak c then cur.reverse :: go [] rest else go (c :: cur) rest
   (go [] s.toList).map String.ofList
 
 def partition (s sep : String) : String × String × String :=

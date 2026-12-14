@@ -32,6 +32,8 @@ instance : Py.PyObject Py.«logic».«inference».«catalog».«LoadedWindow» w
     if !(← Py.__eq__ a.«gpu_fraction» b.«gpu_fraction») then return false
     return true
 
+
+
 structure Py.«logic».«inference».«catalog».«ModelInfo» where
   «name» : String
   «context_length» : (Option Int)

@@ -220,6 +220,8 @@ class FnResult:
     partial_loop: bool = False
     #: A generator function: its Lean is a `Py.Gen`, its result in the tests the items it yields.
     generator: bool = False
+    #: Module state (a module container some function changes): an input the tests draw.
+    state: bool = False
     is_method_of: str = ""
     kind: str = "function"  # function method staticmethod property const
     kwonly: list[str] = field(default_factory=list)
@@ -266,6 +268,7 @@ class Translator:
         self.uses: set[str] | None = None  # user types met while translating the current item
         self.mutated_records = self.scan_mutations()
         self.env_consts: set[str] = set()  # constants made by outside calls at import
+        self._mutated_consts: set[str] | None = None
 
     # ---------------------------------------------------------------- collection
     def _collect(self, mod: str, defs: list[N.Statement], cls: N.TypeInfo | None) -> None:
@@ -336,6 +339,12 @@ class Translator:
             if fn in ("builtins.dict", "typing.Mapping", "collections.abc.Mapping",
                       "typing.MutableMapping", "collections.abc.MutableMapping"):
                 return LTy("dict", (self.ty(p.args[0], where), self.ty(p.args[1], where)))
+            if fn in self.classes and self.classes[fn].is_protocol:
+                # A Protocol: whatever object implements it, a src/ object on the heap or an
+                # outside one; its methods dispatch on the object (FnTranslator.dispatch).
+                if self.classes[fn].type_vars:
+                    raise Unsupported("generic-protocol", fn)
+                return ref_ty(fn)
             if fn in self.classes and self.is_heap(self.classes[fn]):
                 return ref_ty(fn)
             if fn in self.classes:
@@ -619,6 +628,32 @@ class Translator:
         memo[fullname] = ok
         return ok
 
+    @property
+    def mutated_consts(self) -> set[str]:
+        """Module-level names some function changes in place (item assignment, a mutating method,
+        `del` of an item): module state, read from the world, not constants."""
+        if self._mutated_consts is None:
+            out: set[str] = set()
+
+            def name_of(x: N.Expression) -> str | None:
+                return x.fullname if isinstance(x, N.NameExpr) and x.fullname in self.consts else None
+
+            for f in self.funcs.values():
+                for st in _all_stmts(f.body.body):
+                    lvs = st.lvalues if isinstance(st, N.AssignmentStmt) else \
+                        [st.lvalue] if isinstance(st, N.OperatorAssignmentStmt) else \
+                        [st.expr] if isinstance(st, N.DelStmt) else []
+                    for lv in lvs:
+                        if isinstance(lv, N.IndexExpr) and (n := name_of(lv.base)):
+                            out.add(n)
+                    for e in _stmt_exprs(st):
+                        for sub in _walk_expr(e):
+                            if isinstance(sub, N.CallExpr) and isinstance(sub.callee, N.MemberExpr) and \
+                                    sub.callee.name in MUTATING_METHODS and (n := name_of(sub.callee.expr)):
+                                out.add(n)
+            self._mutated_consts = out
+        return self._mutated_consts
+
     def overridden(self, info: N.TypeInfo, name: str) -> bool:
         """Some ``src/`` subclass of ``info`` redefines ``name``: a call needs dispatch."""
         return any(info in c.mro[1:] and name in c.names for c in self.classes.values())
@@ -691,7 +726,17 @@ class Translator:
                 res.enum_members = members
                 res.kind = "enum"
             else:
-                if any(b.fullname == "typing.Protocol" for b in info.mro) or info.is_protocol:
+                if info.is_protocol:
+                    # No Lean type: a Protocol's values are whatever objects implement it
+                    # (`Py.Value`), its methods dispatched on the object.
+                    if info.type_vars:
+                        raise Unsupported("generic-protocol", fullname)
+                    res.lean = ""
+                    res.kind = "protocol"
+                    res.deq = False
+                    res.ok = True
+                    return res
+                if any(b.fullname == "typing.Protocol" for b in info.mro):
                     raise Unsupported("protocol", fullname)
                 if info.is_abstract:
                     raise Unsupported("abstract-class", fullname)
@@ -1016,8 +1061,16 @@ class FnTranslator:
         MRO resolves to. The receiver is evaluated once, then the arguments (in the branch taken)."""
         resolved: dict[str, list[str]] = {}
         order: list[str] = []
+        proto = info.is_protocol
         for c in sorted(self.tr.classes.values(), key=lambda c: c.fullname):
-            if info not in c.mro or c.is_abstract or c.is_protocol:
+            if c.is_abstract or c.is_protocol:
+                continue
+            if proto:
+                # A Protocol is structural: every src/ class mypy finds to satisfy it.
+                from mypy.subtypes import is_subtype
+                if c.type_vars or not is_subtype(T.Instance(c, []), T.Instance(info, [])):
+                    continue
+            elif info not in c.mro:
                 continue
             owner = next((b for b in c.mro if name in b.names), None)
             if owner is None:
@@ -1030,7 +1083,7 @@ class FnTranslator:
                 resolved[fn.fullname] = []
                 order.append(fn.fullname)
             resolved[fn.fullname].append(c.fullname)
-        if not order:
+        if not order and not proto:
             raise Unsupported("virtual-call-no-class", f"{info.fullname}.{name}")
         want = self.mtype(e)
         o = Tm("__o", False, recv.ty)
@@ -1041,8 +1094,15 @@ class FnTranslator:
             code = r.code if r.mon else f"pure {par(r.code)}"
             pats = " | ".join(lean_str(c) for c in resolved[full])
             arms.append(f"| {pats} => {code}")
-        # Every object of these classes was allocated as one of them; the last arm is never taken.
-        arms.append(f'| _ => Py.builtinRaise "TypeError" {lean_str("no class of " + info.fullname)}')
+        if proto:
+            # Any other object implementing the Protocol comes from outside src/: an outside call.
+            if any(k != N.ARG_POS for k in e.arg_kinds):
+                raise Unsupported("protocol-call-kwargs", f"{info.fullname}.{name}")
+            outside = self.ext(f"{info.fullname}.{name}", "method", [o] + [self.expr(a) for a in e.args], want)
+            arms.append(f"| _ => {outside.code if outside.mon else 'pure ' + par(outside.code)}")
+        else:
+            # Every object of these classes was allocated as one of them; the last arm is never taken.
+            arms.append(f'| _ => Py.builtinRaise "TypeError" {lean_str("no class of " + info.fullname)}')
         rc = f"(← {recv.code})" if recv.mon else par(recv.code)
         body = " ".join(arms)
         return Tm(f"(do let __o := {rc}; match Py.Value.typeName __o with {body})", True, want)
@@ -2637,6 +2697,32 @@ class FnTranslator:
             return Tm("none", t.mon, want) if not t.mon else bind([t], lambda cs: "none", want)
         if have.kind == "unit" and want.kind == "unit":
             return t
+        if want.kind == "tuple" and have.kind == "tuple" and len(want.args) == len(have.args):
+            # Part by part (`(None, why)` where `(str | None, str)` is wanted).
+            n, v = len(have.args), f"__t{_fresh()}"
+            parts = [self.coerce(Tm(_tuple_proj(v, i, n), False, have.args[i]), want.args[i]) for i in range(n)]
+            inner = bind(parts, lambda cs: "(" + ", ".join(cs) + ")", want)
+            body = inner.code if inner.mon else f"pure {par(inner.code)}"
+            head = f"let {v} ← {t.code}" if t.mon else f"let {v} := {par(t.code)}"
+            if not (t.mon or inner.mon):
+                return Tm(f"(let {v} := {par(t.code)}; {inner.code})", False, want)
+            return Tm(f"(do {head}; {body})", True, want)
+        if have.kind == want.kind and want.kind in ("list", "opt"):
+            # Element by element (`List Int` where `List (Option Int)` is wanted; `Option Int` to
+            # `Option Float`).
+            x = f"__x{_fresh()}"
+            el = self.coerce(Tm(x, False, have.args[0]), want.args[0])
+            src = f"(← {t.code})" if t.mon else par(t.code)
+            if not el.mon:
+                code = f"({src}.map (fun {x} => {el.code}))"
+                return Tm(f"(do pure {code})", True, want) if t.mon else Tm(code, False, want)
+            if want.kind == "list":
+                return Tm(f"(do ({src}).mapM (fun {x} => {el.code}))", True, want)
+            return Tm(f"(do match {src} with | some {x} => some <$> {el.code} | none => pure none)", True, want)
+        if want.kind == "opt" and have.kind not in ("opt", "unit", "any"):
+            # A value where an Optional is wanted: converted, then `some`.
+            inner = self.coerce(t, want.args[0])
+            return bind([inner], lambda cs: f"(some {cs[0]})", want)
         if _dynamic(have) or _dynamic(want):
             # Containers with dynamic parts: through `Py.Value`, which checks each element.
             return Tm(_flatten_mon(bind([t], lambda cs: f"(Py.fromValue (Py.toValue ({cs[0]} : {have.lean()})) : "
@@ -2737,7 +2823,7 @@ class FnTranslator:
                 sym = info.get(callee.name) if info else None
                 if sym is not None and isinstance(sym.node, (N.FuncDef, N.Decorator)):
                     f = sym.node.func if isinstance(sym.node, N.Decorator) else sym.node
-                    if self.tr.overridden(info, callee.name):
+                    if info.is_protocol or self.tr.overridden(info, callee.name):
                         if f.is_static or f.is_class or f.is_property:
                             raise Unsupported("virtual-call", f"{info.fullname}.{callee.name}")
                         return self.dispatch(info, callee.name, recv, e)

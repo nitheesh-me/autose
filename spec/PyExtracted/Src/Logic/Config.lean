@@ -3,6 +3,7 @@ import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
 import PyExtracted.Src.Logic.Common.Sandbox
+import PyExtracted.Src.Logic.Inference.Registry
 import PyExtracted.Src.Logic.Inference.Settings
 import PyExtracted.Src.Logic.Tuning
 import PyExtracted.Src.Logic.User_config
@@ -112,6 +113,11 @@ def Py.«logic».«config».«_bool» («value» : Py.Value) («fallback» : Boo
   if ([("false", "no", "off", "0").1, ("false", "no", "off", "0").2.1, ("false", "no", "off", "0").2.2.1, ("false", "no", "off", "0").2.2.2].contains «text») then
     return false
   Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] (← (do let __v3 ← Py.__repr__ «value»; pure ((«label» ++ " must be true or false, got " ++ __v3))))
+
+def Py.«logic».«config».«_conventional_base_url» («provider» : String) : Py.M String := do
+  let mut «registered» : (Option Py.«logic».«inference».«registry».«Provider») := default
+  «registered» := (← (do let __v1 ← Py.«logic».«inference».«registry».«available_providers»; pure ((__v1.get? (Py.Str.lower (Py.Str.strip «provider»))))))
+  return (if «registered».isSome then (Py.narrow «registered»).«default_base_url» else "")
 
 
 def Py.«logic».«config».«_deep_merge» («base» : (Py.Dict String Py.Value)) («overlay» : (Py.Dict String Py.Value)) : Py.M (Py.Dict String Py.Value) := do

@@ -2,11 +2,44 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
+import PyExtracted.Src.Logic.Limits
+import PyExtracted.Src.Logic.Tuning
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
 -- logic.common.context
+
+
+def Py.«logic».«common».«context».«DEFAULT_RESERVED_OUTPUT_TOKENS» : Int :=
+  8192
+
+
+def Py.«logic».«common».«context».«MIN_RESERVED_OUTPUT_TOKENS» : Int :=
+  512
+
+def Py.«logic».«common».«context».«RESERVED_OUTPUT_FRACTION» : Float :=
+  (Float.ofScientific 25 true 2)
+
+def Py.«logic».«common».«context».«reserved_output_for» («context_limit» : (Option Int)) («fraction» : Float) («minimum» : Int) («maximum» : Int) : Py.M Int := do
+  let mut «scaled» : Int := default
+  if («context_limit».isNone || decide ((Py.narrow «context_limit») ≤ 0)) then
+    return «maximum»
+  «scaled» := (← Py.floatToInt ((Float.ofInt (Py.narrow «context_limit»)) * «fraction»))
+  return (max «minimum» (min «scaled» «maximum»))
+
+def Py.«logic».«common».«context».«ContextBudget».«__init__» («self» : Py.Value) («context_limit» : (Option Int)) («reserved_output_tokens» : (Option Int)) («safety_factor» : Float) («estimator» : Py.Value) («max_history_rounds» : (Option Int)) : Py.M Unit := do
+  let mut «self» := «self»
+  if decide («safety_factor» < (1.0 : Float)) then
+    Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] "safety_factor must be >= 1.0 to provide headroom"
+  let _ ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← (do if (← Py.__bool__ «context_limit») then pure (Py.toValue (decide ((Py.narrow «context_limit») > 0) : Bool)) else pure (Py.toValue («context_limit» : (Option Int)))); Py.__bool__ __v1); pure ((if __v2 then (some (Py.narrow «context_limit»)) else none))); pure ((Py.toValue (__v3 : (Option Int))))); Py.setAttr «self» "context_limit" __v4)
+  let _ ← (do let __v8 ← (do let __v7 ← (do if «reserved_output_tokens».isNone then (do let __v6 ← (do let __v5 ← Py.getAttr «self» "context_limit"; (Py.fromValue __v5 : Py.M (Option Int))); Py.«logic».«common».«context».«reserved_output_for» __v6 Py.«logic».«common».«context».«RESERVED_OUTPUT_FRACTION» Py.«logic».«common».«context».«MIN_RESERVED_OUTPUT_TOKENS» Py.«logic».«common».«context».«DEFAULT_RESERVED_OUTPUT_TOKENS») else pure (max 0 (Py.narrow «reserved_output_tokens»))); pure ((Py.toValue (__v7 : Int)))); Py.setAttr «self» "reserved_output_tokens" __v8)
+  Py.setAttr «self» "safety_factor" (Py.toValue («safety_factor» : Float))
+  let _ ← (do let __v9 ← (do if (← Py.__bool__ «estimator») then pure «estimator» else (do let __o ← Py.alloc "logic.common.context.HeuristicTokenEstimator"; pure __o)); Py.setAttr «self» "estimator" __v9)
+  let _ ← (do let __v11 ← (do let __v10 ← Py.«logic».«limits».«count_limit» «max_history_rounds» 1; pure ((Py.toValue (__v10 : (Option Int))))); Py.setAttr «self» "max_history_rounds" __v11)
+  Py.setAttr «self» "_window_start" (Py.toValue (none : (Option (Py.Dict Py.Value Py.Value))))
+  return ()
+
 def Py.«logic».«common».«context».«ContextBudget».«_assistant_groups» («messages» : (List (Py.Dict Py.Value Py.Value))) : Py.M (List (List (Py.Dict Py.Value Py.Value))) := do
   let mut «groups» : (List (List (Py.Dict Py.Value Py.Value))) := default
   let mut «current» : (List (Py.Dict Py.Value Py.Value)) := default
@@ -23,6 +56,29 @@ def Py.«logic».«common».«context».«ContextBudget».«_assistant_groups» 
   if (← Py.__bool__ «current») then
     «groups» := «groups» ++ [«current»]
   return «groups»
+
+def Py.«logic».«common».«context».«ContextBudget».«_message_budget» («self» : Py.Value) («tool_tokens» : Int) : Py.M Int := do
+  let mut «input_budget» : Int := default
+  let mut «margin_adjusted» : Int := default
+  let mut «message_budget» : Int := default
+  if !(← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "context_limit"; (Py.fromValue __v1 : Py.M (Option Int))); pure (__v2.isSome))) then
+    Py.builtinRaise "AssertionError" ""
+  «input_budget» := (← (do let __v6 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "context_limit"; (Py.fromValue __v3 : Py.M (Option Int))); pure ((Py.narrow __v4))); let __v7 ← (do let __v5 ← Py.getAttr «self» "reserved_output_tokens"; (Py.fromValue __v5 : Py.M Int)); pure ((__v6 - __v7))))
+  if decide («input_budget» ≤ 0) then
+    Py.raise "ContextBudgetError" ["ContextBudgetError", "AutoSEError", "Exception", "BaseException"] (← (do let __v13 ← (do let __v9 ← (do let __v8 ← Py.getAttr «self» "reserved_output_tokens"; (Py.fromValue __v8 : Py.M Int)); pure (Py.PyStr.str __v9)); let __v14 ← (do let __v12 ← (do let __v11 ← (do let __v10 ← Py.getAttr «self» "context_limit"; (Py.fromValue __v10 : Py.M (Option Int))); pure ((Py.narrow __v11))); pure (Py.PyStr.str __v12)); pure (("Reserved output (" ++ __v13 ++ " tokens) consumes the entire configured context window (" ++ __v14 ++ " tokens); lower reserved_output_tokens or raise context_limit."))))
+  «margin_adjusted» := (← (do let __v19 ← (do let __v18 ← (do let __v17 ← (do let __v16 ← (do let __v15 ← Py.getAttr «self» "safety_factor"; (Py.fromValue __v15 : Py.M Float)); Py.fdiv (Float.ofInt «input_budget») __v16); pure ((Py.toValue (__v17 : Float)))); Py.ext "math.floor" [__v18]); (Py.fromValue __v19 : Py.M Int)))
+  «message_budget» := («margin_adjusted» - «tool_tokens»)
+  if decide («message_budget» ≤ 0) then
+    Py.raise "ContextBudgetError" ["ContextBudgetError", "AutoSEError", "Exception", "BaseException"] (← (do let __v23 ← (do let __v22 ← (do let __v21 ← (do let __v20 ← Py.getAttr «self» "context_limit"; (Py.fromValue __v20 : Py.M (Option Int))); pure ((Py.narrow __v21))); pure (Py.PyStr.str __v22)); pure (("Tool schemas, the safety margin, and reserved output together consume the configured context window (" ++ __v23 ++ " tokens): " ++ Py.PyStr.str «tool_tokens» ++ " estimated tool-schema tokens leave no room for messages."))))
+  return «message_budget»
+
+def Py.«logic».«common».«context».«ContextBudget».«from_tuning» («tuning» : Py.«logic».«tuning».«ContextTuning») («context_limit» : (Option Int)) («estimator» : Py.Value) : Py.M Py.Value := do
+  return (← (do let __o ← Py.alloc "logic.common.context.ContextBudget"; let _ ← (do let __c1 ← Py.«logic».«common».«context».«reserved_output_for» «context_limit» «tuning».«reserved_output_fraction» «tuning».«reserved_output_min» «tuning».«reserved_output_max»; Py.«logic».«common».«context».«ContextBudget».«__init__» __o «context_limit» (some __c1) «tuning».«safety_factor» «estimator» (some «tuning».«max_history_rounds») : Py.M Unit); pure __o))
+
+def Py.«logic».«common».«context».«ContextBudget».«max_output_tokens» («self» : Py.Value) : Py.M (Option Int) := do
+  if (← (do if (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "context_limit"; (Py.fromValue __v1 : Py.M (Option Int))); pure (__v2.isNone))) then pure true else (do let __v4 ← (do let __v3 ← Py.getAttr «self» "reserved_output_tokens"; (Py.fromValue __v3 : Py.M Int)); pure (decide (__v4 ≤ 0))))) then
+    return none
+  return (← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "reserved_output_tokens"; (Py.fromValue __v5 : Py.M Int)); pure ((some __v6))))
 
 structure Py.«logic».«common».«context».«ContextMetrics» where
   «estimated_input_tokens» : Int
@@ -73,18 +129,11 @@ def Py.«logic».«common».«context».«ContextMetrics».«to_dict» («self»
 def Py.«logic».«common».«context».«DEFAULT_MAX_HISTORY_ROUNDS» : Int :=
   20
 
-def Py.«logic».«common».«context».«DEFAULT_RESERVED_OUTPUT_TOKENS» : Int :=
-  8192
-
 def Py.«logic».«common».«context».«DEFAULT_SAFETY_FACTOR» : Float :=
   (Float.ofScientific 1100000000000000088817841970012523233890533447265625 true 51)
 
 def Py.«logic».«common».«context».«EVICTION_REFILL_FRACTION» : Float :=
   (Float.ofScientific 75 true 2)
-
-
-def Py.«logic».«common».«context».«MIN_RESERVED_OUTPUT_TOKENS» : Int :=
-  512
 
 def Py.«logic».«common».«context».«MIN_TOOL_RESULT_CHARS» : Int :=
   800
@@ -116,9 +165,6 @@ instance : Py.PyObject Py.«logic».«common».«context».«PreparedRequest» w
     if !(← Py.__eq__ a.«metrics» b.«metrics») then return false
     return true
 
-def Py.«logic».«common».«context».«RESERVED_OUTPUT_FRACTION» : Float :=
-  (Float.ofScientific 25 true 2)
-
 def Py.«logic».«common».«context».«TOOL_RESULT_BUDGET_FRACTION» : Float :=
   (Float.ofScientific 340000000000000024424906541753443889319896697998046875 true 54)
 
@@ -142,14 +188,7 @@ def Py.«logic».«common».«context».«_prepend_notice» («message» : (Py.D
     «updated» := (← (do let __v3 ← (do let __v2 ← (do let __v1 ← (Py.fromValue «content» : Py.M String); pure ((«prefix» ++ __v1))); pure ((Py.toValue (__v2 : String)))); pure («updated».set (Py.toValue ("content" : String)) __v3)))
   else
     if (Py.Value.isa «content» "list") then
-      «updated» := (← (do let __v8 ← (do let __v7 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← (Py.fromValue «content» : Py.M (List Py.Value)); (Py.fromValue (Py.toValue (__v4 : (List Py.Value))) : Py.M (List (Py.Dict String String)))); pure (([(Py.Dict.ofList [("type", "text"), ("text", «prefix»)])] ++ __v5))); (Py.fromValue (Py.toValue (__v6 : (List (Py.Dict String String)))) : Py.M (List Py.Value))); pure ((Py.toValue (__v7 : (List Py.Value))))); pure («updated».set (Py.toValue ("content" : String)) __v8)))
+      «updated» := (← (do let __v8 ← (do let __v7 ← (do pure ((← (do let __v5 ← (do ((← (Py.fromValue «content» : Py.M (List Py.Value)))).mapM (fun __x4 => (Py.fromValue __x4 : Py.M (Py.Dict String String)))); pure (([(Py.Dict.ofList [("type", "text"), ("text", «prefix»)])] ++ __v5)))).map (fun __x6 => (Py.toValue (__x6 : (Py.Dict String String)))))); pure ((Py.toValue (__v7 : (List Py.Value))))); pure («updated».set (Py.toValue ("content" : String)) __v8)))
     else
       «updated» := «updated».set (Py.toValue ("content" : String)) (Py.toValue («notice» : String))
   return «updated»
-
-def Py.«logic».«common».«context».«reserved_output_for» («context_limit» : (Option Int)) («fraction» : Float) («minimum» : Int) («maximum» : Int) : Py.M Int := do
-  let mut «scaled» : Int := default
-  if («context_limit».isNone || decide ((Py.narrow «context_limit») ≤ 0)) then
-    return «maximum»
-  «scaled» := (← Py.floatToInt ((Float.ofInt (Py.narrow «context_limit»)) * «fraction»))
-  return (max «minimum» (min «scaled» «maximum»))

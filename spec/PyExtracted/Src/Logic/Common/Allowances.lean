@@ -110,7 +110,91 @@ def Py.«logic».«common».«allowances».«_WORD_BREAK» : (List String) :=
 def Py.«logic».«common».«allowances».«__all__» : (List String) :=
   ["Allowance", "AllowanceOffer", "allowance_for_rule", "commands_confined", "normalise", "offer_for", "standing_for"]
 
+def Py.«logic».«common».«allowances».«_contexts» («command» : String) : Py.M ((List String) × String) := do
+  let mut «contexts» : (List String) := default
+  let mut «state» : String := default
+  let mut «at_start» : Bool := default
+  let mut «_ds_1» : String := default
+  let mut «_ds_2» : Bool := default
+  let mut «_ds_3» : String := default
+  let mut «_ds_4» : Bool := default
+  «contexts» := []
+  «state» := ""
+  «at_start» := true
+  for «char» in («command».toList.map String.singleton) do
+    if (← Py.__bool__ «state») then
+      «contexts» := «contexts» ++ [«state»]
+      if (← (do if (← Py.__eq__ «state» "#") then Py.__eq__ «char» "\n" else pure false)) then
+        «_ds_1» := ""
+        «_ds_2» := true
+        «state» := «_ds_1»
+        «at_start» := «_ds_2»
+      else
+        if (← (do if (Py.Str.contains "'\"" «state») then Py.__eq__ «char» «state» else pure false)) then
+          «state» := ""
+    else
+      if (← (do if (Py.Str.contains "'\"" «char») then pure true else (do let __v1 ← Py.__eq__ «char» "#"; pure ((__v1 && «at_start»))))) then
+        «contexts» := «contexts» ++ [«char»]
+        «_ds_3» := «char»
+        «_ds_4» := false
+        «state» := «_ds_3»
+        «at_start» := «_ds_4»
+      else
+        «contexts» := «contexts» ++ [""]
+        «at_start» := (Py.«logic».«common».«allowances».«_WORD_BREAK».contains «char»)
+  return (← (do let __v3 ← (do let __v2 ← Py.__eq__ «state» "#"; pure ((if __v2 then "" else «state»))); pure ((«contexts», __v3))))
+
 def Py.«logic».«common».«allowances».«_default_cwd» («arguments» : (Py.Dict String Py.Value)) : Py.M Bool := do
   let mut «cwd» : Py.Value := default
   «cwd» := («arguments».getD "cwd" Py.Value.none)
   return («cwd».isNone || ([("", ".").1, ("", ".").2].any (fun __i => Py.Value.pyEq «cwd» (Py.toValue __i))))
+
+def Py.«logic».«common».«allowances».«_once_reason» («command» : String) : Py.M String := do
+  let mut «contexts» : (List String) := default
+  let mut «still_open» : String := default
+  let mut «what» : String := default
+  let __t1 ← Py.«logic».«common».«allowances».«_contexts» «command»
+  «contexts» := __t1.1
+  «still_open» := __t1.2
+  for («index», («char», «where»)) in (← (do let __v2 ← Py.zipStrict («command».toList.map String.singleton) «contexts»; pure ((Py.List.enumerate __v2)))) do
+    «what» := ""
+    if (← (do let __v3 ← Py.__eq__ «where» ""; pure ((__v3 && (Py.«logic».«common».«allowances».«_EXPANDS».contains «char»))))) then
+      «what» := (← Py.Dict.getItem Py.«logic».«common».«allowances».«_EXPANDS» «char»)
+    else
+      if (← (do if (← Py.__eq__ «where» "") then (do if (Py.«logic».«common».«allowances».«_BEFORE_PAREN».contains «char») then Py.__eq__ (Py.Str.slice «command» (some («index» + 1)) (some («index» + 2))) "(" else pure false) else pure false)) then
+        «what» := (← Py.Dict.getItem Py.«logic».«common».«allowances».«_BEFORE_PAREN» «char»)
+      else
+        if (← (do if (← Py.__eq__ «where» "") then (do if (Py.«logic».«common».«allowances».«_DOUBLED».contains «char») then Py.__eq__ (Py.Str.slice «command» (some («index» + 1)) (some («index» + 2))) «char» else pure false) else pure false)) then
+          «what» := (← Py.Dict.getItem Py.«logic».«common».«allowances».«_DOUBLED» «char»)
+        else
+          if (← (do let __v4 ← Py.__eq__ «where» "\""; pure ((__v4 && (Py.«logic».«common».«allowances».«_EXPANDS_QUOTED».contains «char»))))) then
+            «what» := (← Py.Dict.getItem Py.«logic».«common».«allowances».«_EXPANDS» «char»)
+    if (← Py.__bool__ «what») then
+      return ("it expands " ++ «what» ++ ", whose result is not in the command's text and can change from one run to the next")
+  if (← Py.__bool__ «still_open») then
+    return "a quote in it is not closed"
+  return ""
+
+def Py.«logic».«common».«allowances».«normalise» («command» : String) : Py.M String := do
+  let mut «text» : String := default
+  let mut «contexts» : (List String) := default
+  let mut «_still_open» : String := default
+  let mut «out» : (List String) := default
+  let mut «blank» : Bool := default
+  «text» := (Py.Str.stripChars «command» Py.«logic».«common».«allowances».«_ENDS»)
+  if (Py.Str.contains «text» "\n") then
+    return «text»
+  let __t1 ← Py.«logic».«common».«allowances».«_contexts» «text»
+  «contexts» := __t1.1
+  «_still_open» := __t1.2
+  «out» := []
+  «blank» := false
+  for («char», «where») in (← Py.zipStrict («text».toList.map String.singleton) «contexts») do
+    if (← (do let __v2 ← Py.__eq__ «where» ""; pure ((__v2 && (Py.Str.contains Py.«logic».«common».«allowances».«_BLANKS» «char»))))) then
+      if !«blank» then
+        «out» := «out» ++ [" "]
+      «blank» := true
+    else
+      «out» := «out» ++ [«char»]
+      «blank» := false
+  return (Py.Str.join "" «out»)

@@ -7,5 +7,6 @@ set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
 -- logic.inference.base
+
 def Py.«logic».«inference».«base».«__all__» : (List String) :=
   ["ChatModel"]

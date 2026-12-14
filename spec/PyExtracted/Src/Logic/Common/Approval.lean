@@ -40,6 +40,7 @@ def Py.«logic».«common».«approval».«ApprovalDecision».«allow» («reaso
 def Py.«logic».«common».«approval».«ApprovalDecision».«deny» («reason» : String) : Py.M Py.«logic».«common».«approval».«ApprovalDecision» := do
   return ({ «approved» := false, «reason» := «reason» } : Py.«logic».«common».«approval».«ApprovalDecision»)
 
+
 structure Py.«logic».«common».«approval».«ApprovalPolicy» where
   «tools» : (List String)
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson

@@ -2,6 +2,7 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
+import PyExtracted.Src.Logic.Limits
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -64,6 +65,9 @@ instance : Py.PyObject Py.«logic».«tuning».«ContextTuning» where
     if !(← Py.__eq__ a.«max_history_rounds» b.«max_history_rounds») then return false
     if !(← Py.__eq__ a.«min_usable_context_tokens» b.«min_usable_context_tokens») then return false
     return true
+
+def Py.«logic».«tuning».«ContextTuning».«usable_floor» («self» : Py.«logic».«tuning».«ContextTuning») : Py.M Int := do
+  return (← (do let __b1 ← Py.«logic».«limits».«count_limit» (some «self».«min_usable_context_tokens») 1; (do if (← Py.__bool__ __b1) then pure (Py.narrow __b1) else pure 0)))
 
 structure Py.«logic».«tuning».«EditingTuning» where
   «max_edits_per_call» : Int

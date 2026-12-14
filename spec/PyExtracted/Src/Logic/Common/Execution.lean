@@ -2,7 +2,11 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
+import PyExtracted.Src.Logic.Common.Approval
+import PyExtracted.Src.Logic.Common.Events
 import PyExtracted.Src.Logic.Common.Tool
+import PyExtracted.Src.Logic.Common.Tool_output
+import PyExtracted.Src.Logic.Common.Workspace
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -10,6 +14,34 @@ set_option maxRecDepth 4096
 -- logic.common.execution
 def Py.«logic».«common».«execution».«TOOL_PREVIEW_CHARS» : Int :=
   1200
+
+
+def Py.«logic».«common».«execution».«ToolExecutor».«__init__» («self» : Py.Value) («tools» : (Py.Dict String Py.Value)) («workspace» : Py.«logic».«common».«workspace».«Workspace») («approval_gate» : Py.Value) («approval_policy» : (Option Py.«logic».«common».«approval».«ApprovalPolicy»)) («events» : Py.Value) («bounded_output» : Py.Value) («max_output_chars» : Int) : Py.M Unit := do
+  let mut «self» := «self»
+  Py.setAttr «self» "_tools" (Py.toValue ((Py.Dict.ofList ((«tools».entries))) : (Py.Dict String Py.Value)))
+  Py.setAttr «self» "_workspace" (Py.toValue («workspace» : Py.«logic».«common».«workspace».«Workspace»))
+  let _ ← (do let __v1 ← (do if (← Py.__bool__ «approval_gate») then pure «approval_gate» else (do let __o ← Py.alloc "logic.common.approval.DenyingApprovalGate"; pure __o)); Py.setAttr «self» "_approval_gate" __v1)
+  let _ ← (do let __v3 ← (do let __v2 ← (do if Py.truthy «approval_policy» then pure (Py.narrow «approval_policy») else Py.«logic».«common».«approval».«ApprovalPolicy».«default»); pure ((Py.toValue (__v2 : Py.«logic».«common».«approval».«ApprovalPolicy»)))); Py.setAttr «self» "_approval_policy" __v3)
+  let _ ← (do let __v4 ← (do if (← Py.__bool__ «events») then pure «events» else (do let __o ← Py.alloc "logic.common.events.NullEventSink"; pure __o)); Py.setAttr «self» "_events" __v4)
+  let _ ← (do let __v5 ← (do if (← Py.__bool__ «bounded_output») then pure «bounded_output» else (do let __o ← Py.alloc "logic.common.tool_output.BoundedToolOutput"; let _ ← Py.«logic».«common».«tool_output».«BoundedToolOutput».«__init__» __o Py.Value.none (some «max_output_chars»); pure __o)); Py.setAttr «self» "_output" __v5)
+  return ()
+
+def Py.«logic».«common».«execution».«ToolExecutor».«_unknown_tool_message» («self» : Py.Value) («name» : String) : Py.M String := do
+  let mut «available» : String := default
+  «available» := (← (do let __b10 ← (do let __v9 ← (do let __v8 ← (do let __v7 ← (do let __v6 ← Py.getAttr «self» "_tools"; (Py.fromValue __v6 : Py.M (Py.Dict String Py.Value))); pure (__v7.keys)); pure ((Py.sorted __v8))); pure ((Py.Str.join ", " __v9))); (do if (← Py.__bool__ __b10) then pure __b10 else pure "none")))
+  return ("Error: '" ++ «name» ++ "' is not available at this stage. Available tools: " ++ «available» ++ ".")
+
+def Py.«logic».«common».«execution».«ToolExecutor».«approval_policy» («self» : Py.Value) : Py.M Py.«logic».«common».«approval».«ApprovalPolicy» := do
+  return (← (do let __v1 ← Py.getAttr «self» "_approval_policy"; (Py.fromValue __v1 : Py.M Py.«logic».«common».«approval».«ApprovalPolicy»)))
+
+def Py.«logic».«common».«execution».«ToolExecutor».«has» («self» : Py.Value) («tool_name» : String) : Py.M Bool := do
+  return (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_tools"; (Py.fromValue __v1 : Py.M (Py.Dict String Py.Value))); pure ((__v2.contains «tool_name»))))
+
+def Py.«logic».«common».«execution».«ToolExecutor».«tools» («self» : Py.Value) : Py.M (Py.Dict String Py.Value) := do
+  return (← (do let __v1 ← Py.getAttr «self» "_tools"; (Py.fromValue __v1 : Py.M (Py.Dict String Py.Value))))
+
+def Py.«logic».«common».«execution».«ToolExecutor».«workspace» («self» : Py.Value) : Py.M Py.«logic».«common».«workspace».«Workspace» := do
+  return (← (do let __v1 ← Py.getAttr «self» "_workspace"; (Py.fromValue __v1 : Py.M Py.«logic».«common».«workspace».«Workspace»)))
 
 
 def Py.«logic».«common».«execution».«ToolResult».«__init__» («self» : Py.Value) («tool_name» : String) («content» : String) («approved» : Bool) («executed» : Bool) («started» : (Option Bool)) («artifact» : (Option String)) : Py.M Unit := do

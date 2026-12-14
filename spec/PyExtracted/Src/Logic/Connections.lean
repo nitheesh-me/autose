@@ -4,6 +4,7 @@ import PyExtracted.Object
 import PyExtracted.Builtins
 import PyExtracted.Src.Logic.Credentials
 import PyExtracted.Src.Logic.Inference.Catalog
+import PyExtracted.Src.Logic.Inference.Registry
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -59,3 +60,6 @@ def Py.«logic».«connections».«allowed_key» («url» : String) («keyless»
   if !(Py.truthy «keyless») then
     return none
   return (← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← (do if (← Py.__bool__ «url») then pure «url» else pure ""); pure ((Py.Str.strip __v1))); pure ((Py.Str.rstripChars __v2 "/"))); pure ((Py.Str.lower __v3))); pure (((Py.narrow «keyless»).get? __v4))))
+
+def Py.«logic».«connections».«missing_key_message» («registered» : Py.«logic».«inference».«registry».«Provider») : Py.M String := do
+  return (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.__bool__ «registered».«api_key_env»; pure ((if __v1 then (" or set " ++ «registered».«api_key_env») else ""))); pure (((«registered».«name» ++ " needs an API key. Add one in the dashboard's settings") ++ __v2))); pure ((__v3 ++ "."))))

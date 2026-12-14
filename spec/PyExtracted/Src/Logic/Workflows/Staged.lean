@@ -2,7 +2,9 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
+import PyExtracted.Src.Logic.Common.Events
 import PyExtracted.Src.Logic.Common.Memory
+import PyExtracted.Src.Logic.Inference.Types
 import PyExtracted.Src.Logic.Limits
 import PyExtracted.Src.Logic.Requirements
 import PyExtracted.Src.Logic.Tuning
@@ -53,7 +55,7 @@ def Py.«logic».«workflows».«staged».«StagedWorkflow».«_final_answer» (
   let mut «parts» : (List String) := default
   «parts» := (← (do let __v2 ← (do let __b1 ← Py.«logic».«common».«memory».«RequestMemory».«get» «memory» "execution_summary" ""; (do if (← Py.__bool__ __b1) then pure __b1 else Py.«logic».«common».«memory».«RequestMemory».«get» «memory» "plan" "")); pure ([__v2])))
   if (← (do let __v4 ← (do let __v3 ← Py.getAttr «memory» "requirements"; (Py.fromValue __v3 : Py.M (List Py.Value))); Py.__bool__ __v4)) then
-    «parts» := (← (do let __v9 ← (do let __v8 ← (do let __v7 ← (do let __v6 ← Py.getAttr «memory» "requirements"; (Py.fromValue __v6 : Py.M (List Py.Value))); (Py.fromValue (Py.toValue (__v7 : (List Py.Value))) : Py.M (List Py.«logic».«requirements».«Requirement»))); Py.«logic».«requirements».«summarise» __v8); pure («parts» ++ [__v9])))
+    «parts» := (← (do let __v9 ← (do let __v8 ← (do ((← (do let __v6 ← Py.getAttr «memory» "requirements"; (Py.fromValue __v6 : Py.M (List Py.Value))))).mapM (fun __x7 => (Py.fromValue __x7 : Py.M Py.«logic».«requirements».«Requirement»))); Py.«logic».«requirements».«summarise» __v8); pure («parts» ++ [__v9])))
   return (← (do let __v11 ← (do let __v10 ← (List.flatten <$> («parts»).mapM (fun «part» => (do if (← Py.__bool__ «part») then pure [«part»] else pure []))); pure ((Py.Str.join "\n\n" __v10))); pure ((Py.Str.strip __v11))))
 
 def Py.«logic».«workflows».«staged».«StagedWorkflow».«_index_of» («self» : Py.Value) («stage» : String) : Py.M Int := do
@@ -79,8 +81,19 @@ instance : Py.PyObject Py.«logic».«workflows».«staged».«WorkflowBounds» 
     if !(← Py.__eq__ a.«max_tool_rounds» b.«max_tool_rounds») then return false
     return true
 
+def Py.«logic».«workflows».«staged».«WorkflowBounds».«stage_attempts» («self» : Py.«logic».«workflows».«staged».«WorkflowBounds») : Py.M (Option Int) := do
+  let mut «retries» : (Option Int) := default
+  «retries» := (← Py.«logic».«limits».«count_limit» (some «self».«max_format_retries») 0)
+  return (if «retries».isNone then none else (some ((Py.narrow «retries») + 1)))
+
 def Py.«logic».«workflows».«staged».«WorkflowBounds».«time_budget» («self» : Py.«logic».«workflows».«staged».«WorkflowBounds») : Py.M (Option Float) := do
   return (← Py.«logic».«limits».«duration_limit» (some «self».«time_budget_seconds»))
+
+def Py.«logic».«workflows».«staged».«WorkflowBounds».«validation_iterations» («self» : Py.«logic».«workflows».«staged».«WorkflowBounds») : Py.M (Option Int) := do
+  return (← Py.«logic».«limits».«count_limit» (some «self».«max_validation_iterations») 1)
+
+def Py.«logic».«workflows».«staged».«WorkflowBounds».«unlimited» («self» : Py.«logic».«workflows».«staged».«WorkflowBounds») : Py.M Bool := do
+  return (← (do if (← (do let __v1 ← Py.«logic».«workflows».«staged».«WorkflowBounds».«validation_iterations» «self»; pure (__v1.isNone))) then (do if (← (do let __v2 ← Py.«logic».«workflows».«staged».«WorkflowBounds».«time_budget» «self»; pure (__v2.isNone))) then (do if (← (do let __v3 ← Py.«logic».«workflows».«staged».«WorkflowBounds».«stage_attempts» «self»; pure (__v3.isNone))) then (do let __v4 ← Py.«logic».«limits».«count_limit» (some «self».«max_tool_rounds») 1; pure (__v4.isNone)) else pure false) else pure false) else pure false))
 
 def Py.«logic».«workflows».«staged».«_CHANGE_NOUNS» : (String × String × String × String × String × String) :=
   ("change", "changes", "edit", "edits", "modification", "modifications")
@@ -102,6 +115,7 @@ def Py.«logic».«workflows».«staged».«_Clock».«remaining» («self» : P
 
 def Py.«logic».«workflows».«staged».«_DETERMINERS» : (String × String × String × String) :=
   ("any", "the", "my", "a")
+
 
 
 def Py.«logic».«workflows».«staged».«_FOLDED_KINDS» : ((String × String) × (String × String) × (String × String)) :=
@@ -174,11 +188,6 @@ def Py.«logic».«workflows».«staged».«_as_sentence» («text» : String) :
     return «text»
   return («text» ++ ".")
 
-def Py.«logic».«workflows».«staged».«_bounds_from_tuning» («tier» : String) («tuning» : Py.«logic».«tuning».«Tuning») : Py.M Py.«logic».«workflows».«staged».«WorkflowBounds» := do
-  let mut «bounds» : Py.«logic».«tuning».«TierBounds» := default
-  «bounds» := (← Py.«logic».«tuning».«Tuning».«bounds» «tuning» «tier»)
-  return ({ «max_validation_iterations» := «bounds».«max_validation_iterations», «time_budget_seconds» := «bounds».«time_budget_seconds», «max_format_retries» := «bounds».«max_format_retries», «max_tool_rounds» := «bounds».«max_tool_rounds» } : Py.«logic».«workflows».«staged».«WorkflowBounds»)
-
 def Py.«logic».«workflows».«staged».«_is_word» («word» : String) : Py.M Bool := do
   return (← (do if (← (do let __v1 ← Py.Str.getItem «word» 0; pure ((Py.Str.isalnum __v1)))) then pure true else (do let __v2 ← Py.Str.getItem «word» 0; pure ((← Py.__eq__ __v2 "_")))))
 
@@ -196,6 +205,72 @@ def Py.«logic».«workflows».«staged».«_plain_ends» («words» : (List Str
 
 def Py.«logic».«workflows».«staged».«_ends» («words» : (List String)) («i» : Int) : Py.M Bool := do
   return (← (do if (← Py.«logic».«workflows».«staged».«_plain_ends» «words» «i») then pure true else (do if (← (do let __v1 ← Py.len «words»; pure (decide («i» < __v1)))) then (do if (← (do let __v2 ← Py.List.getItem «words» «i»; pure (([Py.«logic».«workflows».«staged».«_THEN_END».1, Py.«logic».«workflows».«staged».«_THEN_END».2.1, Py.«logic».«workflows».«staged».«_THEN_END».2.2].contains __v2)))) then Py.«logic».«workflows».«staged».«_plain_ends» «words» («i» + 1) else pure false) else pure false)))
+
+def Py.«logic».«workflows».«staged».«_skip» («words» : (List String)) («i» : Int) : Py.M Int := do
+  return (← (do let __v3 ← (do if (← (do let __v1 ← Py.len «words»; pure (decide («i» < __v1)))) then (do let __v2 ← Py.List.getItem «words» «i»; pure ((← Py.__eq__ __v2 "\n"))) else pure false); pure ((if __v3 then («i» + 1) else «i»))))
+
+def Py.«logic».«workflows».«staged».«_object_ends» («words» : (List String)) («i» : Int) : Py.M Bool := do
+  let mut «i» := «i»
+  «i» := (← Py.«logic».«workflows».«staged».«_skip» «words» «i»)
+  if (← (do if (← (do let __v1 ← Py.len «words»; pure (decide («i» < __v1)))) then (do let __v2 ← Py.List.getItem «words» «i»; pure (([Py.«logic».«workflows».«staged».«_DETERMINERS».1, Py.«logic».«workflows».«staged».«_DETERMINERS».2.1, Py.«logic».«workflows».«staged».«_DETERMINERS».2.2.1, Py.«logic».«workflows».«staged».«_DETERMINERS».2.2.2].contains __v2))) else pure false)) then
+    «i» := (← Py.«logic».«workflows».«staged».«_skip» «words» («i» + 1))
+  if (← (do if (← (do let __v3 ← Py.len «words»; pure (decide («i» < __v3)))) then (do let __v4 ← Py.List.getItem «words» «i»; pure ((← Py.__eq__ __v4 "source"))) else pure false)) then
+    «i» := (← Py.«logic».«workflows».«staged».«_skip» «words» («i» + 1))
+  return (← (do if (← (do let __v5 ← Py.len «words»; pure (decide («i» < __v5)))) then (do if (← (do let __v6 ← Py.List.getItem «words» «i»; pure (([Py.«logic».«workflows».«staged».«_OBJECTS».1, Py.«logic».«workflows».«staged».«_OBJECTS».2.1, Py.«logic».«workflows».«staged».«_OBJECTS».2.2.1, Py.«logic».«workflows».«staged».«_OBJECTS».2.2.2.1, Py.«logic».«workflows».«staged».«_OBJECTS».2.2.2.2.1, Py.«logic».«workflows».«staged».«_OBJECTS».2.2.2.2.2.1, Py.«logic».«workflows».«staged».«_OBJECTS».2.2.2.2.2.2.1, Py.«logic».«workflows».«staged».«_OBJECTS».2.2.2.2.2.2.2].contains __v6)))) then Py.«logic».«workflows».«staged».«_ends» «words» («i» + 1) else pure false) else pure false))
+
+def Py.«logic».«workflows».«staged».«_changes_end» («words» : (List String)) («i» : Int) : Py.M Bool := do
+  let mut «i» := «i»
+  let mut «j» : Int := default
+  let mut «k» : Int := default
+  let mut «_ds_1» : Int := default
+  let mut «_ds_2» : Int := default
+  «j» := (← Py.«logic».«workflows».«staged».«_skip» «words» «i»)
+  «k» := (← Py.«logic».«workflows».«staged».«_after_made» «words» «j»)
+  if (← (do pure (!(← Py.__eq__ «k» «j»)))) then
+    «_ds_1» := «k»
+    «_ds_2» := (← Py.«logic».«workflows».«staged».«_skip» «words» «k»)
+    «i» := «_ds_1»
+    «j» := «_ds_2»
+  if (← (do if (← (do let __v1 ← Py.len «words»; pure (decide («j» < __v1)))) then (do if (← (do let __v2 ← Py.List.getItem «words» «j»; pure ((← Py.__eq__ __v2 "to")))) then Py.«logic».«workflows».«staged».«_object_ends» «words» («j» + 1) else pure false) else pure false)) then
+    return true
+  return (← Py.«logic».«workflows».«staged».«_ends» «words» «i»)
+
+def Py.«logic».«workflows».«staged».«_is_change_verb» («word» : String) : Py.M Bool := do
+  return (← (Py.anyM [Py.«logic».«workflows».«staged».«_CHANGE_VERBS».1, Py.«logic».«workflows».«staged».«_CHANGE_VERBS».2.1, Py.«logic».«workflows».«staged».«_CHANGE_VERBS».2.2.1, Py.«logic».«workflows».«staged».«_CHANGE_VERBS».2.2.2.1, Py.«logic».«workflows».«staged».«_CHANGE_VERBS».2.2.2.2.1, Py.«logic».«workflows».«staged».«_CHANGE_VERBS».2.2.2.2.2] (fun «stem» => (do if (Py.Str.startswith «word» «stem») then (do Py.allM (← (do let __v11 ← (do let __v10 ← Py.len «stem»; pure ((Py.Str.slice «word» (some __v10) none))); pure ((__v11.toList.map String.singleton)))) (fun «c» => (do if (Py.Str.isalnum «c») then pure true else Py.__eq__ «c» "_"))) else pure false))))
+
+def Py.«logic».«workflows».«staged».«_asks_at» («words» : (List String)) («i» : Int) : Py.M Bool := do
+  let mut «j» : (Option Int) := default
+  let mut «k» : Int := default
+  «j» := none
+  if (← (do let __v1 ← Py.List.getItem «words» «i»; pure ((← Py.__eq__ __v1 "do")))) then
+    «k» := (← Py.«logic».«workflows».«staged».«_skip» «words» («i» + 1))
+    if (← (do if (← (do let __v2 ← Py.len «words»; pure (decide («k» < __v2)))) then (do let __v3 ← Py.List.getItem «words» «k»; pure ((← Py.__eq__ __v3 "not"))) else pure false)) then
+      «j» := (← (do let __v4 ← Py.«logic».«workflows».«staged».«_skip» «words» («k» + 1); pure ((some __v4))))
+  else
+    if (← (do let __v5 ← Py.List.getItem «words» «i»; pure (([Py.«logic».«workflows».«staged».«_NEGATIONS».1, Py.«logic».«workflows».«staged».«_NEGATIONS».2.1, Py.«logic».«workflows».«staged».«_NEGATIONS».2.2.1, Py.«logic».«workflows».«staged».«_NEGATIONS».2.2.2].contains __v5)))) then
+      «j» := (← (do let __v6 ← Py.«logic».«workflows».«staged».«_skip» «words» («i» + 1); pure ((some __v6))))
+  if (← (do if «j».isSome then (do let __v7 ← Py.len «words»; pure (decide ((Py.narrow «j») < __v7))) else pure false)) then
+    if (← (do if (← (do let __v8 ← Py.List.getItem «words» (Py.narrow «j»); Py.«logic».«workflows».«staged».«_is_change_verb» __v8)) then Py.«logic».«workflows».«staged».«_object_ends» «words» ((Py.narrow «j») + 1) else pure false)) then
+      return true
+    if (← (do let __v9 ← Py.List.getItem «words» (Py.narrow «j»); pure (([Py.«logic».«workflows».«staged».«_MAKE_VERBS».1, Py.«logic».«workflows».«staged».«_MAKE_VERBS».2.1, Py.«logic».«workflows».«staged».«_MAKE_VERBS».2.2.1, Py.«logic».«workflows».«staged».«_MAKE_VERBS».2.2.2.1, Py.«logic».«workflows».«staged».«_MAKE_VERBS».2.2.2.2].contains __v9)))) then
+      «k» := (← Py.«logic».«workflows».«staged».«_skip» «words» ((Py.narrow «j») + 1))
+      if (← (do if (← (do let __v10 ← Py.len «words»; pure (decide («k» < __v10)))) then (do let __v11 ← Py.List.getItem «words» «k»; pure (([Py.«logic».«workflows».«staged».«_DETERMINERS».1, Py.«logic».«workflows».«staged».«_DETERMINERS».2.1, Py.«logic».«workflows».«staged».«_DETERMINERS».2.2.1, Py.«logic».«workflows».«staged».«_DETERMINERS».2.2.2].contains __v11))) else pure false)) then
+        «k» := (← Py.«logic».«workflows».«staged».«_skip» «words» («k» + 1))
+      if (← (do if (← (do let __v12 ← Py.len «words»; pure (decide («k» < __v12)))) then (do let __v13 ← Py.List.getItem «words» «k»; pure (([Py.«logic».«workflows».«staged».«_KINDS».1, Py.«logic».«workflows».«staged».«_KINDS».2].contains __v13))) else pure false)) then
+        «k» := (← Py.«logic».«workflows».«staged».«_skip» «words» («k» + 1))
+      if (← (do if (← (do let __v14 ← Py.len «words»; pure (decide («k» < __v14)))) then (do if (← (do let __v15 ← Py.List.getItem «words» «k»; pure (([Py.«logic».«workflows».«staged».«_CHANGE_NOUNS».1, Py.«logic».«workflows».«staged».«_CHANGE_NOUNS».2.1, Py.«logic».«workflows».«staged».«_CHANGE_NOUNS».2.2.1, Py.«logic».«workflows».«staged».«_CHANGE_NOUNS».2.2.2.1, Py.«logic».«workflows».«staged».«_CHANGE_NOUNS».2.2.2.2.1, Py.«logic».«workflows».«staged».«_CHANGE_NOUNS».2.2.2.2.2].contains __v15)))) then Py.«logic».«workflows».«staged».«_changes_end» «words» («k» + 1) else pure false) else pure false)) then
+        return true
+  if (← (do if (← (do let __v16 ← Py.List.getItem «words» «i»; pure ((← Py.__eq__ __v16 "no")))) then (do if (← Py.__eq__ «i» 0) then pure true else (do if (← (do let __v17 ← Py.List.getItem «words» («i» - 1); Py.«logic».«workflows».«staged».«_is_mark» __v17)) then pure true else (do let __v18 ← Py.List.getItem «words» («i» - 1); pure (([Py.«logic».«workflows».«staged».«_LEADS_IN».1, Py.«logic».«workflows».«staged».«_LEADS_IN».2.1, Py.«logic».«workflows».«staged».«_LEADS_IN».2.2.1, Py.«logic».«workflows».«staged».«_LEADS_IN».2.2.2.1, Py.«logic».«workflows».«staged».«_LEADS_IN».2.2.2.2.1, Py.«logic».«workflows».«staged».«_LEADS_IN».2.2.2.2.2.1, Py.«logic».«workflows».«staged».«_LEADS_IN».2.2.2.2.2.2.1, Py.«logic».«workflows».«staged».«_LEADS_IN».2.2.2.2.2.2.2.1, Py.«logic».«workflows».«staged».«_LEADS_IN».2.2.2.2.2.2.2.2.1, Py.«logic».«workflows».«staged».«_LEADS_IN».2.2.2.2.2.2.2.2.2.1, Py.«logic».«workflows».«staged».«_LEADS_IN».2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«workflows».«staged».«_LEADS_IN».2.2.2.2.2.2.2.2.2.2.2].contains __v18))))) else pure false)) then
+    «k» := (← Py.«logic».«workflows».«staged».«_skip» «words» («i» + 1))
+    if (← (do if (← (do let __v19 ← Py.len «words»; pure (decide («k» < __v19)))) then (do let __v20 ← Py.List.getItem «words» «k»; pure (([Py.«logic».«workflows».«staged».«_KINDS».1, Py.«logic».«workflows».«staged».«_KINDS».2].contains __v20))) else pure false)) then
+      «k» := (← Py.«logic».«workflows».«staged».«_skip» «words» («k» + 1))
+    return (← (do if (← (do let __v21 ← Py.len «words»; pure (decide («k» < __v21)))) then (do if (← (do let __v22 ← Py.List.getItem «words» «k»; pure ((← Py.__eq__ __v22 "changes")))) then Py.«logic».«workflows».«staged».«_changes_end» «words» («k» + 1) else pure false) else pure false))
+  return false
+
+def Py.«logic».«workflows».«staged».«_bounds_from_tuning» («tier» : String) («tuning» : Py.«logic».«tuning».«Tuning») : Py.M Py.«logic».«workflows».«staged».«WorkflowBounds» := do
+  let mut «bounds» : Py.«logic».«tuning».«TierBounds» := default
+  «bounds» := (← Py.«logic».«tuning».«Tuning».«bounds» «tuning» «tier»)
+  return ({ «max_validation_iterations» := «bounds».«max_validation_iterations», «time_budget_seconds» := «bounds».«time_budget_seconds», «max_format_retries» := «bounds».«max_format_retries», «max_tool_rounds» := «bounds».«max_tool_rounds» } : Py.«logic».«workflows».«staged».«WorkflowBounds»)
 
 def Py.«logic».«workflows».«staged».«_failure_reason» («complaint» : String) : Py.M String := do
   let mut «text» : String := default
@@ -216,21 +291,6 @@ def Py.«logic».«workflows».«staged».«_failure_reason» («complaint» : S
   if (← Py.__bool__ «status») then
     return (← (do let __v7 ← (do let __v5 ← Py.ext "re.Match.group" [«status», (Py.toValue ("id" : String))]; Py.Value.strM __v5); let __v8 ← (do let __v6 ← Py.ext "re.Match.group" [«status», (Py.toValue ("allowed" : String))]; Py.Value.strM __v6); pure (("status:" ++ __v7 ++ " " ++ __v8))))
   return ("text:" ++ «text»)
-
-def Py.«logic».«workflows».«staged».«_is_change_verb» («word» : String) : Py.M Bool := do
-  return (← (Py.anyM [Py.«logic».«workflows».«staged».«_CHANGE_VERBS».1, Py.«logic».«workflows».«staged».«_CHANGE_VERBS».2.1, Py.«logic».«workflows».«staged».«_CHANGE_VERBS».2.2.1, Py.«logic».«workflows».«staged».«_CHANGE_VERBS».2.2.2.1, Py.«logic».«workflows».«staged».«_CHANGE_VERBS».2.2.2.2.1, Py.«logic».«workflows».«staged».«_CHANGE_VERBS».2.2.2.2.2] (fun «stem» => (do if (Py.Str.startswith «word» «stem») then (do Py.allM (← (do let __v11 ← (do let __v10 ← Py.len «stem»; pure ((Py.Str.slice «word» (some __v10) none))); pure ((__v11.toList.map String.singleton)))) (fun «c» => (do if (Py.Str.isalnum «c») then pure true else Py.__eq__ «c» "_"))) else pure false))))
-
-def Py.«logic».«workflows».«staged».«_skip» («words» : (List String)) («i» : Int) : Py.M Int := do
-  return (← (do let __v3 ← (do if (← (do let __v1 ← Py.len «words»; pure (decide («i» < __v1)))) then (do let __v2 ← Py.List.getItem «words» «i»; pure ((← Py.__eq__ __v2 "\n"))) else pure false); pure ((if __v3 then («i» + 1) else «i»))))
-
-def Py.«logic».«workflows».«staged».«_object_ends» («words» : (List String)) («i» : Int) : Py.M Bool := do
-  let mut «i» := «i»
-  «i» := (← Py.«logic».«workflows».«staged».«_skip» «words» «i»)
-  if (← (do if (← (do let __v1 ← Py.len «words»; pure (decide («i» < __v1)))) then (do let __v2 ← Py.List.getItem «words» «i»; pure (([Py.«logic».«workflows».«staged».«_DETERMINERS».1, Py.«logic».«workflows».«staged».«_DETERMINERS».2.1, Py.«logic».«workflows».«staged».«_DETERMINERS».2.2.1, Py.«logic».«workflows».«staged».«_DETERMINERS».2.2.2].contains __v2))) else pure false)) then
-    «i» := (← Py.«logic».«workflows».«staged».«_skip» «words» («i» + 1))
-  if (← (do if (← (do let __v3 ← Py.len «words»; pure (decide («i» < __v3)))) then (do let __v4 ← Py.List.getItem «words» «i»; pure ((← Py.__eq__ __v4 "source"))) else pure false)) then
-    «i» := (← Py.«logic».«workflows».«staged».«_skip» «words» («i» + 1))
-  return (← (do if (← (do let __v5 ← Py.len «words»; pure (decide («i» < __v5)))) then (do if (← (do let __v6 ← Py.List.getItem «words» «i»; pure (([Py.«logic».«workflows».«staged».«_OBJECTS».1, Py.«logic».«workflows».«staged».«_OBJECTS».2.1, Py.«logic».«workflows».«staged».«_OBJECTS».2.2.1, Py.«logic».«workflows».«staged».«_OBJECTS».2.2.2.1, Py.«logic».«workflows».«staged».«_OBJECTS».2.2.2.2.1, Py.«logic».«workflows».«staged».«_OBJECTS».2.2.2.2.2.1, Py.«logic».«workflows».«staged».«_OBJECTS».2.2.2.2.2.2.1, Py.«logic».«workflows».«staged».«_OBJECTS».2.2.2.2.2.2.2].contains __v6)))) then Py.«logic».«workflows».«staged».«_ends» «words» («i» + 1) else pure false) else pure false))
 
 def Py.«logic».«workflows».«staged».«_recheck» («verdict» : Py.«logic».«workflows».«verdict».«Verdict») : Py.M Py.«logic».«workflows».«verdict».«Verdict» := do
   let mut «feedback» : String := default
@@ -275,3 +335,8 @@ def Py.«logic».«workflows».«staged».«_words» («prompt» : String) : Py.
   let mut «found» : (List Py.Value) := default
   «found» := (← (do let __v1 ← Py.ext "re.Pattern.findall" [(Py.Value.handle "re.Pattern" 1383036649), (Py.toValue ((Py.Str.replace (Py.Str.lower «prompt») "’" "'") : String))]; (Py.fromValue __v1 : Py.M (List Py.Value))))
   return (← (List.flatten <$> («found»).mapM (fun «w» => ((fun __x => [__x]) <$> (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.Value.getItem «w» (Py.toValue (0 : Int)); pure ((__v2 == (Py.toValue "\n")))); pure ((if __v3 then (Py.toValue ("\n" : String)) else «w»))); (Py.fromValue __v4 : Py.M String))))))
+
+def Py.«logic».«workflows».«staged».«asks_for_no_changes» («prompt» : String) : Py.M Bool := do
+  let mut «words» : (List String) := default
+  «words» := (← (do let __v1 ← (do if (← Py.__bool__ «prompt») then pure «prompt» else pure ""); Py.«logic».«workflows».«staged».«_words» __v1))
+  return (← (do Py.anyM (← (do let __v4 ← Py.len «words»; pure ((Py.range 0 __v4)))) (fun «i» => Py.«logic».«workflows».«staged».«_asks_at» «words» «i»)))

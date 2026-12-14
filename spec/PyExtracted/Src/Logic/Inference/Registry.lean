@@ -2,6 +2,9 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
+import PyExtracted.Src.Logic.Inference.Base
+import PyExtracted.Src.Logic.Inference.Catalog
+import PyExtracted.Src.Logic.Inference.Settings
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -13,5 +16,74 @@ def Py.«logic».«inference».«registry».«CAMPUS_BASE_URL» : String :=
 def Py.«logic».«inference».«registry».«CAMPUS_URL_ENV» : String :=
   "AUTOSE_CAMPUS_URL"
 
+structure Py.«logic».«inference».«registry».«Provider» where
+  «name» : String
+  «chat_model» : Py.Value
+  «catalog» : Py.Value
+  «is_local» : Bool
+  «default_base_url» : String
+  «description» : String
+  «serves_requested_window» : Bool
+  «requires_api_key» : Bool
+  «api_key_env» : String
+  «shared» : Bool
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«inference».«registry».«Provider» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«inference».«registry».«Provider» := ⟨fun x => .record "logic.inference.registry.Provider" [("name", Py.toValue x.«name»), ("chat_model", Py.toValue x.«chat_model»), ("catalog", Py.toValue x.«catalog»), ("is_local", Py.toValue x.«is_local»), ("default_base_url", Py.toValue x.«default_base_url»), ("description", Py.toValue x.«description»), ("serves_requested_window", Py.toValue x.«serves_requested_window»), ("requires_api_key", Py.toValue x.«requires_api_key»), ("api_key_env", Py.toValue x.«api_key_env»), ("shared", Py.toValue x.«shared»)]⟩
+
+instance : Py.FromValue Py.«logic».«inference».«registry».«Provider» where
+  fromValue
+  | .record _ fs => do pure { «name» := (← Py.fieldOf "logic.inference.registry.Provider" fs "name"), «chat_model» := (← Py.fieldOf "logic.inference.registry.Provider" fs "chat_model"), «catalog» := (← Py.fieldOf "logic.inference.registry.Provider" fs "catalog"), «is_local» := (← Py.fieldOf "logic.inference.registry.Provider" fs "is_local"), «default_base_url» := (← Py.fieldOf "logic.inference.registry.Provider" fs "default_base_url"), «description» := (← Py.fieldOf "logic.inference.registry.Provider" fs "description"), «serves_requested_window» := (← Py.fieldOf "logic.inference.registry.Provider" fs "serves_requested_window"), «requires_api_key» := (← Py.fieldOf "logic.inference.registry.Provider" fs "requires_api_key"), «api_key_env» := (← Py.fieldOf "logic.inference.registry.Provider" fs "api_key_env"), «shared» := (← Py.fieldOf "logic.inference.registry.Provider" fs "shared") }
+  | v => v.castError "expected logic.inference.registry.Provider, got"
+
+instance : Py.PyObject Py.«logic».«inference».«registry».«Provider» where
+  typeName := "Provider"
+  mro := ["Provider", "object"]
+  __repr__ x := do return "Provider(" ++ "name=" ++ (← Py.__repr__ x.«name») ++ ", " ++ "chat_model=" ++ (← Py.__repr__ x.«chat_model») ++ ", " ++ "catalog=" ++ (← Py.__repr__ x.«catalog») ++ ", " ++ "is_local=" ++ (← Py.__repr__ x.«is_local») ++ ", " ++ "default_base_url=" ++ (← Py.__repr__ x.«default_base_url») ++ ", " ++ "description=" ++ (← Py.__repr__ x.«description») ++ ", " ++ "serves_requested_window=" ++ (← Py.__repr__ x.«serves_requested_window») ++ ", " ++ "requires_api_key=" ++ (← Py.__repr__ x.«requires_api_key») ++ ", " ++ "api_key_env=" ++ (← Py.__repr__ x.«api_key_env») ++ ", " ++ "shared=" ++ (← Py.__repr__ x.«shared») ++ ")"
+  __eq__ a b := do
+    if !(← Py.__eq__ a.«name» b.«name») then return false
+    if !(← Py.__eq__ a.«chat_model» b.«chat_model») then return false
+    if !(← Py.__eq__ a.«catalog» b.«catalog») then return false
+    if !(← Py.__eq__ a.«is_local» b.«is_local») then return false
+    if !(← Py.__eq__ a.«default_base_url» b.«default_base_url») then return false
+    if !(← Py.__eq__ a.«description» b.«description») then return false
+    if !(← Py.__eq__ a.«serves_requested_window» b.«serves_requested_window») then return false
+    if !(← Py.__eq__ a.«requires_api_key» b.«requires_api_key») then return false
+    if !(← Py.__eq__ a.«api_key_env» b.«api_key_env») then return false
+    if !(← Py.__eq__ a.«shared» b.«shared») then return false
+    return true
+
+
 def Py.«logic».«inference».«registry».«__all__» : (List String) :=
   ["Provider", "register_provider", "get_provider", "available_providers", "local_providers", "create_chat_model", "create_model_catalog"]
+
+def Py.«logic».«inference».«registry».«available_providers»  : Py.M (Py.Dict String Py.«logic».«inference».«registry».«Provider») := do
+  return (← (do let __v3 ← (do let __v2 ← (Py.readGlobal "logic.inference.registry._PROVIDERS"); (Py.fromValue __v2 : Py.M (Py.Dict String Py.«logic».«inference».«registry».«Provider»))); pure ((Py.Dict.ofList ((__v3.entries))))))
+
+def Py.«logic».«inference».«registry».«get_provider» («name» : String) : Py.M Py.«logic».«inference».«registry».«Provider» := do
+  let mut «key» : String := default
+  let mut «provider» : (Option Py.«logic».«inference».«registry».«Provider») := default
+  let mut «known» : String := default
+  «key» := (← (do let __v2 ← (do let __v1 ← (do if (← Py.__bool__ «name») then pure «name» else pure Py.«logic».«inference».«settings».«DEFAULT_PROVIDER»); pure ((Py.Str.strip __v1))); pure ((Py.Str.lower __v2))))
+  «provider» := (← (do let __v4 ← (do let __v3 ← (Py.readGlobal "logic.inference.registry._PROVIDERS"); (Py.fromValue __v3 : Py.M (Py.Dict String Py.«logic».«inference».«registry».«Provider»))); pure ((__v4.get? «key»))))
+  if «provider».isNone then
+    «known» := (← (do let __b14 ← (do let __v13 ← (do let __v12 ← (do let __v11 ← (do let __v10 ← (Py.readGlobal "logic.inference.registry._PROVIDERS"); (Py.fromValue __v10 : Py.M (Py.Dict String Py.«logic».«inference».«registry».«Provider»))); pure (__v11.keys)); pure ((Py.sorted __v12))); pure ((Py.Str.join ", " __v13))); (do if (← Py.__bool__ __b14) then pure __b14 else pure "none")))
+    Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] ("unknown inference provider '" ++ «name» ++ "'. Registered: " ++ «known» ++ ".")
+  return (Py.narrow «provider»)
+
+def Py.«logic».«inference».«registry».«create_chat_model» («settings» : Py.«logic».«inference».«settings».«InferenceSettings») : Py.M Py.Value := do
+  return (← (do let __v2 ← (do let __v1 ← Py.«logic».«inference».«registry».«get_provider» «settings».«provider»; pure (__v1.«chat_model»)); Py.ext "callable.__call__" [__v2, (Py.toValue («settings» : Py.«logic».«inference».«settings».«InferenceSettings»))]))
+
+def Py.«logic».«inference».«registry».«create_model_catalog» («settings» : Py.«logic».«inference».«settings».«InferenceSettings») : Py.M Py.Value := do
+  return (← (do let __v2 ← (do let __v1 ← Py.«logic».«inference».«registry».«get_provider» «settings».«provider»; pure (__v1.«catalog»)); Py.ext "callable.__call__" [__v2, (Py.toValue («settings» : Py.«logic».«inference».«settings».«InferenceSettings»))]))
+
+def Py.«logic».«inference».«registry».«local_providers»  : Py.M (List Py.«logic».«inference».«registry».«Provider») := do
+  return (← (do let __v8 ← (List.flatten <$> ((← (do let __v6 ← (do let __v5 ← (Py.readGlobal "logic.inference.registry._PROVIDERS"); (Py.fromValue __v5 : Py.M (Py.Dict String Py.«logic».«inference».«registry».«Provider»))); pure ((__v6.values))))).mapM (fun «provider» => (do if «provider».«is_local» then pure [«provider»] else pure []))); Py.sortByKey (fun («provider» : Py.«logic».«inference».«registry».«Provider») => (pure (Py.toValue («provider».«name» : String)) : Py.M Py.Value)) false __v8))
+
+def Py.«logic».«inference».«registry».«discoverable_providers»  : Py.M (List Py.«logic».«inference».«registry».«Provider») := do
+  let mut «shared» : (List Py.«logic».«inference».«registry».«Provider») := default
+  «shared» := (← (do let __v8 ← (List.flatten <$> ((← (do let __v6 ← (do let __v5 ← (Py.readGlobal "logic.inference.registry._PROVIDERS"); (Py.fromValue __v5 : Py.M (Py.Dict String Py.«logic».«inference».«registry».«Provider»))); pure ((__v6.values))))).mapM (fun «p» => (do if (← Py.__bool__ (if «p».«shared» then (Py.toValue («p».«default_base_url» : String)) else (Py.toValue («p».«shared» : Bool)))) then pure [«p»] else pure []))); Py.sortByKey (fun («provider» : Py.«logic».«inference».«registry».«Provider») => (pure (Py.toValue («provider».«name» : String)) : Py.M Py.Value)) false __v8))
+  return (← (do let __v9 ← Py.«logic».«inference».«registry».«local_providers»; pure ((__v9 ++ «shared»))))

@@ -13,6 +13,13 @@ def Py.«logic».«common».«events».«CallbackEventSink».«__init__» («sel
   Py.setAttr «self» "_callback" «callback»
   return ()
 
+
+
+def Py.«logic».«common».«events».«CompositeEventSink».«__init__» («self» : Py.Value) («sinks» : (List Py.Value)) : Py.M Unit := do
+  let mut «self» := «self»
+  Py.setAttr «self» "_sinks" (Py.Value.tuple ((«sinks» : (List Py.Value)).map Py.toValue))
+  return ()
+
 structure Py.«logic».«common».«events».«Event» where
   «type» : String
   «message» : String

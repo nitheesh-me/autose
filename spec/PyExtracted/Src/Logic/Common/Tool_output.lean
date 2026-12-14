@@ -3,14 +3,70 @@ import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
 import PyExtracted.Src.Logic.Common.Workspace
+import PyExtracted.Src.Logic.Limits
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
 -- logic.common.tool_output
+
+
+def Py.«logic».«common».«tool_output».«MIN_TOOL_OUTPUT_CHARS» : Int :=
+  300
+
+
+def Py.«logic».«common».«tool_output».«BoundedToolOutput».«__init__» («self» : Py.Value) («store» : Py.Value) («max_chars» : (Option Int)) : Py.M Unit := do
+  let mut «self» := «self»
+  let _ ← (do let __v1 ← (do if (← Py.__bool__ «store») then pure «store» else (do let __o ← Py.alloc "logic.common.tool_output.NullToolOutputStore"; pure __o)); Py.setAttr «self» "_store" __v1)
+  let _ ← (do let __v3 ← (do let __v2 ← Py.«logic».«limits».«count_limit» «max_chars» Py.«logic».«common».«tool_output».«MIN_TOOL_OUTPUT_CHARS»; pure ((Py.toValue (__v2 : (Option Int))))); Py.setAttr «self» "_max_chars" __v3)
+  return ()
+
+def Py.«logic».«common».«tool_output».«BoundedToolOutput».«_preview» («self» : Py.Value) («result» : String) («location» : (Option String)) : Py.M String := do
+  let mut «marker» : String := default
+  let mut «separator» : Int := default
+  let mut «budget» : Int := default
+  let mut «head_size» : Int := default
+  let mut «tail_size» : Int := default
+  let mut «head» : String := default
+  let mut «tail» : String := default
+  if !(← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_max_chars"; (Py.fromValue __v1 : Py.M (Option Int))); pure (__v2.isSome))) then
+    Py.builtinRaise "AssertionError" "only a capped output is previewed"
+  if (← Py.__bool__ «location») then
+    «marker» := (← (do let __v4 ← (do let __v3 ← Py.len «result»; pure (Py.PyStr.str __v3)); pure (("[Output truncated: " ++ __v4 ++ " chars total; showing the beginning and the end. Full output saved to " ++ (Py.narrow «location») ++ " — read ranges of it with read_file.]"))))
+  else
+    «marker» := (← (do let __v6 ← (do let __v5 ← Py.len «result»; pure (Py.PyStr.str __v5)); pure (("[Output truncated: " ++ __v6 ++ " chars total; showing the beginning and the end. The full output could not be saved.]"))))
+  «separator» := 4
+  «budget» := (← (do let __v12 ← (do let __v11 ← (do let __v9 ← (do let __v8 ← (do let __v7 ← Py.getAttr «self» "_max_chars"; (Py.fromValue __v7 : Py.M (Option Int))); pure ((Py.narrow __v8))); let __v10 ← Py.len «marker»; pure ((__v9 - __v10))); pure ((__v11 - «separator»))); pure ((max 2 __v12))))
+  «head_size» := (← Py.floordiv («budget» + 1) 2)
+  «tail_size» := («budget» - «head_size»)
+  «head» := (Py.Str.slice «result» none (some «head_size»))
+  «tail» := (← (do let __v13 ← Py.__bool__ «tail_size»; pure ((if __v13 then (Py.Str.slice «result» (some (-«tail_size»)) none) else ""))))
+  return («head» ++ "\n\n" ++ «marker» ++ "\n\n" ++ «tail»)
+
+def Py.«logic».«common».«tool_output».«BoundedToolOutput».«clamped» («self» : Py.Value) («max_chars» : (Option Int)) : Py.M Py.Value := do
+  let mut «narrowed» : (Option Int) := default
+  if «max_chars».isNone then
+    return «self»
+  «narrowed» := (← Py.«logic».«limits».«count_limit» (some (Py.narrow «max_chars»)) Py.«logic».«common».«tool_output».«MIN_TOOL_OUTPUT_CHARS»)
+  if «narrowed».isNone then
+    return «self»
+  if (← (do if (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_max_chars"; (Py.fromValue __v1 : Py.M (Option Int))); pure (__v2.isSome))) then (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_max_chars"; (Py.fromValue __v3 : Py.M (Option Int))); pure ((Py.narrow __v4))); pure (decide (__v5 ≤ (Py.narrow «narrowed»)))) else pure false)) then
+    return «self»
+  return (← (do let __o ← Py.alloc "logic.common.tool_output.BoundedToolOutput"; let _ ← (do let __c6 ← Py.getAttr «self» "_store"; Py.«logic».«common».«tool_output».«BoundedToolOutput».«__init__» __o __c6 (some (Py.narrow «narrowed»)) : Py.M Unit); pure __o))
+
+def Py.«logic».«common».«tool_output».«BoundedToolOutput».«max_chars» («self» : Py.Value) : Py.M (Option Int) := do
+  return (← (do let __v1 ← Py.getAttr «self» "_max_chars"; (Py.fromValue __v1 : Py.M (Option Int))))
+
 def Py.«logic».«common».«tool_output».«DEFAULT_MAX_TOOL_OUTPUT_CHARS» : Int :=
   4000
 
+
+def Py.«logic».«common».«tool_output».«FileToolOutputStore».«__init__» («self» : Py.Value) («workspace» : Py.«logic».«common».«workspace».«Workspace») («directory» : String) («max_artifacts» : (Option Int)) : Py.M Unit := do
+  let mut «self» := «self»
+  Py.setAttr «self» "_workspace" (Py.toValue («workspace» : Py.«logic».«common».«workspace».«Workspace»))
+  Py.setAttr «self» "_directory" (Py.toValue («directory» : String))
+  let _ ← (do let __v2 ← (do let __v1 ← Py.«logic».«limits».«count_limit» «max_artifacts» 1; pure ((Py.toValue (__v1 : (Option Int))))); Py.setAttr «self» "_max_artifacts" __v2)
+  return ()
 
 def Py.«logic».«common».«tool_output».«FileToolOutputStore».«_ensure_ignored» («directory» : Py.Value) : Py.M Unit := do
   let mut «marker» : Py.Value := default
@@ -25,10 +81,6 @@ def Py.«logic».«common».«tool_output».«FileToolOutputStore».«_ensure_ig
     else
       throw __e3
   return ()
-
-def Py.«logic».«common».«tool_output».«MIN_TOOL_OUTPUT_CHARS» : Int :=
-  300
-
 
 def Py.«logic».«common».«tool_output».«NullToolOutputStore».«save» («self» : Py.Value) («tool_name» : String) («arguments» : (Py.Dict String Py.Value)) («result» : String) : Py.M (Option String) := do
   return none

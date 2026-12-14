@@ -132,6 +132,40 @@ def Py.«logic».«common».«tools».«shell».«_is_redirection» («word» : 
 def Py.«logic».«common».«tools».«shell».«_is_shell» («word» : String) : Py.M Bool := do
   return (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "pathlib.Path" [(Py.toValue («word» : String))]; Py.ext "pathlib.Path.name" [__v1]); (Py.fromValue __v2 : Py.M String)); pure ((Py.«logic».«common».«tools».«shell».«_SHELLS».contains __v3))))
 
+def Py.«logic».«common».«tools».«shell».«_join_continuations» («text» : String) : Py.M String := do
+  let mut «out» : (List String) := default
+  let mut «quote» : String := default
+  let mut «_ds_14» : Int := default
+  let mut «_ds_15» : Int := default
+  let mut «index» : Int := default
+  let mut «length» : Int := default
+  let mut «char» : String := default
+  «out» := []
+  «quote» := ""
+  «_ds_14» := 0
+  «_ds_15» := (← Py.len «text»)
+  «index» := «_ds_14»
+  «length» := «_ds_15»
+  for _ in Py.forever do
+    if !(decide («index» < «length»)) then break
+    «char» := (← Py.Str.getItem «text» «index»)
+    if (← Py.__eq__ «quote» "'") then
+      «out» := «out» ++ [«char»]
+      if (← Py.__eq__ «char» "'") then
+        «quote» := ""
+      «index» := («index» + 1)
+      continue
+    if (← (do let __v1 ← Py.__eq__ «char» "\\"; pure ((__v1 && decide ((«index» + 1) < «length»))))) then
+      if (← (do let __v2 ← Py.Str.getItem «text» («index» + 1); pure (!(← Py.__eq__ __v2 "\n")))) then
+        «out» := «out» ++ [(Py.Str.slice «text» (some «index») (some («index» + 2)))]
+      «index» := («index» + 2)
+      continue
+    if (← (do if (Py.Str.contains "'\"" «char») then (do if !(Py.truthy «quote») then pure true else Py.__eq__ «quote» «char») else pure false)) then
+      «quote» := (← (do let __v3 ← Py.__bool__ «quote»; pure ((if __v3 then "" else «char»))))
+    «out» := «out» ++ [«char»]
+    «index» := («index» + 1)
+  return (Py.Str.join "" «out»)
+
 def Py.«logic».«common».«tools».«shell».«_lands_inside» («path» : Py.Value) («root» : Py.Value) : Py.M Bool := do
   let mut «normal» : Py.Value := default
   let mut «root_normal» : Py.Value := default
@@ -148,6 +182,43 @@ def Py.«logic».«common».«tools».«shell».«_lands_inside» («path» : Py
     else
       throw __e1
   return (← (do if (← Py.__eq__ «resolved» «root_normal») then pure true else (do let __v11 ← (do let __v10 ← Py.ext "pathlib.Path.parents" [«resolved»]; (Py.fromValue __v10 : Py.M (List Py.Value))); pure ((__v11.contains «root_normal»)))))
+
+def Py.«logic».«common».«tools».«shell».«_mask_quoted_globs» («text» : String) : Py.M String := do
+  let mut «out» : (List String) := default
+  let mut «quote» : String := default
+  let mut «_ds_16» : Int := default
+  let mut «_ds_17» : Int := default
+  let mut «index» : Int := default
+  let mut «length» : Int := default
+  let mut «char» : String := default
+  «out» := []
+  «quote» := ""
+  «_ds_16» := 0
+  «_ds_17» := (← Py.len «text»)
+  «index» := «_ds_16»
+  «length» := «_ds_17»
+  for _ in Py.forever do
+    if !(decide («index» < «length»)) then break
+    «char» := (← Py.Str.getItem «text» «index»)
+    if (← Py.__bool__ «quote») then
+      if (← (do if (← (do pure (!(← Py.__eq__ «quote» "'")))) then (do let __v1 ← Py.__eq__ «char» "\\"; pure ((__v1 && decide ((«index» + 1) < «length»)))) else pure false)) then
+        «out» := (← (do let __v5 ← (do let __v4 ← (do let __v2 ← Py.Str.getItem «text» («index» + 1); let __v3 ← Py.Str.getItem «text» («index» + 1); pure ((Py.«logic».«common».«tools».«shell».«_LITERAL_GLOB».getD __v2 __v3))); pure ((«char» ++ __v4))); pure («out» ++ [__v5])))
+        «index» := («index» + 2)
+        continue
+      if (← Py.__eq__ «char» «quote») then
+        «quote» := ""
+      «out» := (← (do let __v7 ← (do let __v6 ← Py.__bool__ «quote»; pure ((if __v6 then (Py.«logic».«common».«tools».«shell».«_LITERAL_GLOB».getD «char» «char») else «char»))); pure («out» ++ [__v7])))
+      «index» := («index» + 1)
+      continue
+    if (← (do let __v8 ← Py.__eq__ «char» "\\"; pure ((__v8 && decide ((«index» + 1) < «length»))))) then
+      «out» := (← (do let __v12 ← (do let __v11 ← (do let __v9 ← Py.Str.getItem «text» («index» + 1); let __v10 ← Py.Str.getItem «text» («index» + 1); pure ((Py.«logic».«common».«tools».«shell».«_LITERAL_GLOB».getD __v9 __v10))); pure ((«char» ++ __v11))); pure («out» ++ [__v12])))
+      «index» := («index» + 2)
+      continue
+    if (Py.Str.contains "'\"" «char») then
+      «quote» := «char»
+    «out» := «out» ++ [«char»]
+    «index» := («index» + 1)
+  return (Py.Str.join "" «out»)
 
 def Py.«logic».«common».«tools».«shell».«_misremembered_root» («cwd» : String) («root» : Py.Value) : Py.M Bool := do
   let mut «path» : Py.Value := default
@@ -172,7 +243,7 @@ def Py.«logic».«common».«tools».«shell».«_scripts_run_by_a_shell» («w
   let mut «index» : Int := default
   let mut «end» : Int := default
   let mut «command» : (List String) := default
-  let mut «_ds_5» : (Option Int) := default
+  let mut «_ds_9» : (Option Int) := default
   let mut «first» : (Option Int) := default
   let mut «rest» : (List String) := default
   «scripts» := []
@@ -184,12 +255,12 @@ def Py.«logic».«common».«tools».«shell».«_scripts_run_by_a_shell» («w
       if !(← (do if (← (do let __v2 ← Py.len «words»; pure (decide («end» < __v2)))) then (do let __v3 ← Py.List.getItem «words» «end»; pure (!(Py.«logic».«common».«tools».«shell».«_OPERATORS».contains __v3))) else pure false)) then break
       «end» := («end» + 1)
     «command» := (Py.List.slice «words» (some «index») (some «end»))
-    «_ds_5» := none
-    for («_ds_3», «_ds_4») in (Py.List.enumerate «command») do
-      if (← Py.«logic».«common».«tools».«shell».«_is_shell» «_ds_4») then
-        «_ds_5» := (some «_ds_3»)
+    «_ds_9» := none
+    for («_ds_7», «_ds_8») in (Py.List.enumerate «command») do
+      if (← Py.«logic».«common».«tools».«shell».«_is_shell» «_ds_8») then
+        «_ds_9» := (some «_ds_7»)
         break
-    «first» := «_ds_5»
+    «first» := «_ds_9»
     if «first».isSome then
       «rest» := (Py.List.slice «command» (some ((Py.narrow «first») + 1)) none)
       if (← (do let __v8 ← (do let __v7 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← Py.List.getItem «command» (Py.narrow «first»); pure ((Py.toValue (__v4 : String)))); Py.ext "pathlib.Path" [__v5]); Py.ext "pathlib.Path.name" [__v6]); (Py.fromValue __v7 : Py.M String)); pure ((← Py.__eq__ __v8 "eval")))) then

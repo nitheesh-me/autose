@@ -75,11 +75,71 @@ def Py.«logic».«yaml_edit».«_content_indent» («lines» : (List Py.Value))
       return (← (do let __v4 ← Py.«logic».«yaml_edit».«_Line».«indent» «line»; pure ((some __v4))))
   return none
 
+def Py.«logic».«yaml_edit».«_find» («lines» : (List Py.Value)) («start» : Int) («end» : Int) («level» : (Option Int)) («key» : String) : Py.M (Bool × (Option Int)) := do
+  let mut «hits» : (List Int) := default
+  let mut «line» : Py.Value := default
+  let mut «match» : Py.Value := default
+  if «level».isNone then
+    return (let __t1 := (true, ()); (__t1.1, none))
+  «hits» := []
+  for «index» in (← Py.rangeOf «start» «end» 1) do
+    «line» := (← Py.List.getItem «lines» «index»)
+    if (← (do if (← (do let __v2 ← Py.«logic».«yaml_edit».«_Line».«structural» «line»; pure (!__v2))) then pure true else (do let __v3 ← Py.«logic».«yaml_edit».«_Line».«indent» «line»; pure (!(← Py.__eq__ __v3 (Py.narrow «level»)))))) then
+      continue
+    if (← (do let __v6 ← (do let __v5 ← (do let __v4 ← Py.getAttr «line» "body"; (Py.fromValue __v4 : Py.M String)); pure ((Py.Str.rstrip __v5))); pure ((← Py.__eq__ __v6 "---")))) then
+      continue
+    «match» := (← (do let __v9 ← (do let __v8 ← (do let __v7 ← Py.getAttr «line» "body"; (Py.fromValue __v7 : Py.M String)); pure ((Py.toValue (__v8 : String)))); Py.ext "re.Pattern.fullmatch" [(Py.Value.handle "re.Pattern" 3958601906), __v9]))
+    if «match».isNone then
+      return (let __t10 := (false, ()); (__t10.1, none))
+    if (← (do let __v11 ← Py.ext "re.Match.group" [«match», (Py.toValue ("key" : String))]; pure ((__v11 == (Py.toValue «key»))))) then
+      «hits» := «hits» ++ [«index»]
+  if (← (do let __v12 ← Py.len «hits»; pure (decide (__v12 > 1)))) then
+    return (let __t13 := (false, ()); (__t13.1, none))
+  return (← (do let __v15 ← (do if (← Py.__bool__ «hits») then (do let __v14 ← Py.List.getItem «hits» 0; pure ((some __v14))) else pure none); pure ((true, __v15))))
+
 def Py.«logic».«yaml_edit».«_last_content» («lines» : (List Py.Value)) («start» : Int) («end» : Int) : Py.M (Option Int) := do
   for «index» in (← Py.rangeOf («end» - 1) («start» - 1) (-1)) do
     if (← (do let __v1 ← Py.List.getItem «lines» «index»; Py.«logic».«yaml_edit».«_Line».«structural» __v1)) then
       return (some «index»)
   return none
+
+def Py.«logic».«yaml_edit».«_split_value» («rest» : String) : Py.M (Option (String × String)) := do
+  let mut «text» : String := default
+  let mut «opener» : String := default
+  let mut «close» : (Option Int) := default
+  let mut «found» : Py.Value := default
+  let mut «value» : String := default
+  let mut «comment» : String := default
+  let mut «_ds_5» : String := default
+  let mut «_ds_6» : String := default
+  let mut «remainder» : String := default
+  let mut «stripped» : String := default
+  «text» := (Py.Str.lstripChars «rest» " ")
+  if (!(Py.truthy «text») || (Py.Str.startswith «text» "#")) then
+    return (some ("", «text»))
+  «opener» := (← Py.Str.getItem «text» 0)
+  if ((Py.«logic».«yaml_edit».«_UNSUPPORTED_OPENERS».contains «opener») || (Py.Str.startswithAny «text» [("- ", "? ", ": ").1, ("- ", "? ", ": ").2.1, ("- ", "? ", ": ").2.2])) then
+    return none
+  if (← Py.__eq__ «opener» "\"") then
+    «close» := (← Py.«logic».«yaml_edit».«_closing_double_quote» «text»)
+  else
+    if (← Py.__eq__ «opener» "'") then
+      «close» := (← Py.«logic».«yaml_edit».«_closing_single_quote» «text»)
+    else
+      «found» := (← Py.ext "re.search" [(Py.toValue ("\\s#" : String)), (Py.toValue («text» : String))])
+      «value» := (← (do if (← Py.__bool__ «found») then (do let __v2 ← (do let __v1 ← Py.ext "re.Match.start" [«found»]; (Py.fromValue __v1 : Py.M Int)); pure ((Py.Str.slice «text» none (some __v2)))) else pure «text»))
+      «comment» := (← (do if (← Py.__bool__ «found») then (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.ext "re.Match.start" [«found»]; (Py.fromValue __v3 : Py.M Int)); pure ((Py.Str.slice «text» (some __v4) none))); pure ((Py.Str.lstrip __v5))) else pure ""))
+      return (some ((Py.Str.rstrip «value»), «comment»))
+  if «close».isNone then
+    return none
+  «_ds_5» := (Py.Str.slice «text» none (some ((Py.narrow «close») + 1)))
+  «_ds_6» := (Py.Str.slice «text» (some ((Py.narrow «close») + 1)) none)
+  «value» := «_ds_5»
+  «remainder» := «_ds_6»
+  «stripped» := (Py.Str.lstripChars «remainder» " ")
+  if (← (do let __v6 ← (do if (← Py.__bool__ «stripped») then pure (Py.toValue (!(Py.Str.startswith «stripped» "#") : Bool)) else pure (Py.toValue («stripped» : String))); Py.__bool__ __v6)) then
+    return none
+  return (some («value», «stripped»))
 
 def Py.«logic».«yaml_edit».«_step» («lines» : (List Py.Value)) : Py.M Int := do
   let mut «indents» : (List Int) := default

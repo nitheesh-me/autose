@@ -23,6 +23,31 @@ instance : Py.FromValue Py.«logic».«automation».«AutomationError» where
   | .record _ fs => do pure {  }
   | v => v.castError "expected logic.automation.AutomationError, got"
 
+
+
+
+
+def Py.«logic».«automation».«AutomationStore».«_schedule» («self» : Py.Value) («schedule_id» : String) : Py.M Py.Value := do
+  let mut «found» : Py.Value := default
+  «found» := (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_schedules"; (Py.fromValue __v1 : Py.M (Py.Dict String Py.Value))); pure ((__v2.getD «schedule_id» Py.Value.none))))
+  if «found».isNone then
+    Py.raise "UnknownAutomationError" ["UnknownAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] ("no schedule has the id '" ++ «schedule_id» ++ "'")
+  return «found»
+
+def Py.«logic».«automation».«AutomationStore».«_watcher» («self» : Py.Value) («watcher_id» : String) : Py.M Py.Value := do
+  let mut «found» : Py.Value := default
+  «found» := (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_watchers"; (Py.fromValue __v1 : Py.M (Py.Dict String Py.Value))); pure ((__v2.getD «watcher_id» Py.Value.none))))
+  if «found».isNone then
+    Py.raise "UnknownAutomationError" ["UnknownAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] ("no watcher has the id '" ++ «watcher_id» ++ "'")
+  return «found»
+
+def Py.«logic».«automation».«AutomationStore».«path» («self» : Py.Value) : Py.M Py.Value := do
+  return (← Py.getAttr «self» "_path")
+
+def Py.«logic».«automation».«AutomationStore».«workspace_root» («self» : Py.Value) : Py.M Py.Value := do
+  return (← Py.getAttr «self» "_root")
+
+
 structure Py.«logic».«automation».«CommandResult» where
   «exit_code» : Int
   «output» : String
@@ -46,6 +71,7 @@ instance : Py.PyObject Py.«logic».«automation».«CommandResult» where
     if !(← Py.__eq__ a.«exit_code» b.«exit_code») then return false
     if !(← Py.__eq__ a.«output» b.«output») then return false
     return true
+
 
 structure Py.«logic».«automation».«CronCadence» where
   «expression» : String
@@ -117,8 +143,6 @@ def Py.«logic».«automation».«CronCadence».«next_after» («self» : Py.«
 
 def Py.«logic».«automation».«CronCadence».«spec» («self» : Py.«logic».«automation».«CronCadence») : Py.M String := do
   return «self».«expression»
-
-
 
 structure Py.«logic».«automation».«Due» where
   «schedules» : (List Py.Value)
@@ -223,6 +247,8 @@ def Py.«logic».«automation».«RememberedTrust».«__init__» («self» : Py.
   let mut «self» := «self»
   Py.setAttr «self» "_digests" (Py.toValue ([] : (List String)))
   return ()
+
+
 
 
 def Py.«logic».«automation».«TrustFile».«__init__» («self» : Py.Value) («path» : Py.Value) («workspace» : Py.Value) : Py.M Unit := do
@@ -385,6 +411,13 @@ def Py.«logic».«automation».«_tier» («value» : Py.Value) : Py.M String :
     return ""
   if (← (do let __v4 ← Py.«logic».«tiers».«is_tier» «text»; pure (!__v4))) then
     Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] ("'" ++ «text» ++ "' is not a tier; leave it empty for auto")
+  return «text»
+
+def Py.«logic».«automation».«_trigger» («value» : Py.Value) : Py.M String := do
+  let mut «text» : String := default
+  «text» := (← (do let __v3 ← (do let __v2 ← (do let __v1 ← (do if (← Py.__bool__ «value») then pure «value» else pure (Py.toValue ("" : String))); Py.Value.strM __v1); pure ((Py.Str.strip __v2))); pure ((Py.Str.lower __v3))))
+  if (← (do let __v5 ← (do let __v4 ← (Py.readGlobal "logic.automation.TRIGGERS"); (Py.fromValue __v4 : Py.M (Py.Dict String Py.Value))); pure (!(__v5.contains «text»)))) then
+    Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] (← (do let __v15 ← (do let __v14 ← (do let __v13 ← (do let __v12 ← (do let __v11 ← (Py.readGlobal "logic.automation.TRIGGERS"); (Py.fromValue __v11 : Py.M (Py.Dict String Py.Value))); pure (__v12.keys)); pure ((Py.sorted __v13))); pure ((Py.Str.join ", " __v14))); pure (("trigger must be one of " ++ __v15))))
   return «text»
 
 def Py.«logic».«automation».«_watcher_record» («item» : Py.Value) : Py.M (Py.Dict String Py.Value) := do

@@ -255,6 +255,8 @@ def encode_any(v: Any) -> Any:
         return Heap.current.ref(v, full)
     if info is not None and info.get("fields") is not None:
         return {"record": [full, [[f, encode_any(getattr(v, f))] for f, _ in info["fields"]]]}
+    if isinstance(v, type) or callable(v) or full.split(".")[0] not in ("gui", "logic", "tui"):
+        return Heap.current.opaque(v)
     raise TypeError(f"not a Py.Value: {type(v).__name__}")
 
 
@@ -321,6 +323,17 @@ class Heap:
             self.objs.append([cls, []])
             self.objs[a][1] = [[k, encode_any(v)] for k, v in attributes(obj, cls)]
         return {"ref": [cls, self.addr[id(obj)]]}
+
+    #: Opaque objects' handle numbers start here, apart from the stand-ins' (World.new_handle).
+    OPAQUE = 1_000_000
+
+    def opaque(self, obj: Any) -> dict:
+        """An object the model has no value for (a class used as a factory, a function, an outside
+        object): a handle, the same one for the same object, so `is` keeps its meaning."""
+        if id(obj) not in self.addr:
+            self.addr[id(obj)] = self.OPAQUE + len(self.keep)
+            self.keep.append(obj)
+        return {"handle": [f"{type(obj).__module__}.{type(obj).__qualname__}", self.addr[id(obj)]]}
 
 
 Heap.current = Heap()
@@ -602,6 +615,34 @@ def normalise(ty: dict | None, j: Any) -> Any:
     return j
 
 
+def normalise_value(v: Any) -> Any:
+    """`normalise` for dynamic values (Py.Value JSON, as heaps hold them): a record field or object
+    attribute whose declared type is a set holds its members in no particular order."""
+    if isinstance(v, dict) and set(v) == {"record"}:
+        cls, fields = v["record"]
+        return {"record": [cls, normalise_fields(cls, fields)]}
+    if isinstance(v, dict):
+        return {a: normalise_value(b) for a, b in v.items()}
+    if isinstance(v, list):
+        return [normalise_value(x) for x in v]
+    return v
+
+
+def normalise_fields(cls: str, fields: list) -> list:
+    declared = dict(MAN["types"].get(cls, {}).get("fields", []))
+    out = []
+    for name, val in fields:
+        val = normalise_value(val)
+        if (declared.get(name) or {}).get("kind") == "set" and isinstance(val, dict) and "list" in val:
+            val = {"list": sorted(val["list"], key=json.dumps)}
+        out.append([name, val])
+    return out
+
+
+def normalise_heap(heap: list) -> list:
+    return [[cls, normalise_fields(cls, attrs)] for cls, attrs in heap]
+
+
 def call_python(full: str, entry: dict, args: list[Any]) -> Any:
     result = _call_python(full, entry, args)
     # A generator function's result is the items it yields, iterated to the end at once (as the
@@ -635,6 +676,22 @@ def _call_python(full: str, entry: dict, args: list[Any]) -> Any:
     return resolve(full)(*pos, **kw)
 
 
+@contextlib.contextmanager
+def installed(values: dict[str, Any]) -> Any:
+    """Module globals set to drawn values for the call, restored after."""
+    saved = []
+    try:
+        for full, v in values.items():
+            mod_name, _, name = full.rpartition(".")
+            mod = importlib.import_module(mod_name)
+            saved.append((mod, name, getattr(mod, name)))
+            setattr(mod, name, v)
+        yield
+    finally:
+        for mod, name, old in reversed(saved):
+            setattr(mod, name, old)
+
+
 @functools.cache
 def source_constants() -> dict[str, Any]:
     """Every extracted constant as the source defines it, from a fresh interpreter: the test
@@ -664,11 +721,16 @@ def test_extracted_agrees_with_python(full: str, lean: Lean) -> None:
         World.current = world
         try:
             args = [data.draw(strategy(t, module), label=n) for n, t in params]
+            # Module state the code reads (a registry filled at import) is an input like the
+            # arguments: drawn, installed in its module for Python, given to Lean.
+            state = {g: data.draw(strategy(FUNCS[g]["ret"], FUNCS[g]["module"]), label=g)
+                     for f in closure(full) for g in FUNCS[f].get("globals", []) if FUNCS.get(g, {}).get("state")}
             # Encode the arguments before the call mutates them.
             Heap.current = Heap()
             before = [encode(t, a) for (_, t), a in zip(params, args, strict=False)]
+            state_enc = {g: encode_any(v) for g, v in state.items()}  # a Py.Value, as globals are
             before_heap = Heap.current.objs
-            with outside_world(closure(full)):
+            with outside_world(closure(full)), installed(state):
                 result = None
                 try:
                     result = call_python(full, entry, list(args))
@@ -688,7 +750,8 @@ def test_extracted_agrees_with_python(full: str, lean: Lean) -> None:
             after_heap = Heap.current.objs
         finally:
             World.current = None
-        globs = [[g, encode_any(resolve(g))] for f in closure(full) for g in FUNCS[f].get("globals", [])]
+        globs = [[g, state_enc[g] if g in state_enc else encode_any(resolve(g))]
+                 for f in closure(full) for g in FUNCS[f].get("globals", [])]
         reply = lean(full, before, world.answers, before_heap, globs)
         assert "error" not in reply, reply
         got = ("ok", reply["ok"]) if "ok" in reply else ("raise", reply.get("raise"))
@@ -703,7 +766,8 @@ def test_extracted_agrees_with_python(full: str, lean: Lean) -> None:
         got_roots = before + ([reply["ok"]] if "ok" in reply else [])
         want_roots = after_args + ([want[1]] if want[0] == "ok" else [])
         if before_heap or after_heap or reply.get("heap"):
-            got_c, want_c = canonical(got_roots, reply.get("heap", [])), canonical(want_roots, after_heap)
+            got_c = canonical(normalise_value(got_roots), normalise_heap(reply.get("heap", [])))
+            want_c = canonical(normalise_value(want_roots), normalise_heap(after_heap))
             assert got_c == want_c, ("objects differ after the call", full, first_difference(got_c, want_c))
 
     if entry.get("kind") == "const":

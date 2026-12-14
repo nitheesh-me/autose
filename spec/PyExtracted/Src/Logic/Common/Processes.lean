@@ -3,6 +3,7 @@ import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
 import PyExtracted.Src.Logic.Common.Environment
+import PyExtracted.Src.Logic.Common.Events
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -174,6 +175,76 @@ instance : Py.FromValue Py.«logic».«common».«processes».«ProcessError» w
   fromValue
   | .record _ fs => do pure {  }
   | v => v.castError "expected logic.common.processes.ProcessError, got"
+
+
+def Py.«logic».«common».«processes».«ProcessManager».«_close» («self» : Py.Value) : Py.M (List Py.Value) := do
+  let mut «self» := «self»
+  let __cm1 ← Py.getAttr «self» "_lock"
+  let _ ← Py.ext "_thread.LockType.__enter__" [__cm1]
+  let __tok1 ← Py.token
+  try
+    Py.setAttr «self» "_closed" (Py.toValue (true : Bool))
+    return (← (do let __v5 ← (do let __v4 ← Py.getAttr «self» "_processes"; (Py.fromValue __v4 : Py.M (Py.Dict String Py.Value))); pure ((__v5.values))))
+  catch __e1 =>
+    Py.markExited __tok1
+    if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
+      throw __e1
+  finally
+    if !(← Py.exitedQ __tok1) then
+      let _ ← Py.ext "_thread.LockType.__exit__" [__cm1, Py.Value.none]
+  Py.builtinRaise "RuntimeError" "fell off the end"
+
+def Py.«logic».«common».«processes».«ProcessManager».«get» («self» : Py.Value) («process_id» : String) : Py.M Py.Value := do
+  let mut «process» : Py.Value := default
+  let __cm1 ← Py.getAttr «self» "_lock"
+  let _ ← Py.ext "_thread.LockType.__enter__" [__cm1]
+  let __tok1 ← Py.token
+  try
+    «process» := (← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_processes"; (Py.fromValue __v2 : Py.M (Py.Dict String Py.Value))); pure ((__v3.getD (Py.Str.strip «process_id») Py.Value.none))))
+  catch __e1 =>
+    Py.markExited __tok1
+    if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
+      throw __e1
+  finally
+    if !(← Py.exitedQ __tok1) then
+      let _ ← Py.ext "_thread.LockType.__exit__" [__cm1, Py.Value.none]
+  if «process».isNone then
+    Py.raise "UnknownProcessError" ["UnknownProcessError", "ProcessError", "AutoSEError", "Exception", "BaseException"] ("there is no background process '" ++ «process_id» ++ "' here")
+  return «process»
+
+def Py.«logic».«common».«processes».«ProcessManager».«processes» («self» : Py.Value) : Py.M (List Py.Value) := do
+  let __cm1 ← Py.getAttr «self» "_lock"
+  let _ ← Py.ext "_thread.LockType.__enter__" [__cm1]
+  let __tok1 ← Py.token
+  try
+    return (← (do let __v5 ← (do let __v4 ← Py.getAttr «self» "_processes"; (Py.fromValue __v4 : Py.M (Py.Dict String Py.Value))); pure ((__v5.values))))
+  catch __e1 =>
+    Py.markExited __tok1
+    if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
+      throw __e1
+  finally
+    if !(← Py.exitedQ __tok1) then
+      let _ ← Py.ext "_thread.LockType.__exit__" [__cm1, Py.Value.none]
+  Py.builtinRaise "RuntimeError" "fell off the end"
+
+def Py.«logic».«common».«processes».«ProcessManager».«running» («self» : Py.Value) : Py.M (List Py.Value) := do
+  return (← (List.flatten <$> ((← Py.«logic».«common».«processes».«ProcessManager».«processes» «self»)).mapM (fun «process» => (do if (← Py.«logic».«common».«processes».«BackgroundProcess».«running» «process») then pure [«process»] else pure []))))
+
+def Py.«logic».«common».«processes».«ProcessManager».«started_by» («self» : Py.Value) («origin» : (Option (Py.Dict String Py.Value))) : Py.M Unit := do
+  let mut «self» := «self»
+  let __cm1 ← Py.getAttr «self» "_lock"
+  let _ ← Py.ext "_thread.LockType.__enter__" [__cm1]
+  let __tok1 ← Py.token
+  try
+    let _ ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do if (← Py.__bool__ «origin») then pure (Py.narrow «origin») else pure (Py.Dict.ofList [])); pure ((Py.Dict.ofList ((__v2.entries))))); pure ((Py.toValue (__v3 : (Py.Dict String Py.Value))))); Py.setAttr «self» "_origin" __v4)
+  catch __e1 =>
+    Py.markExited __tok1
+    if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
+      throw __e1
+  finally
+    if !(← Py.exitedQ __tok1) then
+      let _ ← Py.ext "_thread.LockType.__exit__" [__cm1, Py.Value.none]
+  return ()
 
 def Py.«logic».«common».«processes».«STOPPED» : String :=
   "stopped"

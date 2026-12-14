@@ -6,8 +6,10 @@ import PyExtracted.Src.Logic.Classifier
 import PyExtracted.Src.Logic.Common.Changes
 import PyExtracted.Src.Logic.Common.Trace
 import PyExtracted.Src.Logic.Config
+import PyExtracted.Src.Logic.Connections
 import PyExtracted.Src.Logic.Inference.Catalog
 import PyExtracted.Src.Logic.Inference.Discovery
+import PyExtracted.Src.Logic.Inference.Registry
 import PyExtracted.Src.Logic.Inference.Settings
 import PyExtracted.Src.Logic.Inference.Types
 
@@ -164,7 +166,45 @@ def Py.«logic».«session».«_configured_window» («setup» : Py.«logic».«
     return none
   return «configured».«context_limit»
 
+def Py.«logic».«session».«_missing_key_warning» («settings» : Py.«logic».«inference».«settings».«InferenceSettings») : Py.M String := do
+  let mut «registered» : (Option Py.«logic».«inference».«registry».«Provider») := default
+  «registered» := (← (do let __v3 ← Py.«logic».«inference».«registry».«available_providers»; let __v4 ← (do let __v2 ← (do let __v1 ← (do if (← Py.__bool__ «settings».«provider») then pure «settings».«provider» else pure ""); pure ((Py.Str.strip __v1))); pure ((Py.Str.lower __v2))); pure ((__v3.get? __v4))))
+  if (← Py.__bool__ (if «registered».isNone then (Py.toValue («registered».isNone : Bool)) else (if !((Py.narrow «registered»).«requires_api_key») then (Py.toValue (!((Py.narrow «registered»).«requires_api_key») : Bool)) else (Py.toValue («settings».«api_key» : String))))) then
+    return ""
+  return (← Py.«logic».«connections».«missing_key_message» (Py.narrow «registered»))
+
+def Py.«logic».«session».«_no_runtime_message» («runtimes» : (List Py.«logic».«inference».«discovery».«DetectedRuntime»)) : Py.M String := do
+  let mut «reachable» : (List Py.«logic».«inference».«discovery».«DetectedRuntime») := default
+  let mut «endpoints» : String := default
+  let mut «probed» : String := default
+  «reachable» := ((«runtimes».filter (fun «runtime» => «runtime».«reachable»)).map (fun «runtime» => «runtime»))
+  if (← Py.__bool__ «reachable») then
+    «endpoints» := (Py.Str.join ", " («reachable».map (fun «runtime» => «runtime».«base_url»)))
+    return ("a runtime answered at " ++ «endpoints» ++ " but is serving no models. Pull one (e.g. `ollama pull qwen3:8b`) and try again.")
+  «probed» := (← (do let __v1 ← (List.flatten <$> ((← Py.«logic».«inference».«registry».«local_providers»)).mapM (fun «provider» => (do if (← Py.__bool__ «provider».«default_base_url») then pure [«provider».«default_base_url»] else pure []))); pure ((Py.Str.join ", " __v1))))
+  return ("no local model runtime found. AutoSE probed: " ++ «probed» ++ ". Start one (e.g. `ollama serve`), or configure a different endpoint with AUTOSE_BASE_URL or a config file.")
+
 def Py.«logic».«session».«_shared_offer_message» («offer» : Py.«logic».«inference».«discovery».«DetectedRuntime») : Py.M String := do
   let mut «model» : String := default
   «model» := (← (do if (← Py.__bool__ «offer».«models») then (do let __v1 ← Py.List.getItem «offer».«models» 0; pure (__v1.«name»)) else pure "a model"))
   return ("no model is running on this machine, but the " ++ «offer».«provider» ++ " server at " ++ «offer».«base_url» ++ " serves " ++ «model» ++ ", with nothing to install. Choose it in the dashboard (`autose --web`) to use it; your requests and the files AutoSE reads are then sent to that server.")
+
+def Py.«logic».«session».«_usual_address» («provider» : String) («url» : String) : Py.M Bool := do
+  let mut «usual» : String := default
+  try
+    «usual» := (← (do let __v2 ← Py.«logic».«inference».«registry».«get_provider» «provider»; pure (__v2.«default_base_url»)))
+  catch __e1 =>
+    if __e1.isa "ConfigurationError" then
+      return false
+    else
+      throw __e1
+  return (← (do if (← Py.__bool__ «usual») then Py.__eq__ (Py.Str.lower (Py.Str.rstripChars «usual» "/")) (Py.Str.lower (Py.Str.rstripChars (Py.Str.strip «url») "/")) else pure false))
+
+def Py.«logic».«session».«shared_offer» («runtimes» : (List Py.«logic».«inference».«discovery».«DetectedRuntime»)) : Py.M (Option Py.«logic».«inference».«discovery».«DetectedRuntime») := do
+  let mut «_ds_24» : (Option Py.«logic».«inference».«discovery».«DetectedRuntime») := default
+  «_ds_24» := none
+  for «_ds_23» in «runtimes» do
+    if (← (do if (← Py.«logic».«inference».«discovery».«DetectedRuntime».«usable» «_ds_23») then (do let __v1 ← Py.«logic».«inference».«registry».«get_provider» «_ds_23».«provider»; pure (__v1.«shared»)) else pure false)) then
+      «_ds_24» := (some «_ds_23»)
+      break
+  return «_ds_24»

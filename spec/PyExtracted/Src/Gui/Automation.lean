@@ -8,6 +8,31 @@ set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
 -- gui.automation
+
+
+def Py.«gui».«automation».«AutomationRunner».«__init__» («self» : Py.Value) («desk» : Py.Value) («store» : Py.Value) («clock» : Py.Value) («interval» : Float) («command_runner» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  Py.setAttr «self» "_desk" «desk»
+  Py.setAttr «self» "_store" «store»
+  Py.setAttr «self» "_clock" «clock»
+  Py.setAttr «self» "_interval" (Py.toValue («interval» : Float))
+  Py.setAttr «self» "_command_runner" «command_runner»
+  let _ ← (do let __v1 ← Py.ext "threading.Lock" []; Py.setAttr «self» "_work" __v1)
+  let _ ← (do let __v2 ← Py.ext "threading.Event" []; Py.setAttr «self» "_stopping" __v2)
+  Py.setAttr «self» "_thread" Py.Value.none
+  return ()
+
+def Py.«gui».«automation».«AutomationRunner».«alive» («self» : Py.Value) : Py.M Bool := do
+  return (← (do if (← (do let __v1 ← Py.getAttr «self» "_thread"; pure (!__v1.isNone))) then (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_thread"; Py.ext "threading.Thread.is_alive" [__v2]); (Py.fromValue __v3 : Py.M Bool)) else pure false))
+
+def Py.«gui».«automation».«AutomationRunner».«stop» («self» : Py.Value) («wait» : Float) : Py.M Unit := do
+  let mut «thread» : Py.Value := default
+  let _ ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_stopping"; Py.ext "threading.Event.set" [__v1]); (Py.fromValue __v2 : Py.M Unit))
+  «thread» := (← Py.getAttr «self» "_thread")
+  if (← (do if !«thread».isNone then (do let __v3 ← Py.ext "threading.current_thread" []; pure (!(← Py.isIdentical «thread» __v3))) else pure false)) then
+    let _ ← (do let __v4 ← Py.ext "threading.Thread.join" [«thread», (Py.Value.dict [(Py.Value.str "timeout", (Py.toValue («wait» : Float)))])]; (Py.fromValue __v4 : Py.M Unit))
+  return ()
+
 structure Py.«gui».«automation».«SkippedRun» where
 
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
