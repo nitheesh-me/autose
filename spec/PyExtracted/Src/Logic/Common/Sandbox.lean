@@ -215,7 +215,7 @@ def Py.«logic».«common».«sandbox».«_under» («path» : String) («base»
     return (Py.Str.startswith «path» "/")
   return (← (do let __v1 ← Py.__eq__ «path» «base»; pure ((__v1 || (Py.Str.startswith «path» ((Py.Str.rstripChars «base» "/") ++ "/"))))))
 
-def Py.«logic».«common».«sandbox».«_repository_mounts» («root» : String) («homes» : (List String)) («exists» : Py.Value) : Py.M (List String) := do
+def Py.«logic».«common».«sandbox».«_repository_mounts» [Py.Funcs] («root» : String) («homes» : (List String)) («exists» : Py.Value) : Py.M (List String) := do
   let mut «found» : (List String) := default
   let mut «marker» : String := default
   let mut «line» : String := default
@@ -239,13 +239,13 @@ def Py.«logic».«common».«sandbox».«_repository_mounts» («root» : Strin
       for «index» in (← (do let __v13 ← (do let __v12 ← Py.len «parts»; pure ((__v12 - 2))); Py.rangeOf __v13 0 (-1))) do
         if (← (do if (← (do let __v14 ← Py.List.getItem «parts» «index»; pure ((← Py.__eq__ __v14 ".git")))) then (do let __v15 ← Py.List.getItem «parts» («index» + 1); pure (([("worktrees", "modules").1, ("worktrees", "modules").2].contains __v15))) else pure false)) then
           «git_dir» := (Py.Str.join "/" (Py.List.slice «parts» none (some («index» + 1))))
-          if (← (do if (← (do let __v16 ← Py.ext "callable.__call__" [«exists», (Py.toValue («git_dir» : String))]; (Py.fromValue __v16 : Py.M Bool))) then (do let __v17 ← Py.«logic».«common».«sandbox».«_under» «root» «git_dir»; pure (!__v17)) else pure false)) then
+          if (← (do if (← (do let __v16 ← Py.callValue «exists» [(Py.toValue («git_dir» : String))]; (Py.fromValue __v16 : Py.M Bool))) then (do let __v17 ← Py.«logic».«common».«sandbox».«_under» «root» «git_dir»; pure (!__v17)) else pure false)) then
             «found» := «found» ++ [«git_dir»]
           break
   «parent» := (← (do let __v18 ← Py.ext "os.path.dirname" [(Py.toValue («root» : String))]; (Py.fromValue __v18 : Py.M String)))
   for _ in Py.forever do
     if !(← (do let __v20 ← (do if (← Py.__bool__ «parent») then (do let __v19 ← (do pure (!(← Py.__eq__ «parent» "/"))); pure ((Py.toValue (__v19 : Bool)))) else pure (Py.toValue («parent» : String))); Py.__bool__ __v20)) then break
-    if (← (do let __v24 ← (do let __v23 ← (do let __v22 ← (do let __v21 ← Py.ext "os.path.join" [(Py.toValue («parent» : String)), (Py.toValue (".git" : String))]; (Py.fromValue __v21 : Py.M String)); pure ((Py.toValue (__v22 : String)))); Py.ext "callable.__call__" [«exists», __v23]); (Py.fromValue __v24 : Py.M Bool))) then
+    if (← (do let __v24 ← (do let __v23 ← (do let __v22 ← (do let __v21 ← Py.ext "os.path.join" [(Py.toValue («parent» : String)), (Py.toValue (".git" : String))]; (Py.fromValue __v21 : Py.M String)); pure ((Py.toValue (__v22 : String)))); Py.callValue «exists» [__v23]); (Py.fromValue __v24 : Py.M Bool))) then
       if (← (do let __v26 ← (Py.anyM «homes» (fun «home» => Py.«logic».«common».«sandbox».«_under» «home» «parent»)); pure (!__v26))) then
         «found» := «found» ++ [«parent»]
       break

@@ -259,6 +259,27 @@ partial_fixpoint
 instance : ForIn M Range Int where
   forIn r b f := rangeLoop r r.start f b
 
+/-! ## Functions as values
+
+A function or class named as a value is CPython's object for it, identified as CPython does by
+`module.qualname`: a `builtins.function` / `builtins.type` record. Calling one runs that function,
+through the function table `Funcs` — every translated function, by name, generated once all of them
+exist (`Funcs.lean`); only the functions that call a callable value take it, `[Py.Funcs]`. -/
+
+/-- The function table: a translated function by its qualified name, called with its arguments. -/
+class Funcs where
+  call : String → List Value → M Value
+
+/-- `f(args)` for a callable value `f`: a src/ function's object runs it; any other callable is an
+outside call. -/
+def callValue [Funcs] (f : Value) (args : List Value) : M Value :=
+  match f with
+  | .record "builtins.function" fs =>
+    match fs.lookup "__qualname__" with
+    | some (.str n) => Funcs.call n args
+    | _ => ext "callable.__call__" (f :: args)
+  | _ => ext "callable.__call__" (f :: args)
+
 /-! ## Loops through the protocol -/
 
 /-- An iterator, for `for … in` through `Py.next`. -/

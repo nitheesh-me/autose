@@ -113,13 +113,13 @@ def Py.«logic».«workflows».«staged».«_CHANGE_VERBS» : (String × String 
   ("chang", "modif", "edit", "touch", "alter", "writ")
 
 
-def Py.«logic».«workflows».«staged».«_Clock».«elapsed» («self» : Py.Value) : Py.M Float := do
-  return (← (do let __v4 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_now"; Py.ext "callable.__call__" [__v1]); (Py.fromValue __v2 : Py.M Float)); let __v5 ← (do let __v3 ← Py.getAttr «self» "_started"; (Py.fromValue __v3 : Py.M Float)); pure ((__v4 - __v5))))
+def Py.«logic».«workflows».«staged».«_Clock».«elapsed» [Py.Funcs] («self» : Py.Value) : Py.M Float := do
+  return (← (do let __v4 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_now"; Py.callValue __v1 []); (Py.fromValue __v2 : Py.M Float)); let __v5 ← (do let __v3 ← Py.getAttr «self» "_started"; (Py.fromValue __v3 : Py.M Float)); pure ((__v4 - __v5))))
 
-def Py.«logic».«workflows».«staged».«_Clock».«exhausted» («self» : Py.Value) : Py.M Bool := do
+def Py.«logic».«workflows».«staged».«_Clock».«exhausted» [Py.Funcs] («self» : Py.Value) : Py.M Bool := do
   return (← (do if (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_budget"; (Py.fromValue __v1 : Py.M (Option Float))); pure (__v2.isSome))) then (do let __v5 ← Py.«logic».«workflows».«staged».«_Clock».«elapsed» «self»; let __v6 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_budget"; (Py.fromValue __v3 : Py.M (Option Float))); pure ((Py.narrow __v4))); pure (decide (__v5 ≥ __v6))) else pure false))
 
-def Py.«logic».«workflows».«staged».«_Clock».«remaining» («self» : Py.Value) : Py.M (Option Float) := do
+def Py.«logic».«workflows».«staged».«_Clock».«remaining» [Py.Funcs] («self» : Py.Value) : Py.M (Option Float) := do
   if (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_budget"; (Py.fromValue __v1 : Py.M (Option Float))); pure (__v2.isNone))) then
     return none
   return (← (do let __v8 ← (do let __v7 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_budget"; (Py.fromValue __v3 : Py.M (Option Float))); pure ((Py.narrow __v4))); let __v6 ← Py.«logic».«workflows».«staged».«_Clock».«elapsed» «self»; pure ((__v5 - __v6))); pure ((Py.fmax (0.0 : Float) __v7))); pure ((some __v8))))
@@ -171,18 +171,18 @@ def Py.«logic».«workflows».«staged».«_OBJECTS» : (String × String × St
 
 
 
-def Py.«logic».«workflows».«staged».«_StageStop».«requested» («self» : Py.Value) : Py.M Bool := do
+def Py.«logic».«workflows».«staged».«_StageStop».«requested» [Py.Funcs] («self» : Py.Value) : Py.M Bool := do
   let mut «self» := «self»
   if (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_fired"; (Py.fromValue __v1 : Py.M String)); Py.__bool__ __v2)) then
     return true
   if (← (do let __v3 ← Py.getAttr «self» "_parent"; Py.«logic».«common».«cancel».«CancelToken».«requested» __v3)) then
     Py.setAttr «self» "_fired" (Py.toValue ("person" : String))
   else
-    if (← (do let __v5 ← (do let __v4 ← Py.getAttr «self» "_expired"; Py.ext "callable.__call__" [__v4]); (Py.fromValue __v5 : Py.M Bool))) then
+    if (← (do let __v5 ← (do let __v4 ← Py.getAttr «self» "_expired"; Py.callValue __v4 []); (Py.fromValue __v5 : Py.M Bool))) then
       Py.setAttr «self» "_fired" (Py.toValue ("time_budget" : String))
   return (← (do let __v8 ← (do let __v7 ← Py.getAttr «self» "_fired"; (Py.fromValue __v7 : Py.M String)); Py.__bool__ __v8))
 
-def Py.«logic».«workflows».«staged».«_StageStop».«__bool__» («self» : Py.Value) : Py.M Bool := do
+def Py.«logic».«workflows».«staged».«_StageStop».«__bool__» [Py.Funcs] («self» : Py.Value) : Py.M Bool := do
   return (← Py.«logic».«workflows».«staged».«_StageStop».«requested» «self»)
 
 def Py.«logic».«workflows».«staged».«_StageStop».«__init__» («self» : Py.Value) («parent» : Py.Value) («expired» : Py.Value) : Py.M Unit := do
@@ -193,10 +193,10 @@ def Py.«logic».«workflows».«staged».«_StageStop».«__init__» («self» 
   Py.setAttr «self» "_fired" (Py.toValue ("" : String))
   return ()
 
-def Py.«logic».«workflows».«staged».«_StageStop».«cause» («self» : Py.Value) : Py.M String := do
+def Py.«logic».«workflows».«staged».«_StageStop».«cause» [Py.Funcs] («self» : Py.Value) : Py.M String := do
   return (← (do let __v3 ← (do if (← Py.«logic».«workflows».«staged».«_StageStop».«requested» «self») then (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_fired"; (Py.fromValue __v1 : Py.M String)); pure ((← Py.__eq__ __v2 "time_budget"))) else pure false); pure ((if __v3 then "time_budget" else ""))))
 
-def Py.«logic».«workflows».«staged».«_StageStop».«reason» («self» : Py.Value) : Py.M String := do
+def Py.«logic».«workflows».«staged».«_StageStop».«reason» [Py.Funcs] («self» : Py.Value) : Py.M String := do
   if (← (do let __v1 ← Py.«logic».«workflows».«staged».«_StageStop».«requested» «self»; pure (!__v1))) then
     return ""
   return (← (do if (← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_fired"; (Py.fromValue __v2 : Py.M String)); pure ((← Py.__eq__ __v3 "time_budget")))) then pure Py.«logic».«workflows».«staged».«TIME_BUDGET_REASON» else (do let __v4 ← Py.getAttr «self» "_parent"; Py.«logic».«common».«cancel».«CancelToken».«reason» __v4)))

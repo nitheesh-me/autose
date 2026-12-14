@@ -40,6 +40,11 @@ def Py.«logic».«common».«context».«ContextBudget».«__init__» («self»
   Py.setAttr «self» "_window_start" (Py.toValue (none : (Option (Py.Dict Py.Value Py.Value))))
   return ()
 
+def Py.«logic».«common».«context».«ContextBudget».«_assemble» («system» : (List (Py.Dict Py.Value Py.Value))) («kept» : (List (Int × (List (Py.Dict Py.Value Py.Value))))) («anchor» : (Py.Dict Py.Value Py.Value)) («latest» : (List (Py.Dict Py.Value Py.Value))) : Py.M (List (Py.Dict Py.Value Py.Value)) := do
+  let «part» : (Int → Py.M (List (Py.Dict Py.Value Py.Value))) := fun («where» : Int) => do
+    return (← (List.flatten <$> («kept»).mapM (fun («place», «group») => (do if (← Py.__eq__ «place» «where») then pure («group».flatMap (fun «m» => [«m»])) else pure []))))
+  return (← (do let __v6 ← (do let __v5 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← «part» 0; pure ((«system» ++ __v1))); pure ((__v2 ++ [«anchor»]))); let __v4 ← «part» 1; pure ((__v3 ++ __v4))); pure ((__v5 ++ «latest»))); let __v7 ← «part» 2; pure ((__v6 ++ __v7))))
+
 def Py.«logic».«common».«context».«ContextBudget».«_assistant_groups» («messages» : (List (Py.Dict Py.Value Py.Value))) : Py.M (List (List (Py.Dict Py.Value Py.Value))) := do
   let mut «groups» : (List (List (Py.Dict Py.Value Py.Value))) := default
   let mut «current» : (List (Py.Dict Py.Value Py.Value)) := default

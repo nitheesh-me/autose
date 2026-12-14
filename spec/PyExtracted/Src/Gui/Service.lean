@@ -45,7 +45,7 @@ def Py.«gui».«service».«unit_path»  : Py.M Py.Value := do
   «base» := (← (do if (← Py.__bool__ «xdg») then (do let __v2 ← Py.ext "pathlib.Path" [(Py.toValue ((Py.narrow «xdg») : String))]; Py.ext "pathlib.Path.expanduser" [__v2]) else (do let __v3 ← Py.ext "pathlib.Path.home" []; Py.ext "pathlib.Path.__truediv__" [__v3, (Py.toValue (".config" : String))])))
   return (← (do let __v5 ← (do let __v4 ← Py.ext "pathlib.Path.__truediv__" [«base», (Py.toValue ("systemd" : String))]; Py.ext "pathlib.Path.__truediv__" [__v4, (Py.toValue ("user" : String))]); Py.ext "pathlib.Path.__truediv__" [__v5, (Py.toValue (Py.«gui».«service».«UNIT_NAME» : String))]))
 
-def Py.«gui».«service».«install_service» («workspace» : Py.Value) («port» : Int) («host» : String) («platform» : (Option String)) («python» : (Option String)) («out» : Py.Value) : Py.M Int := do
+def Py.«gui».«service».«install_service» [Py.Funcs] («workspace» : Py.Value) («port» : Int) («host» : String) («platform» : (Option String)) («python» : (Option String)) («out» : Py.Value) : Py.M Int := do
   let mut «platform» := «platform»
   let mut «root» : Py.Value := default
   let mut «target» : Py.Value := default
@@ -53,21 +53,21 @@ def Py.«gui».«service».«install_service» («workspace» : Py.Value) («por
   let mut «existed» : Bool := default
   «platform» := (← (do let __v2 ← (do if (← Py.__bool__ «platform») then pure (Py.narrow «platform») else (do let __v1 ← (Py.readGlobal "sys.platform"); (Py.fromValue __v1 : Py.M String))); pure ((some __v2))))
   if !(Py.Str.startswith (Py.narrow «platform») "linux") then
-    let _ ← (do let __v3 ← Py.ext "callable.__call__" [«out», (Py.toValue (("--install-service writes a systemd user unit, which is Linux only; it is not supported here (" ++ (Py.narrow «platform») ++ "). Run `autose --web --service` from your own startup mechanism instead.") : String))]; (Py.fromValue __v3 : Py.M Unit))
+    let _ ← (do let __v3 ← Py.callValue «out» [(Py.toValue (("--install-service writes a systemd user unit, which is Linux only; it is not supported here (" ++ (Py.narrow «platform») ++ "). Run `autose --web --service` from your own startup mechanism instead.") : String))]; (Py.fromValue __v3 : Py.M Unit))
     return 2
   «root» := (← (do let __v4 ← Py.ext "pathlib.Path.expanduser" [«workspace»]; Py.ext "pathlib.Path.resolve" [__v4]))
   if (← (do let __v6 ← (do let __v5 ← Py.ext "pathlib.Path.is_dir" [«root»]; (Py.fromValue __v5 : Py.M Bool)); pure (!__v6))) then
-    let _ ← (do let __v11 ← (do let __v10 ← (do let __v9 ← (do let __v8 ← (do let __v7 ← Py.ext "pathlib.Path.__str__" [«root»]; (Py.fromValue __v7 : Py.M String)); pure (("--install-service: " ++ __v8 ++ " is not a directory"))); pure ((Py.toValue (__v9 : String)))); Py.ext "callable.__call__" [«out», __v10]); (Py.fromValue __v11 : Py.M Unit))
+    let _ ← (do let __v11 ← (do let __v10 ← (do let __v9 ← (do let __v8 ← (do let __v7 ← Py.ext "pathlib.Path.__str__" [«root»]; (Py.fromValue __v7 : Py.M String)); pure (("--install-service: " ++ __v8 ++ " is not a directory"))); pure ((Py.toValue (__v9 : String)))); Py.callValue «out» [__v10]); (Py.fromValue __v11 : Py.M Unit))
     return 2
   «target» := (← Py.«gui».«service».«unit_path»)
   «text» := (← (do let __c13 ← (do if (← Py.__bool__ «python») then pure (Py.narrow «python») else (do let __v12 ← (Py.readGlobal "sys.executable"); (Py.fromValue __v12 : Py.M String))); let __c15 ← (do let __v14 ← Py.ext "os._Environ.get" [(Py.Value.handle "os._Environ" 3173379540), (Py.toValue ("PYTHONPATH" : String)), (Py.toValue ("" : String))]; (Py.fromValue __v14 : Py.M String)); Py.«gui».«service».«render_unit» __c13 «root» «port» «host» __c15 : Py.M String))
   «existed» := (← (do let __v16 ← Py.ext "pathlib.Path.exists" [«target»]; (Py.fromValue __v16 : Py.M Bool)))
   let _ ← (do let __v18 ← (do let __v17 ← Py.ext "pathlib.Path.parent" [«target»]; Py.ext "pathlib.Path.mkdir" [__v17, (Py.Value.dict [(Py.Value.str "parents", (Py.toValue (true : Bool))), (Py.Value.str "exist_ok", (Py.toValue (true : Bool)))])]); (Py.fromValue __v18 : Py.M Unit))
   let _ ← Py.«logic».«user_config».«atomic_write_text» «target» «text» 420
-  let _ ← (do let __v23 ← (do let __v22 ← (do let __v21 ← (do let __v20 ← (do let __v19 ← Py.ext "pathlib.Path.__str__" [«target»]; (Py.fromValue __v19 : Py.M String)); pure (((if «existed» then "updated" else "wrote") ++ " " ++ __v20))); pure ((Py.toValue (__v21 : String)))); Py.ext "callable.__call__" [«out», __v22]); (Py.fromValue __v23 : Py.M Unit))
-  let _ ← (do let __v32 ← (do let __v31 ← (do let __v30 ← (do let __v28 ← (do let __v24 ← Py.ext "pathlib.Path.__str__" [«root»]; (Py.fromValue __v24 : Py.M String)); let __v29 ← (do let __v27 ← (do let __v26 ← (do let __v25 ← Py.«logic».«user_config».«user_config_dir»; Py.ext "pathlib.Path.__truediv__" [__v25, (Py.toValue (Py.«gui».«service».«TOKEN_FILENAME» : String))]); Py.ext "pathlib.Path.__str__" [__v26]); (Py.fromValue __v27 : Py.M String)); pure (("  serves " ++ __v28 ++ " on " ++ «host» ++ ":" ++ Py.PyStr.str «port» ++ ", with a token kept in " ++ __v29))); pure ((Py.toValue (__v30 : String)))); Py.ext "callable.__call__" [«out», __v31]); (Py.fromValue __v32 : Py.M Unit))
-  let _ ← (do let __v33 ← Py.ext "callable.__call__" [«out», (Py.toValue ("Nothing has been started. To run it now and at every login:" : String))]; (Py.fromValue __v33 : Py.M Unit))
-  let _ ← (do let __v34 ← Py.ext "callable.__call__" [«out», (Py.toValue ("  systemctl --user daemon-reload" : String))]; (Py.fromValue __v34 : Py.M Unit))
-  let _ ← (do let __v35 ← Py.ext "callable.__call__" [«out», (Py.toValue ("  systemctl --user enable --now autose-dashboard" : String))]; (Py.fromValue __v35 : Py.M Unit))
-  let _ ← (do let __v36 ← Py.ext "callable.__call__" [«out», (Py.toValue ("Its address (with the token) is in: journalctl --user -u autose-dashboard" : String))]; (Py.fromValue __v36 : Py.M Unit))
+  let _ ← (do let __v23 ← (do let __v22 ← (do let __v21 ← (do let __v20 ← (do let __v19 ← Py.ext "pathlib.Path.__str__" [«target»]; (Py.fromValue __v19 : Py.M String)); pure (((if «existed» then "updated" else "wrote") ++ " " ++ __v20))); pure ((Py.toValue (__v21 : String)))); Py.callValue «out» [__v22]); (Py.fromValue __v23 : Py.M Unit))
+  let _ ← (do let __v32 ← (do let __v31 ← (do let __v30 ← (do let __v28 ← (do let __v24 ← Py.ext "pathlib.Path.__str__" [«root»]; (Py.fromValue __v24 : Py.M String)); let __v29 ← (do let __v27 ← (do let __v26 ← (do let __v25 ← Py.«logic».«user_config».«user_config_dir»; Py.ext "pathlib.Path.__truediv__" [__v25, (Py.toValue (Py.«gui».«service».«TOKEN_FILENAME» : String))]); Py.ext "pathlib.Path.__str__" [__v26]); (Py.fromValue __v27 : Py.M String)); pure (("  serves " ++ __v28 ++ " on " ++ «host» ++ ":" ++ Py.PyStr.str «port» ++ ", with a token kept in " ++ __v29))); pure ((Py.toValue (__v30 : String)))); Py.callValue «out» [__v31]); (Py.fromValue __v32 : Py.M Unit))
+  let _ ← (do let __v33 ← Py.callValue «out» [(Py.toValue ("Nothing has been started. To run it now and at every login:" : String))]; (Py.fromValue __v33 : Py.M Unit))
+  let _ ← (do let __v34 ← Py.callValue «out» [(Py.toValue ("  systemctl --user daemon-reload" : String))]; (Py.fromValue __v34 : Py.M Unit))
+  let _ ← (do let __v35 ← Py.callValue «out» [(Py.toValue ("  systemctl --user enable --now autose-dashboard" : String))]; (Py.fromValue __v35 : Py.M Unit))
+  let _ ← (do let __v36 ← Py.callValue «out» [(Py.toValue ("Its address (with the token) is in: journalctl --user -u autose-dashboard" : String))]; (Py.fromValue __v36 : Py.M Unit))
   return 0

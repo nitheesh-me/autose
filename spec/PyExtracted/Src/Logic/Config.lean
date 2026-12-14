@@ -156,6 +156,14 @@ def Py.«logic».«config».«_prompt_overrides» («section» : Py.Value) : Py.
     Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] "config section 'prompts' must be a mapping of name to text"
   return (← (do let __v4 ← (List.flatten <$> ((← (do let __v1 ← (Py.fromValue «section» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v1.items))))).mapM (fun («name», «text») => ((fun __x => [__x]) <$> (do let __v2 ← Py.Value.strM «name»; let __v3 ← Py.Value.strM «text»; pure ((__v2, __v3)))))); pure ((Py.Dict.ofList __v4))))
 
+def Py.«logic».«config».«_same_target» («inference» : Py.«logic».«inference».«settings».«InferenceSettings») («target» : (String × String)) : Py.M Bool := do
+  let mut «provider» : String := default
+  let mut «base_url» : String := default
+  let __t1 := «target»
+  «provider» := __t1.1
+  «base_url» := __t1.2
+  return (← (do if (← Py.__eq__ (Py.Str.lower (Py.Str.strip «inference».«provider»)) (Py.Str.lower (Py.Str.strip «provider»))) then Py.«logic».«inference».«settings».«same_address» «inference».«base_url» «base_url» else pure false))
+
 def Py.«logic».«config».«_section» («document» : (Py.Dict String Py.Value)) («name» : String) : Py.M (Py.Dict String Py.Value) := do
   let mut «value» : Py.Value := default
   «value» := («document».getD «name» Py.Value.none)
@@ -185,6 +193,15 @@ def Py.«logic».«config».«find_config_file»  : Py.M Py.Value := do
       «_ds_2» := «_ds_1»
       break
   return «_ds_2»
+
+def Py.«logic».«config».«key_from_elsewhere» («config» : Py.«logic».«config».«AutoSEConfig») («provider» : String) («base_url» : String) : Py.M String := do
+  let mut «name» : String := default
+  «name» := (← (do let __v2 ← (do let __v1 ← (do if (← Py.__bool__ «provider») then pure «provider» else pure ""); pure ((Py.Str.strip __v1))); pure ((Py.Str.lower __v2))))
+  if (← (do if !(Py.truthy «name») then pure true else (do pure (!(← Py.__eq__ «name» «config».«key_elsewhere_for»))))) then
+    return ""
+  if (← (do let __v5 ← (do if (← Py.__bool__ «config».«key_elsewhere_at») then (do let __v4 ← (do let __v3 ← Py.«logic».«inference».«settings».«same_address» «base_url» «config».«key_elsewhere_at»; pure (!__v3)); pure ((Py.toValue (__v4 : Bool)))) else pure (Py.toValue («config».«key_elsewhere_at» : String))); Py.__bool__ __v5)) then
+    return ""
+  return (← (do let __b6 ← Py.«logic».«config».«_api_key_override»; (do if (← Py.__bool__ __b6) then pure __b6 else pure «config».«legacy_api_key»)))
 
 def Py.«logic».«config».«write_example_config» («path» : Py.Value) : Py.M Py.Value := do
   let mut «target» : Py.Value := default

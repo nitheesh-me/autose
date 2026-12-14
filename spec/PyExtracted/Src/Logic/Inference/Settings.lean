@@ -69,3 +69,19 @@ def Py.«logic».«inference».«settings».«InferenceSettings».«require_mode
 
 def Py.«logic».«inference».«settings».«__all__» : (List String) :=
   ["same_address", "InferenceSettings", "DEFAULT_PROVIDER", "DEFAULT_BASE_URL", "DEFAULT_REQUEST_TIMEOUT", "DEFAULT_DISCOVERY_TIMEOUT"]
+
+def Py.«logic».«inference».«settings».«same_address» («left» : String) («right» : String) : Py.M Bool := do
+  if (← (do if (← (do let __v3 ← (do let __v2 ← (do let __v1 ← (do if (← Py.__bool__ «left») then pure «left» else pure ""); pure ((Py.Str.strip __v1))); pure (Py.truthy __v2)); pure (!__v3))) then pure true else (do let __v6 ← (do let __v5 ← (do let __v4 ← (do if (← Py.__bool__ «right») then pure «right» else pure ""); pure ((Py.Str.strip __v4))); pure (Py.truthy __v5)); pure (!__v6)))) then
+    return false
+  let «parts» : (String → Py.M (String × String × String × String)) := fun («url» : String) => do
+    let mut «split» : Py.Value := default
+    «split» := (← Py.ext "urllib.parse.urlsplit" [(Py.toValue ((Py.Str.strip «url») : String))])
+    return (← (do let __v14 ← (do let __v8 ← (do let __v7 ← Py.ext "urllib.parse.SplitResult.scheme" [«split»]; (Py.fromValue __v7 : Py.M String)); pure ((Py.Str.lower __v8))); let __v15 ← (do let __v10 ← (do let __v9 ← Py.ext "urllib.parse.SplitResult.netloc" [«split»]; (Py.fromValue __v9 : Py.M String)); pure ((Py.Str.lower __v10))); let __v16 ← (do let __v12 ← (do let __v11 ← Py.ext "urllib.parse.SplitResult.path" [«split»]; (Py.fromValue __v11 : Py.M String)); pure ((Py.Str.rstripChars __v12 "/"))); let __v17 ← (do let __v13 ← Py.ext "urllib.parse.SplitResult.query" [«split»]; (Py.fromValue __v13 : Py.M String)); pure ((__v14, __v15, __v16, __v17))))
+  try
+    return (← (do let __v19 ← «parts» «left»; let __v20 ← «parts» «right»; pure ((__v19 == __v20))))
+  catch __e18 =>
+    if __e18.isa "ValueError" then
+      return false
+    else
+      throw __e18
+  Py.builtinRaise "RuntimeError" "fell off the end"

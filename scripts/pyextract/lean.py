@@ -69,6 +69,10 @@ class LTy:
             return f"(Option {self.args[0].lean()})"
         if k == "gen":
             return f"(Py.Gen {self.args[0].lean()})"
+        if k == "fn":
+            # A local function (a nested def): its parameters, then its result in Py.M.
+            *ps, r = self.args
+            return "(" + " → ".join([p.lean() for p in ps] + [f"Py.M {r.lean()}"]) + ")"
         if k == "list":
             return f"(List {self.args[0].lean()})"
         if k == "dict":
@@ -227,6 +231,8 @@ class FnResult:
     generator: bool = False
     #: Module state (a module container some function changes): an input the tests draw.
     state: bool = False
+    #: Calls a callable value (or calls a function that does): takes the function table, `[Py.Funcs]`.
+    needs_funcs: bool = False
     is_method_of: str = ""
     kind: str = "function"  # function method staticmethod property const
     kwonly: list[str] = field(default_factory=list)
@@ -944,6 +950,11 @@ class FnTranslator:
             if names:
                 items.append("(Py.Value.dict [" + ", ".join(
                     f"(Py.Value.str {lean_str(k)}, {c})" for k, c in zip(names, cs[npos:], strict=True)) + "])")
+            if name == "callable.__call__" and items and not names:
+                # A call of a callable value: a src/ function's object runs that function (the
+                # function table, Py.Funcs); any other callable is the outside call it was.
+                self.res.needs_funcs = True
+                return f"Py.callValue {items[0]} [" + ", ".join(items[1:]) + "]"
             return f"Py.ext {lean_str(name)} [" + ", ".join(items) + "]"
         r = bind(vals, build, ANY)
         code = _flatten_mon(r) if r.mon else r.code
@@ -1069,7 +1080,7 @@ class FnTranslator:
             # (Builtins.lean, Py.Gen); `__acc` is the consumer's loop state.
             header_params = " ".join(f"({ident(n)} : {t.lean()})" for n, t in params)
             mut_params = [n for n, _ in params if n in self.assigned]
-            hoisted = [n for n in self.locals if n not in dict(params)]
+            hoisted = [n for n in self.locals if n not in dict(params) and self.locals[n].kind != "fn"]
             pre = ["  let mut __acc := __b"]
             pre += [f"  let mut {ident(n)} := {ident(n)}" for n in mut_params]
             pre += [f"  let mut {ident(n)} : {self.locals[n].lean()} := default" for n in hoisted]
@@ -1092,7 +1103,7 @@ class FnTranslator:
                                                              for lv in st_.lvalues)
                    for st_ in _all_stmts(f.body.body)):
                 raise Unsupported("inout-rebound", n)
-        hoisted = [n for n in self.locals if n not in dict(params)]
+        hoisted = [n for n in self.locals if n not in dict(params) and self.locals[n].kind != "fn"]
         pre = [f"  let mut {ident(n)} := {ident(n)}" for n in mut_params]
         pre += [f"  let mut {ident(n)} : {self.locals[n].lean()} := default" for n in hoisted]
         src = "\n".join(pre + body_lines)
@@ -1153,6 +1164,140 @@ class FnTranslator:
         rc = f"(← {recv.code})" if recv.mon else par(recv.code)
         body = " ".join(arms)
         return Tm(f"(do let __o := {rc}; match Py.Value.typeName __o with {body})", True, want)
+
+    # ---------------------------------------------------------------- local functions
+    def local_def(self, fdef: N.FuncDef, d: int) -> list[str]:
+        """A nested `def`: a Lean closure, `let f : T₁ → … → Py.M R := fun … => do …`. It reads the
+        enclosing function's variables as it finds them when it is made, which is Python's late
+        binding exactly when none of them is assigned again afterwards (checked); a `nonlocal`
+        write, recursion, `*args`/`**kwargs` and non-literal defaults are refused."""
+        ind = "  " * d
+        if fdef.is_generator or fdef.is_coroutine:
+            raise Unsupported("nested-def", "generator")
+        if not isinstance(fdef.type, T.CallableType):
+            raise Unsupported("nested-def", "unannotated")
+        ct = fdef.type
+        names_in = {n.name for st in _all_stmts(fdef.body.body) for e in _stmt_exprs(st)
+                    for n in _walk_expr(e) if isinstance(n, N.NameExpr)}
+        if fdef.name in names_in:
+            raise Unsupported("nested-def", "recursive")
+        params: list[tuple[str, LTy]] = []
+        defaults: list[Tm | None] = []
+        for i, a in enumerate(fdef.arguments):
+            if a.kind not in (N.ARG_POS, N.ARG_OPT):
+                raise Unsupported("nested-def", "star or keyword-only parameter")
+            lt = self.tr.ty(ct.arg_types[i], f"{fdef.name}({a.variable.name})")
+            params.append((a.variable.name, lt))
+            if a.kind == N.ARG_OPT:
+                init = a.initializer
+                if not isinstance(init, (N.StrExpr, N.IntExpr, N.NameExpr)) or \
+                        (isinstance(init, N.NameExpr) and init.fullname not in
+                         ("builtins.None", "builtins.True", "builtins.False")):
+                    raise Unsupported("nested-def", "default")
+                defaults.append(self.coerce(self.expr(init), lt))
+            else:
+                defaults.append(None)
+        ret = self.tr.ty(ct.ret_type, f"{fdef.name} -> ")
+        sub = FnTranslator(self.tr, fdef, self.res)
+        sub.locals = dict(self.locals)
+        sub.fresh_locals = set()
+        sub.exc_var = list(self.exc_var)
+        for k in ("cls_param", "cls_info"):
+            if hasattr(self, k):
+                setattr(sub, k, getattr(self, k))
+        for n, lt in params:
+            sub.locals[n] = lt
+        sub.ret = ret
+        sub.gen_elem = None
+        outer = dict(self.locals)
+        sub._collect_locals(fdef.body.body)
+        own = sub.assigned - {n for n, _ in params}
+        for n in own:  # a name the nested function assigns is its own local (Python's rule)
+            if n in outer:
+                ft = None
+                for st in _all_stmts(fdef.body.body):
+                    if isinstance(st, N.AssignmentStmt):
+                        for lv in st.lvalues:
+                            if isinstance(lv, N.NameExpr) and lv.name == n and isinstance(lv.node, N.Var):
+                                ft = self.tr.ty(lv.node.type, f"local {n}")
+                if ft is None:
+                    raise Unsupported("nested-def", f"assigns {n}")
+                sub.locals[n] = ft
+        captured = {n for n in names_in if n in outer and n not in own and n not in dict(params)}
+        self.check_late_binding(captured, fdef.line)
+        body = sub.block(fdef.body.body, d + 1)
+        if not sub.terminates(fdef.body.body):
+            body.append(ind + ("  return ()" if ret.kind == "unit" else
+                               "  return none" if ret.kind == "opt" else
+                               '  Py.builtinRaise "RuntimeError" "fell off the end"'))
+        pre = [ind + f"  let mut {ident(n)} := {ident(n)}" for n, _ in params if n in sub.assigned]
+        pre += [ind + f"  let mut {ident(n)} : {sub.locals[n].lean()} := default"
+                for n in sub.locals if (n not in outer or n in own) and n not in dict(params)
+                and sub.locals[n].kind != "fn"]
+        fty = LTy("fn", (*[t for _, t in params], ret))
+        self.locals[fdef.name] = fty
+        self.__dict__.setdefault("local_defaults", {})[fdef.name] = defaults
+        head = " ".join(f"({ident(n)} : {t.lean()})" for n, t in params)
+        if params:
+            first = ind + f"let {ident(fdef.name)} : {fty.lean()} := fun {head} => do"
+        else:
+            first = ind + f"let {ident(fdef.name)} : {fty.lean()} := do"
+        return [first] + pre + body
+
+    def check_late_binding(self, captured: set[str], line: int) -> None:
+        """A closure reads its captured variables when it is called (Python), a Lean closure when
+        it is made: the same exactly when none is assigned again after the closure is made — not
+        later in the function, and not in a loop around it."""
+        loops = [st for st in _all_stmts(self.f.body.body)
+                 if isinstance(st, (N.ForStmt, N.WhileStmt)) and st.line <= line <= (st.end_line or st.line)]
+        for st in _all_stmts(self.f.body.body):
+            targets: list[N.Expression] = []
+            if isinstance(st, N.AssignmentStmt):
+                targets = list(st.lvalues)
+            elif isinstance(st, N.OperatorAssignmentStmt):
+                targets = [st.lvalue]
+            elif isinstance(st, N.ForStmt):
+                targets = [st.index]
+            names = {n.name for t in targets for n in _walk_expr(t) if isinstance(n, N.NameExpr)}
+            hit = names & captured
+            if not hit:
+                continue
+            later = st.line > line
+            in_loop = any(lp.line <= st.line <= (lp.end_line or lp.line) for lp in loops)
+            if later or in_loop:
+                raise Unsupported("closure-late-binding", ", ".join(sorted(hit)))
+
+    def local_call(self, name: str, e: N.CallExpr) -> Tm:
+        """A call of a local function: its arguments by position or name, the literal defaults for
+        those left out."""
+        fty = self.locals[name]
+        *ptys, ret = fty.args
+        defaults = self.__dict__.get("local_defaults", {}).get(name, [None] * len(ptys))
+        f = next((st for st in _all_stmts(self.f.body.body)
+                  if isinstance(st, N.FuncDef) and st.name == name), None)
+        pnames = [a.variable.name for a in f.arguments] if f else []
+        slots: list[Tm | None] = [None] * len(ptys)
+        pos = 0
+        for a, k, nm in zip(e.args, e.arg_kinds, e.arg_names, strict=True):
+            if k == N.ARG_POS:
+                if pos >= len(ptys):
+                    raise Unsupported("local-call", "too many arguments")
+                slots[pos] = self.expr_as(a, ptys[pos])
+                pos += 1
+            elif k == N.ARG_NAMED and nm in pnames:
+                slots[pnames.index(nm)] = self.expr_as(a, ptys[pnames.index(nm)])
+            else:
+                raise Unsupported("local-call", "argument kind")
+        for i, sl in enumerate(slots):
+            if sl is None:
+                if defaults[i] is None:
+                    raise Unsupported("local-call", "missing argument")
+                slots[i] = defaults[i]
+        args = [self.coerce(t, ptys[i]) for i, t in enumerate(slots)]  # type: ignore[arg-type]
+        if not args:
+            return self.coerce(Tm(ident(name), True, ret), self.mtype(e))
+        r = bind(args, lambda cs: f"{ident(name)} " + " ".join(par(c) for c in cs), ret)
+        return self.coerce(Tm(_flatten_mon(r) if r.mon else r.code, True, ret), self.mtype(e))
 
     def generator_item(self, t: T.Type, where: str) -> LTy:
         """The item type of a generator function's `Iterator[T]` / `Iterable[T]` / `Generator[T, …]`."""
@@ -1489,7 +1634,9 @@ class FnTranslator:
             raise Unsupported("del")
         if isinstance(s, N.WithStmt):
             return self.with_stmt(s, d)
-        if isinstance(s, (N.FuncDef, N.Decorator, N.ClassDef)):
+        if isinstance(s, N.FuncDef):
+            return self.local_def(s, d)
+        if isinstance(s, (N.Decorator, N.ClassDef)):
             raise Unsupported("nested-def")
         if isinstance(s, (N.GlobalDecl, N.NonlocalDecl)):
             raise Unsupported("global/nonlocal")
@@ -2311,7 +2458,32 @@ class FnTranslator:
         if isinstance(node, N.Var) and e.name in self.locals:
             t = Tm(ident(e.name), False, self.locals[e.name])
             return self.coerce(t, self.mtype(e))
+        fv = self.function_value(e)
+        if fv is not None:
+            return fv
         raise Unsupported("name", e.fullname or e.name)
+
+    def function_value(self, e: N.NameExpr) -> Tm | None:
+        """A function or class named as a value (`default=str`, `handler=read_file`): CPython's
+        object for it, identified as CPython does by `module.qualname` — a `builtins.function` or
+        `builtins.type` record. Calling one is the function table's (not yet: refused)."""
+        node = e.node
+        fn = e.fullname or ""
+        top = fn.split(".")[0]
+        if not (top in SRC_PACKAGES or top == "builtins"):
+            return None
+        if isinstance(node, N.Decorator):
+            node = node.func
+        if isinstance(node, N.FuncDef) and (node.info is None or node.info.fullname == "builtins.object" or
+                                            _owner(node) is None):
+            kind = "builtins.function"
+        elif isinstance(node, N.TypeInfo):
+            kind = "builtins.type"
+        else:
+            return None
+        if top in SRC_PACKAGES and fn not in self.tr.funcs and fn not in self.tr.classes:
+            return None
+        return Tm(f'(Py.Value.record "{kind}" [("__qualname__", Py.Value.str {lean_str(fn)})])', False, ANY)
 
     def is_ext_const(self, node: N.Var) -> bool:
         """A module constant holding an outside object (``re.compile(...)``): not translated as a
@@ -2814,6 +2986,8 @@ class FnTranslator:
                     return bind(parts, lambda cs: "(" + " ++ ".join(cs) + ")" if cs else '""', STR)
         if isinstance(callee, N.NameExpr) and callee.name == getattr(self, "cls_param", None):
             return self.construct(self.cls_info, e)
+        if isinstance(callee, N.NameExpr) and self.locals.get(callee.name, UNIT).kind == "fn":
+            return self.local_call(callee.name, e)
         if isinstance(callee, (N.NameExpr, N.MemberExpr)) and callee.fullname == "dataclasses.replace":
             return self.dataclass_replace(e)
         if isinstance(callee, N.NameExpr):
@@ -3373,6 +3547,11 @@ class FnTranslator:
                     self.locals.pop(pname, None)
             code = body.code if body.mon else f"pure {par(body.code)}"
             return f"(fun ({ident(pname)} : {elt.lean()}) => ({code} : Py.M Py.Value))"
+        if isinstance(k, N.NameExpr) and self.locals.get(k.name, UNIT).kind == "fn" and \
+                len(self.locals[k.name].args) == 2:
+            r = self.coerce(Tm(f"({ident(k.name)} {x})", True, self.locals[k.name].args[-1]), ANY)
+            code = r.code if r.mon else f"pure {par(r.code)}"
+            return f"(fun ({x} : {elt.lean()}) => ({code} : Py.M Py.Value))"
         if isinstance(k, N.NameExpr) and k.fullname in ("builtins.len", "builtins.str", "builtins.repr"):
             t = Tm(x, False, elt)
             r = {"builtins.len": lambda: self.dunder("Py.len", [t], INT),

@@ -308,6 +308,13 @@ def Py.«logic».«persistence».«_list» («value» : Py.Value) : Py.M (List P
 def Py.«logic».«persistence».«_text» («value» : Py.Value) : Py.M String := do
   return (← (do if (Py.Value.isa «value» "str") then (Py.fromValue «value» : Py.M String) else pure ""))
 
+def Py.«logic».«persistence».«_version_refusal» («version» : Py.Value) : Py.M String := do
+  let mut «shown» : String := default
+  if (← (do if (Py.Value.isa «version» "int") then (do if !(Py.Value.isa «version» "bool") then (do let __v1 ← (Py.fromValue «version» : Py.M Int); pure (decide (__v1 > Py.«logic».«persistence».«SESSION_FORMAT_VERSION»))) else pure false) else pure false)) then
+    return (← (do let __v3 ← (do let __v2 ← (Py.fromValue «version» : Py.M Int); pure (Py.PyStr.str __v2)); pure (("this session was written by a newer AutoSE (format " ++ __v3 ++ "; this build understands " ++ Py.PyStr.str Py.«logic».«persistence».«SESSION_FORMAT_VERSION» ++ "). Upgrade, or start a new session."))))
+  «shown» := (← (do if «version».isNone then pure "no format version" else (do let __v6 ← (do let __v5 ← (do let __v4 ← Py.ext "json.dumps" [«version», (Py.Value.dict [(Py.Value.str "default", (Py.Value.record "builtins.type" [("__qualname__", Py.Value.str "builtins.str")]))])]; (Py.fromValue __v4 : Py.M String)); pure ((Py.Str.slice __v5 none (some 40)))); pure (("format version " ++ __v6)))))
+  return ("this session has " ++ «shown» ++ ", which this build does not understand (it reads format " ++ Py.PyStr.str Py.«logic».«persistence».«SESSION_FORMAT_VERSION» ++ "); start a new session.")
+
 def Py.«logic».«persistence».«new_session_id»  : Py.M String := do
   let mut «stamp» : String := default
   «stamp» := (← (do let __v2 ← (do let __v1 ← Py.ext "time.gmtime" []; Py.ext "time.strftime" [(Py.toValue ("%Y%m%d-%H%M%S" : String)), __v1]); (Py.fromValue __v2 : Py.M String)))

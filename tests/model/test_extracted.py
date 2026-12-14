@@ -193,6 +193,9 @@ def strategy(ty: dict, module: str, depth: int = 0) -> st.SearchStrategy:
     raise AssertionError(k)
 
 
+_INHERITED = object()  # a patched method the class had only inherited
+
+
 def _outside_bases() -> dict[str, type]:
     """The outside classes some src/ class derives from, by full name."""
     out: dict[str, type] = {}
@@ -323,6 +326,12 @@ def encode_any(v: Any) -> Any:
         return Heap.current.ref(v, full)
     if info is not None and info.get("fields") is not None:
         return {"record": [full, [[f, encode_any(getattr(v, f))] for f, _ in info["fields"]]]}
+    named = getattr(v, "__module__", None), getattr(v, "__qualname__", None)
+    if named[0] and named[1] and "<" not in named[1] and \
+            named[0].split(".")[0] in ("gui", "logic", "tui", "builtins") and (isinstance(v, type) or callable(v)):
+        # A function or class as a value: CPython's object for it, by module.qualname (as Lean names it).
+        kind = "builtins.type" if isinstance(v, type) else "builtins.function"
+        return {"record": [kind, [["__qualname__", f"{named[0]}.{named[1]}"]]]}
     if isinstance(v, type) or callable(v) or full.split(".")[0] not in ("gui", "logic", "tui"):
         return Heap.current.opaque(v)
     raise TypeError(f"not a Py.Value: {type(v).__name__}")
@@ -644,13 +653,13 @@ def outside_world(functions: list[str]) -> Any:
             for name, site in FUNCS[f].get("ext", {}).items():
                 owner, _, attr = name.rpartition(".")
                 base = OUTSIDE_BASES.get(owner)
-                if base is None or site["kind"] == "attr" or attr not in base.__dict__:
-                    continue
+                if base is None or site["kind"] == "attr" or not hasattr(base, attr):
+                    continue  # (a method the class only inherits is patched on it too)
                 if any(b is base and a == attr for b, a, _ in patched):
                     continue
                 stand_in = (lambda n: lambda self, *a, **k: _world().call(n, [self, *a], k))(name)
                 try:
-                    old_attr = base.__dict__[attr]
+                    old_attr = base.__dict__.get(attr, _INHERITED)
                     setattr(base, attr, stand_in)
                     patched.append((base, attr, old_attr))
                 except (TypeError, AttributeError):
@@ -670,7 +679,10 @@ def outside_world(functions: list[str]) -> Any:
         yield
     finally:
         for base, attr, old_attr in reversed(patched):
-            setattr(base, attr, old_attr)
+            if old_attr is _INHERITED:
+                delattr(base, attr)  # it was inherited: back to that
+            else:
+                setattr(base, attr, old_attr)
         for mod, glob, missing, old in reversed(saved):
             if missing:
                 delattr(mod, glob)

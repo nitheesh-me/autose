@@ -17,9 +17,9 @@ def Py.«tui».«approval».«TerminalApprovalGate».«_refuse_stopped» («self
   let _ ← (do let __v5 ← (do let __v3 ← Py.getAttr «self» "_console"; let __v4 ← Py.ext "rich.text.Text" [(Py.toValue (("  " ++ Py.«tui».«theme».«THEME».«warn_glyph» ++ " not running " ++ «request».«tool_name» ++ " — you asked this run to stop") : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«warning» : String)))])]; Py.ext "rich.console.Console.print" [__v3, __v4]); (Py.fromValue __v5 : Py.M Unit))
   return (← Py.«logic».«common».«approval».«ApprovalDecision».«deny» "the user stopped this run before the call was made")
 
-def Py.«tui».«approval».«TerminalApprovalGate».«_save» («self» : Py.Value) : Py.M Unit := do
+def Py.«tui».«approval».«TerminalApprovalGate».«_save» [Py.Funcs] («self» : Py.Value) : Py.M Unit := do
   if (← (do let __v1 ← Py.getAttr «self» "_keep"; pure (!__v1.isNone))) then
-    let _ ← (do let __v9 ← (do let __v7 ← Py.getAttr «self» "_keep"; let __v8 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← Py.getAttr «self» "_always_allow"; (Py.fromValue __v4 : Py.M (Py.Dict String Py.«logic».«common».«allowances».«Allowance»))); pure ((__v5.values))); pure ((Py.Value.tuple ((__v6 : (List Py.«logic».«common».«allowances».«Allowance»)).map Py.toValue)))); Py.ext "callable.__call__" [__v7, __v8]); (Py.fromValue __v9 : Py.M Unit))
+    let _ ← (do let __v9 ← (do let __v7 ← Py.getAttr «self» "_keep"; let __v8 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← Py.getAttr «self» "_always_allow"; (Py.fromValue __v4 : Py.M (Py.Dict String Py.«logic».«common».«allowances».«Allowance»))); pure ((__v5.values))); pure ((Py.Value.tuple ((__v6 : (List Py.«logic».«common».«allowances».«Allowance»)).map Py.toValue)))); Py.callValue __v7 [__v8]); (Py.fromValue __v9 : Py.M Unit))
   return ()
 
 def Py.«tui».«approval».«TerminalApprovalGate».«adopt» («self» : Py.Value) («allowances» : (List Py.«logic».«common».«allowances».«Allowance»)) («keep» : Py.Value) : Py.M Unit := do
@@ -34,7 +34,7 @@ def Py.«tui».«approval».«TerminalApprovalGate».«always_allowed» («self�
 def Py.«tui».«approval».«TerminalApprovalGate».«prompt_hint»  : Py.M String := do
   return "y = run once   n = skip   a = allow this again all session   anything else = decline with a reason the model will see"
 
-def Py.«tui».«approval».«TerminalApprovalGate».«reset» («self» : Py.Value) : Py.M Unit := do
+def Py.«tui».«approval».«TerminalApprovalGate».«reset» [Py.Funcs] («self» : Py.Value) : Py.M Unit := do
   let _ ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_always_allow"; (Py.fromValue __v1 : Py.M (Py.Dict String Py.«logic».«common».«allowances».«Allowance»))); pure (Py.Dict.empty)); pure ((Py.toValue (__v3 : (Py.Dict String Py.«logic».«common».«allowances».«Allowance»))))); Py.setAttr «self» "_always_allow" __v4)
   let _ ← Py.«tui».«approval».«TerminalApprovalGate».«_save» «self»
   return ()

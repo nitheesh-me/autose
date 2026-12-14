@@ -74,11 +74,11 @@ def Py.«logic».«inference».«registry».«get_provider» («name» : String)
     Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] ("unknown inference provider '" ++ «name» ++ "'. Registered: " ++ «known» ++ ".")
   return (Py.narrow «provider»)
 
-def Py.«logic».«inference».«registry».«create_chat_model» («settings» : Py.«logic».«inference».«settings».«InferenceSettings») : Py.M Py.Value := do
-  return (← (do let __v2 ← (do let __v1 ← Py.«logic».«inference».«registry».«get_provider» «settings».«provider»; pure (__v1.«chat_model»)); Py.ext "callable.__call__" [__v2, (Py.toValue («settings» : Py.«logic».«inference».«settings».«InferenceSettings»))]))
+def Py.«logic».«inference».«registry».«create_chat_model» [Py.Funcs] («settings» : Py.«logic».«inference».«settings».«InferenceSettings») : Py.M Py.Value := do
+  return (← (do let __v2 ← (do let __v1 ← Py.«logic».«inference».«registry».«get_provider» «settings».«provider»; pure (__v1.«chat_model»)); Py.callValue __v2 [(Py.toValue («settings» : Py.«logic».«inference».«settings».«InferenceSettings»))]))
 
-def Py.«logic».«inference».«registry».«create_model_catalog» («settings» : Py.«logic».«inference».«settings».«InferenceSettings») : Py.M Py.Value := do
-  return (← (do let __v2 ← (do let __v1 ← Py.«logic».«inference».«registry».«get_provider» «settings».«provider»; pure (__v1.«catalog»)); Py.ext "callable.__call__" [__v2, (Py.toValue («settings» : Py.«logic».«inference».«settings».«InferenceSettings»))]))
+def Py.«logic».«inference».«registry».«create_model_catalog» [Py.Funcs] («settings» : Py.«logic».«inference».«settings».«InferenceSettings») : Py.M Py.Value := do
+  return (← (do let __v2 ← (do let __v1 ← Py.«logic».«inference».«registry».«get_provider» «settings».«provider»; pure (__v1.«catalog»)); Py.callValue __v2 [(Py.toValue («settings» : Py.«logic».«inference».«settings».«InferenceSettings»))]))
 
 def Py.«logic».«inference».«registry».«local_providers»  : Py.M (List Py.«logic».«inference».«registry».«Provider») := do
   return (← (do let __v8 ← (List.flatten <$> ((← (do let __v6 ← (do let __v5 ← (Py.readGlobal "logic.inference.registry._PROVIDERS"); (Py.fromValue __v5 : Py.M (Py.Dict String Py.«logic».«inference».«registry».«Provider»))); pure ((__v6.values))))).mapM (fun «provider» => (do if «provider».«is_local» then pure [«provider»] else pure []))); Py.sortByKey (fun («provider» : Py.«logic».«inference».«registry».«Provider») => (pure (Py.toValue («provider».«name» : String)) : Py.M Py.Value)) false __v8))

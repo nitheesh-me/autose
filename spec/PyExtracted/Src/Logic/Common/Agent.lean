@@ -82,6 +82,28 @@ def Py.«logic».«common».«agent».«BaseAgent».«_final_stop_reason» («co
       return "empty_answer"
   return "answered"
 
+def Py.«logic».«common».«agent».«_PATH_ARGUMENT_NAMES» : (List String) :=
+  (Py.dedup (Py.dedup ["path", "directory"]))
+
+def Py.«logic».«common».«agent».«_normalise_path» («value» : String) : Py.M String := do
+  let mut «text» : String := default
+  «text» := (Py.Str.replace (Py.Str.strip «value») "\\" "/")
+  if !(Py.truthy «text») then
+    return "."
+  return (← (do let __b2 ← (do let __v1 ← Py.ext "posixpath.normpath" [(Py.toValue («text» : String))]; (Py.fromValue __v1 : Py.M String)); (do if (← Py.__bool__ __b2) then pure __b2 else pure ".")))
+
+def Py.«logic».«common».«agent».«BaseAgent».«_repeat_key» («call» : Py.«logic».«inference».«types».«ToolCall») : Py.M (Option (String × String)) := do
+  let mut «normalised» : (Py.Dict String Py.Value) := default
+  try
+    «normalised» := (← (do let __v5 ← (List.flatten <$> ((«call».«arguments».items)).mapM (fun («name», «value») => ((fun __x => [__x]) <$> (do let __v4 ← (do if ((Py.«logic».«common».«agent».«_PATH_ARGUMENT_NAMES».contains «name») && (Py.Value.isa «value» "str")) then (do let __v3 ← (do let __v2 ← (Py.fromValue «value» : Py.M String); Py.«logic».«common».«agent».«_normalise_path» __v2); pure ((Py.toValue (__v3 : String)))) else pure «value»); pure ((«name», __v4)))))); pure ((Py.Dict.ofList __v5))))
+    return (← (do let __v8 ← (do let __v7 ← (do let __v6 ← Py.ext "json.dumps" [(Py.toValue («normalised» : (Py.Dict String Py.Value))), (Py.Value.dict [(Py.Value.str "sort_keys", (Py.toValue (true : Bool))), (Py.Value.str "default", (Py.Value.record "builtins.type" [("__qualname__", Py.Value.str "builtins.str")]))])]; (Py.fromValue __v6 : Py.M String)); pure ((«call».«name», __v7))); pure ((some __v8))))
+  catch __e1 =>
+    if __e1.isa "TypeError" then
+      return none
+    else
+      throw __e1
+  return none
+
 def Py.«logic».«common».«agent».«BaseAgent».«cancel_token» («self» : Py.Value) : Py.M Py.Value := do
   return (← Py.getAttr «self» "_cancel")
 
@@ -91,12 +113,12 @@ def Py.«logic».«common».«agent».«BaseAgent».«executor» («self» : Py.
 def Py.«logic».«common».«agent».«BaseAgent».«has_tool» («self» : Py.Value) («name» : String) : Py.M Bool := do
   return (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_tools"; (Py.fromValue __v1 : Py.M (Py.Dict String Py.Value))); pure ((__v2.contains «name»))))
 
-def Py.«logic».«common».«agent».«BaseAgent».«instrument» («self» : Py.Value) («name» : String) («wrap» : Py.Value) : Py.M Unit := do
+def Py.«logic».«common».«agent».«BaseAgent».«instrument» [Py.Funcs] («self» : Py.Value) («name» : String) («wrap» : Py.Value) : Py.M Unit := do
   let mut «tool» : Py.Value := default
   «tool» := (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_tools"; (Py.fromValue __v1 : Py.M (Py.Dict String Py.Value))); pure ((__v2.getD «name» Py.Value.none))))
   if «tool».isNone then
     return ()
-  let _ ← (do let __v4 ← (do let __v3 ← Py.getAttr «tool» "fn"; Py.ext "callable.__call__" [«wrap», __v3]); Py.setAttr «tool» "fn" __v4)
+  let _ ← (do let __v4 ← (do let __v3 ← Py.getAttr «tool» "fn"; Py.callValue «wrap» [__v3]); Py.setAttr «tool» "fn" __v4)
   return ()
 
 def Py.«logic».«common».«agent».«BaseAgent».«max_tool_rounds» («self» : Py.Value) : Py.M (Option Int) := do
@@ -162,9 +184,6 @@ def Py.«logic».«common».«agent».«_NUDGE_BEFORE_TOOLS» : String :=
 def Py.«logic».«common».«agent».«_NUDGE_NO_CHANGES» : String :=
   "You have not changed any file yet, so nothing has been implemented. Stop investigating: make the changes the plan calls for now, with write_file and edit_file, starting with the first one."
 
-def Py.«logic».«common».«agent».«_PATH_ARGUMENT_NAMES» : (List String) :=
-  (Py.dedup (Py.dedup ["path", "directory"]))
-
 
 def Py.«logic».«common».«agent».«_REPEATED_CALL_NOTICE» : String :=
   "Refused: you already called {tool}({args}) {count} times this turn and the result cannot have changed — you have not written to the workspace since. Use what that call already returned. Do not call it again with the same arguments; either call it with different arguments, or write your answer now."
@@ -227,13 +246,6 @@ def Py.«logic».«common».«agent».«_may_have_changed_files» («call» : Py
   if (← Py.__eq__ «call».«name» "run_command") then
     return true
   return (← (do if (Py.«logic».«common».«tools».«BACKGROUND_TOOL_NAMES».contains «call».«name») then (do if (← (do let __v6 ← (do let __v5 ← (do let __v4 ← Py.getAttr «result» "content"; (Py.fromValue __v4 : Py.M String)); Py.«logic».«common».«agent».«_is_error_result» __v5); pure (!__v6))) then (do let __v8 ← (do let __v7 ← Py.getAttr «result» "content"; (Py.fromValue __v7 : Py.M String)); pure (!(← Py.__eq__ __v8 Py.«logic».«common».«tools».«background».«NO_BACKGROUND_PROCESSES»))) else pure false) else pure false))
-
-def Py.«logic».«common».«agent».«_normalise_path» («value» : String) : Py.M String := do
-  let mut «text» : String := default
-  «text» := (Py.Str.replace (Py.Str.strip «value») "\\" "/")
-  if !(Py.truthy «text») then
-    return "."
-  return (← (do let __b2 ← (do let __v1 ← Py.ext "posixpath.normpath" [(Py.toValue («text» : String))]; (Py.fromValue __v1 : Py.M String)); (do if (← Py.__bool__ __b2) then pure __b2 else pure ".")))
 
 def Py.«logic».«common».«agent».«_window_bounded_handlers» («tools» : (Py.Dict String Py.Value)) («caller_overrides» : (Option (Py.Dict String Py.Value))) («allowance» : (Option Int)) : Py.M (Py.Dict String Py.Value) := do
   let mut «overridden» : (List String) := default

@@ -9,6 +9,16 @@ set_option maxRecDepth 4096
 
 -- gui.server
 
+def Py.«gui».«server».«Dashboard».«__init__» («self» : Py.Value) («address» : (String × Int)) («bridge» : Py.Value) («token» : String) («verbose» : Bool) : Py.M Unit := do
+  let mut «self» := «self»
+  Py.setAttr «self» "bridge" «bridge»
+  Py.setAttr «self» "token" (Py.toValue («token» : String))
+  Py.setAttr «self» "verbose" (Py.toValue («verbose» : Bool))
+  Py.setAttr «self» "stopping" (Py.toValue (false : Bool))
+  Py.setAttr «self» "host" (Py.toValue («address».1 : String))
+  let _ ← (do let __v1 ← Py.ext "http.server.ThreadingHTTPServer.__init__" [«self», (Py.toValue («address» : (String × Int))), (Py.Value.record "builtins.type" [("__qualname__", Py.Value.str "gui.server.DashboardHandler")])]; (Py.fromValue __v1 : Py.M Unit))
+  return ()
+
 def Py.«gui».«server».«Dashboard».«url» («self» : Py.Value) : Py.M String := do
   let mut «bound» : Py.Value := default
   let mut «_ds_1» : String := default
@@ -53,6 +63,16 @@ def Py.«gui».«server».«_STREAM_PING_SECONDS» : Float :=
 def Py.«gui».«server».«__all__» : (List String) :=
   ["Dashboard", "create_dashboard", "STATIC_ROOT"]
 
+def Py.«gui».«server».«_dump» («payload» : Py.Value) : Py.M String := do
+  try
+    return (← (do let __v2 ← Py.ext "json.dumps" [«payload», (Py.Value.dict [(Py.Value.str "ensure_ascii", (Py.toValue (false : Bool))), (Py.Value.str "default", (Py.Value.record "builtins.type" [("__qualname__", Py.Value.str "builtins.str")]))])]; (Py.fromValue __v2 : Py.M String)))
+  catch __e1 =>
+    if __e1.isa "Exception" then
+      return (← (do let __v3 ← Py.ext "json.dumps" [(Py.toValue ((Py.Dict.ofList [((Py.toValue ("error" : String)), (Py.toValue ("a payload could not be serialised" : String)))]) : (Py.Dict Py.Value Py.Value)))]; (Py.fromValue __v3 : Py.M String)))
+    else
+      throw __e1
+  Py.builtinRaise "RuntimeError" "fell off the end"
+
 def Py.«gui».«server».«_first» («values» : (Option (List String))) : Py.M String := do
   return (← (do if (← Py.__bool__ «values») then Py.List.getItem (Py.narrow «values») 0 else pure ""))
 
@@ -80,3 +100,6 @@ def Py.«gui».«server».«_turn_of» («query» : (Py.Dict String (List String
     else
       throw __e1
   return none
+
+def Py.«gui».«server».«create_dashboard» («bridge» : Py.Value) («host» : String) («port» : Int) («token» : String) («verbose» : Bool) : Py.M Py.Value := do
+  return (← (do let __o ← Py.alloc "gui.server.Dashboard"; let _ ← Py.«gui».«server».«Dashboard».«__init__» __o («host», «port») «bridge» «token» «verbose»; pure __o))

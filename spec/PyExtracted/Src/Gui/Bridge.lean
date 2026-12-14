@@ -333,8 +333,8 @@ def Py.«gui».«bridge».«_BridgePlanGate».«__init__» («self» : Py.Value)
   Py.setAttr «self» "_ask" «ask»
   return ()
 
-def Py.«gui».«bridge».«_BridgePlanGate».«review» («self» : Py.Value) («review» : Py.«logic».«workflows».«review».«PlanReview») : Py.M Py.«logic».«workflows».«review».«PlanDecision» := do
-  return (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_ask"; Py.ext "callable.__call__" [__v1, (Py.toValue («review» : Py.«logic».«workflows».«review».«PlanReview»))]); (Py.fromValue __v2 : Py.M Py.«logic».«workflows».«review».«PlanDecision»)))
+def Py.«gui».«bridge».«_BridgePlanGate».«review» [Py.Funcs] («self» : Py.Value) («review» : Py.«logic».«workflows».«review».«PlanReview») : Py.M Py.«logic».«workflows».«review».«PlanDecision» := do
+  return (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_ask"; Py.callValue __v1 [(Py.toValue («review» : Py.«logic».«workflows».«review».«PlanReview»))]); (Py.fromValue __v2 : Py.M Py.«logic».«workflows».«review».«PlanDecision»)))
 
 def Py.«gui».«bridge».«_FRAME_HISTORY» : Int :=
   600

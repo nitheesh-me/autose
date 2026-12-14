@@ -63,5 +63,8 @@ def Py.«logic».«common».«tools».«web».«_USER_AGENT» : String :=
 def Py.«logic».«common».«tools».«web».«__all__» : (List String) :=
   ["fetch_url", "web_search", "BlockedRedirectError", "NonPublicAddressError"]
 
+def Py.«logic».«common».«tools».«web».«_guarded_opener»  : Py.M Py.Value := do
+  return (← Py.ext "urllib.request.build_opener" [(Py.Value.record "builtins.type" [("__qualname__", Py.Value.str "logic.common.tools.web._GuardedRedirectHandler")]), (Py.Value.record "builtins.type" [("__qualname__", Py.Value.str "logic.common.tools.web._CheckedHTTPHandler")]), (Py.Value.record "builtins.type" [("__qualname__", Py.Value.str "logic.common.tools.web._CheckedHTTPSHandler")])])
+
 def Py.«logic».«common».«tools».«web».«_non_public_reason» («host» : String) («address» : String) : Py.M String := do
   return ("'" ++ «host» ++ "' resolves to a non-public address (" ++ «address» ++ "); fetching internal or private network locations is not allowed.")
