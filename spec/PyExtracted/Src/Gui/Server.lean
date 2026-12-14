@@ -27,6 +27,17 @@ def Py.«gui».«server».«__all__» : (List String) :=
 def Py.«gui».«server».«_first» («values» : (Option (List String))) : Py.M String := do
   return (← (do if (← Py.__bool__ «values») then Py.List.getItem (Py.narrow «values») 0 else pure ""))
 
+def Py.«gui».«server».«_optional_url» («value» : Py.Value) : Py.M (Option String) := do
+  let mut «text» : String := default
+  let mut «parsed» : Py.Value := default
+  if (← Py.__bool__ (if «value».isNone then (Py.toValue («value».isNone : Bool)) else (Py.toValue ((«value» == (Py.toValue "")) : Bool)))) then
+    return none
+  «text» := (← (do let __v1 ← Py.Value.strM «value»; pure ((Py.Str.strip __v1))))
+  «parsed» := (← Py.ext "urllib.parse.urlparse" [(Py.toValue («text» : String))])
+  if (← (do if (← (do let __v3 ← (do let __v2 ← Py.ext "urllib.parse.ParseResult.scheme" [«parsed»]; (Py.fromValue __v2 : Py.M String)); pure (!([("http", "https").1, ("http", "https").2].contains __v3)))) then pure true else (do let __v6 ← (do let __v5 ← (do let __v4 ← Py.ext "urllib.parse.ParseResult.netloc" [«parsed»]; (Py.fromValue __v4 : Py.M String)); pure (Py.truthy __v5)); pure (!__v6)))) then
+    (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := "base_url must be an http:// or https:// address"; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 400; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o : Py.M Unit)
+  return (some «text»)
+
 def Py.«gui».«server».«_turn_of» («query» : (Py.Dict String (List String))) : Py.M (Option Int) := do
   let mut «raw» : String := default
   «raw» := (← Py.«gui».«server».«_first» («query».get? "turn"))

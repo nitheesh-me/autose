@@ -184,6 +184,23 @@ def Py.«logic».«session».«_no_runtime_message» («runtimes» : (List Py.«
   «probed» := (← (do let __v1 ← (List.flatten <$> ((← Py.«logic».«inference».«registry».«local_providers»)).mapM (fun «provider» => (do if (← Py.__bool__ «provider».«default_base_url») then pure [«provider».«default_base_url»] else pure []))); pure ((Py.Str.join ", " __v1))))
   return ("no local model runtime found. AutoSE probed: " ++ «probed» ++ ". Start one (e.g. `ollama serve`), or configure a different endpoint with AUTOSE_BASE_URL or a config file.")
 
+def Py.«logic».«session».«_recorded_address» («provider» : String) («recorded» : (Option String)) («keyed» : Bool) : Py.M (Option String) := do
+  let mut «url» : String := default
+  let mut «registered» : Py.«logic».«inference».«registry».«Provider» := default
+  «url» := (← (do let __v1 ← (do if (← Py.__bool__ «recorded») then pure (Py.narrow «recorded») else pure ""); pure ((Py.Str.strip __v1))))
+  if (← (do if !(Py.truthy «url») then pure true else (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.ext "urllib.parse.urlsplit" [(Py.toValue («url» : String))]; Py.ext "urllib.parse.SplitResult.scheme" [__v2]); (Py.fromValue __v3 : Py.M String)); pure (!([("http", "https").1, ("http", "https").2].contains __v4))))) then
+    return none
+  try
+    «registered» := (← Py.«logic».«inference».«registry».«get_provider» «provider»)
+  catch __e5 =>
+    if __e5.isa "ConfigurationError" then
+      return none
+    else
+      throw __e5
+  if (← (do if («registered».«requires_api_key» || «keyed») then (do pure (!(← Py.__eq__ (Py.Str.rstripChars «url» "/") (Py.Str.rstripChars «registered».«default_base_url» "/")))) else pure false)) then
+    return none
+  return (some «url»)
+
 def Py.«logic».«session».«_shared_offer_message» («offer» : Py.«logic».«inference».«discovery».«DetectedRuntime») : Py.M String := do
   let mut «model» : String := default
   «model» := (← (do if (← Py.__bool__ «offer».«models») then (do let __v1 ← Py.List.getItem «offer».«models» 0; pure (__v1.«name»)) else pure "a model"))

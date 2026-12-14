@@ -362,6 +362,10 @@ class Translator:
                 fn = p.partial_fallback.type.fullname
                 if fn in self.classes:
                     return LTy("user", name=lean_name(fn), pyname=fn)
+                if fn.split(".")[0] not in SRC_PACKAGES:
+                    # A named tuple from outside src/ (`os.stat_result`, `urllib.parse.ParseResult`):
+                    # an outside object, its fields read by outside calls.
+                    return ext_ty(fn)
                 raise Unsupported("type:" + fn, where)
             if len(p.items) <= 1:
                 # `()` and `(x,)`: still sequences, never the bare element.
@@ -549,6 +553,28 @@ class Translator:
             f = node.func if isinstance(node, N.Decorator) else node
             if isinstance(f, N.FuncDef) and f.fullname in self.funcs:
                 return self.returns_fresh(f.fullname)
+            if isinstance(c, N.MemberExpr):
+                # `obj.method()`: the method the receiver's class has, and every override of it in
+                # src/ (dispatch may pick any), must each return a fresh container.
+                recv = get_proper_type(self.types.get(c.expr))
+                if isinstance(recv, T.Instance) and recv.type.fullname in self.classes:
+                    owners = [k for k in self.classes.values()
+                              if (k is recv.type or recv.type in k.mro) and c.name in k.names]
+                    defs = []
+                    for k in owners:
+                        nd = k.names[c.name].node
+                        fn = nd.func if isinstance(nd, N.Decorator) else nd
+                        if not isinstance(fn, N.FuncDef) or fn.fullname not in self.funcs:
+                            return False
+                        defs.append(fn.fullname)
+                    if not owners:
+                        base = next((b for b in recv.type.mro if c.name in b.names), None)
+                        nd = base.names[c.name].node if base else None
+                        fn = nd.func if isinstance(nd, N.Decorator) else nd
+                        if not isinstance(fn, N.FuncDef) or fn.fullname not in self.funcs:
+                            return False
+                        defs.append(fn.fullname)
+                    return bool(defs) and all(self.returns_fresh(d) for d in defs)
         return False
 
     def returns_fresh(self, fullname: str) -> bool:
@@ -1320,7 +1346,7 @@ class FnTranslator:
             if isinstance(s.expr, (N.YieldExpr, N.YieldFromExpr)):
                 raise Unsupported("yield-outside-generator")
             if isinstance(s.expr, N.CallExpr) and isinstance(s.expr.callee, N.MemberExpr) and \
-                    s.expr.callee.name in MUTATING_METHODS:
+                    s.expr.callee.name in MUTATING_METHODS and not self.outside_receiver(s.expr.callee.expr):
                 return self.mutating_call(s.expr, ind)
             t = self.expr(s.expr)
             return [ind + (f"let _ ← {t.code}" if t.mon else "pure ()")]
@@ -1586,6 +1612,14 @@ class FnTranslator:
             return self.coerce(r, val)
         raise Unsupported("cref-method:" + m, t.lean())
 
+    def outside_receiver(self, e: N.Expression) -> bool:
+        """`e` is an object from outside src/ (rich's `Text`, a `deque`): its `append`, `add` and
+        the like are its own methods, outside calls, not changes to a container of the model."""
+        try:
+            return self.mtype(e).kind == "ext"
+        except Unsupported:
+            return False
+
     def check_fresh(self, name: str) -> None:
         if name not in self.fresh_locals:
             raise Unsupported("mutates-shared-container", name)
@@ -1711,6 +1745,7 @@ class FnTranslator:
         # `__exit__` already ran there.
         out.append(ind + "try")
         out += self.block(body_stmts, d + 1)
+        out.append(ind + "  pure ()")  # a `try … catch` ending the body must not take this `catch`
         out.append(ind + f"catch {ev} =>")
         out.append(ind + f"  Py.markExited {tok}")
         exit_exc = self.ext(f"{cls}.__exit__", "method",
@@ -3789,11 +3824,29 @@ def _flatten_mon(t: Tm) -> str:
         return t.code
     code = t.code
     assert code.startswith("(do ") and code.endswith(")")
-    i = code.rfind("; pure (")
-    if i < 0:
+    # The `pure (` bind wrote last is the one whose parenthesis closes just before the final `)`:
+    # found by matching parentheses (outside string literals), not by the last textual
+    # `; pure (`, which may sit inside a nested `do` in the built expression (a key lambda).
+    opens: list[int] = []
+    match_of: dict[int, int] = {}
+    i, n = 0, len(code)
+    while i < n:
+        ch = code[i]
+        if ch == '"':
+            i += 1
+            while i < n and code[i] != '"':
+                i += 2 if code[i] == "\\" else 1
+        elif ch == "(":
+            opens.append(i)
+        elif ch == ")" and opens:
+            match_of[opens.pop()] = i
+        i += 1
+    last = n - 2  # the `)` closing `pure (`, before the `)` closing `(do`
+    start = next((o for o, c in match_of.items() if c == last), None)
+    if start is None or not code[:start].endswith("; pure "):
         return code
-    inner = code[i + len("; pure ("): -2]
-    return code[:i] + "; " + inner + ")"
+    head = code[: start - len("; pure ")]
+    return head + "; " + code[start + 1: last] + ")"
 
 
 def _tuple_proj(v: str, i: int, n: int) -> str:

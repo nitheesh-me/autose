@@ -16,6 +16,27 @@ def Py.«logic».«common».«processes».«BY_RUN» : String :=
   "run"
 
 
+def Py.«logic».«common».«processes».«MAX_LINKS» : Int :=
+  3
+
+def Py.«logic».«common».«processes».«_MAX_LINE_CHARS» : Int :=
+  4000
+
+def Py.«logic».«common».«processes».«BackgroundProcess».«_append» («self» : Py.Value) («line» : String) : Py.M Unit := do
+  let mut «self» := «self»
+  let mut «line» := «line»
+  let mut «link» : String := default
+  if (← (do let __v1 ← Py.len «line»; pure (decide (__v1 > Py.«logic».«common».«processes».«_MAX_LINE_CHARS»)))) then
+    «line» := ((Py.Str.slice «line» none (some Py.«logic».«common».«processes».«_MAX_LINE_CHARS»)) ++ " …")
+  let _ ← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_lines"; Py.ext "collections.deque.append" [__v2, (Py.toValue («line» : String))]); (Py.fromValue __v3 : Py.M Unit))
+  let _ ← (do let __v7 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← Py.getAttr «self» "_total"; (Py.fromValue __v4 : Py.M Int)); pure ((__v5 + 1))); pure ((Py.toValue (__v6 : Int)))); Py.setAttr «self» "_total" __v7)
+  if (← (do let __v11 ← (do let __v10 ← (do let __v9 ← (do let __v8 ← Py.getAttr «self» "_links"; (Py.fromValue __v8 : Py.M (List String))); Py.len __v9); pure (decide (__v10 < Py.«logic».«common».«processes».«MAX_LINKS»))); pure ((__v11 && (Py.Str.contains «line» "://"))))) then
+    for «found» in (← (do let __v12 ← Py.ext "re.Pattern.findall" [(Py.Value.handle "re.Pattern" 173361785), (Py.toValue («line» : String))]; (Py.fromValue __v12 : Py.M (List Py.Value)))) do
+      «link» := (← (do let __v16 ← (do let __v15 ← (do let __v14 ← (do let __v13 ← (Py.fromValue «found» : Py.M String); pure ((Py.Str.rstripChars __v13 ".,;:"))); pure ((Py.toValue (__v14 : String)))); Py.ext "re.Pattern.sub" [(Py.Value.handle "re.Pattern" 1725918115), (Py.toValue ("\\1localhost" : String)), __v15]); (Py.fromValue __v16 : Py.M String)))
+      if (← (do if (← (do let __v18 ← (do let __v17 ← Py.getAttr «self» "_links"; (Py.fromValue __v17 : Py.M (List String))); pure (!(__v18.contains «link»)))) then (do let __v21 ← (do let __v20 ← (do let __v19 ← Py.getAttr «self» "_links"; (Py.fromValue __v19 : Py.M (List String))); Py.len __v20); pure (decide (__v21 < Py.«logic».«common».«processes».«MAX_LINKS»))) else pure false)) then
+        let _ ← (do let __v25 ← (do let __v24 ← (do let __v23 ← (do let __v22 ← Py.getAttr «self» "_links"; (Py.fromValue __v22 : Py.M (List String))); pure ((__v23 ++ [«link»]))); pure ((Py.toValue (__v24 : (List String))))); Py.setAttr «self» "_links" __v25)
+  return ()
+
 def Py.«logic».«common».«processes».«BackgroundProcess».«await_end» («self» : Py.Value) («until» : Float) : Py.M Unit := do
   let _ ← (do let __v7 ← (do let __v5 ← Py.getAttr «self» "_exited"; let __v6 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "time.monotonic" []; (Py.fromValue __v1 : Py.M Float)); pure ((«until» - __v2))); pure ((Py.fmax (0.0 : Float) __v3))); pure ((Py.toValue (__v4 : Float)))); Py.ext "threading.Event.wait" [__v5, __v6]); (Py.fromValue __v7 : Py.M Bool))
   if (← (do let __v8 ← Py.getAttr «self» "_pipe_may_close"; (Py.fromValue __v8 : Py.M Bool))) then
@@ -28,6 +49,7 @@ def Py.«logic».«common».«processes».«BackgroundProcess».«line_count» (
   let __tok1 ← Py.token
   try
     return (← (do let __v2 ← Py.getAttr «self» "_total"; (Py.fromValue __v2 : Py.M Int)))
+    pure ()
   catch __e1 =>
     Py.markExited __tok1
     if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
@@ -78,6 +100,7 @@ def Py.«logic».«common».«processes».«BackgroundProcess».«output» («se
     «start» := (max «since» «first»)
     «lines» := (← (do let __h := (← (do let __v6 ← Py.getAttr «self» "_lines"; Py.ext "itertools.islice" [__v6, (Py.toValue ((«start» - «first») : Int)), (Py.toValue (() : Unit))])); let __xs ← (do let __v8 ← Py.ext "itertools.islice.__iter__" [__h]; (Py.fromValue __v8 : Py.M (List String))); let _ ← (do let __v7 ← Py.ext "itertools.islice.__len__" [__h]; (Py.fromValue __v7 : Py.M Int)); pure __xs))
     return (← (do let __v11 ← (do let __v10 ← (do let __v9 ← Py.getAttr «self» "_partial"; (Py.fromValue __v9 : Py.M String)); Py.«logic».«common».«processes».«_as_shown» __v10); pure (({ «lines» := «lines», «start» := «start», «cursor» := «total», «skipped» := («start» - «since»), «partial» := __v11 } : Py.«logic».«common».«processes».«OutputSlice»))))
+    pure ()
   catch __e1 =>
     Py.markExited __tok1
     if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
@@ -96,6 +119,7 @@ def Py.«logic».«common».«processes».«BackgroundProcess».«status» («se
   let __tok1 ← Py.token
   try
     return (← (do let __v2 ← Py.getAttr «self» "_status"; (Py.fromValue __v2 : Py.M String)))
+    pure ()
   catch __e1 =>
     Py.markExited __tok1
     if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
@@ -126,6 +150,7 @@ def Py.«logic».«common».«processes».«BackgroundProcess».«tail» («self
     «lines» := (← (do let __v4 ← (do let __h := (← Py.getAttr «self» "_lines"); let __xs ← (do let __v3 ← Py.ext "collections.deque.__iter__" [__h]; (Py.fromValue __v3 : Py.M (List String))); let _ ← (do let __v2 ← Py.ext "collections.deque.__len__" [__h]; (Py.fromValue __v2 : Py.M Int)); pure __xs); pure ((Py.List.slice __v4 (some (-«count»)) none))))
     «partial» := (← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "_partial"; (Py.fromValue __v5 : Py.M String)); Py.«logic».«common».«processes».«_as_shown» __v6))
     return (← (do let __v7 ← Py.__bool__ «partial»; pure ((if __v7 then (Py.List.slice («lines» ++ [«partial»]) (some (-«count»)) none) else «lines»))))
+    pure ()
   catch __e1 =>
     Py.markExited __tok1
     if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
@@ -140,9 +165,6 @@ def Py.«logic».«common».«processes».«BackgroundProcess».«wait» («self
 
 def Py.«logic».«common».«processes».«EXITED» : String :=
   "exited"
-
-def Py.«logic».«common».«processes».«MAX_LINKS» : Int :=
-  3
 
 def Py.«logic».«common».«processes».«MAX_OUTPUT_LINES» : Int :=
   2000
@@ -177,6 +199,19 @@ instance : Py.FromValue Py.«logic».«common».«processes».«ProcessError» w
   | v => v.castError "expected logic.common.processes.ProcessError, got"
 
 
+def Py.«logic».«common».«processes».«ProcessManager».«__init__» («self» : Py.Value) («events» : Py.Value) («max_lines» : Int) («stop_grace» : Float) («max_running» : Int) : Py.M Unit := do
+  let mut «self» := «self»
+  let _ ← (do let __v1 ← (do if (← Py.__bool__ «events») then pure «events» else (do let __o ← Py.alloc "logic.common.events.NullEventSink"; pure __o)); Py.setAttr «self» "_events" __v1)
+  Py.setAttr «self» "_max_lines" (Py.toValue («max_lines» : Int))
+  Py.setAttr «self» "_stop_grace" (Py.toValue («stop_grace» : Float))
+  Py.setAttr «self» "_max_running" (Py.toValue («max_running» : Int))
+  Py.setAttr «self» "_processes" (Py.toValue ((Py.Dict.ofList []) : (Py.Dict String Py.Value)))
+  let _ ← (do let __v2 ← Py.ext "threading.Lock" []; Py.setAttr «self» "_lock" __v2)
+  Py.setAttr «self» "_closed" (Py.toValue (false : Bool))
+  Py.setAttr «self» "_origin" (Py.toValue ((Py.Dict.ofList []) : (Py.Dict String Py.Value)))
+  let _ ← (do let __v3 ← Py.ext "_weakrefset.WeakSet.add" [(Py.Value.handle "_weakrefset.WeakSet" 3568313511), «self»]; (Py.fromValue __v3 : Py.M Unit))
+  return ()
+
 def Py.«logic».«common».«processes».«ProcessManager».«_close» («self» : Py.Value) : Py.M (List Py.Value) := do
   let mut «self» := «self»
   let __cm1 ← Py.getAttr «self» "_lock"
@@ -185,6 +220,7 @@ def Py.«logic».«common».«processes».«ProcessManager».«_close» («self�
   try
     Py.setAttr «self» "_closed" (Py.toValue (true : Bool))
     return (← (do let __v5 ← (do let __v4 ← Py.getAttr «self» "_processes"; (Py.fromValue __v4 : Py.M (Py.Dict String Py.Value))); pure ((__v5.values))))
+    pure ()
   catch __e1 =>
     Py.markExited __tok1
     if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
@@ -201,6 +237,7 @@ def Py.«logic».«common».«processes».«ProcessManager».«get» («self» :
   let __tok1 ← Py.token
   try
     «process» := (← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_processes"; (Py.fromValue __v2 : Py.M (Py.Dict String Py.Value))); pure ((__v3.getD (Py.Str.strip «process_id») Py.Value.none))))
+    pure ()
   catch __e1 =>
     Py.markExited __tok1
     if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
@@ -218,6 +255,7 @@ def Py.«logic».«common».«processes».«ProcessManager».«processes» («se
   let __tok1 ← Py.token
   try
     return (← (do let __v5 ← (do let __v4 ← Py.getAttr «self» "_processes"; (Py.fromValue __v4 : Py.M (Py.Dict String Py.Value))); pure ((__v5.values))))
+    pure ()
   catch __e1 =>
     Py.markExited __tok1
     if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
@@ -237,6 +275,7 @@ def Py.«logic».«common».«processes».«ProcessManager».«started_by» («s
   let __tok1 ← Py.token
   try
     let _ ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do if (← Py.__bool__ «origin») then pure (Py.narrow «origin») else pure (Py.Dict.ofList [])); pure ((Py.Dict.ofList ((__v2.entries))))); pure ((Py.toValue (__v3 : (Py.Dict String Py.Value))))); Py.setAttr «self» "_origin" __v4)
+    pure ()
   catch __e1 =>
     Py.markExited __tok1
     if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
@@ -276,9 +315,6 @@ def Py.«logic».«common».«processes».«_KILL_WAIT_SECONDS» : Float :=
 
 
 
-
-def Py.«logic».«common».«processes».«_MAX_LINE_CHARS» : Int :=
-  4000
 
 def Py.«logic».«common».«processes».«_READ_CHUNK» : Int :=
   65536

@@ -2,6 +2,7 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
+import PyExtracted.Src.Logic.Common.Allowances
 import PyExtracted.Src.Logic.User_config
 
 set_option linter.unusedVariables false
@@ -50,3 +51,10 @@ def Py.«logic».«saved_allowances».«_SEAL_VERSION» : String :=
 
 def Py.«logic».«saved_allowances».«__all__» : (List String) :=
   ["ALLOWANCES_FILENAME", "AllowanceFile", "recheck_rule"]
+
+def Py.«logic».«saved_allowances».«recheck_rule» («tool» : String) («pattern» : String) : Py.M Py.«logic».«common».«allowances».«Allowance» := do
+  let mut «allowance» : Py.«logic».«common».«allowances».«Allowance» := default
+  «allowance» := (← Py.«logic».«common».«allowances».«allowance_for_rule» «tool» «pattern»)
+  if (← (do pure (!(← Py.__eq__ «allowance».«pattern» «pattern»)))) then
+    Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] "it is not written the way AutoSE saves rules"
+  return «allowance»

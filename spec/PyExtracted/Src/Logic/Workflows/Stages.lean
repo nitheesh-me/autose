@@ -85,5 +85,16 @@ def Py.«logic».«workflows».«stages».«_posix_shell»  : Py.M Bool := do
 def Py.«logic».«workflows».«stages».«_read_only»  : Py.M (List String) := do
   return Py.«logic».«common».«tools».«READ_ONLY_TOOL_NAMES»
 
+def Py.«logic».«workflows».«stages».«_shares_its_file» («path» : Py.Value) : Py.M Bool := do
+  let mut «info» : Py.Value := default
+  try
+    «info» := (← Py.ext "os.lstat" [«path»])
+  catch __e1 =>
+    if __e1.isa "OSError" then
+      return false
+    else
+      throw __e1
+  return (← (do if (← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.ext "os.stat_result.st_mode" [«info»]; (Py.fromValue __v2 : Py.M Int)); pure ((Py.toValue (__v3 : Int)))); Py.ext "stat.S_ISREG" [__v4]); (Py.fromValue __v5 : Py.M Bool))) then (do let __v7 ← (do let __v6 ← Py.ext "os.stat_result.st_nlink" [«info»]; (Py.fromValue __v6 : Py.M Int)); pure (decide (__v7 > 1))) else pure false))
+
 def Py.«logic».«workflows».«stages».«_shell»  : Py.M (List String) := do
   return (["run_command"] ++ Py.«logic».«common».«tools».«BACKGROUND_TOOL_NAMES»)

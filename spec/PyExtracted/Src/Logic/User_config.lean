@@ -58,6 +58,7 @@ def Py.«logic».«user_config».«atomic_write_text» («path» : Py.Value) («
       let _ ← (do let __v11 ← Py.ext "_io.TextIOWrapper.write" [«handle», (Py.toValue («text» : String))]; (Py.fromValue __v11 : Py.M Int))
       let _ ← (do let __v12 ← Py.ext "_io.TextIOWrapper.flush" [«handle»]; (Py.fromValue __v12 : Py.M Unit))
       let _ ← (do let __v16 ← (do let __v15 ← (do let __v14 ← (do let __v13 ← Py.ext "_io.TextIOWrapper.fileno" [«handle»]; (Py.fromValue __v13 : Py.M Int)); pure ((Py.toValue (__v14 : Int)))); Py.ext "os.fsync" [__v15]); (Py.fromValue __v16 : Py.M Unit))
+      pure ()
     catch __e10 =>
       Py.markExited __tok10
       if !(Py.truthy (← Py.ext "_io.TextIOWrapper.__exit__" [__cm10, (Py.Value.str __e10.cls)])) then

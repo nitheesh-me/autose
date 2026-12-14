@@ -4,6 +4,7 @@ import PyExtracted.Object
 import PyExtracted.Builtins
 import PyExtracted.Src.Logic.Common.Changes
 import PyExtracted.Src.Logic.Common.Events
+import PyExtracted.Src.Logic.Common.Trace
 import PyExtracted.Src.Logic.Config
 import PyExtracted.Src.Logic.Connections
 import PyExtracted.Src.Logic.Credentials
@@ -44,6 +45,12 @@ def Py.«gui».«payloads».«revert_payload» («report» : Py.«logic».«comm
 
 def Py.«gui».«payloads».«tier_payloads»  : Py.M (List (Py.Dict String Py.Value)) := do
   return ((Py.«logic».«tiers».«TIER_SPECS».values).map (fun «spec» => (Py.Dict.ofList [("name", (Py.toValue («spec».«name» : String))), ("summary", (Py.toValue («spec».«summary» : String))), ("stages", (Py.toValue ((«spec».«stages».map (fun __x1 => (Py.toValue (__x1 : String)))) : (List Py.Value))))])))
+
+def Py.«gui».«payloads».«trace_payload» («trace» : (Option Py.«logic».«common».«trace».«RunTrace»)) : Py.M (Py.Dict String Py.Value) := do
+  let mut «document» : (Py.Dict String Py.Value) := default
+  «document» := (← (do let __v1 ← (do if (← Py.__bool__ «trace») then pure (Py.narrow «trace») else pure ({ «started_at» := (0.0 : Float), «finished_at» := (0.0 : Float), «stages» := [], «stage_times» := [], «steps» := [], «rounds» := [], «ledger» := [], «dropped_steps» := 0, «dropped_after» := 0, «dropped_rounds» := 0 } : Py.«logic».«common».«trace».«RunTrace»)); Py.«logic».«common».«trace».«RunTrace».«to_dict» __v1))
+  «document» := (← (do let __v3 ← (do let __v2 ← (do if «trace».isSome then Py.«logic».«common».«trace».«RunTrace».«has_steps» (Py.narrow «trace») else pure false); pure ((Py.toValue (__v2 : Bool)))); pure («document».set "has_steps" __v3)))
+  return «document»
 
 def Py.«gui».«payloads».«warnings_payload» («groups» : (List Py.Value)) : Py.M (List String) := do
   let mut «seen» : (List String) := default

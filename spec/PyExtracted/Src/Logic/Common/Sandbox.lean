@@ -259,6 +259,7 @@ def Py.«logic».«common».«sandbox».«current_settings»  : Py.M Py.«logic�
   let __tok1 ← Py.token
   try
     return (← (do let __v2 ← (Py.readGlobal "logic.common.sandbox._settings"); (Py.fromValue __v2 : Py.M Py.«logic».«common».«sandbox».«SandboxSettings»)))
+    pure ()
   catch __e1 =>
     Py.markExited __tok1
     if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then

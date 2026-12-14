@@ -3,6 +3,7 @@ import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
 import PyExtracted.Src.Logic.Tiers
+import PyExtracted.Src.Logic.User_config
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -26,6 +27,52 @@ instance : Py.FromValue Py.«logic».«automation».«AutomationError» where
 
 
 
+
+def Py.«logic».«automation».«AutomationStore».«_stamp» («self» : Py.Value) : Py.M (Option (Int × Int)) := do
+  let mut «stat» : Py.Value := default
+  try
+    «stat» := (← (do let __v2 ← Py.getAttr «self» "_path"; Py.ext "pathlib.Path.stat" [__v2]))
+  catch __e1 =>
+    if __e1.isa "OSError" then
+      return none
+    else
+      throw __e1
+  return (← (do let __v7 ← (do let __v5 ← (do let __v3 ← Py.ext "os.stat_result.st_mtime_ns" [«stat»]; (Py.fromValue __v3 : Py.M Int)); let __v6 ← (do let __v4 ← Py.ext "os.stat_result.st_size" [«stat»]; (Py.fromValue __v4 : Py.M Int)); pure ((__v5, __v6))); pure ((some __v7))))
+
+def Py.«logic».«automation».«_FORMAT_VERSION» : Int :=
+  1
+
+def Py.«logic».«automation».«_schedule_record» («item» : Py.Value) : Py.M (Py.Dict String Py.Value) := do
+  return (← (do let __v21 ← (do let __v2 ← (do let __v1 ← Py.getAttr «item» "id"; (Py.fromValue __v1 : Py.M String)); pure ((Py.toValue (__v2 : String)))); let __v22 ← (do let __v4 ← (do let __v3 ← Py.getAttr «item» "name"; (Py.fromValue __v3 : Py.M String)); pure ((Py.toValue (__v4 : String)))); let __v23 ← (do let __v6 ← (do let __v5 ← Py.getAttr «item» "prompt"; (Py.fromValue __v5 : Py.M String)); pure ((Py.toValue (__v6 : String)))); let __v24 ← Py.getAttr «item» "every"; let __v25 ← (do let __v8 ← (do let __v7 ← Py.getAttrOr «item» "tier" (Py.toValue ("" : String)); (Py.fromValue __v7 : Py.M String)); pure ((Py.toValue (__v8 : String)))); let __v26 ← (do let __v10 ← (do let __v9 ← Py.getAttrOr «item» "enabled" (Py.toValue (true : Bool)); (Py.fromValue __v9 : Py.M Bool)); pure ((Py.toValue (__v10 : Bool)))); let __v27 ← (do let __v12 ← (do let __v11 ← Py.getAttrOr «item» "created_at" (Py.toValue ((0.0 : Float) : Float)); (Py.fromValue __v11 : Py.M Float)); pure ((Py.toValue (__v12 : Float)))); let __v28 ← (do let __v14 ← (do let __v13 ← Py.getAttrOr «item» "last_run_at" (Py.toValue (none : (Option Float))); (Py.fromValue __v13 : Py.M (Option Float))); pure ((Py.toValue (__v14 : (Option Float))))); let __v29 ← (do let __v16 ← (do let __v15 ← Py.getAttrOr «item» "last_session" (Py.toValue ("" : String)); (Py.fromValue __v15 : Py.M String)); pure ((Py.toValue (__v16 : String)))); let __v30 ← (do let __v18 ← (do let __v17 ← Py.getAttrOr «item» "next_run_at" (Py.toValue (none : (Option Float))); (Py.fromValue __v17 : Py.M (Option Float))); pure ((Py.toValue (__v18 : (Option Float))))); let __v31 ← (do let __v20 ← (do let __v19 ← Py.getAttrOr «item» "last_outcome" (Py.toValue ("" : String)); (Py.fromValue __v19 : Py.M String)); pure ((Py.toValue (__v20 : String)))); pure ((Py.Dict.ofList [("id", __v21), ("name", __v22), ("prompt", __v23), ("every", __v24), ("tier", __v25), ("enabled", __v26), ("created_at", __v27), ("last_run_at", __v28), ("last_session", __v29), ("next_run_at", __v30), ("last_outcome", __v31)]))))
+
+def Py.«logic».«automation».«_watcher_record» («item» : Py.Value) : Py.M (Py.Dict String Py.Value) := do
+  return (← (do let __v33 ← (do let __v2 ← (do let __v1 ← Py.getAttr «item» "id"; (Py.fromValue __v1 : Py.M String)); pure ((Py.toValue (__v2 : String)))); let __v34 ← (do let __v4 ← (do let __v3 ← Py.getAttr «item» "name"; (Py.fromValue __v3 : Py.M String)); pure ((Py.toValue (__v4 : String)))); let __v35 ← (do let __v6 ← (do let __v5 ← Py.getAttr «item» "command"; (Py.fromValue __v5 : Py.M String)); pure ((Py.toValue (__v6 : String)))); let __v36 ← (do let __v8 ← (do let __v7 ← Py.getAttr «item» "every_minutes"; (Py.fromValue __v7 : Py.M Int)); pure ((Py.toValue (__v8 : Int)))); let __v37 ← (do let __v10 ← (do let __v9 ← Py.getAttr «item» "trigger"; (Py.fromValue __v9 : Py.M String)); pure ((Py.toValue (__v10 : String)))); let __v38 ← (do let __v12 ← (do let __v11 ← Py.getAttr «item» "prompt_template"; (Py.fromValue __v11 : Py.M String)); pure ((Py.toValue (__v12 : String)))); let __v39 ← (do let __v14 ← (do let __v13 ← Py.getAttrOr «item» "tier" (Py.toValue ("" : String)); (Py.fromValue __v13 : Py.M String)); pure ((Py.toValue (__v14 : String)))); let __v40 ← (do let __v16 ← (do let __v15 ← Py.getAttrOr «item» "enabled" (Py.toValue (true : Bool)); (Py.fromValue __v15 : Py.M Bool)); pure ((Py.toValue (__v16 : Bool)))); let __v41 ← (do let __v18 ← (do let __v17 ← Py.getAttrOr «item» "created_at" (Py.toValue ((0.0 : Float) : Float)); (Py.fromValue __v17 : Py.M Float)); pure ((Py.toValue (__v18 : Float)))); let __v42 ← (do let __v20 ← (do let __v19 ← Py.getAttrOr «item» "last_checked_at" (Py.toValue (none : (Option Float))); (Py.fromValue __v19 : Py.M (Option Float))); pure ((Py.toValue (__v20 : (Option Float))))); let __v43 ← (do let __v22 ← (do let __v21 ← Py.getAttrOr «item» "last_output_digest" (Py.toValue ("" : String)); (Py.fromValue __v21 : Py.M String)); pure ((Py.toValue (__v22 : String)))); let __v44 ← (do let __v24 ← (do let __v23 ← Py.getAttrOr «item» "last_exit_code" (Py.toValue (none : (Option Int))); (Py.fromValue __v23 : Py.M (Option Int))); pure ((Py.toValue (__v24 : (Option Int))))); let __v45 ← (do let __v26 ← (do let __v25 ← Py.getAttrOr «item» "last_triggered_at" (Py.toValue (none : (Option Float))); (Py.fromValue __v25 : Py.M (Option Float))); pure ((Py.toValue (__v26 : (Option Float))))); let __v46 ← (do let __v28 ← (do let __v27 ← Py.getAttrOr «item» "last_session" (Py.toValue ("" : String)); (Py.fromValue __v27 : Py.M String)); pure ((Py.toValue (__v28 : String)))); let __v47 ← (do let __v30 ← (do let __v29 ← Py.getAttrOr «item» "last_outcome" (Py.toValue ("" : String)); (Py.fromValue __v29 : Py.M String)); pure ((Py.toValue (__v30 : String)))); let __v48 ← (do let __v32 ← (do let __v31 ← Py.getAttrOr «item» "pending_prompt" (Py.toValue ("" : String)); (Py.fromValue __v31 : Py.M String)); pure ((Py.toValue (__v32 : String)))); pure ((Py.Dict.ofList [("id", __v33), ("name", __v34), ("command", __v35), ("every_minutes", __v36), ("trigger", __v37), ("prompt_template", __v38), ("tier", __v39), ("enabled", __v40), ("created_at", __v41), ("last_checked_at", __v42), ("last_output_digest", __v43), ("last_exit_code", __v44), ("last_triggered_at", __v45), ("last_session", __v46), ("last_outcome", __v47), ("pending_prompt", __v48)]))))
+
+def Py.«logic».«automation».«AutomationStore».«_save» («self» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  let mut «kept» : Py.Value := default
+  let mut «number» : Int := default
+  let mut «document» : (Py.Dict String Py.Value) := default
+  if (← (do if (← (do let __v1 ← Py.getAttr «self» "_unreadable"; (Py.fromValue __v1 : Py.M Bool))) then (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_path"; Py.ext "pathlib.Path.exists" [__v2]); (Py.fromValue __v3 : Py.M Bool)) else pure false)) then
+    «kept» := (← (do let __v8 ← Py.getAttr «self» "_path"; let __v9 ← (do let __v7 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← Py.getAttr «self» "_path"; Py.ext "pathlib.Path.name" [__v4]); (Py.fromValue __v5 : Py.M String)); pure ((__v6 ++ ".unreadable"))); pure ((Py.toValue (__v7 : String)))); Py.ext "pathlib.Path.with_name" [__v8, __v9]))
+    «number» := 1
+    for _ in Py.forever do
+      if !(← (do let __v10 ← Py.ext "pathlib.Path.exists" [«kept»]; (Py.fromValue __v10 : Py.M Bool))) then break
+      «number» := («number» + 1)
+      «kept» := (← (do let __v15 ← Py.getAttr «self» "_path"; let __v16 ← (do let __v14 ← (do let __v13 ← (do let __v12 ← (do let __v11 ← Py.getAttr «self» "_path"; Py.ext "pathlib.Path.name" [__v11]); (Py.fromValue __v12 : Py.M String)); pure ((__v13 ++ ".unreadable." ++ Py.PyStr.str «number»))); pure ((Py.toValue (__v14 : String)))); Py.ext "pathlib.Path.with_name" [__v15, __v16]))
+    try
+      let _ ← (do let __v19 ← (do let __v18 ← Py.getAttr «self» "_path"; Py.ext "os.replace" [__v18, «kept»]); (Py.fromValue __v19 : Py.M Unit))
+      let _ ← (do let __v26 ← (do let __v25 ← (do let __v23 ← (do let __v20 ← Py.getAttr «self» "problems"; (Py.fromValue __v20 : Py.M (List String))); let __v24 ← (do let __v22 ← (do let __v21 ← Py.ext "pathlib.Path.__str__" [«kept»]; (Py.fromValue __v21 : Py.M String)); pure (("the unreadable file was kept as " ++ __v22))); pure ((__v23 ++ [__v24]))); pure ((Py.toValue (__v25 : (List String))))); Py.setAttr «self» "problems" __v26)
+    catch __e17 =>
+      if __e17.isa "OSError" then
+        pure ()
+      else
+        throw __e17
+  Py.setAttr «self» "_unreadable" (Py.toValue (false : Bool))
+  «document» := (← (do let __v33 ← (do let __v29 ← (List.flatten <$> ((← (do let __v28 ← (do let __v27 ← Py.getAttr «self» "_schedules"; (Py.fromValue __v27 : Py.M (Py.Dict String Py.Value))); pure ((__v28.values))))).mapM (fun «item» => ((fun __x => [__x]) <$> Py.«logic».«automation».«_schedule_record» «item»))); pure ((Py.toValue (__v29 : (List (Py.Dict String Py.Value)))))); let __v34 ← (do let __v32 ← (List.flatten <$> ((← (do let __v31 ← (do let __v30 ← Py.getAttr «self» "_watchers"; (Py.fromValue __v30 : Py.M (Py.Dict String Py.Value))); pure ((__v31.values))))).mapM (fun «item» => ((fun __x => [__x]) <$> Py.«logic».«automation».«_watcher_record» «item»))); pure ((Py.toValue (__v32 : (List (Py.Dict String Py.Value)))))); pure ((Py.Dict.ofList [("version", (Py.toValue (Py.«logic».«automation».«_FORMAT_VERSION» : Int))), ("schedules", __v33), ("watchers", __v34)]))))
+  let _ ← (do let __c35 ← Py.getAttr «self» "_path"; let __c37 ← (do let __v36 ← Py.ext "json.dumps" [(Py.toValue («document» : (Py.Dict String Py.Value))), (Py.Value.dict [(Py.Value.str "ensure_ascii", (Py.toValue (false : Bool))), (Py.Value.str "indent", (Py.toValue (1 : Int)))])]; (Py.fromValue __v36 : Py.M String)); Py.«logic».«user_config».«atomic_write_text» __c35 __c37 384 : Py.M Unit)
+  let _ ← (do let __v39 ← (do let __v38 ← Py.«logic».«automation».«AutomationStore».«_stamp» «self»; pure ((Py.toValue (__v38 : (Option (Int × Int)))))); Py.setAttr «self» "_seen" __v39)
+  return ()
 
 def Py.«logic».«automation».«AutomationStore».«_schedule» («self» : Py.Value) («schedule_id» : String) : Py.M Py.Value := do
   let mut «found» : Py.Value := default
@@ -356,9 +403,6 @@ def Py.«logic».«automation».«_CRON_FIELDS» : (List (String × Int × Int))
 def Py.«logic».«automation».«_EVERY_HINT» : String :=
   "every must be a number of minutes (1 or more) or a five-field cron expression such as '0 9 * * 1-5'"
 
-def Py.«logic».«automation».«_FORMAT_VERSION» : Int :=
-  1
-
 def Py.«logic».«automation».«_NAME_LIMIT» : Int :=
   80
 
@@ -390,9 +434,6 @@ def Py.«logic».«automation».«_list» («value» : Py.Value) : Py.M (List Py
 def Py.«logic».«automation».«_new_id»  : Py.M String := do
   return (← (do let __v1 ← Py.ext "secrets.token_hex" [(Py.toValue (6 : Int))]; (Py.fromValue __v1 : Py.M String)))
 
-def Py.«logic».«automation».«_schedule_record» («item» : Py.Value) : Py.M (Py.Dict String Py.Value) := do
-  return (← (do let __v21 ← (do let __v2 ← (do let __v1 ← Py.getAttr «item» "id"; (Py.fromValue __v1 : Py.M String)); pure ((Py.toValue (__v2 : String)))); let __v22 ← (do let __v4 ← (do let __v3 ← Py.getAttr «item» "name"; (Py.fromValue __v3 : Py.M String)); pure ((Py.toValue (__v4 : String)))); let __v23 ← (do let __v6 ← (do let __v5 ← Py.getAttr «item» "prompt"; (Py.fromValue __v5 : Py.M String)); pure ((Py.toValue (__v6 : String)))); let __v24 ← Py.getAttr «item» "every"; let __v25 ← (do let __v8 ← (do let __v7 ← Py.getAttrOr «item» "tier" (Py.toValue ("" : String)); (Py.fromValue __v7 : Py.M String)); pure ((Py.toValue (__v8 : String)))); let __v26 ← (do let __v10 ← (do let __v9 ← Py.getAttrOr «item» "enabled" (Py.toValue (true : Bool)); (Py.fromValue __v9 : Py.M Bool)); pure ((Py.toValue (__v10 : Bool)))); let __v27 ← (do let __v12 ← (do let __v11 ← Py.getAttrOr «item» "created_at" (Py.toValue ((0.0 : Float) : Float)); (Py.fromValue __v11 : Py.M Float)); pure ((Py.toValue (__v12 : Float)))); let __v28 ← (do let __v14 ← (do let __v13 ← Py.getAttrOr «item» "last_run_at" (Py.toValue (none : (Option Float))); (Py.fromValue __v13 : Py.M (Option Float))); pure ((Py.toValue (__v14 : (Option Float))))); let __v29 ← (do let __v16 ← (do let __v15 ← Py.getAttrOr «item» "last_session" (Py.toValue ("" : String)); (Py.fromValue __v15 : Py.M String)); pure ((Py.toValue (__v16 : String)))); let __v30 ← (do let __v18 ← (do let __v17 ← Py.getAttrOr «item» "next_run_at" (Py.toValue (none : (Option Float))); (Py.fromValue __v17 : Py.M (Option Float))); pure ((Py.toValue (__v18 : (Option Float))))); let __v31 ← (do let __v20 ← (do let __v19 ← Py.getAttrOr «item» "last_outcome" (Py.toValue ("" : String)); (Py.fromValue __v19 : Py.M String)); pure ((Py.toValue (__v20 : String)))); pure ((Py.Dict.ofList [("id", __v21), ("name", __v22), ("prompt", __v23), ("every", __v24), ("tier", __v25), ("enabled", __v26), ("created_at", __v27), ("last_run_at", __v28), ("last_session", __v29), ("next_run_at", __v30), ("last_outcome", __v31)]))))
-
 def Py.«logic».«automation».«_text» («fields» : (Py.Dict String Py.Value)) («key» : String) («limit» : Int) («label» : String) : Py.M String := do
   let mut «value» : Py.Value := default
   let mut «text» : String := default
@@ -419,9 +460,6 @@ def Py.«logic».«automation».«_trigger» («value» : Py.Value) : Py.M Strin
   if (← (do let __v5 ← (do let __v4 ← (Py.readGlobal "logic.automation.TRIGGERS"); (Py.fromValue __v4 : Py.M (Py.Dict String Py.Value))); pure (!(__v5.contains «text»)))) then
     Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] (← (do let __v15 ← (do let __v14 ← (do let __v13 ← (do let __v12 ← (do let __v11 ← (Py.readGlobal "logic.automation.TRIGGERS"); (Py.fromValue __v11 : Py.M (Py.Dict String Py.Value))); pure (__v12.keys)); pure ((Py.sorted __v13))); pure ((Py.Str.join ", " __v14))); pure (("trigger must be one of " ++ __v15))))
   return «text»
-
-def Py.«logic».«automation».«_watcher_record» («item» : Py.Value) : Py.M (Py.Dict String Py.Value) := do
-  return (← (do let __v33 ← (do let __v2 ← (do let __v1 ← Py.getAttr «item» "id"; (Py.fromValue __v1 : Py.M String)); pure ((Py.toValue (__v2 : String)))); let __v34 ← (do let __v4 ← (do let __v3 ← Py.getAttr «item» "name"; (Py.fromValue __v3 : Py.M String)); pure ((Py.toValue (__v4 : String)))); let __v35 ← (do let __v6 ← (do let __v5 ← Py.getAttr «item» "command"; (Py.fromValue __v5 : Py.M String)); pure ((Py.toValue (__v6 : String)))); let __v36 ← (do let __v8 ← (do let __v7 ← Py.getAttr «item» "every_minutes"; (Py.fromValue __v7 : Py.M Int)); pure ((Py.toValue (__v8 : Int)))); let __v37 ← (do let __v10 ← (do let __v9 ← Py.getAttr «item» "trigger"; (Py.fromValue __v9 : Py.M String)); pure ((Py.toValue (__v10 : String)))); let __v38 ← (do let __v12 ← (do let __v11 ← Py.getAttr «item» "prompt_template"; (Py.fromValue __v11 : Py.M String)); pure ((Py.toValue (__v12 : String)))); let __v39 ← (do let __v14 ← (do let __v13 ← Py.getAttrOr «item» "tier" (Py.toValue ("" : String)); (Py.fromValue __v13 : Py.M String)); pure ((Py.toValue (__v14 : String)))); let __v40 ← (do let __v16 ← (do let __v15 ← Py.getAttrOr «item» "enabled" (Py.toValue (true : Bool)); (Py.fromValue __v15 : Py.M Bool)); pure ((Py.toValue (__v16 : Bool)))); let __v41 ← (do let __v18 ← (do let __v17 ← Py.getAttrOr «item» "created_at" (Py.toValue ((0.0 : Float) : Float)); (Py.fromValue __v17 : Py.M Float)); pure ((Py.toValue (__v18 : Float)))); let __v42 ← (do let __v20 ← (do let __v19 ← Py.getAttrOr «item» "last_checked_at" (Py.toValue (none : (Option Float))); (Py.fromValue __v19 : Py.M (Option Float))); pure ((Py.toValue (__v20 : (Option Float))))); let __v43 ← (do let __v22 ← (do let __v21 ← Py.getAttrOr «item» "last_output_digest" (Py.toValue ("" : String)); (Py.fromValue __v21 : Py.M String)); pure ((Py.toValue (__v22 : String)))); let __v44 ← (do let __v24 ← (do let __v23 ← Py.getAttrOr «item» "last_exit_code" (Py.toValue (none : (Option Int))); (Py.fromValue __v23 : Py.M (Option Int))); pure ((Py.toValue (__v24 : (Option Int))))); let __v45 ← (do let __v26 ← (do let __v25 ← Py.getAttrOr «item» "last_triggered_at" (Py.toValue (none : (Option Float))); (Py.fromValue __v25 : Py.M (Option Float))); pure ((Py.toValue (__v26 : (Option Float))))); let __v46 ← (do let __v28 ← (do let __v27 ← Py.getAttrOr «item» "last_session" (Py.toValue ("" : String)); (Py.fromValue __v27 : Py.M String)); pure ((Py.toValue (__v28 : String)))); let __v47 ← (do let __v30 ← (do let __v29 ← Py.getAttrOr «item» "last_outcome" (Py.toValue ("" : String)); (Py.fromValue __v29 : Py.M String)); pure ((Py.toValue (__v30 : String)))); let __v48 ← (do let __v32 ← (do let __v31 ← Py.getAttrOr «item» "pending_prompt" (Py.toValue ("" : String)); (Py.fromValue __v31 : Py.M String)); pure ((Py.toValue (__v32 : String)))); pure ((Py.Dict.ofList [("id", __v33), ("name", __v34), ("command", __v35), ("every_minutes", __v36), ("trigger", __v37), ("prompt_template", __v38), ("tier", __v39), ("enabled", __v40), ("created_at", __v41), ("last_checked_at", __v42), ("last_output_digest", __v43), ("last_exit_code", __v44), ("last_triggered_at", __v45), ("last_session", __v46), ("last_outcome", __v47), ("pending_prompt", __v48)]))))
 
 def Py.«logic».«automation».«render_prompt» («template» : String) («output» : String) («exit_code» : Int) : Py.M String := do
   return (← (do let __v2 ← (do let __v1 ← Py.__str__ «exit_code»; pure ((Py.Str.replace «template» "{exit_code}" __v1))); let __v3 ← Py.«logic».«automation».«bound_output» «output» Py.«logic».«automation».«OUTPUT_LIMIT»; pure ((Py.Str.replace __v2 "{output}" __v3))))

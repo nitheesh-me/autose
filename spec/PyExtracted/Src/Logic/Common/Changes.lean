@@ -79,6 +79,22 @@ def Py.«logic».«common».«changes».«ChangeJournal».«_past_file_cap_reaso
 def Py.«logic».«common».«changes».«ChangeJournal».«_past_file_cap» («self» : Py.Value) («change» : Py.«logic».«common».«changes».«FileChange») : Py.M Bool := do
   return (← (do if !«change».«restorable» then (do let __v1 ← Py.«logic».«common».«changes».«ChangeJournal».«_past_file_cap_reason» «self»; pure ((← Py.__eq__ «change».«reason» __v1))) else pure false))
 
+def Py.«logic».«common».«changes».«ChangeJournal».«_read» («self» : Py.Value) («target» : Py.Value) : Py.M (Py.Value × Bool) := do
+  try
+    if (← (do let __v3 ← (do let __v2 ← Py.ext "pathlib.Path.exists" [«target»]; (Py.fromValue __v2 : Py.M Bool)); pure (!__v3))) then
+      return (let __t4 := ((), true); (Py.Value.none, __t4.2))
+    if (← (do let __v6 ← (do let __v5 ← Py.ext "pathlib.Path.is_file" [«target»]; (Py.fromValue __v5 : Py.M Bool)); pure (!__v6))) then
+      return (let __t7 := ((), false); (Py.Value.none, __t7.2))
+    if (← (do let __v11 ← (do let __v9 ← (do let __v8 ← Py.ext "pathlib.Path.stat" [«target»]; Py.ext "os.stat_result.st_size" [__v8]); (Py.fromValue __v9 : Py.M Int)); let __v12 ← (do let __v10 ← Py.getAttr «self» "_max_snapshot_bytes"; (Py.fromValue __v10 : Py.M Int)); pure (decide (__v11 > __v12)))) then
+      return (let __t13 := ((), false); (Py.Value.none, __t13.2))
+    return (← (do let __v14 ← Py.ext "pathlib.Path.read_bytes" [«target»]; pure ((__v14, true))))
+  catch __e1 =>
+    if __e1.isa "OSError" then
+      return (let __t15 := ((), false); (Py.Value.none, __t15.2))
+    else
+      throw __e1
+  Py.builtinRaise "RuntimeError" "fell off the end"
+
 def Py.«logic».«common».«changes».«ChangeJournal».«_too_large_reason» («self» : Py.Value) : Py.M String := do
   let mut «limit» : Int := default
   «limit» := (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_max_snapshot_bytes"; (Py.fromValue __v1 : Py.M Int)); Py.floordiv __v2 1024))

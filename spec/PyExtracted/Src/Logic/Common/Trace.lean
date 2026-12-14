@@ -142,6 +142,17 @@ def Py.«logic».«common».«trace».«TraceRecorder».«_workflow_started» (�
 def Py.«logic».«common».«trace».«_FLAG_KEYS» : (List String) :=
   (Py.dedup (Py.dedup ["preview_trimmed", "truncated", "passed", "overridden", "ratcheted", "approved", "kept"]))
 
+def Py.«logic».«common».«trace».«_Kept».«append» («self» : Py.Value) («item» : (Py.Dict String Py.Value)) : Py.M Unit := do
+  let mut «self» := «self»
+  if (← (do let __v4 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "head"; (Py.fromValue __v1 : Py.M (List (Py.Dict String Py.Value)))); Py.len __v2); let __v5 ← (do let __v3 ← Py.getAttr «self» "_head_cap"; (Py.fromValue __v3 : Py.M Int)); pure (decide (__v4 < __v5)))) then
+    let _ ← (do let __v9 ← (do let __v8 ← (do let __v7 ← (do let __v6 ← Py.getAttr «self» "head"; (Py.fromValue __v6 : Py.M (List (Py.Dict String Py.Value)))); pure ((__v7 ++ [«item»]))); pure ((Py.toValue (__v8 : (List (Py.Dict String Py.Value)))))); Py.setAttr «self» "head" __v9)
+    return ()
+  if (← (do let __v14 ← (do let __v11 ← (do let __v10 ← Py.getAttr «self» "tail"; Py.ext "collections.deque.__len__" [__v10]); (Py.fromValue __v11 : Py.M Int)); let __v15 ← (do let __v13 ← (do let __v12 ← Py.getAttr «self» "tail"; Py.ext "collections.deque.maxlen" [__v12]); (Py.fromValue __v13 : Py.M (Option Int))); pure ((← Py.__eq__ (some __v14) __v15)))) then
+    let _ ← (do let __v19 ← (do let __v18 ← (do let __v17 ← (do let __v16 ← Py.getAttr «self» "dropped"; (Py.fromValue __v16 : Py.M Int)); pure ((__v17 + 1))); pure ((Py.toValue (__v18 : Int)))); Py.setAttr «self» "dropped" __v19)
+  if (← (do let __v22 ← (do let __v21 ← (do let __v20 ← Py.getAttr «self» "tail"; Py.ext "collections.deque.maxlen" [__v20]); (Py.fromValue __v21 : Py.M (Option Int))); Py.__bool__ __v22)) then
+    let _ ← (do let __v24 ← (do let __v23 ← Py.getAttr «self» "tail"; Py.ext "collections.deque.append" [__v23, (Py.toValue («item» : (Py.Dict String Py.Value)))]); (Py.fromValue __v24 : Py.M Unit))
+  return ()
+
 def Py.«logic».«common».«trace».«_Kept».«items» («self» : Py.Value) : Py.M (List (Py.Dict String Py.Value)) := do
   return (← (do let __v5 ← (do let __v2 ← Py.getAttr «self» "head"; (Py.fromValue __v2 : Py.M (List (Py.Dict String Py.Value)))); let __v6 ← (do let __h := (← Py.getAttr «self» "tail"); let __xs ← (do let __v4 ← Py.ext "collections.deque.__iter__" [__h]; (Py.fromValue __v4 : Py.M (List (Py.Dict String Py.Value)))); let _ ← (do let __v3 ← Py.ext "collections.deque.__len__" [__h]; (Py.fromValue __v3 : Py.M Int)); pure __xs); pure ((__v5 ++ __v6))))
 

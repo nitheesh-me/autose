@@ -2,6 +2,7 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
+import PyExtracted.Src.Logic.Common.Workspace
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -63,6 +64,18 @@ def Py.«logic».«common».«tools».«filesystem».«_is_skipped» («path» :
     else
       throw __e1
   return ((«parts».map (fun «part» => (Py.toValue ((Py.«logic».«common».«tools».«filesystem».«_SKIP_DIRECTORIES».contains «part») : Bool)))).any Py.truthy)
+
+def Py.«logic».«common».«tools».«filesystem».«_links_into» («path» : Py.Value) («settings» : Py.«logic».«common».«workspace».«SettingsFolder») : Py.M Bool := do
+  if (← (do let __v2 ← (do let __v1 ← Py.ext "pathlib.Path.is_symlink" [«path»]; (Py.fromValue __v1 : Py.M Bool)); pure (!__v2))) then
+    return false
+  try
+    return (← (do let __v4 ← Py.ext "pathlib.Path.resolve" [«path»]; Py.«logic».«common».«workspace».«SettingsFolder».«holds» «settings» __v4))
+  catch __e3 =>
+    if __e3.isa "OSError" || __e3.isa "RuntimeError" then
+      return false
+    else
+      throw __e3
+  Py.builtinRaise "RuntimeError" "fell off the end"
 
 def Py.«logic».«common».«tools».«filesystem».«_matches_name» («name» : String) («pattern» : String) : Py.M Bool := do
   return (← (do if (← (do let __v1 ← Py.ext "fnmatch.fnmatchcase" [(Py.toValue («name» : String)), (Py.toValue («pattern» : String))]; (Py.fromValue __v1 : Py.M Bool))) then pure true else (do let __v2 ← Py.ext "fnmatch.fnmatchcase" [(Py.toValue ((Py.Str.casefold «name») : String)), (Py.toValue ((Py.Str.casefold «pattern») : String))]; (Py.fromValue __v2 : Py.M Bool))))

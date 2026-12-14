@@ -4,6 +4,7 @@ import PyExtracted.Object
 import PyExtracted.Builtins
 import PyExtracted.Src.Logic.Common.Events
 import PyExtracted.Src.Tui.Keys
+import PyExtracted.Src.Tui.Render
 import PyExtracted.Src.Tui.Theme
 
 set_option linter.unusedVariables false
@@ -53,8 +54,23 @@ def Py.«tui».«activity».«ActivityIndicator».«_on_agent_stalled» («self�
   let _ ← (do let __v1 ← Py.ext "rich.text.Text" [(Py.toValue (("  " ++ Py.«tui».«theme».«THEME».«warn_glyph» ++ " " ++ «event».«message») : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«warning» : String)))])]; Py.«tui».«activity».«ActivityIndicator».«_print_above» «self» __v1)
   return ()
 
+def Py.«tui».«activity».«ActivityIndicator».«_on_classification_finished» («self» : Py.Value) («event» : Py.«logic».«common».«events».«Event») : Py.M Unit := do
+  let _ ← (do let __v6 ← (do let __c2 ← (do let __v1 ← Py.__bool__ («event».«data».getD "ratcheted" Py.Value.none); pure ((if __v1 then («event».«data».getD "effective_tier" (Py.toValue ("" : String))) else (Py.toValue ("" : String))))); (do let __v3 ← (Py.fromValue («event».«data».getD "tier" (Py.toValue ("" : String))) : Py.M String); let __v4 ← (Py.fromValue («event».«data».getD "source" (Py.toValue ("model" : String))) : Py.M String); let __v5 ← (Py.fromValue __c2 : Py.M String); Py.«tui».«render».«classification_line» __v3 __v4 __v5) : Py.M Py.Value); Py.«tui».«activity».«ActivityIndicator».«_print_above» «self» __v6)
+  return ()
+
 def Py.«tui».«activity».«ActivityIndicator».«_on_history_dropped» («self» : Py.Value) («event» : Py.«logic».«common».«events».«Event») : Py.M Unit := do
   let _ ← (do let __v5 ← (do let __v4 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_held"; (Py.fromValue __v1 : Py.M (List Py.Value))); let __v3 ← Py.ext "rich.text.Text" [(Py.toValue (("  " ++ Py.«tui».«theme».«THEME».«warn_glyph» ++ " " ++ «event».«message») : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«warning» : String)))])]; pure ((__v2 ++ [__v3]))); pure ((Py.toValue (__v4 : (List Py.Value))))); Py.setAttr «self» "_held" __v5)
+  return ()
+
+def Py.«tui».«activity».«ActivityIndicator».«_on_process_started» («self» : Py.Value) («event» : Py.«logic».«common».«events».«Event») : Py.M Unit := do
+  let mut «identifier» : Py.Value := default
+  let mut «line» : Py.Value := default
+  «identifier» := («event».«data».getD "id" (Py.toValue ("" : String)))
+  «line» := (← Py.ext "rich.text.Text" [])
+  let _ ← Py.ext "rich.text.Text.append" [«line», (Py.toValue (("  " ++ Py.«tui».«theme».«THEME».«tool_glyph» ++ " ") : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«tool» : String)))])]
+  let _ ← Py.ext "rich.text.Text.append" [«line», (Py.toValue ("started in the background" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«tool» : String)))])]
+  let _ ← (do let __v5 ← (do let __v4 ← (do let __v1 ← Py.Value.strM «identifier»; let __v2 ← Py.Value.strM («event».«data».getD "command" (Py.toValue ("" : String))); let __v3 ← Py.Value.strM «identifier»; pure (("  " ++ __v1 ++ ": " ++ __v2 ++ "  (/terminals " ++ __v3 ++ ")"))); pure ((Py.toValue (__v4 : String)))); Py.ext "rich.text.Text.append" [«line», __v5, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])])
+  let _ ← Py.«tui».«activity».«ActivityIndicator».«_print_above» «self» «line»
   return ()
 
 def Py.«tui».«activity».«ActivityIndicator».«_on_round_usage» («self» : Py.Value) («event» : Py.«logic».«common».«events».«Event») : Py.M Unit := do

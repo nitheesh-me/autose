@@ -2,6 +2,7 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
+import PyExtracted.Src.Logic.Common.Approval
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -198,3 +199,52 @@ def Py.«logic».«common».«allowances».«normalise» («command» : String) 
       «out» := «out» ++ [«char»]
       «blank» := false
   return (Py.Str.join "" «out»)
+
+def Py.«logic».«common».«allowances».«_offer» («request» : Py.«logic».«common».«approval».«ApprovalRequest») : Py.M Py.«logic».«common».«allowances».«AllowanceOffer» := do
+  let mut «tool» : String := default
+  let mut «command» : Py.Value := default
+  let mut «reason» : String := default
+  let mut «url» : Py.Value := default
+  let mut «host» : (Option String) := default
+  «tool» := «request».«tool_name»
+  if (← Py.__eq__ «tool» "run_command") then
+    «command» := («request».«arguments».getD "command" Py.Value.none)
+    if (← (do if !(Py.Value.isa «command» "str") then pure true else (do let __v3 ← (do let __v2 ← (do let __v1 ← (Py.fromValue «command» : Py.M String); pure ((Py.Str.strip __v1))); pure (Py.truthy __v2)); pure (!__v3)))) then
+      return ({ «allowance» := none, «reason» := "there is no command to describe" } : Py.«logic».«common».«allowances».«AllowanceOffer»)
+    if (← (do let __v4 ← Py.«logic».«common».«allowances».«_default_cwd» «request».«arguments»; pure (!__v4))) then
+      return ({ «allowance» := none, «reason» := "it runs in another directory (cwd), which an allowance does not hold" } : Py.«logic».«common».«allowances».«AllowanceOffer»)
+    «reason» := (← (do let __v5 ← (Py.fromValue «command» : Py.M String); Py.«logic».«common».«allowances».«_once_reason» __v5))
+    if (← Py.__bool__ «reason») then
+      return ({ «allowance» := none, «reason» := «reason» } : Py.«logic».«common».«allowances».«AllowanceOffer»)
+    return (← (do let __v9 ← (do let __v8 ← (do let __v7 ← (do let __v6 ← (Py.fromValue «command» : Py.M String); Py.«logic».«common».«allowances».«normalise» __v6); pure (({ «tool» := «tool», «pattern» := __v7 } : Py.«logic».«common».«allowances».«Allowance»))); pure ((some __v8))); pure (({ «allowance» := __v9, «reason» := "" } : Py.«logic».«common».«allowances».«AllowanceOffer»))))
+  if (← Py.__eq__ «tool» "fetch_url") then
+    «url» := («request».«arguments».getD "url" Py.Value.none)
+    «host» := (← (do if (Py.Value.isa «url» "str") then (do let __v13 ← (do let __v12 ← (do let __v11 ← (do let __v10 ← (Py.fromValue «url» : Py.M String); pure ((Py.toValue (__v10 : String)))); Py.ext "urllib.parse.urlparse" [__v11]); Py.ext "urllib.parse.ParseResult.hostname" [__v12]); (Py.fromValue __v13 : Py.M (Option String))) else pure none))
+    if !(Py.truthy «host») then
+      return ({ «allowance» := none, «reason» := "the address has no host" } : Py.«logic».«common».«allowances».«AllowanceOffer»)
+    return ({ «allowance» := (some ({ «tool» := «tool», «pattern» := (Py.Str.lower (Py.narrow «host»)) } : Py.«logic».«common».«allowances».«Allowance»)), «reason» := "" } : Py.«logic».«common».«allowances».«AllowanceOffer»)
+  return ({ «allowance» := (some ({ «tool» := «tool», «pattern» := "" } : Py.«logic».«common».«allowances».«Allowance»)), «reason» := "" } : Py.«logic».«common».«allowances».«AllowanceOffer»)
+
+def Py.«logic».«common».«allowances».«allowance_for_rule» («tool» : String) («pattern» : String) : Py.M Py.«logic».«common».«allowances».«Allowance» := do
+  let mut «pattern» := «pattern»
+  let mut «offer» : Py.«logic».«common».«allowances».«AllowanceOffer» := default
+  let mut «host» : String := default
+  if (← Py.__eq__ «tool» "run_command") then
+    «pattern» := (Py.Str.stripChars «pattern» Py.«logic».«common».«allowances».«_ENDS»)
+    if !(Py.truthy «pattern») then
+      Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] "name the command, for example: pytest -q"
+    «offer» := (← Py.«logic».«common».«allowances».«_offer» ({ «tool_name» := «tool», «arguments» := (Py.Dict.ofList [("command", (Py.toValue («pattern» : String)))]) } : Py.«logic».«common».«approval».«ApprovalRequest»))
+    if «offer».«allowance».isNone then
+      Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] («pattern» ++ " can only be allowed one call at a time: " ++ «offer».«reason»)
+    return (Py.narrow «offer».«allowance»)
+  «pattern» := (Py.Str.strip «pattern»)
+  if (← Py.__eq__ «tool» "fetch_url") then
+    «host» := (Py.Str.lower «pattern»)
+    if (Py.Str.contains «host» "://") then
+      «host» := (← (do let __b3 ← (do let __v2 ← (do let __v1 ← Py.ext "urllib.parse.urlparse" [(Py.toValue («host» : String))]; Py.ext "urllib.parse.ParseResult.hostname" [__v1]); (Py.fromValue __v2 : Py.M (Option String))); (do if (← Py.__bool__ __b3) then pure (Py.narrow __b3) else pure "")))
+    if (← (do let __v5 ← (do let __v4 ← Py.ext "re.Pattern.match" [(Py.Value.handle "re.Pattern" 1711100446), (Py.toValue («host» : String))]; pure (Py.truthy __v4)); pure (!__v5))) then
+      Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] "name a host, for example: docs.python.org"
+    return ({ «tool» := «tool», «pattern» := «host» } : Py.«logic».«common».«allowances».«Allowance»)
+  if (Py.«logic».«common».«allowances».«_WHOLE_TOOLS».contains «tool») then
+    return ({ «tool» := «tool», «pattern» := "" } : Py.«logic».«common».«allowances».«Allowance»)
+  Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] («tool» ++ " cannot be allowed by a rule")

@@ -49,6 +49,28 @@ def Py.«logic».«persistence».«_safe_id» («session_id» : String) : Py.M S
 def Py.«logic».«persistence».«FileSessionStore».«_path» («self» : Py.Value) («session_id» : String) : Py.M Py.Value := do
   return (← (do let __v3 ← Py.getAttr «self» "_root"; let __v4 ← (do let __v2 ← (do let __v1 ← Py.«logic».«persistence».«_safe_id» «session_id»; pure ((__v1 ++ ".json"))); pure ((Py.toValue (__v2 : String)))); Py.ext "pathlib.Path.__truediv__" [__v3, __v4]))
 
+def Py.«logic».«persistence».«_is_session_name» («stem» : String) : Py.M Bool := do
+  return (← (do let __v1 ← Py.ext "re.Pattern.fullmatch" [(Py.Value.handle "re.Pattern" 3601480514), (Py.toValue («stem» : String))]; pure (!__v1.isNone)))
+
+def Py.«logic».«persistence».«FileSessionStore».«_prune» («self» : Py.Value) : Py.M Unit := do
+  let mut «paths» : (List Py.Value) := default
+  try
+    «paths» := (← (do let __v8 ← (List.flatten <$> ((← Py.«logic».«persistence».«FileSessionStore».«_files» «self»)).mapM (fun «path» => (do if (← (do let __v3 ← (do let __v2 ← Py.ext "pathlib.Path.stem" [«path»]; (Py.fromValue __v2 : Py.M String)); Py.«logic».«persistence».«_is_session_name» __v3)) then pure [«path»] else pure []))); Py.sortByKey (fun («path» : Py.Value) => ((do let __v7 ← (do let __v6 ← (do let __v5 ← Py.ext "pathlib.Path.stat" [«path»]; Py.ext "os.stat_result.st_mtime" [__v5]); (Py.fromValue __v6 : Py.M Float)); pure ((Py.toValue (__v7 : Float)))) : Py.M Py.Value)) true __v8))
+  catch __e1 =>
+    if __e1.isa "OSError" then
+      return ()
+    else
+      throw __e1
+  for «path» in (← (do let __v10 ← (do let __v9 ← Py.getAttr «self» "_max_sessions"; (Py.fromValue __v9 : Py.M Int)); pure ((Py.List.slice «paths» (some __v10) none)))) do
+    try
+      let _ ← (do let __v12 ← Py.ext "pathlib.Path.unlink" [«path»]; (Py.fromValue __v12 : Py.M Unit))
+    catch __e11 =>
+      if __e11.isa "OSError" then
+        continue
+      else
+        throw __e11
+  return ()
+
 def Py.«logic».«persistence».«FileSessionStore».«_write_gitignore» («self» : Py.Value) : Py.M Unit := do
   let mut «marker» : Py.Value := default
   «marker» := (← (do let __v1 ← Py.getAttr «self» "_root"; Py.ext "pathlib.Path.__truediv__" [__v1, (Py.toValue (".gitignore" : String))]))
@@ -280,14 +302,16 @@ def Py.«logic».«persistence».«__all__» : (List String) :=
 def Py.«logic».«persistence».«_is_format» («version» : Py.Value) : Py.M Bool := do
   return (← (do if (Py.Value.isa «version» "int") then (do if !(Py.Value.isa «version» "bool") then (do let __v1 ← (Py.fromValue «version» : Py.M Int); pure ((← Py.__eq__ __v1 Py.«logic».«persistence».«SESSION_FORMAT_VERSION»))) else pure false) else pure false))
 
-def Py.«logic».«persistence».«_is_session_name» («stem» : String) : Py.M Bool := do
-  return (← (do let __v1 ← Py.ext "re.Pattern.fullmatch" [(Py.Value.handle "re.Pattern" 3601480514), (Py.toValue («stem» : String))]; pure (!__v1.isNone)))
-
 def Py.«logic».«persistence».«_list» («value» : Py.Value) : Py.M (List Py.Value) := do
   return (← (do if (Py.Value.isa «value» "list") then (Py.fromValue «value» : Py.M (List Py.Value)) else pure []))
 
 def Py.«logic».«persistence».«_text» («value» : Py.Value) : Py.M String := do
   return (← (do if (Py.Value.isa «value» "str") then (Py.fromValue «value» : Py.M String) else pure ""))
+
+def Py.«logic».«persistence».«new_session_id»  : Py.M String := do
+  let mut «stamp» : String := default
+  «stamp» := (← (do let __v2 ← (do let __v1 ← Py.ext "time.gmtime" []; Py.ext "time.strftime" [(Py.toValue ("%Y%m%d-%H%M%S" : String)), __v1]); (Py.fromValue __v2 : Py.M String)))
+  return (← (do let __v6 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.ext "uuid.uuid4" []; Py.ext "uuid.UUID.hex" [__v3]); (Py.fromValue __v4 : Py.M String)); pure ((Py.Str.slice __v5 none (some 6)))); pure ((«stamp» ++ "-" ++ __v6))))
 
 def Py.«logic».«persistence».«same_session_file» («left» : String) («right» : String) («fold_case» : Bool) : Py.M Bool := do
   if !«fold_case» then

@@ -52,12 +52,41 @@ def Py.«gui».«bridge».«_Bus».«__init__» («self» : Py.Value) : Py.M Uni
   Py.setAttr «self» "_sequence" (Py.toValue (0 : Int))
   return ()
 
+def Py.«gui».«bridge».«_Bus».«publish» («self» : Py.Value) («frame» : (Py.Dict String Py.Value)) : Py.M Unit := do
+  let mut «self» := «self»
+  let mut «entry» : (Int × (Py.Dict String Py.Value)) := default
+  let __cm1 ← Py.getAttr «self» "_lock"
+  let _ ← Py.ext "_thread.LockType.__enter__" [__cm1]
+  let __tok1 ← Py.token
+  try
+    let _ ← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_sequence"; (Py.fromValue __v2 : Py.M Int)); pure ((__v3 + 1))); pure ((Py.toValue (__v4 : Int)))); Py.setAttr «self» "_sequence" __v5)
+    «entry» := (← (do let __v7 ← (do let __v6 ← Py.getAttr «self» "_sequence"; (Py.fromValue __v6 : Py.M Int)); pure ((__v7, «frame»))))
+    let _ ← (do let __v9 ← (do let __v8 ← Py.getAttr «self» "_history"; Py.ext "collections.deque.append" [__v8, (Py.toValue («entry» : (Int × (Py.Dict String Py.Value))))]); (Py.fromValue __v9 : Py.M Unit))
+    for «subscriber» in (← (do let __v10 ← Py.getAttr «self» "_subscribers"; (Py.fromValue __v10 : Py.M (List Py.Value)))) do
+      try
+        let _ ← (do let __v13 ← (do let __v12 ← Py.getAttr «subscriber» "frames"; Py.ext "queue.Queue.put_nowait" [__v12, (Py.toValue («entry» : (Int × (Py.Dict String Py.Value))))]); (Py.fromValue __v13 : Py.M Unit))
+      catch __e11 =>
+        if __e11.isa "Full" then
+          Py.setAttr «subscriber» "lagged" (Py.toValue (true : Bool))
+        else
+          throw __e11
+    pure ()
+  catch __e1 =>
+    Py.markExited __tok1
+    if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
+      throw __e1
+  finally
+    if !(← Py.exitedQ __tok1) then
+      let _ ← Py.ext "_thread.LockType.__exit__" [__cm1, Py.Value.none]
+  return ()
+
 def Py.«gui».«bridge».«_Bus».«sequence» («self» : Py.Value) : Py.M Int := do
   let __cm1 ← Py.getAttr «self» "_lock"
   let _ ← Py.ext "_thread.LockType.__enter__" [__cm1]
   let __tok1 ← Py.token
   try
     return (← (do let __v2 ← Py.getAttr «self» "_sequence"; (Py.fromValue __v2 : Py.M Int)))
+    pure ()
   catch __e1 =>
     Py.markExited __tok1
     if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
@@ -98,6 +127,7 @@ def Py.«gui».«bridge».«_Bus».«subscribe» («self» : Py.Value) («since�
           else
             throw __e7
     let _ ← (do let __v13 ← (do let __v12 ← (do let __v11 ← (do let __v10 ← Py.getAttr «self» "_subscribers"; (Py.fromValue __v10 : Py.M (List Py.Value))); pure ((__v11 ++ [«subscriber»]))); pure ((Py.toValue (__v12 : (List Py.Value))))); Py.setAttr «self» "_subscribers" __v13)
+    pure ()
   catch __e1 =>
     Py.markExited __tok1
     if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then

@@ -33,6 +33,32 @@ instance : Py.PyObject Py.«logic».«common».«workspace».«SettingsFolder» 
     if !(← Py.__eq__ a.«identity» b.«identity») then return false
     return true
 
+def Py.«logic».«common».«workspace».«SettingsFolder».«is_folder» («self» : Py.«logic».«common».«workspace».«SettingsFolder») («path» : Py.Value) : Py.M Bool := do
+  let mut «info» : Py.Value := default
+  if «self».«identity».isNone then
+    return false
+  try
+    «info» := (← Py.ext "pathlib.Path.stat" [«path»])
+  catch __e1 =>
+    if __e1.isa "OSError" then
+      return false
+    else
+      throw __e1
+  return (← (do let __v6 ← (do let __v4 ← (do let __v2 ← Py.ext "os.stat_result.st_dev" [«info»]; (Py.fromValue __v2 : Py.M Int)); let __v5 ← (do let __v3 ← Py.ext "os.stat_result.st_ino" [«info»]; (Py.fromValue __v3 : Py.M Int)); pure ((__v4, __v5))); pure ((← Py.__eq__ __v6 (Py.narrow «self».«identity»)))))
+
+def Py.«logic».«common».«workspace».«_folded» («path» : Py.Value) : Py.M Py.Value := do
+  return (← (do let __v7 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "pathlib.Path.__str__" [«path»]; (Py.fromValue __v1 : Py.M String)); pure ((Py.toValue (__v2 : String)))); Py.ext "unicodedata.normalize" [(Py.toValue ("NFC" : String)), __v3]); (Py.fromValue __v4 : Py.M String)); pure ((Py.Str.casefold __v5))); pure ((Py.toValue (__v6 : String)))); Py.ext "pathlib.Path" [__v7]))
+
+def Py.«logic».«common».«workspace».«_within» («path» : Py.Value) («folder» : Py.Value) : Py.M Bool := do
+  return (← (do if (← Py.__eq__ «path» «folder») then pure true else (do let __v2 ← (do let __v1 ← Py.ext "pathlib.Path.parents" [«path»]; (Py.fromValue __v1 : Py.M (List Py.Value))); pure ((__v2.contains «folder»)))))
+
+def Py.«logic».«common».«workspace».«SettingsFolder».«holds» («self» : Py.«logic».«common».«workspace».«SettingsFolder») («path» : Py.Value) : Py.M Bool := do
+  if («self».«path».isNone || «self».«folded».isNone) then
+    return false
+  if (← (do if (← Py.«logic».«common».«workspace».«_within» «path» «self».«path») then pure true else (do let __c1 ← Py.«logic».«common».«workspace».«_folded» «path»; Py.«logic».«common».«workspace».«_within» __c1 «self».«folded» : Py.M Bool))) then
+    return true
+  return (← (do Py.anyM (← (do let __v14 ← (do let __v13 ← Py.ext "pathlib.Path.parents" [«path»]; (Py.fromValue __v13 : Py.M (List Py.Value))); pure (([«path»] ++ __v14)))) (fun «candidate» => Py.«logic».«common».«workspace».«SettingsFolder».«is_folder» «self» «candidate»)))
+
 def Py.«logic».«common».«workspace».«WORKSPACE_ESCAPE_MESSAGE» : String :=
   "path escapes the workspace root; use a path relative to the workspace."
 
@@ -119,9 +145,3 @@ def Py.«logic».«common».«workspace».«Workspace».«git_refusal» («self�
 
 def Py.«logic».«common».«workspace».«__all__» : (List String) :=
   ["SettingsFolder", "Workspace", "WORKSPACE_ESCAPE_MESSAGE"]
-
-def Py.«logic».«common».«workspace».«_folded» («path» : Py.Value) : Py.M Py.Value := do
-  return (← (do let __v7 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "pathlib.Path.__str__" [«path»]; (Py.fromValue __v1 : Py.M String)); pure ((Py.toValue (__v2 : String)))); Py.ext "unicodedata.normalize" [(Py.toValue ("NFC" : String)), __v3]); (Py.fromValue __v4 : Py.M String)); pure ((Py.Str.casefold __v5))); pure ((Py.toValue (__v6 : String)))); Py.ext "pathlib.Path" [__v7]))
-
-def Py.«logic».«common».«workspace».«_within» («path» : Py.Value) («folder» : Py.Value) : Py.M Bool := do
-  return (← (do if (← Py.__eq__ «path» «folder») then pure true else (do let __v2 ← (do let __v1 ← Py.ext "pathlib.Path.parents" [«path»]; (Py.fromValue __v1 : Py.M (List Py.Value))); pure ((__v2.contains «folder»)))))

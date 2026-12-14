@@ -35,6 +35,17 @@ def Py.«logic».«credentials».«CredentialStore».«environment» («self» :
 def Py.«logic».«credentials».«CredentialStore».«path» («self» : Py.Value) : Py.M Py.Value := do
   return (← (do let __b2 ← Py.getAttr «self» "_path"; (do if (← Py.__bool__ __b2) then pure __b2 else (do let __v1 ← Py.«logic».«user_config».«user_config_dir»; Py.ext "pathlib.Path.__truediv__" [__v1, (Py.toValue (Py.«logic».«credentials».«CREDENTIALS_FILENAME» : String))]))))
 
+def Py.«logic».«credentials».«CredentialStore».«stamp» («self» : Py.Value) : Py.M (Option (Int × Int × Int)) := do
+  let mut «info» : Py.Value := default
+  try
+    «info» := (← (do let __v2 ← Py.«logic».«credentials».«CredentialStore».«path» «self»; Py.ext "os.stat" [__v2]))
+  catch __e1 =>
+    if __e1.isa "OSError" then
+      return none
+    else
+      throw __e1
+  return (← (do let __v9 ← (do let __v6 ← (do let __v3 ← Py.ext "os.stat_result.st_ino" [«info»]; (Py.fromValue __v3 : Py.M Int)); let __v7 ← (do let __v4 ← Py.ext "os.stat_result.st_size" [«info»]; (Py.fromValue __v4 : Py.M Int)); let __v8 ← (do let __v5 ← Py.ext "os.stat_result.st_mtime_ns" [«info»]; (Py.fromValue __v5 : Py.M Int)); pure ((__v6, __v7, __v8))); pure ((some __v9))))
+
 structure Py.«logic».«credentials».«KeyView» where
   «has_key» : Bool
   «masked» : String

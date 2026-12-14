@@ -57,6 +57,31 @@ def Py.«logic».«common».«tools».«git».«_annotate_status» («output» :
     «lines» := (← (do let __v3 ← (do let __v2 ← (do if (← Py.__bool__ (Py.Str.join ", " «parts»)) then pure (Py.Str.join ", " «parts») else pure "unchanged"); pure (("  " ++ (Py.Str.slice «line» none (some 2)) ++ "  " ++ «name» ++ "  (" ++ __v2 ++ ")"))); pure («lines» ++ [__v3])))
   return (Py.Str.join "\n" «lines»)
 
+def Py.«logic».«common».«tools».«git».«_repository_may_hold» («folder» : Py.Value) («root» : Py.Value) : Py.M Bool := do
+  let mut «around» : (List (Int × Int)) := default
+  let mut «info» : Py.Value := default
+  «around» := []
+  for «place» in (← (do let __v6 ← (do let __v5 ← Py.ext "pathlib.Path.parents" [«root»]; (Py.fromValue __v5 : Py.M (List Py.Value))); pure (([«root»] ++ __v6)))) do
+    try
+      «info» := (← Py.ext "pathlib.Path.stat" [«place»])
+    catch __e7 =>
+      if __e7.isa "OSError" then
+        continue
+      else
+        throw __e7
+    «around» := (← (do let __v12 ← (do let __v10 ← (do let __v8 ← Py.ext "os.stat_result.st_dev" [«info»]; (Py.fromValue __v8 : Py.M Int)); let __v11 ← (do let __v9 ← Py.ext "os.stat_result.st_ino" [«info»]; (Py.fromValue __v9 : Py.M Int)); pure ((__v10, __v11))); pure ((if «around».contains __v12 then «around» else «around» ++ [__v12]))))
+  for «place» in (← (do let __v13 ← Py.ext "pathlib.Path.parents" [«folder»]; (Py.fromValue __v13 : Py.M (List Py.Value)))) do
+    try
+      «info» := (← Py.ext "pathlib.Path.stat" [«place»])
+    catch __e14 =>
+      if __e14.isa "OSError" then
+        continue
+      else
+        throw __e14
+    if (← (do if (← (do let __v19 ← (do let __v17 ← (do let __v15 ← Py.ext "os.stat_result.st_dev" [«info»]; (Py.fromValue __v15 : Py.M Int)); let __v18 ← (do let __v16 ← Py.ext "os.stat_result.st_ino" [«info»]; (Py.fromValue __v16 : Py.M Int)); pure ((__v17, __v18))); pure ((«around».contains __v19)))) then (do let __v21 ← (do let __v20 ← Py.ext "pathlib.Path.__truediv__" [«place», (Py.toValue (".git" : String))]; Py.ext "pathlib.Path.exists" [__v20]); (Py.fromValue __v21 : Py.M Bool)) else pure false)) then
+      return true
+  return false
+
 def Py.«logic».«common».«tools».«git».«_truthy» («value» : Py.Value) : Py.M Bool := do
   if (Py.Value.isa «value» "str") then
     return (← (do let __v3 ← (do let __v2 ← (do let __v1 ← (Py.fromValue «value» : Py.M String); pure ((Py.Str.strip __v1))); pure ((Py.Str.lower __v2))); pure (((Py.dedup ["true", "1", "yes"]).contains __v3))))
