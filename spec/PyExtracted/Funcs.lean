@@ -647,6 +647,7 @@ partial def call3 (n : String) (args : List Py.Value) : Py.M Py.Value :=
   | "tui.render.tool_line" => if args.length != 2 then Py.builtinRaise "TypeError" "tool_line() takes 2 arguments" else do let a0 ← (Py.fromValue (args.getD 0 Py.Value.none) : Py.M String); let a1 ← (Py.fromValue (args.getD 1 Py.Value.none) : Py.M String); let __r ← Py.«tui».«render».«tool_line» a0 a1; pure (Py.toValue __r)
   | "tui.render.tool_table" => if args.length != 2 then Py.builtinRaise "TypeError" "tool_table() takes 2 arguments" else do let a0 ← (Py.fromValue (args.getD 0 Py.Value.none) : Py.M (List String)); let a1 ← (Py.fromValue (args.getD 1 Py.Value.none) : Py.M (List String)); let __r ← Py.«tui».«render».«tool_table» a0 a1; pure (Py.toValue __r)
   | "tui.render.warning_text" => if args.length != 1 then Py.builtinRaise "TypeError" "warning_text() takes 1 arguments" else do let a0 ← (Py.fromValue (args.getD 0 Py.Value.none) : Py.M String); let __r ← Py.«tui».«render».«warning_text» a0; pure (Py.toValue __r)
+  | "Py.«tui».«approval».«TerminalApprovalGate».«__init__».«<lambda>0»" => if args.length != 0 then Py.builtinRaise "TypeError" "<lambda>() takes 0 arguments" else do let __r ← Py.«tui».«approval».«TerminalApprovalGate».«__init__».«<lambda>0»; pure (Py.toValue __r)
   | _ => Py.builtinRaise "TypeError" s!"'{n}' is not a function this model can call"
 
 end

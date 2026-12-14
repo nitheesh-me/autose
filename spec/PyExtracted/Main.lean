@@ -526,6 +526,7 @@ def dispatch4 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap 
   | "tui.app._report_restored_rules" => do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«tui».«app».«_report_restored_rules» a0 a1) oracle heap globals)
   | "tui.app._store_for" => do let a0 ← arg args 0; pure (runM (Py.«tui».«app».«_store_for» a0) oracle heap globals)
   | "tui.app.abort_note" => do let a0 ← arg args 0; pure (runM (Py.«tui».«app».«abort_note» a0) oracle heap globals)
+  | "tui.approval.TerminalApprovalGate.__init__" => do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; let a3 ← arg args 3; pure (runM (Py.«tui».«approval».«TerminalApprovalGate».«__init__» a0 a1 a2 a3) oracle heap globals)
   | "tui.approval.TerminalApprovalGate._refuse_stopped" => do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«tui».«approval».«TerminalApprovalGate».«_refuse_stopped» a0 a1) oracle heap globals)
   | "tui.approval.TerminalApprovalGate._save" => do let a0 ← arg args 0; pure (runM (Py.«tui».«approval».«TerminalApprovalGate».«_save» a0) oracle heap globals)
   | "tui.approval.TerminalApprovalGate.adopt" => do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; pure (runM (Py.«tui».«approval».«TerminalApprovalGate».«adopt» a0 a1 a2) oracle heap globals)

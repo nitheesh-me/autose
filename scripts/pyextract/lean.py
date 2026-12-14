@@ -233,6 +233,9 @@ class FnResult:
     state: bool = False
     #: Calls a callable value (or calls a function that does): takes the function table, `[Py.Funcs]`.
     needs_funcs: bool = False
+    #: Lambdas and escaping nested defs lifted to top-level definitions (emitted before this one):
+    #: (Lean name, parameter types — captures first —, result type).
+    lifted: list[tuple[str, list[LTy], LTy]] = field(default_factory=list)
     is_method_of: str = ""
     kind: str = "function"  # function method staticmethod property const
     kwonly: list[str] = field(default_factory=list)
@@ -1088,6 +1091,7 @@ class FnTranslator:
             res.lean = (f"def {lean_name(f.fullname)} {header_params} : Py.Gen {self.gen_elem.lean()} :=\n"
                         f"  ⟨fun {{β}} (__k : {self.gen_elem.lean()} → β → Py.M (ForInStep β)) (__b : β) => do\n"
                         f"{src}⟩\n")
+            res.lean = "".join(t + "\n" for t in self.__dict__.get("lifted_text", [])) + res.lean
             return
         if not self.terminates(f.body.body):
             if self.ret.kind == "unit":
@@ -1109,6 +1113,8 @@ class FnTranslator:
         src = "\n".join(pre + body_lines)
         res.lean = (f"def {lean_name(f.fullname)} {header_params} : Py.M {self.ret.lean()} := do\n"
                     f"{src}\n")
+        # Lambdas and escaping nested defs, lifted: before the function that makes them.
+        res.lean = "".join(t + "\n" for t in self.__dict__.get("lifted_text", [])) + res.lean
         res.source_sha = hashlib.sha256(
             "\n".join(self.tr.prog.paths[res.module].read_text().splitlines()[
                 f.line - 1: (f.end_line or f.line)]).encode()).hexdigest()[:16]
@@ -1243,6 +1249,67 @@ class FnTranslator:
         else:
             first = ind + f"let {ident(fdef.name)} : {fty.lean()} := do"
         return [first] + pre + body
+
+    def lift(self, fitem: N.FuncItem, label: str) -> Tm:
+        """A lambda, or a nested def used as a value: a top-level definition taking its captured
+        variables first, and its value — CPython's function object, `module.qualname` as CPython
+        names it — carrying the lifted name and the captured values for the function table."""
+        ct = self.tr.types.get(fitem) if isinstance(fitem, N.LambdaExpr) else fitem.type
+        ct = get_proper_type(ct) if ct is not None else None
+        if not isinstance(ct, T.CallableType):
+            raise Unsupported("lambda", "untyped")
+        if any(a.kind != N.ARG_POS for a in fitem.arguments):
+            raise Unsupported("lambda", "parameter kind")
+        if isinstance(fitem, N.FuncDef) and (fitem.is_generator or fitem.is_coroutine):
+            raise Unsupported("lambda", "generator")
+        body = fitem.body.body
+        names_in = {n.name for st in _all_stmts(body) for x in _stmt_exprs(st) for n in _walk_expr(x)
+                    if isinstance(n, N.NameExpr)}
+        pnames = [a.variable.name for a in fitem.arguments]
+        sub = FnTranslator(self.tr, fitem, self.res)  # type: ignore[arg-type]
+        sub._collect_locals(body)
+        own = sub.assigned - set(pnames)
+        captured = sorted(n for n in names_in if n in self.locals and n not in pnames and n not in own
+                          and self.locals[n].kind != "fn")
+        if any(self.locals[n].kind == "fn" for n in names_in if n in self.locals and n not in pnames):
+            raise Unsupported("lambda", "calls a local function")
+        self.check_late_binding(set(captured), fitem.line)
+        ptys = [self.tr.ty(ct.arg_types[i], f"{label}({n})") for i, n in enumerate(pnames)]
+        ret = self.tr.ty(ct.ret_type, f"{label} -> ")
+        sub.locals = {n: self.locals[n] for n in captured}
+        for n, t in zip(pnames, ptys, strict=True):
+            sub.locals[n] = t
+        for n in own:
+            for st in _all_stmts(body):
+                if isinstance(st, N.AssignmentStmt):
+                    for lv in st.lvalues:
+                        if isinstance(lv, N.NameExpr) and lv.name == n and isinstance(lv.node, N.Var):
+                            sub.locals[n] = self.tr.ty(lv.node.type, f"local {n}")
+        sub.ret = ret
+        sub.gen_elem = None
+        for k in ("cls_param", "cls_info"):
+            if hasattr(self, k):
+                setattr(sub, k, getattr(self, k))
+        lines = sub.block(body, 1)
+        if not sub.terminates(body):
+            lines.append("  return ()" if ret.kind == "unit" else "  return none" if ret.kind == "opt"
+                         else '  Py.builtinRaise "RuntimeError" "fell off the end"')
+        cap_tys = [self.locals[n] for n in captured]
+        pre = [f"  let mut {ident(n)} := {ident(n)}" for n in pnames if n in sub.assigned]
+        pre += [f"  let mut {ident(n)} : {sub.locals[n].lean()} := default" for n in own
+                if n in sub.locals and sub.locals[n].kind != "fn"]
+        k = len(self.res.lifted)
+        lname = f"{lean_name(self.f.fullname)}.«{label.split('#')[0]}{k}»"
+        head = " ".join(f"({ident(n)} : {t.lean()})" for n, t in
+                        [*zip(captured, cap_tys, strict=True), *zip(pnames, ptys, strict=True)])
+        self.res.lifted.append((lname, [*cap_tys, *ptys], ret))
+        self.__dict__.setdefault("lifted_text", []).append(
+            f"def {lname} [Py.Funcs] {head} : Py.M {ret.lean()} := do\n" + "\n".join(pre + lines) + "\n")
+        qual = f"{self.f.fullname}.<locals>.{'<lambda>' if label.startswith('<lambda>') else label}"
+        caps = ", ".join(self.coerce(Tm(ident(n), False, self.locals[n]), ANY).code for n in captured)
+        return Tm(f'(Py.Value.record "builtins.function" [("__qualname__", Py.Value.str {lean_str(qual)}), '
+                  f'("__lean__", Py.Value.str {lean_str(lname)}), ("__captured__", Py.Value.list [{caps}])])',
+                  False, ANY)
 
     def check_late_binding(self, captured: set[str], line: int) -> None:
         """A closure reads its captured variables when it is called (Python), a Lean closure when
@@ -2330,7 +2397,7 @@ class FnTranslator:
             r = self.comprehension(e, want.args[0])
             return Tm(r.code, r.mon, want)
         if isinstance(e, N.LambdaExpr):
-            raise Unsupported("lambda")
+            return self.lift(e, f"<lambda>#{e.line}:{e.column}")
         if isinstance(e, N.AssignmentExpr):
             raise Unsupported("walrus")
         if isinstance(e, N.SliceExpr):
@@ -2461,6 +2528,12 @@ class FnTranslator:
         fv = self.function_value(e)
         if fv is not None:
             return fv
+        if self.locals.get(e.name, UNIT).kind == "fn":
+            # A nested def used as a value (passed, stored): lifted, like a lambda.
+            fdef = next((st for st in _all_stmts(self.f.body.body)
+                         if isinstance(st, N.FuncDef) and st.name == e.name), None)
+            if fdef is not None:
+                return self.lift(fdef, e.name)
         raise Unsupported("name", e.fullname or e.name)
 
     def function_value(self, e: N.NameExpr) -> Tm | None:

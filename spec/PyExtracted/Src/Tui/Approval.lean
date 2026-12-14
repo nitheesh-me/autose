@@ -12,6 +12,18 @@ set_option maxRecDepth 4096
 
 -- tui.approval
 
+def Py.«tui».«approval».«TerminalApprovalGate».«__init__».«<lambda>0» [Py.Funcs]  : Py.M Bool := do
+  return false
+
+def Py.«tui».«approval».«TerminalApprovalGate».«__init__» («self» : Py.Value) («console» : Py.Value) («stop_requested» : Py.Value) («workspace_rules» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  Py.setAttr «self» "_console" «console»
+  Py.setAttr «self» "_always_allow" (Py.toValue ((Py.Dict.ofList []) : (Py.Dict String Py.«logic».«common».«allowances».«Allowance»)))
+  Py.setAttr «self» "_workspace_rules" «workspace_rules»
+  Py.setAttr «self» "_keep" Py.Value.none
+  let _ ← (do let __v1 ← (do if (← Py.__bool__ «stop_requested») then pure «stop_requested» else pure (Py.Value.record "builtins.function" [("__qualname__", Py.Value.str "tui.approval.TerminalApprovalGate.__init__.<locals>.<lambda>"), ("__lean__", Py.Value.str "Py.«tui».«approval».«TerminalApprovalGate».«__init__».«<lambda>0»"), ("__captured__", Py.Value.list [])])); Py.setAttr «self» "_stop_requested" __v1)
+  return ()
+
 def Py.«tui».«approval».«TerminalApprovalGate».«_refuse_stopped» («self» : Py.Value) («request» : Py.«logic».«common».«approval».«ApprovalRequest») : Py.M Py.«logic».«common».«approval».«ApprovalDecision» := do
   let _ ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_console"; Py.ext "rich.console.Console.print" [__v1]); (Py.fromValue __v2 : Py.M Unit))
   let _ ← (do let __v5 ← (do let __v3 ← Py.getAttr «self» "_console"; let __v4 ← Py.ext "rich.text.Text" [(Py.toValue (("  " ++ Py.«tui».«theme».«THEME».«warn_glyph» ++ " not running " ++ «request».«tool_name» ++ " — you asked this run to stop") : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«warning» : String)))])]; Py.ext "rich.console.Console.print" [__v3, __v4]); (Py.fromValue __v5 : Py.M Unit))

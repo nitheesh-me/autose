@@ -275,9 +275,12 @@ outside call. -/
 def callValue [Funcs] (f : Value) (args : List Value) : M Value :=
   match f with
   | .record "builtins.function" fs =>
-    match fs.lookup "__qualname__" with
-    | some (.str n) => Funcs.call n args
-    | _ => ext "callable.__call__" (f :: args)
+    -- A lambda or nested def is lifted under its own name, its captured values passed first.
+    let caps := match fs.lookup "__captured__" with | some (.list cs) => cs | _ => []
+    match fs.lookup "__lean__", fs.lookup "__qualname__" with
+    | some (.str n), _ => Funcs.call n (caps ++ args)
+    | _, some (.str n) => Funcs.call n args
+    | _, _ => ext "callable.__call__" (f :: args)
   | _ => ext "callable.__call__" (f :: args)
 
 /-! ## Loops through the protocol -/

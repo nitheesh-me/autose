@@ -569,8 +569,8 @@
    "line": 532,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "lambda (line 576)",
-   "reason_key": "lambda"
+   "reason": "closure-late-binding: self (line 576)",
+   "reason_key": "closure-late-binding"
   },
   "gui.bridge.SessionBridge._add_schedule": {
    "blocked_by": "logic.automation.AutomationStore.add_schedule",
@@ -1386,7 +1386,7 @@
    "line": 2547,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "calls gui.bridge.SessionBridge.processes (lambda)",
+   "reason": "calls gui.bridge.SessionBridge.processes (method:sort)",
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.automation": {
@@ -1572,8 +1572,8 @@
    "line": 2463,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "lambda (line 2482)",
-   "reason_key": "lambda"
+   "reason": "method:sort: list (line 2482)",
+   "reason_key": "method:sort"
   },
   "gui.bridge.SessionBridge.providers": {
    "end_line": 1940,
@@ -1775,7 +1775,7 @@
    "line": 1266,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "calls logic.persistence.FileSessionStore.list (lambda)",
+   "reason": "calls logic.persistence.FileSessionStore.list (method:sort)",
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.set_context_window": {
@@ -6868,8 +6868,8 @@
    "line": 1171,
    "module": "logic.automation",
    "ok": false,
-   "reason": "lambda (line 1172)",
-   "reason_key": "lambda"
+   "reason": "translator-error: AttributeError: attribute '_fullname' of 'TypeInfo' undefined",
+   "reason_key": "translator-error"
   },
   "logic.automation._text": {
    "end_line": 1111,
@@ -7009,8 +7009,8 @@
    "line": 1197,
    "module": "logic.automation",
    "ok": false,
-   "reason": "lambda (line 1198)",
-   "reason_key": "lambda"
+   "reason": "translator-error: AttributeError: attribute '_fullname' of 'TypeInfo' undefined",
+   "reason_key": "translator-error"
   },
   "logic.automation.bound_output": {
    "end_line": 439,
@@ -10721,7 +10721,7 @@
    "line": 573,
    "module": "logic.common.changes",
    "ok": false,
-   "reason": "calls logic.common.changes.file_fingerprint (lambda)",
+   "reason": "calls logic.common.changes.file_fingerprint (binop)",
    "reason_key": "calls-blocked"
   },
   "logic.common.changes.ChangeJournal._too_large_reason": {
@@ -11363,8 +11363,8 @@
    "line": 120,
    "module": "logic.common.changes",
    "ok": false,
-   "reason": "lambda (line 133)",
-   "reason_key": "lambda"
+   "reason": "binop: Int << Int (line 133)",
+   "reason_key": "binop"
   },
   "logic.common.changes.fingerprint": {
    "calls": [
@@ -17848,8 +17848,8 @@
    "line": 171,
    "module": "logic.common.tool_output",
    "ok": false,
-   "reason": "lambda (line 180)",
-   "reason_key": "lambda"
+   "reason": "method:sort: list (line 180)",
+   "reason_key": "method:sort"
   },
   "logic.common.tool_output.FileToolOutputStore._write_new": {
    "end_line": 169,
@@ -19386,8 +19386,8 @@
    "line": 320,
    "module": "logic.common.tools.filesystem",
    "ok": false,
-   "reason": "lambda (line 346)",
-   "reason_key": "lambda"
+   "reason": "format-spec (line 358)",
+   "reason_key": "format-spec"
   },
   "logic.common.tools.filesystem.write_file": {
    "blocked_by": "logic.common.tools.syntax.python_problem",
@@ -22189,8 +22189,8 @@
    "line": 510,
    "module": "logic.common.trace",
    "ok": false,
-   "reason": "lambda (line 524)",
-   "reason_key": "lambda"
+   "reason": "mutates-shared-container: step (line 530)",
+   "reason_key": "mutates-shared-container"
   },
   "logic.common.trace.TraceRecorder._record": {
    "end_line": 417,
@@ -22269,8 +22269,8 @@
    "line": 533,
    "module": "logic.common.trace",
    "ok": false,
-   "reason": "lambda (line 538)",
-   "reason_key": "lambda"
+   "reason": "mutates-shared-container: step (line 546)",
+   "reason_key": "mutates-shared-container"
   },
   "logic.common.trace.TraceRecorder._verdict": {
    "blocked_by": "logic.common.trace.TraceRecorder._note",
@@ -27047,12 +27047,13 @@
    "source_sha": ""
   },
   "logic.inference.discovery.discover_local_runtimes": {
+   "blocked_by": "logic.inference.discovery.probe_runtime",
    "end_line": 158,
    "line": 134,
    "module": "logic.inference.discovery",
    "ok": false,
-   "reason": "lambda (line 147)",
-   "reason_key": "lambda"
+   "reason": "calls logic.inference.discovery.probe_runtime (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.inference.discovery.probe_runtime": {
    "blocked_by": "logic.inference.catalog.OpenAICompatibleCatalog.list_models",
@@ -30449,7 +30450,7 @@
    "line": 523,
    "module": "logic.persistence",
    "ok": false,
-   "reason": "calls logic.persistence.FileSessionStore.list (lambda)",
+   "reason": "calls logic.persistence.FileSessionStore.list (method:sort)",
    "reason_key": "calls-blocked"
   },
   "logic.persistence.FileSessionStore.list": {
@@ -30457,8 +30458,8 @@
    "line": 514,
    "module": "logic.persistence",
    "ok": false,
-   "reason": "lambda (line 520)",
-   "reason_key": "lambda"
+   "reason": "method:sort: list (line 520)",
+   "reason_key": "method:sort"
   },
   "logic.persistence.FileSessionStore.load": {
    "blocked_by": "logic.persistence.FileSessionStore._read",
@@ -30475,7 +30476,7 @@
    "line": 535,
    "module": "logic.persistence",
    "ok": false,
-   "reason": "calls logic.persistence.FileSessionStore.list (lambda)",
+   "reason": "calls logic.persistence.FileSessionStore.list (method:sort)",
    "reason_key": "calls-blocked"
   },
   "logic.persistence.FileSessionStore.root": {
@@ -36196,7 +36197,7 @@
    "line": 160,
    "module": "logic.workflows.run_changes",
    "ok": false,
-   "reason": "calls logic.common.changes.file_fingerprint (lambda)",
+   "reason": "calls logic.common.changes.file_fingerprint (binop)",
    "reason_key": "calls-blocked"
   },
   "logic.workflows.run_changes._differs": {
@@ -42170,7 +42171,7 @@
    "line": 514,
    "module": "tui.app",
    "ok": false,
-   "reason": "calls logic.persistence.FileSessionStore.list (lambda)",
+   "reason": "calls logic.persistence.FileSessionStore.list (method:sort)",
    "reason_key": "calls-blocked"
   },
   "tui.app.run": {
@@ -42178,16 +42179,59 @@
    "line": 396,
    "module": "tui.app",
    "ok": false,
-   "reason": "lambda (line 470)",
-   "reason_key": "lambda"
+   "reason": "attr: logic.session.Session.keep_allowances (line 473)",
+   "reason_key": "attr"
   },
   "tui.approval.TerminalApprovalGate.__init__": {
    "end_line": 67,
+   "kind": "method",
+   "kwonly": [
+    "stop_requested",
+    "workspace_rules"
+   ],
+   "lean": "Py.\u00abtui\u00bb.\u00abapproval\u00bb.\u00abTerminalApprovalGate\u00bb.\u00ab__init__\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Tui/Approval.lean",
    "line": 48,
+   "method_of": "tui.approval.TerminalApprovalGate",
    "module": "tui.approval",
-   "ok": false,
-   "reason": "lambda (line 67)",
-   "reason_key": "lambda"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "tui.approval.TerminalApprovalGate"
+     }
+    ],
+    [
+     "console",
+     {
+      "kind": "ext",
+      "name": "rich.console.Console"
+     }
+    ],
+    [
+     "stop_requested",
+     {
+      "kind": "ext",
+      "name": "callable",
+      "ret": {
+       "kind": "bool"
+      }
+     }
+    ],
+    [
+     "workspace_rules",
+     {
+      "kind": "ref",
+      "name": "logic.saved_allowances.AllowanceFile"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "7d3b688ad14e3729"
   },
   "tui.approval.TerminalApprovalGate._decide": {
    "blocked_by": "logic.common.allowances.offer_for",
