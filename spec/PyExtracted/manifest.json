@@ -751,12 +751,13 @@
    "source_sha": "f8c405914c4731db"
   },
   "gui.bridge.SessionBridge._ask": {
+   "blocked_by": "gui.bridge.SessionBridge._rules_for",
    "end_line": 2820,
    "line": 2750,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "method:pop: dict (line 2796)",
-   "reason_key": "method:pop"
+   "reason": "calls gui.bridge.SessionBridge._rules_for (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._automation_store": {
    "blocked_by": "logic.automation.AutomationStore.__init__",
@@ -1484,12 +1485,13 @@
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._start_queued": {
+   "blocked_by": "gui.bridge.SessionBridge.submit",
    "end_line": 2702,
    "line": 2688,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "method:insert: list (line 2694)",
-   "reason_key": "method:insert"
+   "reason": "calls gui.bridge.SessionBridge.submit (attr)",
+   "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._target": {
    "calls": [
@@ -1832,12 +1834,13 @@
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.queue_action": {
+   "blocked_by": "gui.bridge.SessionBridge._start_queued",
    "end_line": 2748,
    "line": 2704,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "method:insert: list (line 2730)",
-   "reason_key": "method:insert"
+   "reason": "calls gui.bridge.SessionBridge._start_queued (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.reload": {
    "blocked_by": "gui.bridge.SessionBridge._broadcast_state",
@@ -2221,13 +2224,37 @@
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.unsubscribe": {
-   "blocked_by": "gui.bridge._Bus.unsubscribe",
+   "calls": [
+    "gui.bridge._Bus.unsubscribe"
+   ],
    "end_line": 2840,
+   "kind": "method",
+   "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abunsubscribe\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 2839,
+   "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
-   "ok": false,
-   "reason": "calls gui.bridge._Bus.unsubscribe (method:remove)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "gui.bridge.SessionBridge"
+     }
+    ],
+    [
+     "subscriber",
+     {
+      "kind": "ref",
+      "name": "gui.bridge._Subscriber"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "b46e9f1109289788"
   },
   "gui.bridge.TRUSTED_COMMANDS_FILENAME": {
    "end_line": 191,
@@ -2604,11 +2631,51 @@
   },
   "gui.bridge._Bus.unsubscribe": {
    "end_line": 303,
+   "ext": {
+    "_thread.LockType.__enter__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": []
+    },
+    "_thread.LockType.__exit__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": []
+    }
+   },
+   "kind": "method",
+   "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_Bus\u00bb.\u00abunsubscribe\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 300,
+   "method_of": "gui.bridge._Bus",
    "module": "gui.bridge",
-   "ok": false,
-   "reason": "method:remove: list (line 303)",
-   "reason_key": "method:remove"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "gui.bridge._Bus"
+     }
+    ],
+    [
+     "subscriber",
+     {
+      "kind": "ref",
+      "name": "gui.bridge._Subscriber"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "5ff10421f4ac7409"
   },
   "gui.bridge._FRAME_HISTORY": {
    "end_line": 195,
@@ -4552,7 +4619,7 @@
    "line": 271,
    "module": "gui.server",
    "ok": false,
-   "reason": "calls gui.bridge.SessionBridge.queue_action (method:insert)",
+   "reason": "calls gui.bridge.SessionBridge.queue_action (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "gui.server.DashboardHandler._read_body": {
@@ -16061,12 +16128,57 @@
    "source_sha": "c52c542e416a2cc9"
   },
   "logic.common.memory.SessionMemory.restore": {
+   "calls": [
+    "logic.common.memory.SessionMemory._over_verbatim",
+    "logic.common.memory.SessionMemory._stored",
+    "logic.common.memory.SessionMemory.clear"
+   ],
    "end_line": 364,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abmemory\u00bb.\u00abSessionMemory\u00bb.\u00abrestore\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Memory.lean",
    "line": 346,
+   "method_of": "logic.common.memory.SessionMemory",
    "module": "logic.common.memory",
-   "ok": false,
-   "reason": "method:pop: list (line 363)",
-   "reason_key": "method:pop"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.common.memory.SessionMemory"
+     }
+    ],
+    [
+     "summary",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "exchanges",
+     {
+      "args": [
+       {
+        "args": [
+         {
+          "kind": "str"
+         },
+         {
+          "kind": "str"
+         }
+        ],
+        "kind": "tuple"
+       }
+      ],
+      "kind": "list"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "962cfe223005103d"
   },
   "logic.common.memory.SessionMemory.summary": {
    "end_line": 337,
@@ -17175,12 +17287,13 @@
    "reason_key": "calls-blocked"
   },
   "logic.common.processes.ProcessManager.clear": {
+   "blocked_by": "logic.common.processes.BackgroundProcess.alive",
    "end_line": 971,
    "line": 958,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "method:pop: dict (line 970)",
-   "reason_key": "method:pop"
+   "reason": "calls logic.common.processes.BackgroundProcess.alive (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.processes.ProcessManager.get": {
    "end_line": 862,
@@ -25485,7 +25598,7 @@
    "line": 345,
    "module": "logic.common.trace",
    "ok": false,
-   "reason": "mutates-shared-container: item (line 353)",
+   "reason": "mutates-shared-container: step (line 358)",
    "reason_key": "mutates-shared-container"
   },
   "logic.common.trace.TraceRecorder._loopback": {
@@ -39091,12 +39204,13 @@
    "source_sha": "85ddb02551fc7ef0"
   },
   "logic.session.Session.undo_file": {
+   "blocked_by": "logic.common.changes.ChangeJournal.revert",
    "end_line": 1547,
    "line": 1496,
    "module": "logic.session",
    "ok": false,
-   "reason": "setitem: list (line 1534)",
-   "reason_key": "setitem"
+   "reason": "calls logic.common.changes.ChangeJournal.revert (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.session.Session.undo_last_change": {
    "end_line": 1494,

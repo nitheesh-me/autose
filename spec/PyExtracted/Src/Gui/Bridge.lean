@@ -86,15 +86,15 @@ def Py.«gui».«bridge».«SessionBridge».«_deny_pending» («self» : Py.Val
   let _ ← Py.ext "_thread.RLock.__enter__" [__cm1]
   let __tok1 ← Py.token
   try
-    «waiting» := (← (do let __v5 ← (do let __v4 ← Py.getAttr «live» "pending"; (Py.fromValue __v4 : Py.M (Py.Dict String Py.Value))); pure ((__v5.values))))
+    «waiting» := (← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.getAttr «live» "pending"; Py.deref __v5); (Py.fromValue __v6 : Py.M (Py.Dict String Py.Value))); pure ((__v7.values))))
     «plan» := (← Py.getAttr «live» "plan_pending")
-    if (← (do if !«plan».isNone then (do let __v7 ← (do let __v6 ← Py.getAttr «plan» "decision"; (Py.fromValue __v6 : Py.M (Option Py.«logic».«workflows».«review».«PlanDecision»))); pure (__v7.isNone)) else pure false)) then
-      let _ ← (do let __v10 ← (do let __v9 ← (do let __v8 ← Py.«logic».«workflows».«review».«PlanDecision».«stop» «reason»; pure ((some __v8))); pure ((Py.toValue (__v9 : (Option Py.«logic».«workflows».«review».«PlanDecision»))))); Py.setAttr «plan» "decision" __v10)
-      let _ ← (do let __v12 ← (do let __v11 ← Py.getAttr «plan» "answered"; Py.ext "threading.Event.set" [__v11]); (Py.fromValue __v12 : Py.M Unit))
+    if (← (do if !«plan».isNone then (do let __v9 ← (do let __v8 ← Py.getAttr «plan» "decision"; (Py.fromValue __v8 : Py.M (Option Py.«logic».«workflows».«review».«PlanDecision»))); pure (__v9.isNone)) else pure false)) then
+      let _ ← (do let __v12 ← (do let __v11 ← (do let __v10 ← Py.«logic».«workflows».«review».«PlanDecision».«stop» «reason»; pure ((some __v10))); pure ((Py.toValue (__v11 : (Option Py.«logic».«workflows».«review».«PlanDecision»))))); Py.setAttr «plan» "decision" __v12)
+      let _ ← (do let __v14 ← (do let __v13 ← Py.getAttr «plan» "answered"; Py.ext "threading.Event.set" [__v13]); (Py.fromValue __v14 : Py.M Unit))
     for «pending» in «waiting» do
-      if (← (do let __v14 ← (do let __v13 ← Py.getAttr «pending» "decision"; (Py.fromValue __v13 : Py.M (Option Py.«logic».«common».«approval».«ApprovalDecision»))); pure (__v14.isNone))) then
-        let _ ← (do let __v17 ← (do let __v16 ← (do let __v15 ← Py.«logic».«common».«approval».«ApprovalDecision».«deny» «reason»; pure ((some __v15))); pure ((Py.toValue (__v16 : (Option Py.«logic».«common».«approval».«ApprovalDecision»))))); Py.setAttr «pending» "decision" __v17)
-      let _ ← (do let __v19 ← (do let __v18 ← Py.getAttr «pending» "answered"; Py.ext "threading.Event.set" [__v18]); (Py.fromValue __v19 : Py.M Unit))
+      if (← (do let __v16 ← (do let __v15 ← Py.getAttr «pending» "decision"; (Py.fromValue __v15 : Py.M (Option Py.«logic».«common».«approval».«ApprovalDecision»))); pure (__v16.isNone))) then
+        let _ ← (do let __v19 ← (do let __v18 ← (do let __v17 ← Py.«logic».«common».«approval».«ApprovalDecision».«deny» «reason»; pure ((some __v17))); pure ((Py.toValue (__v18 : (Option Py.«logic».«common».«approval».«ApprovalDecision»))))); Py.setAttr «pending» "decision" __v19)
+      let _ ← (do let __v21 ← (do let __v20 ← Py.getAttr «pending» "answered"; Py.ext "threading.Event.set" [__v20]); (Py.fromValue __v21 : Py.M Unit))
     pure ()
   catch __e1 =>
     Py.markExited __tok1
@@ -271,9 +271,9 @@ def Py.«gui».«bridge».«SessionBridge».«_review_plan» («self» : Py.Valu
   try
     if (← (do let __v18 ← Py.getAttr «live» "plan_pending"; pure ((← Py.isIdentical __v18 «pending»)))) then
       Py.setAttr «live» "plan_pending" Py.Value.none
-      if (← (do let __v21 ← (do let __v20 ← (do let __v19 ← Py.getAttr «live» "pending"; (Py.fromValue __v19 : Py.M (Py.Dict String Py.Value))); pure (Py.truthy __v20)); pure (!__v21))) then
+      if (← (do let __v22 ← (do let __v21 ← (do let __v20 ← (do let __v19 ← Py.getAttr «live» "pending"; Py.deref __v19); (Py.fromValue __v20 : Py.M (Py.Dict String Py.Value))); pure (Py.truthy __v21)); pure (!__v22))) then
         let _ ← Py.«gui».«bridge».«_Live».«mark» «live» "working" none
-    let _ ← (do let __c25 ← (do let __v24 ← (do let __v23 ← (do let __v22 ← Py.getAttr «pending» "id"; (Py.fromValue __v22 : Py.M String)); pure ((Py.toValue (__v23 : String)))); pure ((Py.Dict.ofList [("kind", (Py.toValue ("plan_review_closed" : String))), ("id", __v24), ("action", (Py.toValue («decision».«action» : String)))]))); Py.«gui».«bridge».«SessionBridge».«_publish_for» «self» «live» __c25 : Py.M Unit)
+    let _ ← (do let __c26 ← (do let __v25 ← (do let __v24 ← (do let __v23 ← Py.getAttr «pending» "id"; (Py.fromValue __v23 : Py.M String)); pure ((Py.toValue (__v24 : String)))); pure ((Py.Dict.ofList [("kind", (Py.toValue ("plan_review_closed" : String))), ("id", __v25), ("action", (Py.toValue («decision».«action» : String)))]))); Py.«gui».«bridge».«SessionBridge».«_publish_for» «self» «live» __c26 : Py.M Unit)
     pure ()
   catch __e17 =>
     Py.markExited __tok17
@@ -419,6 +419,27 @@ def Py.«gui».«bridge».«_Bus».«subscribe» («self» : Py.Value) («since�
 def Py.«gui».«bridge».«SessionBridge».«subscribe» («self» : Py.Value) («since» : Int) : Py.M Py.Value := do
   return (← (do let __v1 ← Py.getAttr «self» "_bus"; Py.«gui».«bridge».«_Bus».«subscribe» __v1 «since»))
 
+def Py.«gui».«bridge».«_Bus».«unsubscribe» («self» : Py.Value) («subscriber» : Py.Value) : Py.M Unit := do
+  let __cm1 ← Py.getAttr «self» "_lock"
+  let _ ← Py.ext "_thread.LockType.__enter__" [__cm1]
+  let __tok1 ← Py.token
+  try
+    if (← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_subscribers"; (Py.fromValue __v2 : Py.M (List Py.Value))); pure ((__v3.contains «subscriber»)))) then
+      let _ ← (do let __v7 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← Py.getAttr «self» "_subscribers"; (Py.fromValue __v4 : Py.M (List Py.Value))); Py.List.removeFirst __v5 «subscriber»); pure ((Py.toValue (__v6 : (List Py.Value))))); Py.setAttr «self» "_subscribers" __v7)
+    pure ()
+  catch __e1 =>
+    Py.markExited __tok1
+    if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
+      throw __e1
+  finally
+    if !(← Py.exitedQ __tok1) then
+      let _ ← Py.ext "_thread.LockType.__exit__" [__cm1, Py.Value.none]
+  return ()
+
+def Py.«gui».«bridge».«SessionBridge».«unsubscribe» («self» : Py.Value) («subscriber» : Py.Value) : Py.M Unit := do
+  let _ ← (do let __v1 ← Py.getAttr «self» "_bus"; Py.«gui».«bridge».«_Bus».«unsubscribe» __v1 «subscriber»)
+  return ()
+
 def Py.«gui».«bridge».«TRUSTED_COMMANDS_FILENAME» : String :=
   "trusted-watchers.json"
 
@@ -515,7 +536,7 @@ def Py.«gui».«bridge».«_Live».«_note_strip» («self» : Py.Value) («kin
   return ()
 
 def Py.«gui».«bridge».«_Live».«queue_payload» («self» : Py.Value) : Py.M (Py.Dict String Py.Value) := do
-  return (← (do let __v10 ← (do let __v4 ← (List.flatten <$> ((← (do let __v1 ← Py.getAttr «self» "queue"; (Py.fromValue __v1 : Py.M (List (Py.Dict String Py.Value)))))).mapM (fun «item» => ((fun __x => [__x]) <$> (do let __v3 ← (do let __v2 ← (Py.fromValue (Py.toValue («item» : (Py.Dict String Py.Value))) : Py.M (Py.Dict Py.Value Py.Value)); pure ((Py.Dict.ofList ((__v2.entries))))); pure ((Py.toValue (__v3 : (Py.Dict Py.Value Py.Value)))))))); pure ((Py.toValue (__v4 : (List Py.Value))))); let __v11 ← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "queue_held"; (Py.fromValue __v5 : Py.M Bool)); pure ((Py.toValue (__v6 : Bool)))); let __v12 ← (do let __v9 ← (do if (← (do let __v7 ← Py.getAttr «self» "queue_held"; (Py.fromValue __v7 : Py.M Bool))) then (do let __v8 ← Py.getAttr «self» "queue_reopened"; (Py.fromValue __v8 : Py.M Bool)) else pure false); pure ((Py.toValue (__v9 : Bool)))); pure ((Py.Dict.ofList [("queue", __v10), ("held", __v11), ("reopened", __v12)]))))
+  return (← (do let __v11 ← (do let __v5 ← (List.flatten <$> ((← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "queue"; Py.deref __v1); (Py.fromValue __v2 : Py.M (List (Py.Dict String Py.Value)))))).mapM (fun «item» => ((fun __x => [__x]) <$> (do let __v4 ← (do let __v3 ← (Py.fromValue (Py.toValue («item» : (Py.Dict String Py.Value))) : Py.M (Py.Dict Py.Value Py.Value)); pure ((Py.Dict.ofList ((__v3.entries))))); pure ((Py.toValue (__v4 : (Py.Dict Py.Value Py.Value)))))))); pure ((Py.toValue (__v5 : (List Py.Value))))); let __v12 ← (do let __v7 ← (do let __v6 ← Py.getAttr «self» "queue_held"; (Py.fromValue __v6 : Py.M Bool)); pure ((Py.toValue (__v7 : Bool)))); let __v13 ← (do let __v10 ← (do if (← (do let __v8 ← Py.getAttr «self» "queue_held"; (Py.fromValue __v8 : Py.M Bool))) then (do let __v9 ← Py.getAttr «self» "queue_reopened"; (Py.fromValue __v9 : Py.M Bool)) else pure false); pure ((Py.toValue (__v10 : Bool)))); pure ((Py.Dict.ofList [("queue", __v11), ("held", __v12), ("reopened", __v13)]))))
 
 def Py.«gui».«bridge».«_Live».«reset_turn» («self» : Py.Value) : Py.M Unit := do
   let mut «self» := «self»

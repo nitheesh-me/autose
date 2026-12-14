@@ -1314,6 +1314,61 @@ def contents (v : Value) : M Value :=
 /-- Replace a heap container's contents. -/
 def setContents (r v : Value) : M Unit := setAttr r "__items__" v
 
+/-- A heap container's class: list, dict or set. -/
+def isContainerCls (cls : String) : Bool :=
+  cls == "builtins.list" || cls == "builtins.dict" || cls == "builtins.set"
+
+/-- The shape of a container type, level by level: which levels are lists, sets and dicts (each
+its own object), tuples (values, their items shaped), optional; anything else is a leaf. -/
+inductive Shape where
+  | leaf
+  | list (s : Shape)
+  | set (s : Shape)
+  | dict (s : Shape)
+  | tupleOf (s : Shape)
+  | tuple (ss : List Shape)
+  | opt (s : Shape)
+  deriving Inhabited, Repr
+
+/-- A value as fresh heap containers of `s`'s shape, every list, set and dict its own object: what
+evaluating a Python expression that builds them makes. -/
+partial def boxAs : Shape → Value → M Value
+  | .list s, .list xs => do box "builtins.list" (.list (← xs.mapM (boxAs s)))
+  | .set s, .list xs => do box "builtins.set" (.list (← xs.mapM (boxAs s)))
+  | .dict s, .dict es => do box "builtins.dict" (.dict (← es.mapM fun (k, v) => do pure (k, ← boxAs s v)))
+  | .tupleOf s, .tuple xs => do pure (.tuple (← xs.mapM (boxAs s)))
+  | .tuple ss, .tuple xs =>
+    if ss.length == xs.length then do pure (.tuple (← (ss.zip xs).mapM fun (s, x) => boxAs s x))
+    else pure (.tuple xs)
+  | .opt _, .none => pure .none
+  | .opt s, v => boxAs s v
+  | _, v => pure v
+
+/-- A deep snapshot, at most `n` levels down: every heap container read out as the plain value it
+holds now. Deeper nesting (or a container holding itself) is flagged as not modelled. -/
+def derefN : Nat → Value → M Value
+  | 0, v => Value.castError "containers nested deeper than modelled" v
+  | n + 1, v@(.ref cls _) => if isContainerCls cls then do derefN n (← getAttr v "__items__") else pure v
+  | n + 1, .list xs => do pure (.list (← xs.mapM (derefN n)))
+  | n + 1, .tuple xs => do pure (.tuple (← xs.mapM (derefN n)))
+  | n + 1, .dict es => do pure (.dict (← es.mapM fun (k, v) => do pure (k, ← derefN n v)))
+  | _ + 1, v => pure v
+
+/-- A deep snapshot: every heap container read out as the plain value it holds now. -/
+def deref (v : Value) : M Value := derefN 64 v
+
+/-- `obj.attr` as the container object it is — for an alias (`x = obj.items`) or an in-place
+change (`obj.items.append(x)`): boxed on the heap, in place, the first time it is shared, so every
+holder sees one object from then on, as in Python. -/
+def fieldRef (o : Value) (attr : String) (s : Shape) : M Value := do
+  let v ← getAttr o attr
+  match v with
+  | .ref _ _ | .none => pure v
+  | v => do
+    let r ← boxAs s v
+    setAttr o attr r
+    pure r
+
 def normIdx (n i : Int) : Option Nat :=
   let j := if i < 0 then i + n else i
   if 0 ≤ j && j < n then some j.toNat else Option.none

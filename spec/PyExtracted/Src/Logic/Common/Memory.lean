@@ -278,7 +278,7 @@ def Py.«logic».«common».«memory».«SessionMemory».«_absorb» [Py.Funcs] 
   return ()
 
 def Py.«logic».«common».«memory».«SessionMemory».«_over_verbatim» («self» : Py.Value) : Py.M Bool := do
-  return (← (do if (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_max_verbatim"; (Py.fromValue __v1 : Py.M (Option Int))); pure (__v2.isSome))) then (do let __v7 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_exchanges"; (Py.fromValue __v3 : Py.M (List Py.«logic».«common».«memory».«Exchange»))); Py.len __v4); let __v8 ← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "_max_verbatim"; (Py.fromValue __v5 : Py.M (Option Int))); pure ((Py.narrow __v6))); pure (decide (__v7 > __v8))) else pure false))
+  return (← (do if (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_max_verbatim"; (Py.fromValue __v1 : Py.M (Option Int))); pure (__v2.isSome))) then (do let __v8 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_exchanges"; Py.deref __v3); (Py.fromValue __v4 : Py.M (List Py.«logic».«common».«memory».«Exchange»))); Py.len __v5); let __v9 ← (do let __v7 ← (do let __v6 ← Py.getAttr «self» "_max_verbatim"; (Py.fromValue __v6 : Py.M (Option Int))); pure ((Py.narrow __v7))); pure (decide (__v8 > __v9))) else pure false))
 
 def Py.«logic».«common».«memory».«cut_marker» («cap» : Int) : Py.M String := do
   return (← (do let __v1 ← Py.formatInt «cap» ","; pure (("\n[… cut from the stored copy at " ++ __v1 ++ " characters]"))))
@@ -296,7 +296,7 @@ def Py.«logic».«common».«memory».«SessionMemory».«build_context» («se
   «messages» := []
   if (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_summary"; (Py.fromValue __v1 : Py.M String)); Py.__bool__ __v2)) then
     «messages» := (← (do let __v7 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_summary"; (Py.fromValue __v3 : Py.M String)); pure (("Summary of earlier conversation in this session:\n" ++ __v4))); pure ((Py.toValue (__v5 : String)))); pure ((Py.Dict.ofList [((Py.toValue ("role" : String)), (Py.toValue ("user" : String))), ((Py.toValue ("content" : String)), __v6)]))); pure («messages» ++ [__v7])))
-  for «exchange» in (← (do let __v8 ← Py.getAttr «self» "_exchanges"; (Py.fromValue __v8 : Py.M (List Py.«logic».«common».«memory».«Exchange»)))) do
+  for «exchange» in (← (do let __v9 ← (do let __v8 ← Py.getAttr «self» "_exchanges"; Py.deref __v8); (Py.fromValue __v9 : Py.M (List Py.«logic».«common».«memory».«Exchange»)))) do
     «messages» := «messages» ++ [(Py.Dict.ofList [((Py.toValue ("role" : String)), (Py.toValue ("user" : String))), ((Py.toValue ("content" : String)), (Py.toValue («exchange».«prompt» : String)))])]
     if (← Py.__bool__ «exchange».«answer») then
       «messages» := «messages» ++ [(Py.Dict.ofList [((Py.toValue ("role" : String)), (Py.toValue ("assistant" : String))), ((Py.toValue ("content" : String)), (Py.toValue («exchange».«answer» : String)))])]
@@ -304,7 +304,7 @@ def Py.«logic».«common».«memory».«SessionMemory».«build_context» («se
 
 def Py.«logic».«common».«memory».«SessionMemory».«clear» («self» : Py.Value) : Py.M Unit := do
   let mut «self» := «self»
-  let _ ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_exchanges"; (Py.fromValue __v1 : Py.M (List Py.«logic».«common».«memory».«Exchange»))); pure ([])); pure ((Py.toValue (__v3 : (List Py.«logic».«common».«memory».«Exchange»))))); Py.setAttr «self» "_exchanges" __v4)
+  let _ ← (do let __c ← Py.fieldRef «self» "_exchanges" (.list .leaf); Py.cClear __c)
   Py.setAttr «self» "_summary" (Py.toValue ("" : String))
   Py.setAttr «self» "dropped" (Py.toValue (0 : Int))
   Py.setAttr «self» "compression_failures" (Py.toValue (0 : Int))
@@ -312,13 +312,25 @@ def Py.«logic».«common».«memory».«SessionMemory».«clear» («self» : P
   return ()
 
 def Py.«logic».«common».«memory».«SessionMemory».«exchanges» («self» : Py.Value) : Py.M (List Py.«logic».«common».«memory».«Exchange») := do
-  return (← (do let __v2 ← Py.getAttr «self» "_exchanges"; (Py.fromValue __v2 : Py.M (List Py.«logic».«common».«memory».«Exchange»))))
+  return (← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_exchanges"; Py.deref __v3); (Py.fromValue __v4 : Py.M (List Py.«logic».«common».«memory».«Exchange»))))
 
 def Py.«logic».«common».«memory».«SessionMemory».«record» [Py.Funcs] («self» : Py.Value) («prompt» : String) («answer» : String) : Py.M Unit := do
-  let _ ← (do let __v5 ← (do let __v4 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_exchanges"; (Py.fromValue __v1 : Py.M (List Py.«logic».«common».«memory».«Exchange»))); let __v3 ← Py.«logic».«common».«memory».«SessionMemory».«_stored» «self» «prompt» «answer»; pure ((__v2 ++ [__v3]))); pure ((Py.toValue (__v4 : (List Py.«logic».«common».«memory».«Exchange»))))); Py.setAttr «self» "_exchanges" __v5)
+  let _ ← (do let __c ← Py.fieldRef «self» "_exchanges" (.list .leaf); (do let __v2 ← (do let __v1 ← Py.«logic».«common».«memory».«SessionMemory».«_stored» «self» «prompt» «answer»; pure ((Py.toValue (__v1 : Py.«logic».«common».«memory».«Exchange»)))); Py.cAppend __c __v2))
   for _ in Py.forever do
     if !(← Py.«logic».«common».«memory».«SessionMemory».«_over_verbatim» «self») then break
-    let _ ← (do let __v8 ← (do let __v7 ← (do let __v6 ← Py.getAttr «self» "_exchanges"; (Py.fromValue __v6 : Py.M (List Py.«logic».«common».«memory».«Exchange»))); (do let __r ← Py.List.popAt __v7 (some 0); Py.setAttr «self» "_exchanges" (Py.toValue __r.2); pure __r.1)); Py.«logic».«common».«memory».«SessionMemory».«_absorb» «self» __v8)
+    let _ ← (do let __v5 ← (do let __c ← Py.fieldRef «self» "_exchanges" (.list .leaf); (do let __v4 ← (do let __v3 ← Py.cPop __c (some (Py.Value.int 0)); Py.deref __v3); (Py.fromValue __v4 : Py.M Py.«logic».«common».«memory».«Exchange»))); Py.«logic».«common».«memory».«SessionMemory».«_absorb» «self» __v5)
+  return ()
+
+def Py.«logic».«common».«memory».«SessionMemory».«restore» («self» : Py.Value) («summary» : String) («exchanges» : (List (String × String))) : Py.M Unit := do
+  let mut «self» := «self»
+  let _ ← Py.«logic».«common».«memory».«SessionMemory».«clear» «self»
+  let _ ← (do let __v6 ← (do let __v5 ← (do let __v3 ← (do let __v1 ← (do if (← Py.__bool__ «summary») then pure «summary» else pure ""); pure ((Py.Str.strip __v1))); let __v4 ← (do let __v2 ← Py.getAttr «self» "_max_summary_chars"; (Py.fromValue __v2 : Py.M (Option Int))); pure ((Py.Str.slice __v3 none __v4))); pure ((Py.toValue (__v5 : String)))); Py.setAttr «self» "_summary" __v6)
+  for («prompt», «answer») in «exchanges» do
+    let _ ← (do let __c ← Py.fieldRef «self» "_exchanges" (.list .leaf); (do let __v8 ← (do let __v7 ← Py.«logic».«common».«memory».«SessionMemory».«_stored» «self» «prompt» «answer»; pure ((Py.toValue (__v7 : Py.«logic».«common».«memory».«Exchange»)))); Py.cAppend __c __v8))
+  for _ in Py.forever do
+    if !(← Py.«logic».«common».«memory».«SessionMemory».«_over_verbatim» «self») then break
+    let _ ← (do let __c ← Py.fieldRef «self» "_exchanges" (.list .leaf); (do let __v10 ← (do let __v9 ← Py.cPop __c (some (Py.Value.int 0)); Py.deref __v9); (Py.fromValue __v10 : Py.M Py.«logic».«common».«memory».«Exchange»)))
+    let _ ← (do let __v14 ← (do let __v13 ← (do let __v12 ← (do let __v11 ← Py.getAttr «self» "dropped"; (Py.fromValue __v11 : Py.M Int)); pure ((__v12 + 1))); pure ((Py.toValue (__v13 : Int)))); Py.setAttr «self» "dropped" __v14)
   return ()
 
 def Py.«logic».«common».«memory».«SessionMemory».«summary» («self» : Py.Value) : Py.M String := do

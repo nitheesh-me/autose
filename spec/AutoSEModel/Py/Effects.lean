@@ -291,6 +291,64 @@ theorem silent_getAttr (r : Value) (attr : String) : Silent (Py.getAttr r attr) 
     · simp only [Py.noAttribute, Py.builtinRaise, Py.raise, run_throw] at h; cases h; exact ⟨rfl, rfl⟩
   · simp only [Py.builtinRaise, Py.raise, run_throw] at h; cases h; exact ⟨rfl, rfl⟩
 
+theorem silent_pure {α} (a : α) : Silent (pure a : M α) := by
+  intro w r w' h; rw [run_pure] at h; cases h; exact ⟨rfl, rfl⟩
+
+theorem silent_throw {α} (e : Exc) : Silent (throw e : M α) := by
+  intro w r w' h; rw [run_throw] at h; cases h; exact ⟨rfl, rfl⟩
+
+theorem silent_bind {α β} {m : M α} {f : α → M β} (hm : Silent m) (hf : ∀ a, Silent (f a)) :
+    Silent (m >>= f) := by
+  intro w r w' h
+  rw [run_bind] at h
+  split at h
+  · cases h
+  · cases h; exact hm _ _ _ (by assumption)
+  · rename_i a w1 h1
+    obtain ⟨g1, t1⟩ := hm _ _ _ h1
+    obtain ⟨g2, t2⟩ := hf a _ _ _ h
+    exact ⟨g2.trans g1, t2.trans t1⟩
+
+theorem silent_mapM {α β} {f : α → M β} (hf : ∀ a, Silent (f a)) :
+    ∀ xs : List α, Silent (xs.mapM f)
+  | [] => by simpa using silent_pure ([] : List β)
+  | x :: xs => by
+    rw [List.mapM_cons]
+    exact silent_bind (hf x) fun b => silent_bind (silent_mapM hf xs) fun bs => silent_pure _
+
+theorem silent_castError {α} (what : String) (v : Value) : Silent (Value.castError what v : M α) := by
+  intro w r w' h
+  unfold Value.castError Value.typeError Py.builtinRaise Py.raise at h
+  rw [run_bind] at h
+  simp only [modify, modifyGet, MonadStateOf.modifyGet, StateT.modifyGet, Py.run, ExceptT.lift,
+    ExceptT.mk, liftM, monadLift, MonadLift.monadLift, bind, ExceptT.bind, StateT.bind, pure,
+    ExceptT.pure, StateT.pure, Option.bind, throw, throwThe, MonadExceptOf.throw, ExceptT.run] at h
+  cases h; exact ⟨rfl, rfl⟩
+
+/-- A deep snapshot reads the heap only: no outside call, no constant changed. -/
+theorem silent_derefN : ∀ (n : Nat) (v : Value), Silent (Py.derefN n v)
+  | 0, v => by unfold Py.derefN; exact silent_castError _ _
+  | n + 1, v => by
+    cases v with
+    | ref cls a =>
+      unfold Py.derefN
+      split
+      · exact silent_bind (silent_getAttr _ _) fun c => silent_derefN n c
+      · exact silent_pure _
+    | list xs =>
+      unfold Py.derefN
+      exact silent_bind (silent_mapM (silent_derefN n) xs) fun _ => silent_pure _
+    | tuple xs =>
+      unfold Py.derefN
+      exact silent_bind (silent_mapM (silent_derefN n) xs) fun _ => silent_pure _
+    | dict es =>
+      unfold Py.derefN
+      exact silent_bind (silent_mapM (fun kv => silent_bind (silent_derefN n kv.2)
+        fun _ => silent_pure _) es) fun _ => silent_pure _
+    | _ => unfold Py.derefN; exact silent_pure _
+
+theorem silent_deref (v : Value) : Silent (Py.deref v) := silent_derefN 64 v
+
 theorem silent_setAttr (r : Value) (attr : String) (v : Value) : Silent (Py.setAttr r attr v) := by
   intro w res w' h
   unfold Py.setAttr at h

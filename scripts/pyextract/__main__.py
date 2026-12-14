@@ -102,22 +102,30 @@ def main(argv: list[str] | None = None) -> int:
     for full in sorted(tr.consts):
         if tr.func_module[full] in wanted_mods:
             items[full] = translate_const(tr, full)
-    for full in sorted(tr.funcs):
-        if tr.func_module[full] not in wanted_mods:
-            continue
-        f = tr.funcs[full]
-        if _owner(f) is not None and f.info.fullname in tr.classes and \
-                any(b.fullname == "typing.Protocol" for b in f.info.mro) and f.is_trivial_body:
-            continue
-        try:
-            items[full] = tr.translate_function(full)
-        except Exception as e:  # noqa: BLE001
-            if os.environ.get("PYEXTRACT_TRACE"):
-                traceback.print_exc()
-            r = FnResult(full, tr.func_module[full], f.line, f.end_line or f.line, False,
-                         reason=f"translator-error: {type(e).__name__}: {e}", reason_key="translator-error")
-            items[full] = r
-            tr.fn_results[full] = r
+    # Translated again while the set of shared container fields grows (lean.py, shared_fields): a
+    # field one function holds an alias to changes how every function touching it is translated.
+    first = True
+    while first or tr.shared_grew:
+        first, tr.shared_grew = False, False
+        for done in [k for k in tr.fn_results if k in tr.funcs]:
+            tr.fn_results.pop(done)
+        for full in sorted(tr.funcs):
+            if tr.func_module[full] not in wanted_mods:
+                continue
+            f = tr.funcs[full]
+            if _owner(f) is not None and f.info.fullname in tr.classes and \
+                    any(b.fullname == "typing.Protocol" for b in f.info.mro) and f.is_trivial_body:
+                continue
+            try:
+                items[full] = tr.translate_function(full)
+            except Exception as e:  # noqa: BLE001
+                if os.environ.get("PYEXTRACT_TRACE"):
+                    traceback.print_exc()
+                r = FnResult(full, tr.func_module[full], f.line, f.end_line or f.line, False,
+                             reason=f"translator-error: {type(e).__name__}: {e}", reason_key="translator-error")
+                items[full] = r
+                tr.fn_results[full] = r
+
 
     # Line ranges and source hashes from the original `src/`: the translation reads the desugared
     # tree, but every definition is reported, checked and linked where it is written.

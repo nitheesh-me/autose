@@ -120,8 +120,8 @@ instance : Py.PyObject Py.«logic».«session».«Turn» where
 def Py.«logic».«session».«Session».«_later_change» («self» : Py.Value) («turn» : Int) («path» : String) : Py.M (Option Int) := do
   let mut «_ds_16» : (Option Int) := default
   «_ds_16» := none
-  for «_ds_15» in (← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_turns"; (Py.fromValue __v1 : Py.M (List Py.«logic».«session».«Turn»))); Py.len __v2); pure ((__v3 - 1))); Py.rangeOf __v4 «turn» (-1))) do
-    if (← (do Py.anyM (← (do let __v11 ← (do let __v10 ← (do let __v9 ← Py.getAttr «self» "_turns"; (Py.fromValue __v9 : Py.M (List Py.«logic».«session».«Turn»))); Py.List.getItem __v10 «_ds_15»); pure (__v11.«changes»))) (fun «item» => Py.__eq__ «item».«path» «path»))) then
+  for «_ds_15» in (← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_turns"; Py.deref __v1); (Py.fromValue __v2 : Py.M (List Py.«logic».«session».«Turn»))); Py.len __v3); pure ((__v4 - 1))); Py.rangeOf __v5 «turn» (-1))) do
+    if (← (do Py.anyM (← (do let __v14 ← (do let __v13 ← (do let __v12 ← (do let __v11 ← Py.getAttr «self» "_turns"; Py.deref __v11); (Py.fromValue __v12 : Py.M (List Py.«logic».«session».«Turn»))); Py.List.getItem __v13 «_ds_15»); pure (__v14.«changes»))) (fun «item» => Py.__eq__ «item».«path» «path»))) then
       «_ds_16» := (some «_ds_15»)
       break
   return «_ds_16»
@@ -151,7 +151,7 @@ def Py.«logic».«session».«Session».«dropped_allowances» («self» : Py.V
   return (← (do let __v1 ← Py.getAttr «self» "_dropped_allowances"; (Py.fromValue __v1 : Py.M (List String))))
 
 def Py.«logic».«session».«Session».«history» («self» : Py.Value) : Py.M (List Py.«logic».«session».«Turn») := do
-  return (← (do let __v2 ← Py.getAttr «self» "_turns"; (Py.fromValue __v2 : Py.M (List Py.«logic».«session».«Turn»))))
+  return (← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_turns"; Py.deref __v3); (Py.fromValue __v4 : Py.M (List Py.«logic».«session».«Turn»))))
 
 def Py.«logic».«session».«Session».«implemented_tiers» («self» : Py.Value) : Py.M (List String) := do
   return (← Py.«logic».«workflows».«base».«available_tiers»)

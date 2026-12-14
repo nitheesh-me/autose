@@ -263,7 +263,7 @@ def Py.«logic».«common».«processes».«ProcessManager».«_close» («self�
   let __tok1 ← Py.token
   try
     Py.setAttr «self» "_closed" (Py.toValue (true : Bool))
-    return (← (do let __v5 ← (do let __v4 ← Py.getAttr «self» "_processes"; (Py.fromValue __v4 : Py.M (Py.Dict String Py.Value))); pure ((__v5.values))))
+    return (← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "_processes"; Py.deref __v5); (Py.fromValue __v6 : Py.M (Py.Dict String Py.Value))); pure ((__v7.values))))
     pure ()
   catch __e1 =>
     Py.markExited __tok1
@@ -280,7 +280,7 @@ def Py.«logic».«common».«processes».«ProcessManager».«get» («self» :
   let _ ← Py.ext "_thread.LockType.__enter__" [__cm1]
   let __tok1 ← Py.token
   try
-    «process» := (← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_processes"; (Py.fromValue __v2 : Py.M (Py.Dict String Py.Value))); pure ((__v3.getD (Py.Str.strip «process_id») Py.Value.none))))
+    «process» := (← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_processes"; Py.deref __v2); (Py.fromValue __v3 : Py.M (Py.Dict String Py.Value))); pure ((__v4.getD (Py.Str.strip «process_id») Py.Value.none))))
     pure ()
   catch __e1 =>
     Py.markExited __tok1
@@ -298,7 +298,7 @@ def Py.«logic».«common».«processes».«ProcessManager».«processes» («se
   let _ ← Py.ext "_thread.LockType.__enter__" [__cm1]
   let __tok1 ← Py.token
   try
-    return (← (do let __v5 ← (do let __v4 ← Py.getAttr «self» "_processes"; (Py.fromValue __v4 : Py.M (Py.Dict String Py.Value))); pure ((__v5.values))))
+    return (← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "_processes"; Py.deref __v5); (Py.fromValue __v6 : Py.M (Py.Dict String Py.Value))); pure ((__v7.values))))
     pure ()
   catch __e1 =>
     Py.markExited __tok1

@@ -79,8 +79,8 @@ def Py.«logic».«common».«repository».«_git_program» («root» : Py.Value
 def Py.«logic».«common».«repository».«_reading_environment»  : Py.M (Py.Dict String String) := do
   let mut «environment» : Py.Value := default
   «environment» := (← Py.box "builtins.dict" (← (do let __v11 ← (do let __v7 ← Py.«logic».«common».«environment».«child_environment» false; let __v8 ← (do let __v2 ← (do let __v1 ← (Py.readGlobal "os.devnull"); (Py.fromValue __v1 : Py.M String)); pure ((Py.Dict.ofList [("GIT_CONFIG_GLOBAL", __v2)]))); let __v9 ← (do let __v4 ← (do let __v3 ← (Py.readGlobal "os.devnull"); (Py.fromValue __v3 : Py.M String)); pure ((Py.Dict.ofList [("HOME", __v4)]))); let __v10 ← (do let __v6 ← (do let __v5 ← (Py.readGlobal "os.devnull"); (Py.fromValue __v5 : Py.M String)); pure ((Py.Dict.ofList [("XDG_CONFIG_HOME", __v6)]))); pure ((__v7 |>.update Py.«logic».«common».«repository».«_NO_TRACE» |>.update __v8 |>.update __v9 |>.update __v10))); pure ((Py.toValue (__v11 : (Py.Dict String String)))))))
-  let _ ← (do let __v12 ← Py.cPop «environment» (some (Py.toValue ("GIT_CONFIG_NOSYSTEM" : String))) (some (Py.toValue (() : Unit))); (Py.fromValue __v12 : Py.M (Option String)))
-  return (← (do let __v ← Py.contents «environment»; (Py.fromValue __v : Py.M (Py.Dict String String))))
+  let _ ← (do let __v13 ← (do let __v12 ← Py.cPop «environment» (some (Py.toValue ("GIT_CONFIG_NOSYSTEM" : String))) (some (Py.toValue (() : Unit))); Py.deref __v12); (Py.fromValue __v13 : Py.M (Option String)))
+  return (← (do let __v ← Py.deref «environment»; (Py.fromValue __v : Py.M (Py.Dict String String))))
 
 def Py.«logic».«common».«repository».«_workspace_config» («root» : Py.Value) («files» : (List String)) : Py.M (Option String) := do
   let mut «real_root» : Py.Value := default

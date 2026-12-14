@@ -557,6 +557,11 @@ def canonical(roots: list[Any], heap: list[list]) -> tuple[list[Any], list[list]
 
     def walk(j: Any) -> Any:
         if isinstance(j, dict):
+            if set(j) == {"ref"} and j["ref"][0] in ("builtins.list", "builtins.dict", "builtins.set"):
+                # A container object (boxed when first shared): compared as what it holds now, as
+                # Python's container fields are encoded.
+                held = dict(heap[j["ref"][1]][1]).get("__items__")
+                return walk(held)
             if set(j) == {"ref"}:
                 cls, a = j["ref"]
                 if a not in order:

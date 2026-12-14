@@ -97,7 +97,7 @@ def Py.«logic».«common».«agent».«BaseAgent».«_is_new_evidence» («self
   if (← Py.«logic».«common».«agent».«_is_error_result» «content») then
     «content» := (← (do let __v10 ← Py.ext "re.Pattern.sub" [(Py.Value.handle "re.Pattern" 1268168270), (Py.toValue ("<n>" : String)), (Py.toValue («content» : String))]; (Py.fromValue __v10 : Py.M String)))
   «digest» := (← (do let __v14 ← (do let __v13 ← (do let __v12 ← (do let __v11 ← Py.Str.encode («call».«name» ++ "\x00" ++ «content») "utf-8" "replace"; pure ((Py.toValue (__v11 : Py.Bytes)))); Py.ext "hashlib.sha256" [__v12]); Py.ext "_hashlib.HASH.hexdigest" [__v13]); (Py.fromValue __v14 : Py.M String)))
-  if (← (do let __v15 ← (do let __v ← Py.contents «seen»; (Py.fromValue __v : Py.M (List String))); pure ((__v15.contains «digest»)))) then
+  if (← (do let __v15 ← (do let __v ← Py.deref «seen»; (Py.fromValue __v : Py.M (List String))); pure ((__v15.contains «digest»)))) then
     return false
   let _ ← Py.cAdd «seen» (Py.toValue («digest» : String))
   return true

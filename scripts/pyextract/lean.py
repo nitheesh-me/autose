@@ -299,6 +299,12 @@ class Translator:
         self.uses: set[str] | None = None  # user types met while translating the current item
         self.mutated_records = self.scan_mutations()
         self.env_consts: set[str] = set()  # constants made by outside calls at import
+        #: Container fields some function holds an alias to (`x = obj.items` then changed, a loop
+        #: over its items changing them): Python's sharing is observable there, so those fields
+        #: are heap containers (Py.fieldRef), changed in place. Others stay plain values, which
+        #: nothing can tell apart. Grown by translation; translation repeats until it is stable.
+        self.shared_fields: set[tuple[str, str]] = set()
+        self.shared_grew = False
         self._mutated_consts: set[str] | None = None
 
     # ---------------------------------------------------------------- collection
@@ -1617,6 +1623,13 @@ class FnTranslator:
                 if isinstance(st_, N.AssignmentStmt):
                     for lv in st_.lvalues:
                         expr(lv)
+                    # `x = obj.items`, then `x` changed in place: an alias of the field's object
+                    # (Py.fieldRef), so the change is the object's, as in Python.
+                    if len(st_.lvalues) == 1 and isinstance(st_.lvalues[0], N.NameExpr) and \
+                            (n := st_.lvalues[0].name) in self.locals and n not in params and \
+                            self.locals[n].kind in ("list", "dict") and self.locals[n].name != "tuple" and \
+                            isinstance(st_.rvalue, N.MemberExpr) and _changed_in_place(stmts, n):
+                        want.add(n)
                 for blk in _sub_blocks(st_):
                     walk(blk.body)
 
@@ -1785,6 +1798,17 @@ class FnTranslator:
             return self.assign(s.lvalues[0], s.rvalue, ind)
         if isinstance(s, N.OperatorAssignmentStmt):
             lv = s.lvalue
+            if isinstance(lv, N.MemberExpr) and (fc := self.field_container(lv)) is not None:
+                # `obj.items += xs` (a list) and `obj.d |= e` (a dict, a set): in place, on the
+                # field's object, as Python's `__iadd__`/`__ior__` do.
+                ft = fc[1]
+                m = {("+", "list"): "extend", ("|", "dict"): "update"}.get((s.op, "list" if ft.kind == "list" and
+                                                                              ft.name != "set" else ft.kind))
+                if m is None:
+                    raise Unsupported("augassign-container", f"{s.op} on {ft.lean()}")
+                r = self.field_op(lv, m, [s.rvalue])
+                assert r is not None
+                return [ind + f"let _ ← {r.code}"]
             if isinstance(lv, N.MemberExpr):
                 cur = self.expr(lv)
                 t = self.binop(s.op, cur, self.expr(s.rvalue), cur.ty)
@@ -1815,6 +1839,28 @@ class FnTranslator:
                 raise Unsupported("for-else")
             if s.is_async:
                 raise Unsupported("generator/async")
+            if isinstance(s.index, N.NameExpr) and _changed_in_place(s.body.body, s.index.name) and \
+                    (fc := self.field_container(s.expr, acquire=True)) is not None and fc[1].kind == "list" and \
+                    fc[1].args[0].kind in ("list", "dict") and fc[1].args[0].name != "tuple":
+                # `for item in obj.items: item[k] = v`: each item is the object in the field's list
+                # (an alias), read live through the list's iterator, as Python's loop does.
+                ref, ft = fc
+                elem = ft.args[0]
+                cls = "builtins.dict" if elem.kind == "dict" else \
+                    "builtins.set" if elem.name == "set" else "builtins.list"
+                bound = _pattern_names(s.index)
+                if any(n in self.locals for n in bound):
+                    raise Unsupported("loop-variable-also-assigned", ", ".join(bound))
+                saved = dict(self.locals)
+                self.locals[s.index.name] = LTy("cref", (elem,), name=cls)
+                self.loop_depth = getattr(self, "loop_depth", 0) + 1
+                try:
+                    body = self.block(s.body.body, d + 1)
+                finally:
+                    self.locals = saved
+                    self.loop_depth -= 1
+                return [ind + f"for __item in Py.PyIter.mk (← Py.iter (← {ref.code})) do",
+                        ind + f"  let {ident(s.index.name)} := __item"] + body
             it = self.iterable(s.expr, allow_gen=True)
             if isinstance(s.expr, N.GeneratorExpr) and it.mon and any(
                     isinstance(x, (N.BreakStmt, N.ReturnStmt, N.RaiseStmt)) for x in _all_stmts(s.body.body)):
@@ -1891,8 +1937,41 @@ class FnTranslator:
                             ind + '  Py.builtinRaise "KeyError" ""',
                             ind + f"{ident(name)} := {ident(name)}.erase {par(kk.code)}"] if not kk.mon \
                         else _raise(Unsupported("del-effectful-key"))
+            if isinstance(s.expr, N.IndexExpr) and isinstance(s.expr.base, N.MemberExpr) and \
+                    not isinstance(s.expr.index, N.SliceExpr) and \
+                    (fc := self.field_container(s.expr.base)) is not None:
+                # `del obj.items[k]`: on the field's object, in place.
+                ref, ft = fc
+                kt = ft.args[0] if ft.kind == "dict" else INT
+                k = self.coerce(self.expr_as(s.expr.index, kt), ANY)
+                r = Tm(_flatten_mon(bind([ref, k], lambda cs: f"Py.cDelItem {par(cs[0])} {par(cs[1])}", UNIT)),
+                       True, UNIT)
+                return [ind + f"let _ ← {r.code}"]
+            if isinstance(s.expr, N.IndexExpr) and isinstance(s.expr.base, N.MemberExpr) and \
+                    isinstance(s.expr.index, N.SliceExpr) and \
+                    (fc := self.field_container(s.expr.base)) is not None:
+                # `del obj.items[a:b]`: the object's contents replaced, in place (its items keep
+                # their identity: plain values; a list of containers is refused).
+                ref, ft = fc
+                if needs_box(ft.args[0]):
+                    raise Unsupported("del-slice-of-containers")
+                ix = s.expr.index
+                if ix.stride is not None:
+                    raise Unsupported("slice-step")
+                lo = self.coerce(self.expr(ix.begin_index), INT) if ix.begin_index is not None else None
+                hi = self.coerce(self.expr(ix.end_index), INT) if ix.end_index is not None else None
+                parts = [ref] + [x for x in (lo, hi) if x is not None]
+
+                def build_del(cs: list[str]) -> str:
+                    it = iter(cs[1:])
+                    lc = f"(some {next(it)})" if lo is not None else "none"
+                    hc = f"(some {next(it)})" if hi is not None else "none"
+                    return (f"(do let __xs ← (Py.fromValue (← Py.deref {par(cs[0])}) : Py.M {ft.lean()}); "
+                            f"Py.setContents {par(cs[0])} (Py.toValue (Py.List.delSlice __xs {lc} {hc})))")
+                r = Tm(_flatten_mon(bind(parts, build_del, UNIT)), True, UNIT)
+                return [ind + f"let _ ← {r.code}"]
             if isinstance(s.expr, N.IndexExpr) and isinstance(s.expr.base, N.MemberExpr):
-                # `del obj.items[k]` on a container in a heap attribute: read, delete, write back.
+                # A field no function holds an alias to: read, delete, write back (indistinguishable).
                 holder = s.expr.base
                 cur = self.expr(holder)
                 ix = s.expr.index
@@ -1959,6 +2038,8 @@ class FnTranslator:
             # A heap container variable bound anew: a new object, unless it names one already there.
             if isinstance(rv, N.NameExpr) and self.locals.get(rv.name, ANY).kind == "cref":
                 return [ind + f"{ident(lv.name)} := {ident(rv.name)}"]
+            if (fc := self.field_container(rv, acquire=True)) is not None:
+                return [ind + f"{ident(lv.name)} := (← {fc[0].code})"]  # the field's own object
             if not self._is_fresh_container(rv):
                 raise Unsupported("cref-alias", lv.name)
             ct = self.locals[lv.name]
@@ -1993,9 +2074,24 @@ class FnTranslator:
                 out.append(ind + f"{ident(item.name)} := {c.code}")
                 self.fresh_locals.discard(item.name)
             return out
+        if isinstance(lv, N.IndexExpr) and isinstance(lv.base, N.MemberExpr) and \
+                not isinstance(lv.index, N.SliceExpr) and (fc := self.field_container(lv.base)) is not None:
+            # `obj.items[k] = v`: on the field's object, in place. Python evaluates the value, then
+            # the container, then the subscript, then stores.
+            ref, ft = fc
+            kt, vt = (ft.args[0], ft.args[1]) if ft.kind == "dict" else (INT, ft.args[0])
+            v = self.boxed(self.expr_as(rv, vt), vt)
+            k = self.coerce(self.expr_as(lv.index, kt), ANY)
+            r = Tm(_flatten_mon(bind([v, ref, k], lambda cs: f"Py.cSetItem {par(cs[1])} {par(cs[2])} {par(cs[0])}",
+                                     UNIT)), True, UNIT)
+            return [ind + f"let _ ← {r.code}"]
         if isinstance(lv, N.IndexExpr) and isinstance(lv.base, N.MemberExpr):
+            # A field no function holds an alias to: read, set, write back (indistinguishable).
             cur = self.expr(lv.base)
             if cur.ty.kind != "dict":
+                # (a list's item set: in place, the field becomes shared)
+                if not isinstance(lv.index, N.SliceExpr) and self.field_container(lv.base, acquire=True) is not None:
+                    return self.assign(lv, rv, ind)
                 raise Unsupported("setitem", cur.ty.kind)
             k = self.coerce(self.expr(lv.index), cur.ty.args[0])
             v = self.expr_as(rv, cur.ty.args[1])
@@ -2046,21 +2142,79 @@ class FnTranslator:
         return self.tr.fresh_expr(e)
 
     # ---------------------------------------------------------------- containers on the heap
+    def field_container(self, holder: N.Expression, acquire: bool = False) -> tuple[Tm, LTy] | None:
+        """`obj.attr` naming a list, dict or set field of a heap object that is shared (some
+        function holds an alias to it): the container object itself (Py.fieldRef: boxed on first
+        sharing), for an alias or an in-place change. `acquire`: this site takes an alias, which
+        makes the field shared."""
+        if not isinstance(holder, N.MemberExpr):
+            return None
+        try:
+            base = self.expr(holder.expr)
+        except Unsupported:
+            return None
+        if base.ty.kind != "ref":
+            return None
+        found = self.heap_field(base.ty.pyname, holder.name)
+        if found is None or found[0].kind not in ("list", "dict") or found[0].name == "tuple":
+            return None
+        ft, dflt = found
+        key = (base.ty.pyname, holder.name)
+        if acquire and key not in self.tr.shared_fields:
+            self.tr.shared_fields.add(key)
+            self.tr.shared_grew = True
+        if key not in self.tr.shared_fields:
+            return None
+        if dflt is not None:
+            # A class-level default is one object every instance shares until it sets its own.
+            raise Unsupported("shared-class-default", f"{base.ty.pyname}.{holder.name}")
+        r = bind([base], lambda cs: f"Py.fieldRef {par(cs[0])} {lean_str(holder.name)} {shape_of(ft)}", ANY)
+        return Tm(_flatten_mon(r), True, LTy("cref", (ft,), name="builtins.dict" if ft.kind == "dict" else
+                                             "builtins.set" if ft.name == "set" else "builtins.list")), ft
+
+    def field_op(self, holder: N.MemberExpr, m: str, args: list[N.Expression]) -> Tm | None:
+        """`obj.attr.m(args)` on a container field: Python's method on the object, in place."""
+        fc = self.field_container(holder)
+        if fc is None:
+            return None
+        ref, ft = fc
+        r = self.cref_op("__c", ft, m, args)
+        rc = r.code if r.mon else f"pure {par(r.code)}"
+        return Tm(f"(do let __c ← {ref.code}; {rc})", True, r.ty)
+
+    def snapshot(self, v: Tm) -> Tm:
+        """A dynamic value that may hold heap containers, read out as plain values (Py.deref)."""
+        return Tm(_flatten_mon(bind([v], lambda cs: f"Py.deref {par(cs[0])}", ANY)), True, ANY)
+
+    def boxed(self, x: Tm, t: LTy) -> Tm:
+        """`x` (of type `t`) as a value stored where Python shares it: its lists, sets and dicts
+        heap containers — the same object when `x` is one already (an alias), else fresh ones."""
+        if x.ty.kind == "cref":
+            return Tm(x.code, x.mon, ANY)
+        v = self.coerce(self.coerce(x, t), ANY)
+        if not needs_box(t):
+            return v
+        return Tm(_flatten_mon(bind([v], lambda cs: f"Py.boxAs {shape_of(t)} {par(cs[0])}", ANY)), True, ANY)
+
     def cref_read(self, name: str) -> Tm:
-        """A heap container's current contents, as its declared type."""
+        """A heap container's current contents, as its declared type (a snapshot, every level)."""
         t = self.locals[name].args[0]
-        return Tm(f"(do let __v ← Py.contents {ident(name)}; (Py.fromValue __v : Py.M {t.lean()}))", True, t)
+        return Tm(f"(do let __v ← Py.deref {ident(name)}; (Py.fromValue __v : Py.M {t.lean()}))", True, t)
 
     def cref_mutation(self, name: str, m: str, args: list[N.Expression]) -> Tm:
-        """`c.m(args)` on a heap container: Python's method, in place (Py.cAppend and the rest)."""
-        t = self.locals[name].args[0]
+        """`c.m(args)` on a heap container held in a local: Python's method, in place."""
+        return self.cref_op(ident(name), self.locals[name].args[0], m, args)
+
+    def cref_op(self, c: str, t: LTy, m: str, args: list[N.Expression]) -> Tm:
+        """`c.m(args)` on the heap container `c` (Lean code naming the reference) of type `t`:
+        Python's method, in place (Py.cAppend and the rest); what goes in is boxed to the
+        element's shape, so a list put in a list is an object of its own, as in Python."""
         elem = t.args[0] if t.kind == "list" else None
         key, val = (t.args[0], t.args[1]) if t.kind == "dict" else (None, None)
-        c = ident(name)
 
         def v(a: N.Expression, ty: LTy | None) -> Tm:
             x = self.expr_as(a, ty) if ty is not None else self.expr(a)
-            return self.coerce(x, ANY)
+            return self.boxed(x, ty) if ty is not None else self.coerce(x, ANY)
 
         def act(parts: list[Tm], build: Callable[[list[str]], str], ret: LTy = UNIT) -> Tm:
             return Tm(_flatten_mon(bind(parts, build, ret)), True, ret)
@@ -2075,6 +2229,9 @@ class FnTranslator:
             return act([v(args[0], elem)], lambda cs: f"Py.cRemove {c} {par(cs[0])}")
         if m == "extend" and len(args) == 1 and elem:
             it = self.iterable(args[0])
+            if needs_box(elem):
+                return act([it], lambda cs: f"Py.cExtend {c} (← ({par(cs[0])}.mapM fun __x => "
+                           f"Py.boxAs {shape_of(elem)} (Py.toValue __x)))")
             return act([it], lambda cs: f"Py.cExtend {c} ({par(cs[0])}.map Py.toValue)")
         if m == "insert" and len(args) == 2 and elem:
             i = self.expr_as(args[0], INT)
@@ -2086,7 +2243,7 @@ class FnTranslator:
         if m == "pop" and t.kind == "list" and len(args) <= 1:
             parts = [self.expr_as(args[0], INT)] if args else []
             r = act(parts, lambda cs: f"Py.cPop {c} " + (f"(some (Py.Value.int {par(cs[0])}))" if cs else "Option.none"), ANY)
-            return self.coerce(r, elem)
+            return self.coerce(self.snapshot(r), elem)
         if m == "pop" and key and len(args) in (1, 2):
             # The result is the value's type, or wider by the default's (`pop(k, None)`).
             rty = val
@@ -2096,10 +2253,10 @@ class FnTranslator:
                     rty = opt(val) if dty.kind == "unit" and val.kind not in ("any", "ext", "ref", "opt") else ANY
             parts = [v(args[0], key)] + ([v(args[1], val if rty == val else None)] if len(args) == 2 else [])
             r = act(parts, lambda cs: f"Py.cPop {c} (some {par(cs[0])})" + (f" (some {par(cs[1])})" if len(cs) > 1 else ""), ANY)
-            return self.coerce(r, rty)
+            return self.coerce(self.snapshot(r), rty)
         if m == "setdefault" and key and len(args) == 2:
             r = act([v(args[0], key), v(args[1], val)], lambda cs: f"Py.cSetDefault {c} {par(cs[0])} {par(cs[1])}", ANY)
-            return self.coerce(r, val)
+            return self.coerce(self.snapshot(r), val)
         raise Unsupported("cref-method:" + m, t.lean())
 
     def outside_receiver(self, e: N.Expression) -> bool:
@@ -2119,11 +2276,23 @@ class FnTranslator:
         callee = e.callee
         assert isinstance(callee, N.MemberExpr)
         if isinstance(callee.expr, N.MemberExpr):
-            # ``self.items.append(x)``: the list lives in a heap attribute; read, change, write back.
+            # ``self.items.append(x)``: the field's container, changed in place (every alias sees it).
+            r = self.field_op(callee.expr, callee.name, e.args)
+            if r is not None:
+                return [ind + f"let _ ← {r.code}"]
+            # A field no function holds an alias to: read, change, write back (indistinguishable).
+            # A change that cannot be written so is made in place: the field becomes shared.
             holder = callee.expr
-            cur = self.expr(holder)
-            new = self.container_update(cur, callee.name, [self.expr(a) for a in e.args])
-            return self.set_attr(holder.expr, holder.name, new, ind)
+            try:
+                cur = self.expr(holder)
+                new = self.container_update(cur, callee.name, [self.expr(a) for a in e.args])
+                return self.set_attr(holder.expr, holder.name, new, ind)
+            except Unsupported:
+                if self.field_container(holder, acquire=True) is None:
+                    raise
+                r = self.field_op(holder, callee.name, e.args)
+                assert r is not None
+                return [ind + f"let _ ← {r.code}"]
         if isinstance(callee.expr, N.NameExpr) and self.locals.get(callee.expr.name, ANY).kind == "cref":
             r = self.cref_mutation(callee.expr.name, callee.name, e.args)
             return [ind + f"let _ ← {r.code}"]
@@ -2162,6 +2331,11 @@ class FnTranslator:
             return bind([cur, a], lambda cs: f"({cs[0]} ++ {par(cs[1])})", t)
         if t.kind == "list" and m == "clear" and not args:
             return bind([cur], lambda cs: "[]", t)
+        if t.kind == "list" and t.name != "set" and m == "remove" and len(args) == 1:
+            # The first item equal to it removed; CPython's ValueError when there is none.
+            a = self.coerce(args[0], t.args[0])
+            return Tm(_flatten_mon(bind([cur, a], lambda cs: f"Py.List.removeFirst {par(cs[0])} {par(cs[1])}", t)),
+                      True, t)
         if t.kind == "list" and t.name == "set" and m == "add" and len(args) == 1:
             a = self.coerce(args[0], t.args[0])
             return bind([cur, a], lambda cs: f"(if {par(cs[0])}.contains {par(cs[1])} then {cs[0]} else {cs[0]} ++ [{cs[1]}])", t)
@@ -3006,6 +3180,8 @@ class FnTranslator:
             else:
                 r = bind([base], lambda cs: f"Py.getAttr {par(cs[0])} {lean_str(e.name)}", ANY)
             got = Tm(_flatten_mon(r) if r.mon else r.code, True, ANY)
+            if needs_box(ft) and (cls, e.name) in self.tr.shared_fields:
+                got = self.snapshot(got)  # a shared container field: its contents now, every level
             return self.coerce(self.coerce(got, ft), self.mtype(e))
         owner = self.tr.outside_owner(info, e.name)
         if owner is not None:
@@ -3041,7 +3217,10 @@ class FnTranslator:
         found = self.heap_field(base.ty.pyname, attr)
         if found is None:
             raise Unsupported("attribute-assign-undeclared", f"{base.ty.pyname}.{attr}")
-        v = self.coerce(self.coerce(value, found[0]), ANY)
+        # A container held elsewhere (an alias) is stored as that object; a fresh one as its value
+        # (boxed when first shared: Py.fieldRef).
+        v = Tm(value.code, value.mon, ANY) if value.ty.kind == "cref" else \
+            self.coerce(self.coerce(value, found[0]), ANY)
         r = bind([base, v], lambda cs: f"Py.setAttr {par(cs[0])} {lean_str(attr)} {par(cs[1])}", UNIT)
         return [ind + (f"let _ ← {_flatten_mon(r)}" if r.mon else r.code)]
 
@@ -3561,6 +3740,12 @@ class FnTranslator:
                     return self.ext_call_expr(f"{info.fullname}.{callee.name}", e,
                                               self.target(callee.expr.name, [callee.name]))
                 raise Unsupported("call-class-attr", f"{info.fullname}.{callee.name}")
+            if isinstance(callee.expr, N.MemberExpr) and callee.name in MUTATING_METHODS and \
+                    not self.outside_receiver(callee.expr):
+                # `obj.items.pop()` and the like as a value: on the field's object, in place.
+                r = self.field_op(callee.expr, callee.name, e.args)
+                if r is not None:
+                    return r
             if isinstance(callee.expr, N.NameExpr) and self.locals.get(callee.expr.name, ANY).kind == "cref" \
                     and callee.name in MUTATING_METHODS:
                 return self.cref_mutation(callee.expr.name, callee.name, e.args)
@@ -4748,6 +4933,54 @@ def _setattr_self(e: N.Expression) -> tuple[str, str, N.Expression] | None:
             len(e.args) == 3 and isinstance(e.args[0], N.NameExpr) and isinstance(e.args[1], N.StrExpr):
         return e.args[0].name, e.args[1].value, e.args[2]
     return None
+
+
+def _changed_in_place(ss: list[N.Statement], name: str) -> bool:
+    """`name` has a container method that changes it called, or an item set or deleted."""
+    for st_ in _all_stmts(ss):
+        for e in _stmt_exprs(st_):
+            for sub in _walk_expr(e):
+                if isinstance(sub, N.CallExpr) and isinstance(sub.callee, N.MemberExpr) and \
+                        isinstance(sub.callee.expr, N.NameExpr) and sub.callee.expr.name == name and \
+                        sub.callee.name in MUTATING_METHODS:
+                    return True
+        lvs = st_.lvalues if isinstance(st_, N.AssignmentStmt) else \
+            [st_.lvalue] if isinstance(st_, N.OperatorAssignmentStmt) else \
+            [st_.expr] if isinstance(st_, N.DelStmt) else []
+        if any(isinstance(lv, N.IndexExpr) and isinstance(lv.base, N.NameExpr) and lv.base.name == name
+               for lv in lvs):
+            return True
+    return False
+
+
+def needs_box(t: LTy) -> bool:
+    """Whether a value of `t` holds a list, set or dict at some level: such a value stored where
+    Python shares it (an object's field) is made of heap containers (Prelude, `Py.boxAs`)."""
+    k = t.kind
+    if k == "list":
+        return t.name != "tuple" or needs_box(t.args[0])
+    if k == "dict":
+        return True
+    if k in ("tuple", "opt", "cref"):
+        return any(needs_box(a) for a in t.args)
+    return False
+
+
+def shape_of(t: LTy) -> str:
+    """`t`'s `Py.Shape`: which levels are lists, sets and dicts, each its own heap object."""
+    k = t.kind
+    if k == "list":
+        ctor = {"set": "set", "tuple": "tupleOf"}.get(t.name, "list")
+        return f"(.{ctor} {shape_of(t.args[0])})"
+    if k == "dict":
+        return f"(.dict {shape_of(t.args[1])})"
+    if k == "tuple":
+        return "(.tuple [" + ", ".join(shape_of(a) for a in t.args) + "])"
+    if k == "opt":
+        return f"(.opt {shape_of(t.args[0])})"
+    if k == "cref":
+        return shape_of(t.args[0])
+    return ".leaf"
 
 
 def _flatten_mon(t: Tm) -> str:

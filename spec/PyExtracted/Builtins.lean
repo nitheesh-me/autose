@@ -816,4 +816,11 @@ def Bytes.fromhex (s : String) : M Bytes :=
   | none => builtinRaise "ValueError" "non-hexadecimal number found in fromhex() arg"
 
 
+
+/-- `xs.remove(x)`: the first item equal to `x` removed; CPython's ValueError when there is none. -/
+def List.removeFirst {α} [BEq α] (xs : _root_.List α) (x : α) : M (_root_.List α) :=
+  match xs.idxOf? x with
+  | some i => pure (xs.eraseIdx i)
+  | none => builtinRaise "ValueError" "list.remove(x): x not in list"
+
 end Py
