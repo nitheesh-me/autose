@@ -581,6 +581,13 @@ def normalise(ty: dict | None, j: Any) -> Any:
 
 
 def call_python(full: str, entry: dict, args: list[Any]) -> Any:
+    result = _call_python(full, entry, args)
+    # A generator function's result is the items it yields, iterated to the end at once (as the
+    # Lean side runs it: Py.Gen.toList).
+    return list(result) if entry.get("generator") else result
+
+
+def _call_python(full: str, entry: dict, args: list[Any]) -> Any:
     kind = entry.get("kind", "function")
     owner, _, name = full.rpartition(".")
     names = [n for n, _ in entry["params"]]

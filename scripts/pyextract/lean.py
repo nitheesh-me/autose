@@ -67,6 +67,8 @@ class LTy:
             return "Py.Exc"
         if k == "opt":
             return f"(Option {self.args[0].lean()})"
+        if k == "gen":
+            return f"(Py.Gen {self.args[0].lean()})"
         if k == "list":
             return f"(List {self.args[0].lean()})"
         if k == "dict":
@@ -216,6 +218,8 @@ class FnResult:
     ret: LTy | None = None
     source_sha: str = ""
     partial_loop: bool = False
+    #: A generator function: its Lean is a `Py.Gen`, its result in the tests the items it yields.
+    generator: bool = False
     is_method_of: str = ""
     kind: str = "function"  # function method staticmethod property const
     kwonly: list[str] = field(default_factory=list)
@@ -894,8 +898,10 @@ class FnTranslator:
     def run(self) -> None:
         _counter[0] = 0  # fresh names restart per function, so output is stable
         f, res = self.f, self.res
-        if f.is_generator or f.is_coroutine:
+        if f.is_coroutine or (f.is_generator and f.is_async_generator):
             raise Unsupported("generator/async", f.fullname)
+        #: The item type of a generator function (spec/CORE.md, Iteration and generators).
+        self.gen_elem: LTy | None = None
         if f.is_trivial_body and _owner(f) is not None and f.info.is_protocol:
             raise Unsupported("protocol-stub", f.fullname)
         if not isinstance(f.type, T.CallableType):
@@ -953,15 +959,33 @@ class FnTranslator:
                 res.varkw = name
             self.locals[name] = lt
             res.uses_types |= _user_types(lt)
-        self.ret = self.tr.ty(ct.ret_type, f"{f.fullname} -> ")
+        self.ret = self.tr.ty(ct.ret_type, f"{f.fullname} -> ") if not f.is_generator else UNIT
+        if f.is_generator:
+            self.gen_elem = self.generator_item(ct.ret_type, f.fullname)
+            res.generator = True
+            res.uses_types |= _user_types(self.gen_elem)
         res.uses_types |= _user_types(self.ret)
         res.params = params
-        res.ret = self.ret
+        res.ret = self.ret if self.gen_elem is None else lst(self.gen_elem)
         self._collect_locals(f.body.body)
         self._promote_locals(f.body.body)
         for _, t in self.locals.items():
             res.uses_types |= _user_types(t)
         body_lines = self.block(f.body.body, 1)
+        if self.gen_elem is not None:
+            # Iterating the generator runs its body, each yield handing an item to the consumer `__k`
+            # (Builtins.lean, Py.Gen); `__acc` is the consumer's loop state.
+            header_params = " ".join(f"({ident(n)} : {t.lean()})" for n, t in params)
+            mut_params = [n for n, _ in params if n in self.assigned]
+            hoisted = [n for n in self.locals if n not in dict(params)]
+            pre = ["  let mut __acc := __b"]
+            pre += [f"  let mut {ident(n)} := {ident(n)}" for n in mut_params]
+            pre += [f"  let mut {ident(n)} : {self.locals[n].lean()} := default" for n in hoisted]
+            src = "\n".join(pre + body_lines + ["  return __acc"])
+            res.lean = (f"def {lean_name(f.fullname)} {header_params} : Py.Gen {self.gen_elem.lean()} :=\n"
+                        f"  ⟨fun {{β}} (__k : {self.gen_elem.lean()} → β → Py.M (ForInStep β)) (__b : β) => do\n"
+                        f"{src}⟩\n")
+            return
         if not self.terminates(f.body.body):
             if self.ret.kind == "unit":
                 body_lines.append("  return ()")
@@ -985,6 +1009,29 @@ class FnTranslator:
         res.source_sha = hashlib.sha256(
             "\n".join(self.tr.prog.paths[res.module].read_text().splitlines()[
                 f.line - 1: (f.end_line or f.line)]).encode()).hexdigest()[:16]
+
+    def generator_item(self, t: T.Type, where: str) -> LTy:
+        """The item type of a generator function's `Iterator[T]` / `Iterable[T]` / `Generator[T, …]`."""
+        p = get_proper_type(t)
+        if isinstance(p, T.Instance) and p.type.fullname in (
+                "typing.Iterator", "collections.abc.Iterator", "typing.Iterable", "collections.abc.Iterable",
+                "typing.Generator", "collections.abc.Generator") and p.args:
+            if p.type.fullname.endswith("Generator") and len(p.args) == 3:
+                send = get_proper_type(p.args[1])
+                if not isinstance(send, (T.NoneType, T.AnyType)):
+                    raise Unsupported("generator-send", where)
+            return self.tr.ty(p.args[0], where)
+        raise Unsupported("generator-type", where)
+
+    def yield_item(self, value: N.Expression | None, ind: str) -> list[str]:
+        """`yield v`: the consumer takes `v`; when it is done (left its loop) the generator stops
+        right there, its `finally` blocks running on the way out (GeneratorExit at the yield)."""
+        assert self.gen_elem is not None
+        v = self.expr_as(value, self.gen_elem) if value is not None else Tm("()", False, UNIT)
+        vc = f"(← {v.code})" if v.mon else par(v.code)
+        return [ind + f"match ← __k {vc} __acc with",
+                ind + "  | .done __r => return __r",
+                ind + "  | .yield __r => __acc := __r"]
 
     # ---------------------------------------------------------------- locals
     def _promote_locals(self, stmts: list[N.Statement]) -> None:
@@ -1159,11 +1206,31 @@ class FnTranslator:
         if isinstance(s, N.ExpressionStmt):
             if isinstance(s.expr, (N.StrExpr, N.EllipsisExpr)):
                 return []  # docstring
+            if isinstance(s.expr, N.YieldExpr) and self.gen_elem is not None:
+                return self.yield_item(s.expr.expr, ind)
+            if isinstance(s.expr, N.YieldFromExpr) and self.gen_elem is not None:
+                # `yield from g`: iterate g, yielding each item (no values are sent in src/).
+                it = self.iterable(s.expr.expr, allow_gen=True)
+                v = f"__y{_fresh()}"
+                head = ind + f"for {v} in " + (f"(← {it.code})" if it.mon else par(it.code)) + " do"
+                saved = dict(self.locals)
+                self.locals[v] = it.ty.args[0]
+                try:
+                    body = self.yield_item(N.NameExpr(v), ind + "  ")
+                finally:
+                    self.locals = saved
+                return [head] + body
+            if isinstance(s.expr, (N.YieldExpr, N.YieldFromExpr)):
+                raise Unsupported("yield-outside-generator")
             if isinstance(s.expr, N.CallExpr) and isinstance(s.expr.callee, N.MemberExpr) and \
                     s.expr.callee.name in MUTATING_METHODS:
                 return self.mutating_call(s.expr, ind)
             t = self.expr(s.expr)
             return [ind + (f"let _ ← {t.code}" if t.mon else "pure ()")]
+        if isinstance(s, N.ReturnStmt) and self.gen_elem is not None:
+            if s.expr is not None and not (isinstance(s.expr, N.NameExpr) and s.expr.fullname == "builtins.None"):
+                raise Unsupported("generator-return-value")
+            return [ind + "return __acc"]
         if isinstance(s, N.ReturnStmt):
             if s.expr is None:
                 return [ind + ("return ()" if self.ret.kind == "unit" else "return none")]
@@ -1205,7 +1272,7 @@ class FnTranslator:
                 raise Unsupported("for-else")
             if s.is_async:
                 raise Unsupported("generator/async")
-            it = self.iterable(s.expr)
+            it = self.iterable(s.expr, allow_gen=True)
             if isinstance(s.expr, N.GeneratorExpr) and it.mon and any(
                     isinstance(x, (N.BreakStmt, N.ReturnStmt, N.RaiseStmt)) for x in _all_stmts(s.body.body)):
                 # The generator is built in full first; Python's stops where the loop leaves it.
@@ -1573,13 +1640,17 @@ class FnTranslator:
             if any(isinstance(x, (N.ReturnStmt, N.BreakStmt, N.ContinueStmt)) for x in _all_stmts(fin)):
                 raise Unsupported("finally-jumps")
             if s.types:
+                # try/except/finally: one Lean `try … catch … finally` (tryFinally around tryCatch:
+                # the handlers, then the finally block, as Python runs them).
                 s.finally_body = None
                 try:
-                    inner = self.try_stmt(s, d + 1)
+                    head = self.try_stmt(s, d)
                 finally:
                     s.finally_body = fin_block
-            else:
-                inner = self.block(s.body.body, d + 1)
+                return head + [ind + "finally"] + self.block(fin, d + 1)
+            # The body ends with `pure ()`, so a `try … catch` at its end cannot take this `finally`
+            # (Lean's parser would attach it to the inner one).
+            inner = self.block(s.body.body, d + 1) + [ind + "  pure ()"]
             return [ind + "try"] + inner + [ind + "finally"] + self.block(fin, d + 1)
         ev = f"__e{_fresh()}"
         out = [ind + "try"]
@@ -1782,7 +1853,7 @@ class FnTranslator:
             return self.dunder("Py.__str__", [t], STR)
         raise Unsupported("str-of", t.ty.lean())
 
-    def iterable(self, e: N.Expression) -> Tm:
+    def iterable(self, e: N.Expression, allow_gen: bool = False) -> Tm:
         if isinstance(e, N.CallExpr) and isinstance(e.callee, N.NameExpr) and e.callee.fullname == "builtins.range" \
                 and len(e.args) == 3 and all(k == N.ARG_POS for k in e.arg_kinds):
             # Iterated directly, a range is the values it takes (its arguments evaluated once).
@@ -1792,6 +1863,11 @@ class FnTranslator:
                 return f"Py.rangeStep {par(start)} {par(stop)} {par(step)}"
             return Tm(_flatten_mon(bind(ints, build, lst(INT))), True, lst(INT))
         t = self.expr(e)
+        if t.ty.kind == "gen":
+            # A generator, iterated by a `for` through its ForIn instance; other consumers say how.
+            if not allow_gen:
+                raise Unsupported("generator-consumer")
+            return Tm(t.code, False, LTy("gen", t.ty.args))
         if t.ty.kind == "list":
             return t
         if t.ty.kind == "dict":
@@ -2739,6 +2815,8 @@ class FnTranslator:
                 t = Tm(v, False, t.ty)
             given.append(t)
         if any(k in (N.ARG_STAR, N.ARG_STAR2) for k in kinds):
+            if f.is_generator:
+                raise Unsupported("generator-call-spread", full)
             if io:
                 raise Unsupported("inout-call-spread", full)
             tms_code = self.bind_at_run_time(full, f, params, pre, given, kinds, names, want_of, offset)
@@ -2824,6 +2902,23 @@ class FnTranslator:
             ret = self.tr.ty(ct.ret_type, full)
             return Tm(f"(do {body + '; ' if body else ''}Py.builtinRaise \"TypeError\" {lean_str(error)} : Py.M {ret.lean()})",
                       True, ret)
+        if f.is_generator:
+            # A generator: the call builds it and runs nothing. Its arguments' effects happen, in
+            # order, when it is iterated (Py.Gen.after), which is at once for every consumer in src/.
+            elem = self.generator_item(ct.ret_type, full)
+            layers = list(evals)
+            codes = []
+            for t in tms:
+                if t.mon:
+                    v = f"__v{_fresh()}"
+                    layers.append((v, t))
+                    codes.append(v)
+                else:
+                    codes.append(t.code)
+            code = f"{lean_name(full)} " + " ".join(par(c) for c in codes) if codes else lean_name(full)
+            for v, t in reversed(layers):
+                code = f"(Py.Gen.after {t.code} (fun {v} => {code}))"
+            return Tm(par(code), False, LTy("gen", (elem,)))
         ret = self.tr.ty(ct.ret_type, full)
         r = bind(tms, lambda cs: f"{lean_name(full)} " + " ".join(par(c) for c in cs) if cs else lean_name(full), ret)
         res = Tm(_flatten_mon(r) if r.mon else r.code, True, ret)
@@ -3138,6 +3233,10 @@ class FnTranslator:
             # CPython's list_extend: iter(x) first, then the length hint, then the elements.
             r = Tm(f"(do let __h := {hc}; let __xs ← {elems.code}; let _ ← {hint.code}; pure __xs)", True, elems.ty)
             return self.coerce(r, want_())
+        if name in ("list", "tuple") and len(args) == 1 and args[0].ty.kind == "gen":
+            # list(g()): the generator run to its end, its items in order (nothing runs in between).
+            g = args[0]
+            return self.coerce(Tm(f"(Py.Gen.toList {par(g.code)})", True, lst(g.ty.args[0])), want_())
         if name in ("list", "tuple") and len(args) == 1:
             it = self.iterable(e.args[0])
             return self.coerce(Tm(it.code, it.mon, it.ty), want_())

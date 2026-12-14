@@ -2,6 +2,8 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
+import PyExtracted.Src.Logic.Requirements
+import PyExtracted.Src.Logic.Session
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -68,6 +70,20 @@ def Py.«logic».«followups».«__all__» : (List String) :=
 def Py.«logic».«followups».«_is_code» («path» : String) : Py.M Bool := do
   return (← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "pathlib.PurePosixPath" [(Py.toValue («path» : String))]; Py.ext "pathlib.PurePosixPath.suffix" [__v1]); (Py.fromValue __v2 : Py.M String)); pure ((Py.Str.casefold __v3))); pure ((Py.«logic».«followups».«_CODE_SUFFIXES».contains __v4))))
 
+def Py.«logic».«followups».«_mentioned_paths» («text» : String) : Py.Gen String :=
+  ⟨fun {β} (__k : String → β → Py.M (ForInStep β)) (__b : β) => do
+  let mut __acc := __b
+  let mut «found» : Py.Value := default
+  let mut «quoted» : Bool := default
+  for «match» in (← (do let __v1 ← Py.ext "re.Pattern.finditer" [(Py.Value.handle "re.Pattern" 3039172636), (Py.toValue («text» : String))]; (Py.fromValue __v1 : Py.M (List Py.Value)))) do
+    «found» := (← Py.ext "re.Match.group" [«match», (Py.toValue (1 : Int))])
+    «quoted» := (← (do if (← (do let __v7 ← (do let __v5 ← (do let __v3 ← (do let __v2 ← Py.ext "re.Match.start" [«match»]; (Py.fromValue __v2 : Py.M Int)); pure ((__v3 - 1))); let __v6 ← (do let __v4 ← Py.ext "re.Match.start" [«match»]; (Py.fromValue __v4 : Py.M Int)); pure ((Py.Str.slice «text» (some __v5) (some __v6)))); pure ((← Py.__eq__ __v7 "`")))) then (do let __v13 ← (do let __v11 ← (do let __v8 ← Py.ext "re.Match.end" [«match»]; (Py.fromValue __v8 : Py.M Int)); let __v12 ← (do let __v10 ← (do let __v9 ← Py.ext "re.Match.end" [«match»]; (Py.fromValue __v9 : Py.M Int)); pure ((__v10 + 1))); pure ((Py.Str.slice «text» (some __v11) (some __v12)))); pure ((← Py.__eq__ __v13 "`"))) else pure false))
+    if (← (do if «quoted» then pure true else Py.Value.contains «found» (Py.toValue "/"))) then
+      match ← __k (← (Py.fromValue «found» : Py.M String)) __acc with
+        | .done __r => return __r
+        | .yield __r => __acc := __r
+  return __acc⟩
+
 def Py.«logic».«followups».«_name» («path» : String) : Py.M String := do
   return (← (do let __b3 ← (do let __v2 ← (do let __v1 ← Py.ext "pathlib.PurePosixPath" [(Py.toValue («path» : String))]; Py.ext "pathlib.PurePosixPath.name" [__v1]); (Py.fromValue __v2 : Py.M String)); (do if (← Py.__bool__ __b3) then pure __b3 else pure «path»)))
 
@@ -75,6 +91,43 @@ def Py.«logic».«followups».«_proposes_a_change» («answer» : String) : Py
   if (Py.Str.contains «answer» "```diff") then
     return true
   return (← (do if (Py.Str.contains «answer» "`") then (do let __v1 ← Py.ext "re.Pattern.search" [(Py.Value.handle "re.Pattern" 1138616418), (Py.toValue («answer» : String))]; pure (!__v1.isNone)) else pure false))
+
+def Py.«logic».«followups».«_unmet_requirements» («turn» : Py.«logic».«session».«Turn») : Py.Gen Py.«logic».«followups».«FollowUp» :=
+  ⟨fun {β} (__k : Py.«logic».«followups».«FollowUp» → β → Py.M (ForInStep β)) (__b : β) => do
+  let mut __acc := __b
+  let mut «failed» : (List (Py.Dict String String)) := default
+  let mut «checked» : Bool := default
+  let mut «finished» : Py.Value := default
+  let mut «unverified» : (List (Py.Dict String String)) := default
+  let mut «chosen» : (List (Py.Dict String String)) := default
+  let mut «description» : String := default
+  let mut «evidence» : String := default
+  let mut «prompt» : String := default
+  let mut «ident» : String := default
+  «failed» := (← (List.flatten <$> («turn».«requirements»).mapM (fun «item» => (do if (← Py.__eq__ («item».get? "status") (some "Failed")) then pure [«item»] else pure []))))
+  «checked» := ((«turn».«requirements».map (fun «item» => (Py.toValue ((Py.«logic».«requirements».«VALIDATE_STATUSES».contains (Py.narrow («item».get? "status"))) : Bool)))).any Py.truthy)
+  «finished» := (if «checked» then (Py.toValue (("Verified", "Failed") : (String × String))) else (Py.toValue (("Verified", "Failed", "Implemented") : (String × String × String))))
+  «unverified» := (← (List.flatten <$> («turn».«requirements»).mapM (fun «item» => (do if (← (do pure (!(← Py.Value.contains «finished» (Py.toValue («item».get? "status")))))) then pure [«item»] else pure []))))
+  «chosen» := (← (do let __v2 ← (do let __v1 ← Py.«logic».«session».«Turn».«succeeded» «turn»; pure ((if __v1 then «unverified» else []))); pure ((«failed» ++ __v2))))
+  for «item» in (Py.List.slice «chosen» none (some Py.«logic».«followups».«_MAX_REQUIREMENTS»)) do
+    «description» := (Py.Str.join " " (Py.Str.splitWs («item».getD "description" "")))
+    if !(Py.truthy «description») then
+      continue
+    «evidence» := (Py.Str.join " " (Py.Str.splitWs («item».getD "evidence" "")))
+    if (← Py.__eq__ («item».get? "status") (some "Failed")) then
+      «prompt» := ("Finish this requirement, which did not pass its check last time: " ++ «description»)
+      if (← Py.__bool__ «evidence») then
+        «prompt» := («prompt» ++ ("\n\nWhat was wrong: " ++ «evidence»))
+    else
+      if «checked» then
+        «prompt» := ("Finish this requirement, which was never checked last time: " ++ «description»)
+      else
+        «prompt» := ("Finish this requirement, which was left unfinished last time: " ++ «description»)
+    «ident» := (← (do if (← Py.__bool__ (Py.Str.strip («item».getD "id" ""))) then pure (Py.Str.strip («item».getD "id" "")) else pure "this"))
+    match ← __k ({ «label» := ("Finish " ++ «ident» ++ ": " ++ (Py.Str.replace «description» "`" "")), «prompt» := «prompt» } : Py.«logic».«followups».«FollowUp») __acc with
+      | .done __r => return __r
+      | .yield __r => __acc := __r
+  return __acc⟩
 
 def Py.«logic».«followups».«_without_record_numbers» («text» : String) : Py.M String := do
   return (← (do let __v1 ← Py.ext "re.Pattern.sub" [(Py.Value.handle "re.Pattern" 2478606446), (Py.toValue ("the decision record" : String)), (Py.toValue («text» : String))]; (Py.fromValue __v1 : Py.M String)))

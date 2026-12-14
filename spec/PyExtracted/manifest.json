@@ -3348,16 +3348,17 @@
    "line": 982,
    "module": "logic.automation",
    "ok": false,
-   "reason": "with-src-object: (List Unit) (line 991)",
+   "reason": "with-src-object: (Py.Gen Unit) (line 991)",
    "reason_key": "with-src-object"
   },
   "logic.automation.AutomationStore._fresh": {
+   "blocked_by": "logic.automation.AutomationStore._stamp",
    "end_line": 1030,
    "line": 1020,
    "module": "logic.automation",
    "ok": false,
-   "reason": "generator/async: logic.automation.AutomationStore._fresh",
-   "reason_key": "generator/async"
+   "reason": "calls logic.automation.AutomationStore._stamp (type:os.stat_result)",
+   "reason_key": "calls-blocked"
   },
   "logic.automation.AutomationStore._load": {
    "blocked_by": "logic.automation.AutomationStore._mark_unreadable",
@@ -3432,7 +3433,7 @@
    "line": 907,
    "module": "logic.automation",
    "ok": false,
-   "reason": "with-src-object: (List Unit) (line 920)",
+   "reason": "with-src-object: (Py.Gen Unit) (line 920)",
    "reason_key": "with-src-object"
   },
   "logic.automation.AutomationStore.delete_schedule": {
@@ -3440,7 +3441,7 @@
    "line": 832,
    "module": "logic.automation",
    "ok": false,
-   "reason": "with-src-object: (List Unit) (line 833)",
+   "reason": "with-src-object: (Py.Gen Unit) (line 833)",
    "reason_key": "with-src-object"
   },
   "logic.automation.AutomationStore.delete_watcher": {
@@ -3448,7 +3449,7 @@
    "line": 901,
    "module": "logic.automation",
    "ok": false,
-   "reason": "with-src-object: (List Unit) (line 902)",
+   "reason": "with-src-object: (Py.Gen Unit) (line 902)",
    "reason_key": "with-src-object"
   },
   "logic.automation.AutomationStore.due": {
@@ -3456,7 +3457,7 @@
    "line": 778,
    "module": "logic.automation",
    "ok": false,
-   "reason": "with-src-object: (List Unit) (line 780)",
+   "reason": "with-src-object: (Py.Gen Unit) (line 780)",
    "reason_key": "with-src-object"
   },
   "logic.automation.AutomationStore.path": {
@@ -3473,7 +3474,7 @@
    "line": 748,
    "module": "logic.automation",
    "ok": false,
-   "reason": "with-src-object: (List Unit) (line 749)",
+   "reason": "with-src-object: (Py.Gen Unit) (line 749)",
    "reason_key": "with-src-object"
   },
   "logic.automation.AutomationStore.record_schedule_run": {
@@ -3481,7 +3482,7 @@
    "line": 838,
    "module": "logic.automation",
    "ok": false,
-   "reason": "with-src-object: (List Unit) (line 845)",
+   "reason": "with-src-object: (Py.Gen Unit) (line 845)",
    "reason_key": "with-src-object"
   },
   "logic.automation.AutomationStore.record_schedule_skipped": {
@@ -3489,7 +3490,7 @@
    "line": 854,
    "module": "logic.automation",
    "ok": false,
-   "reason": "with-src-object: (List Unit) (line 856)",
+   "reason": "with-src-object: (Py.Gen Unit) (line 856)",
    "reason_key": "with-src-object"
   },
   "logic.automation.AutomationStore.record_watcher_skipped": {
@@ -3497,7 +3498,7 @@
    "line": 974,
    "module": "logic.automation",
    "ok": false,
-   "reason": "with-src-object: (List Unit) (line 976)",
+   "reason": "with-src-object: (Py.Gen Unit) (line 976)",
    "reason_key": "with-src-object"
   },
   "logic.automation.AutomationStore.record_watcher_started": {
@@ -3505,7 +3506,7 @@
    "line": 964,
    "module": "logic.automation",
    "ok": false,
-   "reason": "with-src-object: (List Unit) (line 965)",
+   "reason": "with-src-object: (Py.Gen Unit) (line 965)",
    "reason_key": "with-src-object"
   },
   "logic.automation.AutomationStore.schedule": {
@@ -3513,7 +3514,7 @@
    "line": 737,
    "module": "logic.automation",
    "ok": false,
-   "reason": "with-src-object: (List Unit) (line 738)",
+   "reason": "with-src-object: (Py.Gen Unit) (line 738)",
    "reason_key": "with-src-object"
   },
   "logic.automation.AutomationStore.schedules": {
@@ -3521,7 +3522,7 @@
    "line": 729,
    "module": "logic.automation",
    "ok": false,
-   "reason": "with-src-object: (List Unit) (line 730)",
+   "reason": "with-src-object: (Py.Gen Unit) (line 730)",
    "reason_key": "with-src-object"
   },
   "logic.automation.AutomationStore.summary": {
@@ -3529,7 +3530,7 @@
    "line": 759,
    "module": "logic.automation",
    "ok": false,
-   "reason": "with-src-object: (List Unit) (line 760)",
+   "reason": "with-src-object: (Py.Gen Unit) (line 760)",
    "reason_key": "with-src-object"
   },
   "logic.automation.AutomationStore.trusted": {
@@ -3546,7 +3547,7 @@
    "line": 812,
    "module": "logic.automation",
    "ok": false,
-   "reason": "with-src-object: (List Unit) (line 816)",
+   "reason": "with-src-object: (Py.Gen Unit) (line 816)",
    "reason_key": "with-src-object"
   },
   "logic.automation.AutomationStore.update_watcher": {
@@ -3554,7 +3555,7 @@
    "line": 873,
    "module": "logic.automation",
    "ok": false,
-   "reason": "with-src-object: (List Unit) (line 883)",
+   "reason": "with-src-object: (Py.Gen Unit) (line 883)",
    "reason_key": "with-src-object"
   },
   "logic.automation.AutomationStore.watcher": {
@@ -3562,7 +3563,7 @@
    "line": 741,
    "module": "logic.automation",
    "ok": false,
-   "reason": "with-src-object: (List Unit) (line 742)",
+   "reason": "with-src-object: (Py.Gen Unit) (line 742)",
    "reason_key": "with-src-object"
   },
   "logic.automation.AutomationStore.watchers": {
@@ -3570,7 +3571,7 @@
    "line": 733,
    "module": "logic.automation",
    "ok": false,
-   "reason": "with-src-object: (List Unit) (line 734)",
+   "reason": "with-src-object: (Py.Gen Unit) (line 734)",
    "reason_key": "with-src-object"
   },
   "logic.automation.AutomationStore.workspace_root": {
@@ -5294,8 +5295,8 @@
    "line": 358,
    "module": "logic.common.agent",
    "ok": false,
-   "reason": "generator/async: logic.common.agent.AgentStream.__iter__",
-   "reason_key": "generator/async"
+   "reason": "untyped: expr line -1 (line -1)",
+   "reason_key": "untyped"
   },
   "logic.common.agent.AgentStream.collect": {
    "end_line": 372,
@@ -5467,8 +5468,8 @@
    "line": 534,
    "module": "logic.common.agent",
    "ok": false,
-   "reason": "generator/async: logic.common.agent.BaseAgent._iterate",
-   "reason_key": "generator/async"
+   "reason": "virtual-call: logic.common.agent.BaseAgent.system_prompt (line 543)",
+   "reason_key": "virtual-call"
   },
   "logic.common.agent.BaseAgent._recover_text_tool_call": {
    "end_line": 1519,
@@ -5499,8 +5500,8 @@
    "line": 1386,
    "module": "logic.common.agent",
    "ok": false,
-   "reason": "generator/async: logic.common.agent.BaseAgent._stream_round",
-   "reason_key": "generator/async"
+   "reason": "attr: logic.common.agent.BaseAgent.name (line 1420)",
+   "reason_key": "attr"
   },
   "logic.common.agent.BaseAgent._with_stage_rules": {
    "end_line": 469,
@@ -11732,8 +11733,8 @@
    "line": 1061,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "generator/async: logic.common.processes.exit_cleanly_on_termination",
-   "reason_key": "generator/async"
+   "reason": "is-compare: Py.Value is Py.Value (line 1076)",
+   "reason_key": "is-compare"
   },
   "logic.common.processes.stop_every_process": {
    "blocked_by": "logic.common.processes.stop_managers",
@@ -15344,8 +15345,8 @@
    "line": 534,
    "module": "logic.common.tools.filesystem",
    "ok": false,
-   "reason": "generator/async: logic.common.tools.filesystem._search_candidates",
-   "reason_key": "generator/async"
+   "reason": "mutates-shared-container: dirnames (line 547)",
+   "reason_key": "mutates-shared-container"
   },
   "logic.common.tools.filesystem.find_files": {
    "blocked_by": "logic.common.tools.filesystem.not_found",
@@ -16524,8 +16525,8 @@
    "line": 626,
    "module": "logic.common.tools.shell",
    "ok": false,
-   "reason": "generator/async: logic.common.tools.shell._handed_literals",
-   "reason_key": "generator/async"
+   "reason": "generator-type: logic.common.tools.shell._handed_literals",
+   "reason_key": "generator-type"
   },
   "logic.common.tools.shell._heredoc_program": {
    "end_line": 872,
@@ -16933,13 +16934,12 @@
    "reason_key": "calls-blocked"
   },
   "logic.common.tools.shell._refuse_handed_strings": {
-   "blocked_by": "logic.common.tools.shell._handed_literals",
    "end_line": 658,
    "line": 637,
    "module": "logic.common.tools.shell",
    "ok": false,
-   "reason": "calls logic.common.tools.shell._handed_literals (generator/async)",
-   "reason_key": "calls-blocked"
+   "reason": "generator-type: logic.common.tools.shell._handed_literals (line 654)",
+   "reason_key": "generator-type"
   },
   "logic.common.tools.shell._refuse_inner_text": {
    "blocked_by": "logic.common.tools.shell._candidates",
@@ -21100,28 +21100,29 @@
    "source_sha": ""
   },
   "logic.followups._after_a_stop": {
+   "blocked_by": "logic.followups._what_failed",
    "end_line": 167,
    "line": 150,
    "module": "logic.followups",
    "ok": false,
-   "reason": "generator/async: logic.followups._after_a_stop",
-   "reason_key": "generator/async"
+   "reason": "calls logic.followups._what_failed (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.followups._after_an_answer": {
    "end_line": 272,
    "line": 236,
    "module": "logic.followups",
    "ok": false,
-   "reason": "generator/async: logic.followups._after_an_answer",
-   "reason_key": "generator/async"
+   "reason": "union: tuple[logic.common.changes.FileChange, ...] | bool (line 244)",
+   "reason_key": "union"
   },
   "logic.followups._after_changes": {
    "end_line": 233,
    "line": 207,
    "module": "logic.followups",
    "ok": false,
-   "reason": "generator/async: logic.followups._after_changes",
-   "reason_key": "generator/async"
+   "reason": "builtin:next (line 220)",
+   "reason_key": "builtin:next"
   },
   "logic.followups._is_code": {
    "calls": [
@@ -21190,11 +21191,73 @@
   },
   "logic.followups._mentioned_paths": {
    "end_line": 333,
+   "ext": {
+    "re.Match.end": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "int"
+     },
+     "targets": []
+    },
+    "re.Match.group": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": []
+    },
+    "re.Match.start": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "int"
+     },
+     "targets": []
+    },
+    "re.Pattern.finditer": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "args": [
+       {
+        "kind": "ext",
+        "name": "re.Match"
+       }
+      ],
+      "kind": "list"
+     },
+     "targets": []
+    }
+   },
+   "ext_globals": {
+    "logic.followups:_MENTIONED_PATH": "re.Pattern"
+   },
+   "generator": true,
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abfollowups\u00bb.\u00ab_mentioned_paths\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Followups.lean",
    "line": 327,
    "module": "logic.followups",
-   "ok": false,
-   "reason": "generator/async: logic.followups._mentioned_paths",
-   "reason_key": "generator/async"
+   "ok": true,
+   "params": [
+    [
+     "text",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "str"
+     }
+    ],
+    "kind": "list"
+   },
+   "source_sha": ""
   },
   "logic.followups._name": {
    "end_line": 357,
@@ -21294,12 +21357,38 @@
    "reason_key": "method:str.rindex"
   },
   "logic.followups._unmet_requirements": {
+   "calls": [
+    "logic.followups._MAX_REQUIREMENTS",
+    "logic.requirements.VALIDATE_STATUSES",
+    "logic.session.Turn.succeeded"
+   ],
    "end_line": 204,
+   "generator": true,
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abfollowups\u00bb.\u00ab_unmet_requirements\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Followups.lean",
    "line": 170,
    "module": "logic.followups",
-   "ok": false,
-   "reason": "generator/async: logic.followups._unmet_requirements",
-   "reason_key": "generator/async"
+   "ok": true,
+   "params": [
+    [
+     "turn",
+     {
+      "kind": "user",
+      "name": "logic.session.Turn"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "user",
+      "name": "logic.followups.FollowUp"
+     }
+    ],
+    "kind": "list"
+   },
+   "source_sha": ""
   },
   "logic.followups._what_failed": {
    "blocked_by": "logic.followups._last_stage",
@@ -21345,12 +21434,12 @@
    "source_sha": "4bc75bc2cba9b6a7"
   },
   "logic.followups.suggest_follow_ups": {
-   "blocked_by": "logic.followups._after_a_stop",
+   "blocked_by": "logic.followups._after_an_answer",
    "end_line": 144,
    "line": 129,
    "module": "logic.followups",
    "ok": false,
-   "reason": "calls logic.followups._after_a_stop (generator/async)",
+   "reason": "calls logic.followups._after_an_answer (union)",
    "reason_key": "calls-blocked"
   },
   "logic.inference.__all__": {
@@ -22271,8 +22360,8 @@
    "line": 115,
    "module": "logic.inference.ollama_chat",
    "ok": false,
-   "reason": "generator/async: logic.inference.ollama_chat.OllamaChatModel.stream",
-   "reason_key": "generator/async"
+   "reason": "untyped: expr line -1 (line -1)",
+   "reason_key": "untyped"
   },
   "logic.inference.ollama_chat._CONTEXT_ERROR_HINTS": {
    "end_line": 44,
@@ -22966,12 +23055,13 @@
    "reason_key": "method:str.encode"
   },
   "logic.inference.openai_compatible.OpenAICompatibleChatModel._fall_back_to_complete": {
+   "blocked_by": "logic.inference.openai_compatible.OpenAICompatibleChatModel.complete",
    "end_line": 458,
    "line": 418,
    "module": "logic.inference.openai_compatible",
    "ok": false,
-   "reason": "generator/async: logic.inference.openai_compatible.OpenAICompatibleChatModel._fall_back_to_complete",
-   "reason_key": "generator/async"
+   "reason": "calls logic.inference.openai_compatible.OpenAICompatibleChatModel.complete (virtual-call)",
+   "reason_key": "calls-blocked"
   },
   "logic.inference.openai_compatible.OpenAICompatibleChatModel._is_transient": {
    "blocked_by": "logic.inference.openai_compatible._is_connection_failure",
@@ -23293,8 +23383,8 @@
    "line": 330,
    "module": "logic.inference.openai_compatible",
    "ok": false,
-   "reason": "generator/async: logic.inference.openai_compatible.OpenAICompatibleChatModel.stream",
-   "reason_key": "generator/async"
+   "reason": "virtual-call: logic.inference.openai_compatible.OpenAICompatibleChatModel._request_body (line 352)",
+   "reason_key": "virtual-call"
   },
   "logic.inference.openai_compatible._CONTEXT_ERROR_CODES": {
    "end_line": 44,
@@ -27054,8 +27144,8 @@
    "line": 1695,
    "module": "logic.session",
    "ok": false,
-   "reason": "generator/async: logic.session.Session._run",
-   "reason_key": "generator/async"
+   "reason": "expr:YieldFromExpr (line 1737)",
+   "reason_key": "expr:YieldFromExpr"
   },
   "logic.session.Session._set_tier": {
    "blocked_by": "logic.session.Session._emit",
@@ -27750,8 +27840,8 @@
    "line": 1954,
    "module": "logic.session",
    "ok": false,
-   "reason": "generator/async: logic.session.TurnStream.__iter__",
-   "reason_key": "generator/async"
+   "reason": "untyped: expr line -1 (line -1)",
+   "reason_key": "untyped"
   },
   "logic.session.TurnStream.turn": {
    "end_line": 1959,
@@ -30056,8 +30146,8 @@
    "line": 163,
    "module": "logic.workflows.spark",
    "ok": false,
-   "reason": "generator/async: logic.workflows.spark.SparkWorkflow.stream",
-   "reason_key": "generator/async"
+   "reason": "iterate: Py.Value (line 170)",
+   "reason_key": "iterate"
   },
   "logic.workflows.spark.SparkWorkflow.tier": {
    "calls": [
@@ -30420,8 +30510,8 @@
    "line": 548,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "builtin:next (line 552)",
-   "reason_key": "builtin:next"
+   "reason": "coerce: (Py.Gen String) \u2192 (List String) (line 549)",
+   "reason_key": "coerce"
   },
   "logic.workflows.staged.StagedWorkflow.stages": {
    "end_line": 544,
@@ -30456,8 +30546,8 @@
    "line": 557,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "generator/async: logic.workflows.staged.StagedWorkflow.stream",
-   "reason_key": "generator/async"
+   "reason": "untyped: expr line 680 (line 680)",
+   "reason_key": "untyped"
   },
   "logic.workflows.staged.StagedWorkflow.tier": {
    "end_line": 540,
@@ -34448,8 +34538,8 @@
    "line": 127,
    "module": "tui.activity",
    "ok": false,
-   "reason": "generator/async: tui.activity._TickingStatus.__rich_console__",
-   "reason_key": "generator/async"
+   "reason": "unannotated-function: tui.activity._TickingStatus.__rich_console__",
+   "reason_key": "unannotated-function"
   },
   "tui.activity.__all__": {
    "end_line": 51,
@@ -35863,16 +35953,16 @@
    "line": 82,
    "module": "tui.interrupt",
    "ok": false,
-   "reason": "generator/async: tui.interrupt.release_input_on_termination",
-   "reason_key": "generator/async"
+   "reason": "name: signal (line 111)",
+   "reason_key": "name"
   },
   "tui.interrupt.stop_on_interrupt": {
    "end_line": 79,
    "line": 38,
    "module": "tui.interrupt",
    "ok": false,
-   "reason": "generator/async: tui.interrupt.stop_on_interrupt",
-   "reason_key": "generator/async"
+   "reason": "is-compare: Py.Value is Py.Value (line 56)",
+   "reason_key": "is-compare"
   },
   "tui.keys.CTRL_O": {
    "end_line": 41,

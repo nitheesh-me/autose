@@ -47,6 +47,10 @@ structure Exc where
   msg : String
   /-- The exception object on the heap, for a `src/` exception class with its own `__init__`. -/
   obj : Option Nat := none
+  /-- How many generator bodies this exception is passing back through as they are closed (a `for`
+  loop left by it: GeneratorExit at each one's yield, Builtins.lean). While it is, no `except`
+  clause matches it; their `finally` blocks run. 0 for every exception raised as usual. -/
+  closing : Nat := 0
   deriving Repr, DecidableEq, Inhabited
 
 /-- A call out of the translated code, as made: what was called and with what. -/
@@ -104,7 +108,7 @@ instance {ε α} [DecidableEq ε] [DecidableEq α] : DecidableEq (Except ε α) 
   | .error _, .ok _ => isFalse (by intro e; cases e)
 
 /-- `isinstance(exc, cls)` by name. -/
-def Exc.isa (e : Exc) (cls : String) : Bool := e.mro.contains cls
+def Exc.isa (e : Exc) (cls : String) : Bool := e.closing == 0 && e.mro.contains cls
 
 def raise {α} (cls : String) (mro : List String) (msg : String) : M α :=
   throw { cls := cls, mro := mro, msg := msg }

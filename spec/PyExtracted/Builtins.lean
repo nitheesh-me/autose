@@ -172,6 +172,39 @@ theorem allM_stops {α : Type} (x : α) (r : List α) (p : α → M Bool) (h : p
 @[simp] theorem truthy_toValue_bool (b : Bool) : truthy (toValue b) = b := by
   cases b <;> rfl
 
+/-! ## Generators (spec/CORE.md, Iteration and generators)
+
+A generator is what iterating it does: run its body, each `yield v` handing `v` to the consumer
+(`k v state`), which says whether to go on. Calling a generator function builds one and runs
+nothing. -/
+
+/-- A generator of `α`s: its body, given the consumer of each item and the consumer's state. -/
+structure Gen (α : Type) where
+  run : {β : Type} → (α → β → M (ForInStep β)) → β → M β
+
+/-- A generator whose call evaluates `m` (an argument with effects) first, when it is iterated. -/
+def Gen.after {γ α : Type} (m : M γ) (g : γ → Gen α) : Gen α :=
+  ⟨fun k b => do let c ← m; (g c).run k b⟩
+
+/-- The consumer's exceptions, passing back through the generator body as `for` closes it
+(`GeneratorExit` at the yield): no `except` clause in the body matches them, its `finally` blocks
+run. -/
+def closingThrough {α β : Type} (k : α → β → M (ForInStep β)) : α → β → M (ForInStep β) :=
+  fun a b => tryCatch (k a b) fun e => throw { e with closing := e.closing + 1 }
+
+/-- Past the generator: the consumer's exception goes on as it was. -/
+def reopened {β : Type} (m : M β) : M β :=
+  tryCatch m fun e => throw (if e.closing > 0 then { e with closing := e.closing - 1 } else e)
+
+/-- `for x in g`: the body is the consumer; leaving it early (`break`, `return`, an exception)
+closes the generator at its yield. -/
+instance {α : Type} : ForIn M (Gen α) α where
+  forIn g b f := reopened (g.run (closingThrough f) b)
+
+/-- `list(g)`: every item, in order. -/
+def Gen.toList {α : Type} (g : Gen α) : M (List α) :=
+  g.run (fun a acc => pure (.yield (acc ++ [a]))) []
+
 /-! ## Loops through the protocol -/
 
 /-- An iterator, for `for … in` through `Py.next`. -/
