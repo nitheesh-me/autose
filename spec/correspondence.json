@@ -1,5 +1,5 @@
 {
- "commit": "26b6b1dd0726700b1fdf1e9932d53617b938f92e",
+ "commit": "882e774bc28a1e322e0c3777eb21eb8e7cd98357",
  "part1": {
   "drs": [
    {
@@ -10356,9 +10356,9 @@
  "strict": {
   "ok": false,
   "modules": [],
-  "functions": {"unmirrored": 562, "untested": 143, "complete": 651, "paths": 101, "out-of-scope": 71},
-  "complete_by_extraction": 439,
-  "totals": {"lean->python": {"total": 71, "lean-only-field": 59, "untested-mirror": 10, "mirror-of-out-of-scope": 1, "orphan-test-marker": 1}, "python->lean": {"total": 807, "unmirrored": 562, "untested": 143, "paths": 101, "out-of-scope-but-mirrored": 1}, "state": {"total": 351, "unmapped-field": 351}},
+  "functions": {"unmirrored": 548, "untested": 141, "complete": 669, "paths": 99, "out-of-scope": 71},
+  "complete_by_extraction": 461,
+  "totals": {"lean->python": {"total": 71, "lean-only-field": 59, "untested-mirror": 10, "mirror-of-out-of-scope": 1, "orphan-test-marker": 1}, "python->lean": {"total": 789, "unmirrored": 548, "untested": 141, "paths": 99, "out-of-scope-but-mirrored": 1}, "state": {"total": 351, "unmapped-field": 351}},
   "out_of_scope": {"total": 71, "by_kind": {"third-party-adapter": 3, "io-glue": 46, "ui-layout": 22}, "modules": []},
   "gaps": {
    "gui.automation": {
@@ -10541,11 +10541,7 @@
    "gui.payloads": {
     "_clip L284": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "change_payload L109": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "connection_payload L175": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "diagnosis_payload L201": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "model_payload L146": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "record_payload L216": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "runtime_payload L163": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "session_title L237": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
     "trace_payload L98": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "turn_payload L52": [{"direction": "python->lean", "kind": "paths", "lines": [54]}]
@@ -10631,8 +10627,6 @@
     "AutomationStore.watchers L733": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "AutomationStore.workspace_root L724": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "CronCadence L169 (class)": [{"direction": "state", "kind": "unmapped-field", "field": "expression", "detail": "maps to no Lean field and is not declared abstracted"}],
-    "CronCadence._search L232": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "CronCadence.next_after L226": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "CronCadence.parse L189": [{"direction": "python->lean", "kind": "paths", "branches": ["L192->L193"], "raises": [193], "lines": [193]}],
     "Due.__bool__ L645": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "RememberedTrust.allows L474": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
@@ -11043,19 +11037,16 @@
     "SettingsFolder.find L172": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "SettingsFolder.holds L193": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "SettingsFolder.is_folder L183": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "Workspace.at L31": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "Workspace.contains L150": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "Workspace.in_settings L69": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "Workspace.settings_refusal L84": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
     "_settings_folder L202": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}]
    },
    "logic.config": {
-    "AutoSEConfig.resolve_workspace_root L137": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "_apply_environment L644": [{"direction": "python->lean", "kind": "paths", "branches": ["L671->L672", "L680->L681"], "lines": [672, 681]}],
     "_check_key L374": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "_float L743": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "_from_document L550": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "_is_workspace_file L439": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "_optional_float L773": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "_optional_int L733": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "_other_workspaces L459": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
@@ -11067,8 +11058,6 @@
     "_withhold_key_from_workspace_address L295": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
     "_without_approval_grant L472": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
     "_workspace_inference L275": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "config_search_paths L150": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "find_config_file L162": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "load_config L174": [{"direction": "python->lean", "kind": "paths", "branches": ["L201->L202", "L245->L251"], "raises": [202], "lines": [202, 251, 252, 253]}],
     "save_workspace_context_limit L917": [{"direction": "python->lean", "kind": "paths", "branches": ["L928->L929"], "raises": [929, 945], "excepts": ["ValueError L945"], "lines": [929, 944, 945]}]
    },
@@ -11078,7 +11067,6 @@
     "CredentialStore._keys_or_empty L257": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "CredentialStore._write L265": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "CredentialStore.delete L246": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "CredentialStore.path L130": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "CredentialStore.providers L226": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "CredentialStore.save L235": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "CredentialStore.stamp L212": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
@@ -11098,9 +11086,8 @@
     "_variable L345": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "checked_key L113": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}]
    },
-   "logic.diagnostics": {"_any_tool_capable L215": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}], "_probe_configured L105": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}], "diagnose L52": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}]},
-   "logic.followups": {"_unmet_requirements L170": [{"direction": "python->lean", "kind": "paths", "branches": ["L199->L202"], "lines": [202]}]},
-   "logic.inference.catalog": {"ModelInfo.describe L106": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}], "OpenAICompatibleCatalog.list_models L168": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}]},
+   "logic.diagnostics": {"_probe_configured L105": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}], "diagnose L52": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}]},
+   "logic.inference.catalog": {"OpenAICompatibleCatalog.list_models L168": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}]},
    "logic.inference.ollama": {
     "OllamaCatalog L66 (class)": [{"direction": "state", "kind": "unmapped-field", "field": "_settings", "detail": "maps to no Lean field and is not declared abstracted"}],
     "OllamaCatalog._loaded L108": [{"direction": "python->lean", "kind": "paths", "branches": ["L121->L122"], "lines": [122]}],
@@ -11227,7 +11214,6 @@
     "AllowanceFile._read L247": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
     "AllowanceFile._write L277": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "AllowanceFile.add L151": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "AllowanceFile.for_workspace L99": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
     "AllowanceFile.remove L173": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "AllowanceFile.restore L212": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
     "AllowanceFile.rules L136": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
@@ -11343,8 +11329,7 @@
     "_parse_mapping L122": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "_with_updates L176": [{"direction": "python->lean", "kind": "paths", "branches": ["L188->L189"], "raises": [190], "lines": [189, 190]}],
     "read_yaml_mapping L107": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "save_default_inference L206": [{"direction": "python->lean", "kind": "paths", "branches": ["L228->L229", "L230->L231", "L232->L233"], "raises": [229, 231, 233], "lines": [229, 231, 233]}],
-    "user_config_dir L48": [{"direction": "python->lean", "kind": "paths", "branches": ["L53->L54", "L55->L56", "L55->L57"], "lines": [54, 55, 56, 57]}]
+    "save_default_inference L206": [{"direction": "python->lean", "kind": "paths", "branches": ["L228->L229", "L230->L231", "L232->L233"], "raises": [229, 231, 233], "lines": [229, 231, 233]}]
    },
    "logic.workflows.base": {
     "WorkflowRequest L62 (class)": [
@@ -11567,7 +11552,6 @@
     "ActivityIndicator.__init__ L147": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "ActivityIndicator._append_thought L660": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "ActivityIndicator._flush_thought L673": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "ActivityIndicator._on_agent_cancelled L517": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "ActivityIndicator._on_agent_nudged L597": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "ActivityIndicator._on_agent_reasoning L391": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "ActivityIndicator._on_agent_reasoning_delta L387": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
