@@ -3,6 +3,7 @@ import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
 import PyExtracted.Src.Logic.Common.Events
+import PyExtracted.Src.Logic.Session
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -20,9 +21,9 @@ def Py.«tui».«headless».«EXIT_OK» : Int :=
 def Py.«tui».«headless».«__all__» : (List String) :=
   ["run_headless", "EXIT_OK", "EXIT_INCOMPLETE", "EXIT_CONFIGURATION"]
 
-def Py.«tui».«headless».«_ended_by» («exc» : Py.Value) : Py.M String := do
+def Py.«tui».«headless».«_ended_by» («exc» : Py.Exc) : Py.M String := do
   let mut «code» : (Option Int) := default
-  «code» := (← (do if (← (do let __v1 ← Py.ext "builtins.SystemExit.code" [«exc»]; pure ((Py.Value.isa __v1 "int")))) then (do let __v3 ← (do let __v2 ← Py.ext "builtins.SystemExit.code" [«exc»]; (Py.fromValue __v2 : Py.M Int)); pure ((some __v3))) else pure none))
+  «code» := (← (do if (← (do let __v1 ← Py.Exc.attr «exc» "code"; pure ((Py.Value.isa __v1 "int")))) then (do let __v3 ← (do let __v2 ← Py.Exc.attr «exc» "code"; (Py.fromValue __v2 : Py.M Int)); pure ((some __v3))) else pure none))
   if («code».isSome && decide ((Py.narrow «code») > 128)) then
     try
       return (← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.ext "signal.Signals" [(Py.toValue (((Py.narrow «code») - 128) : Int))]; Py.ext "signal.Signals.name" [__v5]); (Py.fromValue __v6 : Py.M String)); pure (("terminated by " ++ __v7))))
@@ -31,7 +32,28 @@ def Py.«tui».«headless».«_ended_by» («exc» : Py.Value) : Py.M String := 
         pure ()
       else
         throw __e4
-  return (← (do let __v9 ← (do let __v8 ← Py.ext "builtins.SystemExit.code" [«exc»]; Py.Value.strM __v8); pure (("exited with status " ++ __v9))))
+  return (← (do let __v9 ← (do let __v8 ← Py.Exc.attr «exc» "code"; Py.Value.strM __v8); pure (("exited with status " ++ __v9))))
 
 def Py.«tui».«headless».«_event» («event» : Py.«logic».«common».«events».«Event») : Py.M (Py.Dict String Py.Value) := do
   return (← (do let __v3 ← (do let __v2 ← (do let __v1 ← (Py.fromValue (Py.toValue («event».«data» : (Py.Dict String Py.Value))) : Py.M (Py.Dict Py.Value Py.Value)); pure ((Py.Dict.ofList ((__v1.entries))))); pure ((Py.toValue (__v2 : (Py.Dict Py.Value Py.Value))))); pure ((Py.Dict.ofList [("type", (Py.toValue ("event" : String))), ("event", (Py.toValue («event».«type» : String))), ("message", (Py.toValue («event».«message» : String))), ("data", __v3), ("timestamp", (Py.toValue («event».«timestamp» : Float)))]))))
+
+def Py.«tui».«headless».«_text» («exc» : Py.Exc) : Py.M String := do
+  try
+    return (← (do if (← Py.__bool__ «exc».msg) then pure «exc».msg else pure «exc».cls))
+  catch __e1 =>
+    if __e1.isa "Exception" then
+      return «exc».cls
+    else
+      throw __e1
+  Py.builtinRaise "RuntimeError" "fell off the end"
+
+def Py.«tui».«headless».«_failure» («exc» : Py.Exc) : Py.M ((Py.Dict String String) × (Option Py.Exc)) := do
+  if (Py.Exc.isa «exc» "MalformedToolCallError") then
+    return (← (do let __t3 ← (do let __v2 ← (do let __v1 ← Py.«logic».«session».«failure_message» «exc»; pure ((Py.Dict.ofList [("type", "error"), ("error", __v1), ("kind", «exc».cls)]))); pure ((__v2, ()))); pure (__t3.1, none)))
+  if (Py.Exc.isa «exc» "AutoSEError") then
+    return (← (do let __t6 ← (do let __v5 ← (do let __v4 ← Py.«tui».«headless».«_text» «exc»; pure ((Py.Dict.ofList [("type", "error"), ("error", __v4), ("kind", «exc».cls)]))); pure ((__v5, ()))); pure (__t6.1, none)))
+  if (Py.Exc.isa «exc» "KeyboardInterrupt") then
+    return (let __t7 := ((Py.Dict.ofList [("type", "error"), ("error", "interrupted"), ("kind", "interrupted")]), ()); (__t7.1, none))
+  if (Py.Exc.isa «exc» "SystemExit") then
+    return (← (do let __t10 ← (do let __v9 ← (do let __v8 ← Py.«tui».«headless».«_ended_by» «exc»; pure ((Py.Dict.ofList [("type", "error"), ("error", __v8), ("kind", "terminated")]))); pure ((__v9, «exc»))); pure (__t10.1, (some __t10.2))))
+  return (← (do let __t13 ← (do let __v12 ← (do let __v11 ← Py.«tui».«headless».«_text» «exc»; pure ((Py.Dict.ofList [("type", "error"), ("error", __v11), ("kind", «exc».cls)]))); pure ((__v12, «exc»))); pure (__t13.1, (some __t13.2))))

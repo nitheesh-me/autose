@@ -317,6 +317,15 @@ def Py.«logic».«session».«_shared_offer_message» («offer» : Py.«logic»
   «model» := (← (do if (← Py.__bool__ «offer».«models») then (do let __v1 ← Py.List.getItem «offer».«models» 0; pure (__v1.«name»)) else pure "a model"))
   return ("no model is running on this machine, but the " ++ «offer».«provider» ++ " server at " ++ «offer».«base_url» ++ " serves " ++ «model» ++ ", with nothing to install. Choose it in the dashboard (`autose --web`) to use it; your requests and the files AutoSE reads are then sent to that server.")
 
+def Py.«logic».«session».«_unusable_reason» («provider» : String) («error» : Py.Exc) («credentials» : Py.Value) : Py.M String := do
+  let mut «registered» : (Option Py.«logic».«inference».«registry».«Provider») := default
+  «registered» := (← (do let __v1 ← Py.«logic».«inference».«registry».«available_providers»; pure ((__v1.get? «provider»))))
+  if «registered».isNone then
+    return («provider» ++ " is not available here")
+  if (← (do if (Py.narrow «registered»).«requires_api_key» then (do let __v3 ← (do let __v2 ← Py.«logic».«credentials».«CredentialStore».«resolve» «credentials» «provider»; pure (Py.truthy __v2)); pure (!__v3)) else pure false)) then
+    return ("no API key is saved for " ++ «provider»)
+  return «error».msg
+
 def Py.«logic».«session».«_usual_address» («provider» : String) («url» : String) : Py.M Bool := do
   let mut «usual» : String := default
   try
@@ -327,6 +336,14 @@ def Py.«logic».«session».«_usual_address» («provider» : String) («url»
     else
       throw __e1
   return (← (do if (← Py.__bool__ «usual») then Py.__eq__ (Py.Str.lower (Py.Str.rstripChars «usual» "/")) (Py.Str.lower (Py.Str.rstripChars (Py.Str.strip «url») "/")) else pure false))
+
+def Py.«logic».«session».«failure_message» («exc» : Py.Exc) : Py.M String := do
+  if (← (do let __v4 ← (do if (Py.Exc.isa «exc» "MalformedToolCallError") then (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.Exc.attr «exc» "reason"; (Py.fromValue __v1 : Py.M String)); pure ((Py.Str.strip __v2))); pure ((Py.toValue (__v3 : String)))) else pure (Py.toValue ((Py.Exc.isa «exc» "MalformedToolCallError") : Bool))); Py.__bool__ __v4)) then
+    return (← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.Exc.attr «exc» "reason"; (Py.fromValue __v5 : Py.M String)); pure ((Py.Str.strip __v6))); pure (("The model's reply was stopped: " ++ __v7 ++ "."))))
+  return (if (Py.Exc.isa «exc» "AutoSEError") then «exc».msg else («exc».cls ++ ": " ++ «exc».msg))
+
+def Py.«logic».«session».«failure_stop_reason» («exc» : Py.Exc) : Py.M String := do
+  return (if (Py.Exc.isa «exc» "InferenceError") then "inference_failed" else "error")
 
 def Py.«logic».«session».«shared_offer» («runtimes» : (List Py.«logic».«inference».«discovery».«DetectedRuntime»)) : Py.M (Option Py.«logic».«inference».«discovery».«DetectedRuntime») := do
   let mut «_ds_24» : (Option Py.«logic».«inference».«discovery».«DetectedRuntime») := default

@@ -32,6 +32,7 @@ import pytest
 hypothesis = pytest.importorskip("hypothesis")
 from hypothesis import HealthCheck, Phase, assume, given, settings  # noqa: E402
 from hypothesis import strategies as st  # noqa: E402
+from hypothesis.errors import Unsatisfiable  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 # Held apart: a function's local `from importlib import import_module` has its stand-in installed
@@ -155,6 +156,8 @@ def strategy(ty: dict, module: str, depth: int = 0) -> st.SearchStrategy:
         return st.recursive(scalar, lambda inner: st.one_of(
             st.lists(inner, max_size=3),
             st.dictionaries(st.sampled_from(lits) if lits else TEXT, inner, max_size=3)), max_leaves=6)
+    if k == "exc":
+        return exception_strategy(ty["name"], module, depth)
     if k == "ext":
         return st.just(None).map(lambda _: World.current.new_handle(ty))
     if k == "ref":
@@ -200,6 +203,72 @@ def strategy(ty: dict, module: str, depth: int = 0) -> st.SearchStrategy:
         sub = [strategy(ft, info["module"], depth + 1) for _, ft in fields]
         return st.tuples(*sub).map(lambda vals: build(cls, [f for f, _ in fields], vals))
     raise AssertionError(k)
+
+
+#: Builtin exception classes an exception-typed argument may be drawn from (by subclass). Never the
+#: ones the test machinery itself must see (KeyboardInterrupt, GeneratorExit).
+_BUILTIN_EXCEPTIONS = (Exception, ValueError, KeyError, TypeError, RuntimeError, OSError, ConnectionError,
+                       TimeoutError, FileNotFoundError, PermissionError, UnicodeDecodeError, SystemExit)
+
+
+def exception_strategy(name: str, module: str, depth: int) -> st.SearchStrategy:
+    """An exception object of the declared class or a subclass: a builtin or a src/ class taking
+    a message, or a src/ class with its own `__init__`, built field by field with `args` set."""
+    want = _exception_type(name)
+    if want is None:
+        return st.nothing()
+    pool: list[type] = [c for c in _BUILTIN_EXCEPTIONS if issubclass(c, want)]
+    for full, info in MAN["types"].items():
+        cls = _exception_type(full) if info.get("ok") else None
+        # (Not one deriving from an outside class too, an HTTPError: its `str` reads state of that
+        # class an object built field by field never got.)
+        if cls is not None and issubclass(cls, want) and cls not in pool and \
+                not any(b in OUTSIDE_BASES.values() for b in cls.__mro__) and \
+                (info.get("kind") == "object" or exception_class(full) is not None):
+            pool.append(cls)
+    if want not in pool and want.__module__ == "builtins":
+        pool.append(want)
+    options = []
+    for cls in pool:
+        full = f"{cls.__module__}.{cls.__qualname__}"
+        info = MAN["types"].get(full)
+        if cls is UnicodeDecodeError:
+            options.append(TEXT.map(lambda m: UnicodeDecodeError("utf-8", b"\xff", 0, 1, m)))
+        elif info is not None and info.get("kind") == "object":
+            if depth > 2:
+                continue  # an exception holding an exception holding …: deep enough
+            fields = info["fields"]
+            sub = [strategy(ft, info["module"], depth + 1) for _, ft in fields]
+
+            def made(vals: tuple, msg: str, cls: type = cls, fields: list = fields) -> BaseException:
+                e = build(cls, [f for f, _ in fields], vals)
+                e.args = (msg,)
+                return e
+            options.append(st.tuples(st.tuples(*sub), TEXT).map(lambda p, made=made: made(*p)))
+        else:
+            options.append(TEXT.map(lambda m, cls=cls: cls(m)))
+    return st.one_of(*options) if options else st.nothing()
+
+
+def _exception_type(fullname: str) -> type | None:
+    """The exception class a name stands for (not instantiated: some need arguments)."""
+    if fullname.startswith("builtins."):
+        cls = getattr(builtins, fullname.rpartition(".")[2], None)
+    else:
+        try:
+            cls = resolve(fullname)
+        except Exception:
+            return None
+    return cls if isinstance(cls, type) and issubclass(cls, BaseException) else None
+
+
+def encode_exception(e: BaseException) -> dict:
+    """As `Py.Exc` writes itself: class, MRO by name, `str(e)`, and the object when it has fields."""
+    full = f"{type(e).__module__}.{type(e).__qualname__}"
+    info = MAN["types"].get(full)
+    obj = Heap.current.ref(e, full) if info is not None and info.get("kind") == "object" else None
+    mro = [c.__name__ for c in type(e).__mro__ if c is not object]
+    return {"exc": [type(e).__name__, mro, str(e), obj]}
 
 
 _INHERITED = object()  # a patched method the class had only inherited
@@ -262,6 +331,26 @@ def outside_view(cls: type) -> type:
     return view
 
 
+class _Shown:
+    """A drawn value as Hypothesis reports it. Objects are built field by field, never through
+    `__init__`, so their own `repr` may read state they never got (a CancelToken asks its
+    threading.Event): a failing `repr` must not hide the failure being reported."""
+
+    def __init__(self, value: Any) -> None:
+        self.value = value
+
+    def __repr__(self) -> str:
+        try:
+            return repr(self.value)
+        except Exception:
+            return f"<{type(self.value).__qualname__} built field by field>"
+
+
+def drawn(data: Any, strategy: st.SearchStrategy, label: str) -> Any:
+    """`data.draw(strategy)`, reported through `_Shown`."""
+    return data.draw(strategy.map(_Shown), label=label).value
+
+
 def build(cls: type, names: list[str], vals: tuple) -> Any:
     if issubclass(cls, tuple):
         return cls(*vals)
@@ -282,6 +371,10 @@ def encode(ty: dict, v: Any) -> Any:
         return {"f64": struct.unpack("<Q", struct.pack("<d", float(v)))[0]}
     if k == "bytes":
         return {"bytes": bytes(v).hex()}
+    if k == "exc":
+        return encode_exception(v)
+    if k == "ref" and isinstance(v, BaseException):
+        return Heap.current.ref(v, ty["name"])  # an exception object as the heap object it is (`self`)
     if k in ("any", "ext", "ref"):
         return encode_any(v)
     if k == "unit":
@@ -321,6 +414,11 @@ def encode_any(v: Any) -> Any:
         return encode({"kind": "float"}, v)
     if isinstance(v, bytes):
         return {"bytes": v.hex()}
+    if isinstance(v, BaseException) and not isinstance(v, Handle):
+        full = f"{type(v).__module__}.{type(v).__qualname__}"
+        heap = (MAN["types"].get(full) or {}).get("kind") == "object"
+        if not heap and (full.startswith("builtins.") or full.split(".")[0] in ("gui", "logic", "tui")):
+            return encode_exception(v)  # (one with fields of its own is the heap object it is, below)
     if isinstance(v, list):
         return {"list": [encode_any(x) for x in v]}
     if isinstance(v, tuple):
@@ -546,7 +644,7 @@ class World:
         # sources use (locks, files) never suppress an exception: `__exit__` answers None.
         answer = st.integers(0, 40) if name.endswith(".__len__") else \
             st.none() if name.endswith(".__exit__") else strategy(ret, self.module)
-        value = self.data.draw(answer, label=f"{name} returns")
+        value = drawn(self.data, answer, f"{name} returns")
         self.answers.append({"ret": encode_any(value)})
         return value
 
@@ -873,10 +971,10 @@ def test_extracted_agrees_with_python(full: str, lean: Lean) -> None:
         world = World(data, module, entry.get("ext"))
         World.current = world
         try:
-            args = [data.draw(strategy(t, module), label=n) for n, t in params]
+            args = [drawn(data, strategy(t, module), n) for n, t in params]
             # Module state the code reads (a registry filled at import) is an input like the
             # arguments: drawn, installed in its module for Python, given to Lean.
-            state = {g: data.draw(strategy(FUNCS[g]["ret"], FUNCS[g]["module"]), label=g)
+            state = {g: drawn(data, strategy(FUNCS[g]["ret"], FUNCS[g]["module"]), g)
                      for f in closure(full) for g in FUNCS[f].get("globals", []) if FUNCS.get(g, {}).get("state")}
             # Encode the arguments before the call mutates them.
             Heap.current = Heap()
@@ -943,7 +1041,12 @@ def test_extracted_agrees_with_python(full: str, lean: Lean) -> None:
         reply = lean(full, [])
         assert normalise(entry["ret"], reply.get("ok")) == normalise(entry["ret"], source_constants()[full])
         return
-    check()
+    try:
+        check()
+    except Unsatisfiable:
+        # Every drawn example reached something the model flags as not modelled (a SystemExit's
+        # `code`): nothing compared, so nothing claimed. Said so, not hidden.
+        pytest.skip(f"{full}: every drawn example reaches something not modelled")
 
 
 # --------------------------------------------------------------------------- the data model

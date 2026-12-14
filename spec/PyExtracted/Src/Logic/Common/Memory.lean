@@ -241,6 +241,42 @@ def Py.«logic».«common».«memory».«SessionMemory».«__init__» («self» 
   Py.setAttr «self» "last_compression_error" (Py.toValue ("" : String))
   return ()
 
+def Py.«logic».«common».«memory».«_describe» («exc» : Py.Exc) : Py.M String := do
+  try
+    return (← (do if (← Py.__bool__ «exc».msg) then pure «exc».msg else pure «exc».cls))
+  catch __e1 =>
+    if __e1.isa "Exception" then
+      return «exc».cls
+    else
+      throw __e1
+  Py.builtinRaise "RuntimeError" "fell off the end"
+
+def Py.«logic».«common».«memory».«SessionMemory».«_absorb» [Py.Funcs] («self» : Py.Value) («exchange» : Py.«logic».«common».«memory».«Exchange») : Py.M Unit := do
+  let mut «self» := «self»
+  let mut «summary» : String := default
+  if (← (do if (← (do let __v1 ← Py.getAttr «self» "_compress"; pure (__v1.isNone))) then pure true else (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_max_summary_chars"; (Py.fromValue __v2 : Py.M (Option Int))); pure ((← Py.__eq__ __v3 (some 0)))))) then
+    let _ ← (do let __v7 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← Py.getAttr «self» "dropped"; (Py.fromValue __v4 : Py.M Int)); pure ((__v5 + 1))); pure ((Py.toValue (__v6 : Int)))); Py.setAttr «self» "dropped" __v7)
+    return ()
+  try
+    «summary» := (← (do let __v15 ← (do let __v12 ← Py.getAttr «self» "_compress"; let __v13 ← (do let __v10 ← (do let __v9 ← Py.getAttr «self» "_summary"; (Py.fromValue __v9 : Py.M String)); pure ((Py.toValue (__v10 : String)))); let __v14 ← (do let __v11 ← Py.«logic».«common».«memory».«Exchange».«render» «exchange»; pure ((Py.toValue (__v11 : String)))); Py.callValue __v12 [__v13, __v14]); (Py.fromValue __v15 : Py.M String)))
+  catch __e8 =>
+    if __e8.isa "Exception" then
+      let «exc» := __e8
+      let _ ← (do let __v19 ← (do let __v18 ← (do let __v17 ← (do let __v16 ← Py.getAttr «self» "compression_failures"; (Py.fromValue __v16 : Py.M Int)); pure ((__v17 + 1))); pure ((Py.toValue (__v18 : Int)))); Py.setAttr «self» "compression_failures" __v19)
+      let _ ← (do let __v23 ← (do let __v22 ← (do let __v21 ← (do let __v20 ← Py.getAttr «self» "dropped"; (Py.fromValue __v20 : Py.M Int)); pure ((__v21 + 1))); pure ((Py.toValue (__v22 : Int)))); Py.setAttr «self» "dropped" __v23)
+      let _ ← (do let __v25 ← (do let __v24 ← Py.«logic».«common».«memory».«_describe» «exc»; pure ((Py.toValue (__v24 : String)))); Py.setAttr «self» "last_compression_error" __v25)
+      return ()
+    else if __e8.isa "BaseException" then
+      let «exc» := __e8
+      let _ ← (do let __v29 ← (do let __v28 ← (do let __v27 ← (do let __v26 ← Py.getAttr «self» "compression_failures"; (Py.fromValue __v26 : Py.M Int)); pure ((__v27 + 1))); pure ((Py.toValue (__v28 : Int)))); Py.setAttr «self» "compression_failures" __v29)
+      let _ ← (do let __v33 ← (do let __v32 ← (do let __v31 ← (do let __v30 ← Py.getAttr «self» "dropped"; (Py.fromValue __v30 : Py.M Int)); pure ((__v31 + 1))); pure ((Py.toValue (__v32 : Int)))); Py.setAttr «self» "dropped" __v33)
+      Py.setAttr «self» "last_compression_error" (Py.toValue ((if (Py.Exc.isa «exc» "KeyboardInterrupt") then "interrupted" else "terminated") : String))
+      throw __e8
+    else
+      throw __e8
+  let _ ← (do let __v39 ← (do let __v38 ← (do let __v36 ← (do let __v34 ← (do if (← Py.__bool__ «summary») then pure «summary» else pure ""); pure ((Py.Str.strip __v34))); let __v37 ← (do let __v35 ← Py.getAttr «self» "_max_summary_chars"; (Py.fromValue __v35 : Py.M (Option Int))); pure ((Py.Str.slice __v36 none __v37))); pure ((Py.toValue (__v38 : String)))); Py.setAttr «self» "_summary" __v39)
+  return ()
+
 def Py.«logic».«common».«memory».«SessionMemory».«_over_verbatim» («self» : Py.Value) : Py.M Bool := do
   return (← (do if (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_max_verbatim"; (Py.fromValue __v1 : Py.M (Option Int))); pure (__v2.isSome))) then (do let __v7 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_exchanges"; (Py.fromValue __v3 : Py.M (List Py.«logic».«common».«memory».«Exchange»))); Py.len __v4); let __v8 ← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "_max_verbatim"; (Py.fromValue __v5 : Py.M (Option Int))); pure ((Py.narrow __v6))); pure (decide (__v7 > __v8))) else pure false))
 
@@ -277,6 +313,13 @@ def Py.«logic».«common».«memory».«SessionMemory».«clear» («self» : P
 
 def Py.«logic».«common».«memory».«SessionMemory».«exchanges» («self» : Py.Value) : Py.M (List Py.«logic».«common».«memory».«Exchange») := do
   return (← (do let __v2 ← Py.getAttr «self» "_exchanges"; (Py.fromValue __v2 : Py.M (List Py.«logic».«common».«memory».«Exchange»))))
+
+def Py.«logic».«common».«memory».«SessionMemory».«record» [Py.Funcs] («self» : Py.Value) («prompt» : String) («answer» : String) : Py.M Unit := do
+  let _ ← (do let __v5 ← (do let __v4 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_exchanges"; (Py.fromValue __v1 : Py.M (List Py.«logic».«common».«memory».«Exchange»))); let __v3 ← Py.«logic».«common».«memory».«SessionMemory».«_stored» «self» «prompt» «answer»; pure ((__v2 ++ [__v3]))); pure ((Py.toValue (__v4 : (List Py.«logic».«common».«memory».«Exchange»))))); Py.setAttr «self» "_exchanges" __v5)
+  for _ in Py.forever do
+    if !(← Py.«logic».«common».«memory».«SessionMemory».«_over_verbatim» «self») then break
+    let _ ← (do let __v8 ← (do let __v7 ← (do let __v6 ← Py.getAttr «self» "_exchanges"; (Py.fromValue __v6 : Py.M (List Py.«logic».«common».«memory».«Exchange»))); (do let __r ← Py.List.popAt __v7 (some 0); Py.setAttr «self» "_exchanges" (Py.toValue __r.2); pure __r.1)); Py.«logic».«common».«memory».«SessionMemory».«_absorb» «self» __v8)
+  return ()
 
 def Py.«logic».«common».«memory».«SessionMemory».«summary» («self» : Py.Value) : Py.M String := do
   return (← (do let __v1 ← Py.getAttr «self» "_summary"; (Py.fromValue __v1 : Py.M String)))

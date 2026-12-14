@@ -70,14 +70,14 @@ def Py.«logic».«persistence».«FileSessionStore».«_prune» («self» : Py.
       return ()
     else
       throw __e1
-  for «path» in (← (do let __v10 ← (do let __v9 ← Py.getAttr «self» "_max_sessions"; (Py.fromValue __v9 : Py.M Int)); pure ((Py.List.slice «paths» (some __v10) none)))) do
+  for «path» in (← (do let __v11 ← (do let __v10 ← (do let __v9 ← Py.getAttr «self» "_max_sessions"; (Py.fromValue __v9 : Py.M Int)); pure ((some __v10))); pure ((Py.List.slice «paths» __v11 none)))) do
     try
-      let _ ← (do let __v12 ← Py.ext "pathlib.Path.unlink" [«path»]; (Py.fromValue __v12 : Py.M Unit))
-    catch __e11 =>
-      if __e11.isa "OSError" then
+      let _ ← (do let __v13 ← Py.ext "pathlib.Path.unlink" [«path»]; (Py.fromValue __v13 : Py.M Unit))
+    catch __e12 =>
+      if __e12.isa "OSError" then
         continue
       else
-        throw __e11
+        throw __e12
   return ()
 
 def Py.«logic».«persistence».«FileSessionStore».«_write_gitignore» («self» : Py.Value) : Py.M Unit := do

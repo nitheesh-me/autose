@@ -127,11 +127,11 @@ def Py.«logic».«common».«workspace».«Workspace».«_git_folders» («self
     if (← (do let __v2 ← Py.ext "pathlib.Path.is_file" [«dot»]; (Py.fromValue __v2 : Py.M Bool))) then
       for «line» in (← (do let __v4 ← (do let __v3 ← Py.ext "pathlib.Path.read_text" [«dot», (Py.Value.dict [(Py.Value.str "encoding", (Py.toValue ("utf-8" : String))), (Py.Value.str "errors", (Py.toValue ("replace" : String)))])]; (Py.fromValue __v3 : Py.M String)); pure ((Py.Str.splitlines __v4)))) do
         if (Py.Str.startswith «line» "gitdir:") then
-          «named» := (← (do let __v8 ← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.len "gitdir:"; pure ((Py.Str.slice «line» (some __v5) none))); pure ((Py.Str.strip __v6))); pure ((Py.toValue (__v7 : String)))); Py.ext "pathlib.Path" [__v8]))
-          «folders» := (← (do let __v11 ← (do let __v10 ← (do if (← (do let __v9 ← Py.ext "pathlib.Path.is_absolute" [«named»]; (Py.fromValue __v9 : Py.M Bool))) then pure «named» else Py.ext "pathlib.Path.__truediv__" [«self».«root», «named»]); Py.ext "pathlib.Path.resolve" [__v10]); pure («folders» ++ [__v11])))
+          «named» := (← (do let __v9 ← (do let __v8 ← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.len "gitdir:"; pure ((some __v5))); pure ((Py.Str.slice «line» __v6 none))); pure ((Py.Str.strip __v7))); pure ((Py.toValue (__v8 : String)))); Py.ext "pathlib.Path" [__v9]))
+          «folders» := (← (do let __v12 ← (do let __v11 ← (do if (← (do let __v10 ← Py.ext "pathlib.Path.is_absolute" [«named»]; (Py.fromValue __v10 : Py.M Bool))) then pure «named» else Py.ext "pathlib.Path.__truediv__" [«self».«root», «named»]); Py.ext "pathlib.Path.resolve" [__v11]); pure («folders» ++ [__v12])))
     else
-      if (← (do let __v12 ← Py.ext "pathlib.Path.exists" [«dot»]; (Py.fromValue __v12 : Py.M Bool))) then
-        «folders» := (← (do let __v13 ← Py.ext "pathlib.Path.resolve" [«dot»]; pure («folders» ++ [__v13])))
+      if (← (do let __v13 ← Py.ext "pathlib.Path.exists" [«dot»]; (Py.fromValue __v13 : Py.M Bool))) then
+        «folders» := (← (do let __v14 ← Py.ext "pathlib.Path.resolve" [«dot»]; pure («folders» ++ [__v14])))
   catch __e1 =>
     if __e1.isa "OSError" then
       pure ()

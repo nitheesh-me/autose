@@ -320,7 +320,7 @@ def Py.«logic».«workflows».«staged».«_changes_end» («words» : (List St
   return (← Py.«logic».«workflows».«staged».«_ends» «words» «i»)
 
 def Py.«logic».«workflows».«staged».«_is_change_verb» («word» : String) : Py.M Bool := do
-  return (← (Py.anyM [Py.«logic».«workflows».«staged».«_CHANGE_VERBS».1, Py.«logic».«workflows».«staged».«_CHANGE_VERBS».2.1, Py.«logic».«workflows».«staged».«_CHANGE_VERBS».2.2.1, Py.«logic».«workflows».«staged».«_CHANGE_VERBS».2.2.2.1, Py.«logic».«workflows».«staged».«_CHANGE_VERBS».2.2.2.2.1, Py.«logic».«workflows».«staged».«_CHANGE_VERBS».2.2.2.2.2] (fun «stem» => (do if (Py.Str.startswith «word» «stem») then (do Py.allM (← (do let __v11 ← (do let __v10 ← Py.len «stem»; pure ((Py.Str.slice «word» (some __v10) none))); pure ((__v11.toList.map String.singleton)))) (fun «c» => (do if (Py.Str.isalnum «c») then pure true else Py.__eq__ «c» "_"))) else pure false))))
+  return (← (Py.anyM [Py.«logic».«workflows».«staged».«_CHANGE_VERBS».1, Py.«logic».«workflows».«staged».«_CHANGE_VERBS».2.1, Py.«logic».«workflows».«staged».«_CHANGE_VERBS».2.2.1, Py.«logic».«workflows».«staged».«_CHANGE_VERBS».2.2.2.1, Py.«logic».«workflows».«staged».«_CHANGE_VERBS».2.2.2.2.1, Py.«logic».«workflows».«staged».«_CHANGE_VERBS».2.2.2.2.2] (fun «stem» => (do if (Py.Str.startswith «word» «stem») then (do Py.allM (← (do let __v15 ← (do let __v14 ← (do let __v13 ← Py.len «stem»; pure ((some __v13))); pure ((Py.Str.slice «word» __v14 none))); pure ((__v15.toList.map String.singleton)))) (fun «c» => (do if (Py.Str.isalnum «c») then pure true else Py.__eq__ «c» "_"))) else pure false))))
 
 def Py.«logic».«workflows».«staged».«_asks_at» («words» : (List String)) («i» : Int) : Py.M Bool := do
   let mut «j» : (Option Int) := default
@@ -350,6 +350,9 @@ def Py.«logic».«workflows».«staged».«_asks_at» («words» : (List String
       «k» := (← Py.«logic».«workflows».«staged».«_skip» «words» («k» + 1))
     return (← (do if (← (do let __v21 ← Py.len «words»; pure (decide («k» < __v21)))) then (do if (← (do let __v22 ← Py.List.getItem «words» «k»; pure ((← Py.__eq__ __v22 "changes")))) then Py.«logic».«workflows».«staged».«_changes_end» «words» («k» + 1) else pure false) else pure false))
   return false
+
+def Py.«logic».«workflows».«staged».«_bound_reason» («exc» : Py.Exc) : Py.M String := do
+  return (if (Py.Exc.isa «exc» "TimeBudgetExhausted") then "time_budget_exhausted" else "attempts_exhausted")
 
 def Py.«logic».«workflows».«staged».«_failure_reason» («complaint» : String) : Py.M String := do
   let mut «text» : String := default

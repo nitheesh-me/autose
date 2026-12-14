@@ -73,11 +73,11 @@ def Py.«logic».«common».«processes».«BackgroundProcess».«_feed» («sel
     «_ds_2» := (← Py.Str.split «pending» "\n")
     if (← (do let __v5 ← Py.len «_ds_2»; pure (decide (__v5 < 1)))) then
       Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] (← (do let __v7 ← (do let __v6 ← Py.len «_ds_2»; pure (Py.PyStr.str __v6)); pure (("not enough values to unpack (expected at least 1, got " ++ __v7 ++ ")"))))
-    «complete» := (← (do let __v9 ← (do let __v8 ← Py.len «_ds_2»; pure ((__v8 - 1))); pure ((Py.List.slice «_ds_2» (some 0) (some __v9)))))
-    «rest» := (← (do let __v11 ← (do let __v10 ← Py.len «_ds_2»; pure ((__v10 - 1))); Py.List.getItem «_ds_2» __v11))
+    «complete» := (← (do let __v10 ← (do let __v9 ← (do let __v8 ← Py.len «_ds_2»; pure ((__v8 - 1))); pure ((some __v9))); pure ((Py.List.slice «_ds_2» (some 0) __v10))))
+    «rest» := (← (do let __v12 ← (do let __v11 ← Py.len «_ds_2»; pure ((__v11 - 1))); Py.List.getItem «_ds_2» __v12))
     for «line» in «complete» do
-      let _ ← (do let __v12 ← Py.«logic».«common».«processes».«_as_shown» «line»; Py.«logic».«common».«processes».«BackgroundProcess».«_append» «self» __v12)
-    let _ ← (do let __v14 ← (do let __v13 ← Py.«logic».«common».«processes».«_unfinished» «rest»; pure ((Py.toValue (__v13 : String)))); Py.setAttr «self» "_partial" __v14)
+      let _ ← (do let __v13 ← Py.«logic».«common».«processes».«_as_shown» «line»; Py.«logic».«common».«processes».«BackgroundProcess».«_append» «self» __v13)
+    let _ ← (do let __v15 ← (do let __v14 ← Py.«logic».«common».«processes».«_unfinished» «rest»; pure ((Py.toValue (__v14 : String)))); Py.setAttr «self» "_partial" __v15)
     pure ()
   catch __e1 =>
     Py.markExited __tok1

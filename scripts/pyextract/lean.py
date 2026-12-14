@@ -98,6 +98,8 @@ class LTy:
             return {"kind": "user", "name": self.pyname}
         if self.kind == "ref":
             return {"kind": "ref", "name": self.pyname}
+        if self.kind == "exc":
+            return {"kind": "exc", "name": self.name or "builtins.BaseException"}
         if self.kind == "cref":
             return self.args[0].json()  # the tests pass (and compare) the container itself
         if self.kind == "ext":
@@ -346,6 +348,11 @@ class Translator:
             return self.ty(p.fallback, where)
         if isinstance(p, T.Instance):
             fn = p.type.fullname
+            if any(b.fullname == "builtins.BaseException" for b in p.type.mro) and \
+                    (fn.startswith("builtins.") or fn.split(".")[0] in SRC_PACKAGES):
+                # A builtin or src/ exception object: `Py.Exc`, whatever its class. An outside one
+                # (`urllib.error.HTTPError`, a response too) stays an outside object, methods and all.
+                return LTy("exc", name=fn)
             if p.last_known_value is not None and fn in ("builtins.str", "builtins.int", "builtins.bool"):
                 pass
             if fn == "builtins.str":
@@ -2271,34 +2278,55 @@ class FnTranslator:
         if isinstance(e, N.NameExpr) and e.name in self.exc_var:
             return f"throw {ident(e.name)}"
         info = None
-        args: list[N.Expression] = []
         if isinstance(e, N.CallExpr) and isinstance(e.callee, (N.NameExpr, N.MemberExpr)) and \
                 isinstance(e.callee.node, N.TypeInfo):
             info = e.callee.node
-            args = e.args
         elif isinstance(e, (N.NameExpr, N.MemberExpr)) and isinstance(e.node, N.TypeInfo):
             info = e.node
         if info is None:
-            raise Unsupported("raise-expr")
-        mro = [b.name for b in info.mro if b.fullname != "builtins.object"]
-        mro_code = "[" + ", ".join(lean_str(m) for m in mro) + "]"
+            v = self.expr(e)  # an exception held in a variable, a parameter, an attribute
+            if v.ty.kind != "exc":
+                raise Unsupported("raise-expr", v.ty.lean())
+            return f"throw (← {v.code})" if v.mon else f"throw {par(v.code)}"
+        call = e if isinstance(e, N.CallExpr) else None
         if info.fullname in self.tr.classes and self.tr.is_heap(info):
-            return self.raise_object(info, e if isinstance(e, N.CallExpr) else None, mro_code)
+            # Built on the heap, then raised (Py.raiseObj): the form DR-033's proofs reason about.
+            return self.raise_object(info, call, self.mro_code(info), "Py.raiseObj")
         if info.fullname.startswith("builtins.") or info.fullname in self.tr.classes:
-            if any(k != N.ARG_POS for k in (e.arg_kinds if isinstance(e, N.CallExpr) else [])):
-                raise Unsupported("raise-kwargs")
-            if not args:
-                msg = Tm('""', False, STR)
-            elif len(args) == 1:
-                msg = self.to_str(self.expr(args[0]))
-            else:
-                raise Unsupported("exception-args")
-            if msg.mon:
-                return f"Py.raise {lean_str(info.name)} {mro_code} (← {msg.code})"
-            return f"Py.raise {lean_str(info.name)} {mro_code} {par(msg.code)}"
+            msg = self.exc_message(call)
+            m = f"(← {msg.code})" if msg.mon else par(msg.code)
+            return f"Py.raise {lean_str(info.name)} {self.mro_code(info)} {m}"
         raise Unsupported("raise-unknown", info.fullname)
 
-    def raise_object(self, info: N.TypeInfo, call: N.CallExpr | None, mro_code: str) -> str:
+    def exc_message(self, call: N.CallExpr | None) -> Tm:
+        """`str(E(args))` for an exception class without its own `__init__`: its one argument."""
+        args = call.args if call is not None else []
+        if call is not None and any(k != N.ARG_POS for k in call.arg_kinds):
+            raise Unsupported("raise-kwargs")
+        if not args:
+            return Tm('""', False, STR)
+        if len(args) == 1:
+            return self.to_str(self.expr(args[0]))
+        raise Unsupported("exception-args")
+
+    @staticmethod
+    def mro_code(info: N.TypeInfo) -> str:
+        return "[" + ", ".join(lean_str(b.name) for b in info.mro if b.fullname != "builtins.object") + "]"
+
+    def exc_value(self, info: N.TypeInfo, call: N.CallExpr | None) -> Tm:
+        """`E(args)`, an exception object as a value (`Py.Exc`): its class's MRO by name and its
+        message; for a `src/` class with its own `__init__`, the object on the heap besides."""
+        mro_code = self.mro_code(info)
+        ty = LTy("exc", name=info.fullname)
+        if info.fullname in self.tr.classes and self.tr.is_heap(info):
+            return Tm(self.raise_object(info, call, mro_code, "Py.excOfObj"), True, ty)
+        if info.fullname.startswith("builtins.") or info.fullname in self.tr.classes:
+            msg = self.exc_message(call)
+            return bind([msg], lambda cs: f"({{ cls := {lean_str(info.name)}, mro := {mro_code}, "
+                        f"msg := {cs[0]} }} : Py.Exc)", ty)
+        raise Unsupported("raise-unknown", info.fullname)
+
+    def raise_object(self, info: N.TypeInfo, call: N.CallExpr | None, mro_code: str, finish: str) -> str:
         """``raise E(args)`` for an exception class with its own ``__init__``: the object on the heap
         (``args`` set from the call, as ``BaseException.__new__`` does), then ``__init__``."""
         self.res.uses_types.add(info.fullname)
@@ -2331,9 +2359,9 @@ class FnTranslator:
             call_tm = self.call_function(init.node.fullname, [obj] + bound, [], call or init.node,
                                          bound=True, coerce_result=False, named_pre=nbound)
             steps.append(f"let _ ← {call_tm.code}")
-        steps.append(f"Py.raiseObj {lean_str(info.name)} {mro_code} __o")
-        # No type of its own: raiseObj never returns, so the statement takes the type its place
-        # needs (Unit mid-block, the function's result as its last statement).
+        # `Py.raiseObj` never returns, so the statement takes the type its place needs; `Py.excOfObj`
+        # gives the object as an exception value.
+        steps.append(f"{finish} {lean_str(info.name)} {mro_code} __o")
         return "(do " + "; ".join(steps) + ")"
 
     # ---------------------------------------------------------------- expressions
@@ -2343,7 +2371,7 @@ class FnTranslator:
         the builtins, dynamic values, containers of such, and ``src/`` records and enums (whose
         instance is generated; using one makes it a dependency, checked by the closure)."""
         k = t.kind
-        if k in ("str", "int", "bool", "float", "bytes", "unit", "any", "ext", "ref"):
+        if k in ("str", "int", "bool", "float", "bytes", "unit", "any", "ext", "ref", "exc"):
             return True
         if k == "opt":
             return self.has_instance(t.args[0], _seen)
@@ -2709,8 +2737,8 @@ class FnTranslator:
                 self._bind_pattern(i, a)
 
     def name(self, e: N.NameExpr) -> Tm:
-        if e.name in self.exc_var and self.locals.get(e.name) == EXC:
-            return Tm(ident(e.name), False, EXC)
+        if e.name in self.exc_var and self.locals.get(e.name, UNIT).kind == "exc":
+            return Tm(ident(e.name), False, self.locals[e.name])
         if e.name in self.locals and self.locals[e.name].kind == "cref":
             return self.coerce(self.cref_read(e.name), self.mtype(e))
         if self.locals.get(e.name, UNIT).kind == "fn" and isinstance(e.node, N.FuncDef):
@@ -2722,7 +2750,10 @@ class FnTranslator:
                 return self.lift(fdef, e.name)
         if (e.name in self.locals and e.kind == N.LDEF) or (e.name in self.locals and e.node is None):
             t = Tm(ident(e.name), False, self.locals[e.name])
-            return self.coerce(t, self.mtype(e))
+            want = self.mtype(e)
+            if t.ty.kind == "ref" and want.kind == "exc":
+                return t  # an exception object on the heap (`self` in its own methods): the object
+            return self.coerce(t, want)
         if e.name in self.locals and isinstance(e.node, N.Var) and e.kind != N.GDEF:
             t = Tm(ident(e.name), False, self.locals[e.name])
             return self.coerce(t, self.mtype(e))
@@ -2798,6 +2829,13 @@ class FnTranslator:
         return Tm(lean_name(node.fullname), False, lt)
 
     def member(self, e: N.MemberExpr) -> Tm:
+        if e.name == "__name__" and isinstance(e.expr, N.CallExpr) and isinstance(e.expr.callee, N.NameExpr) \
+                and e.expr.callee.fullname == "builtins.type" and len(e.expr.args) == 1:
+            # `type(x).__name__`: an exception's class, as it was raised or built.
+            x = self.expr(e.expr.args[0])
+            if x.ty.kind == "exc":
+                return bind([x], lambda cs: f"{par(cs[0])}.cls", STR)
+            raise Unsupported("type-name-of", x.ty.lean())
         # Enum members and module constants.
         if isinstance(e.expr, N.NameExpr) and isinstance(e.expr.node, N.TypeInfo) and e.expr.node.is_enum:
             info = e.expr.node
@@ -2942,14 +2980,17 @@ class FnTranslator:
             sl = e.index
             if sl.stride is not None:
                 raise Unsupported("slice-step")
-            lo = self.coerce(self.expr(sl.begin_index), INT) if sl.begin_index is not None else None
-            hi = self.coerce(self.expr(sl.end_index), INT) if sl.end_index is not None else None
+            # Each bound as an `Option Int`: absent, `None` (`s[:limit]` with `limit: int | None`)
+            # and an int are all Python's, the first two meaning "no bound".
+            def bound(x: N.Expression | None) -> Tm | None:
+                return self.coerce(self.expr(x), opt(INT)) if x is not None else None
+            lo, hi = bound(sl.begin_index), bound(sl.end_index)
             parts = [base] + [x for x in (lo, hi) if x is not None]
 
             def build(cs: list[str]) -> str:
                 it = iter(cs[1:])
-                lc = f"(some {next(it)})" if lo is not None else "none"
-                hc = f"(some {next(it)})" if hi is not None else "none"
+                lc = par(next(it)) if lo is not None else "none"
+                hc = par(next(it)) if hi is not None else "none"
                 fn = "Py.Str.slice" if base.ty.kind == "str" else "Py.List.slice"
                 return f"({fn} {par(cs[0])} {lc} {hc})"
             if base.ty.kind not in ("str", "list"):
@@ -3258,6 +3299,12 @@ class FnTranslator:
             return bind([t], lambda cs: f"(some {cs[0]})", want)
         if have.kind == "opt" and (have.args[0] == want or _same_shape(have.args[0], want)):
             return bind([t], lambda cs: f"(Py.narrow {par(cs[0])})", want)
+        if want.kind == "exc" and have.kind == "ref" and have.pyname in self.tr.classes and \
+                self.tr.is_exception(self.tr.classes[have.pyname]):
+            # An exception object on the heap, as an exception value: its message, and the object.
+            info = self.tr.classes[have.pyname]
+            return Tm(_flatten_mon(bind([t], lambda cs: f"Py.excOfObj {lean_str(info.name)} {self.mro_code(info)} "
+                                        f"{par(cs[0])}", want)), True, want)
         if want.kind in ("any", "ext", "ref") and have.kind in ("any", "ext", "ref"):
             return Tm(t.code, t.mon, want)
         if want.kind in ("ext", "ref") and have.kind == "unit":
@@ -3385,6 +3432,9 @@ class FnTranslator:
                 d = self.expr(e.args[0])
                 if d.ty.kind == "dict":
                     return d
+            if isinstance(node, N.TypeInfo) and node.fullname.startswith("builtins.") and \
+                    self.tr.is_exception(node):
+                return self.exc_value(node, e)
             if isinstance(node, N.TypeInfo) and node.fullname not in self.tr.classes:
                 return self.ext_call_expr(node.fullname, e, self.target(callee.name, []), kind="new")
             if isinstance(node, N.TypeInfo):
@@ -3811,6 +3861,8 @@ class FnTranslator:
         return t
 
     def construct(self, info: N.TypeInfo, e: N.CallExpr) -> Tm:
+        if self.tr.is_exception(info):
+            return self.exc_value(info, e)
         tres = self.tr.translate_type(info.fullname) if info.fullname in self.tr.classes else None
         if tres is None:
             raise Unsupported("construct:" + info.fullname)
@@ -4225,6 +4277,21 @@ class FnTranslator:
 
     def isinstance(self, x: Tm, cls_e: N.Expression) -> Tm:
         names = cls_e.items if isinstance(cls_e, N.TupleExpr) else [cls_e]
+        if x.ty.kind in ("exc", "any") and names and all(
+                isinstance(nm, (N.NameExpr, N.MemberExpr)) and isinstance(nm.node, N.TypeInfo) and
+                self.tr.is_exception(nm.node) for nm in names):
+            # Against exception classes: by the object's MRO, by name (as `except` matches).
+            tests = [lean_str(nm.node.name) for nm in names]  # type: ignore[union-attr]
+            fn = "Py.Exc.isa" if x.ty.kind == "exc" else "Py.Value.isa"
+            return bind([x], lambda cs: "(" + " || ".join(f"{fn} {par(cs[0])} {t}" for t in tests) + ")", BOOL)
+        if x.ty.kind == "exc":
+            # Against builtin value classes: an exception is none of them, only an `object`.
+            hit = all(isinstance(nm, (N.NameExpr, N.MemberExpr)) for nm in names) and \
+                any(nm.fullname == "builtins.object" for nm in names)  # type: ignore[union-attr]
+            if not all(isinstance(nm, (N.NameExpr, N.MemberExpr)) and nm.fullname in BUILTIN_CLASSES
+                       for nm in names):
+                raise Unsupported("isinstance-class", "an exception against mixed classes")
+            return Tm("true" if hit else "false", False, BOOL)
         classes = []
         for nm in names:
             if isinstance(nm, (N.NameExpr, N.MemberExpr)) and nm.fullname in BUILTIN_CLASSES:

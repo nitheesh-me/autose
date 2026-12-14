@@ -26,7 +26,7 @@ def Py.«logic».«inference».«ollama».«OllamaCatalog».«__init__» («self
 def Py.«logic».«inference».«ollama».«native_root» («base_url» : String) : Py.M String := do
   let mut «trimmed» : String := default
   «trimmed» := (Py.Str.rstripChars «base_url» "/")
-  return (← (do if (Py.Str.endswith «trimmed» "/v1") then (do let __v2 ← (do let __v1 ← Py.len "/v1"; pure ((-__v1))); pure ((Py.Str.slice «trimmed» none (some __v2)))) else pure «trimmed»))
+  return (← (do if (Py.Str.endswith «trimmed» "/v1") then (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.len "/v1"; pure ((-__v1))); pure ((some __v2))); pure ((Py.Str.slice «trimmed» none __v3))) else pure «trimmed»))
 
 def Py.«logic».«inference».«ollama».«OllamaCatalog».«root» («self» : Py.Value) : Py.M String := do
   return (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_settings"; (Py.fromValue __v1 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v2.«base_url»)); Py.«logic».«inference».«ollama».«native_root» __v3))

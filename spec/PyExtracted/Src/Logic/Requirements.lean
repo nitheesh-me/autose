@@ -142,8 +142,8 @@ def Py.«logic».«requirements».«strip_requirements_section» («text» : Str
   «heading» := (← Py.List.getItem «headings» (-1))
   «next_heading» := (← (do let __v9 ← (do let __v8 ← (do let __v7 ← Py.ext "re.Match.end" [«heading»]; (Py.fromValue __v7 : Py.M Int)); pure ((Py.toValue (__v8 : Int)))); Py.ext "re.Pattern.search" [(Py.Value.handle "re.Pattern" 3866797037), (Py.toValue («text» : String)), __v9]))
   if (← Py.__bool__ «next_heading») then
-    return (← (do let __v16 ← (do let __v14 ← (do let __v11 ← (do let __v10 ← Py.ext "re.Match.start" [«heading»]; (Py.fromValue __v10 : Py.M Int)); pure ((Py.Str.slice «text» none (some __v11)))); let __v15 ← (do let __v13 ← (do let __v12 ← Py.ext "re.Match.start" [«next_heading»]; (Py.fromValue __v12 : Py.M Int)); pure ((Py.Str.slice «text» (some __v13) none))); pure ((__v14 ++ __v15))); pure ((Py.Str.strip __v16))))
-  return (← (do let __v19 ← (do let __v18 ← (do let __v17 ← Py.ext "re.Match.start" [«heading»]; (Py.fromValue __v17 : Py.M Int)); pure ((Py.Str.slice «text» none (some __v18)))); pure ((Py.Str.rstrip __v19))))
+    return (← (do let __v18 ← (do let __v16 ← (do let __v12 ← (do let __v11 ← (do let __v10 ← Py.ext "re.Match.start" [«heading»]; (Py.fromValue __v10 : Py.M Int)); pure ((some __v11))); pure ((Py.Str.slice «text» none __v12))); let __v17 ← (do let __v15 ← (do let __v14 ← (do let __v13 ← Py.ext "re.Match.start" [«next_heading»]; (Py.fromValue __v13 : Py.M Int)); pure ((some __v14))); pure ((Py.Str.slice «text» __v15 none))); pure ((__v16 ++ __v17))); pure ((Py.Str.strip __v18))))
+  return (← (do let __v22 ← (do let __v21 ← (do let __v20 ← (do let __v19 ← Py.ext "re.Match.start" [«heading»]; (Py.fromValue __v19 : Py.M Int)); pure ((some __v20))); pure ((Py.Str.slice «text» none __v21))); pure ((Py.Str.rstrip __v22))))
 
 def Py.«logic».«requirements».«summarise» («requirements» : (List Py.«logic».«requirements».«Requirement»)) : Py.M String := do
   let mut «counts» : (Py.Dict String Int) := default

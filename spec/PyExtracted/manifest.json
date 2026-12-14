@@ -1339,7 +1339,7 @@
    "line": 708,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "calls logic.session.Session.return_to_recorded_model (coerce)",
+   "reason": "calls logic.session.Session.return_to_recorded_model (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._review_plan": {
@@ -1657,12 +1657,12 @@
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.delete_session": {
-   "blocked_by": "gui.bridge.SessionBridge._open_on_file",
+   "blocked_by": "gui.bridge.SessionBridge.sessions",
    "end_line": 1017,
    "line": 1008,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "calls gui.bridge.SessionBridge._open_on_file (calls-blocked)",
+   "reason": "calls gui.bridge.SessionBridge.sessions (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.doctor": {
@@ -9315,8 +9315,8 @@
    "line": 452,
    "module": "logic.common.agent",
    "ok": false,
-   "reason": "builtin:type (line 454)",
-   "reason_key": "builtin:type"
+   "reason": "type-name-of: Py.Value (line 454)",
+   "reason_key": "type-name-of"
   },
   "logic.common.agent.BaseAgent.tool_names": {
    "end_line": 475,
@@ -15739,12 +15739,62 @@
    "source_sha": "3750c5bfe1e069ed"
   },
   "logic.common.memory.SessionMemory._absorb": {
+   "calls": [
+    "logic.common.memory.Exchange.render",
+    "logic.common.memory._describe"
+   ],
    "end_line": 435,
+   "ext": {
+    "callable.__call__": {
+     "kind": "call",
+     "raises": [
+      [
+       "builtins.Exception",
+       [
+        "Exception",
+        "BaseException"
+       ]
+      ],
+      [
+       "builtins.BaseException",
+       [
+        "BaseException"
+       ]
+      ]
+     ],
+     "ret": {
+      "kind": "str"
+     },
+     "targets": []
+    }
+   },
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abmemory\u00bb.\u00abSessionMemory\u00bb.\u00ab_absorb\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Memory.lean",
    "line": 410,
+   "method_of": "logic.common.memory.SessionMemory",
    "module": "logic.common.memory",
-   "ok": false,
-   "reason": "coerce: Py.Exc \u2192 outside object builtins.BaseException (line 422)",
-   "reason_key": "coerce"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.common.memory.SessionMemory"
+     }
+    ],
+    [
+     "exchange",
+     {
+      "kind": "user",
+      "name": "logic.common.memory.Exchange"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "9edbba6ff5b22a73"
   },
   "logic.common.memory.SessionMemory._over_verbatim": {
    "end_line": 385,
@@ -15897,13 +15947,44 @@
    "source_sha": "c6f658660d2dacf0"
   },
   "logic.common.memory.SessionMemory.record": {
-   "blocked_by": "logic.common.memory.SessionMemory._absorb",
+   "calls": [
+    "logic.common.memory.SessionMemory._absorb",
+    "logic.common.memory.SessionMemory._over_verbatim",
+    "logic.common.memory.SessionMemory._stored"
+   ],
    "end_line": 375,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abmemory\u00bb.\u00abSessionMemory\u00bb.\u00abrecord\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Memory.lean",
    "line": 366,
+   "method_of": "logic.common.memory.SessionMemory",
    "module": "logic.common.memory",
-   "ok": false,
-   "reason": "calls logic.common.memory.SessionMemory._absorb (coerce)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.common.memory.SessionMemory"
+     }
+    ],
+    [
+     "prompt",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "answer",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "c52c542e416a2cc9"
   },
   "logic.common.memory.SessionMemory.restore": {
    "end_line": 364,
@@ -16048,11 +16129,25 @@
   },
   "logic.common.memory._describe": {
    "end_line": 443,
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abmemory\u00bb.\u00ab_describe\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Memory.lean",
    "line": 438,
    "module": "logic.common.memory",
-   "ok": false,
-   "reason": "builtin:type (line 441)",
-   "reason_key": "builtin:type"
+   "ok": true,
+   "params": [
+    [
+     "exc",
+     {
+      "kind": "exc",
+      "name": "builtins.BaseException"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "84496f8e5ff7e6b9"
   },
   "logic.common.memory.cut_marker": {
    "end_line": 448,
@@ -24839,12 +24934,13 @@
    "source_sha": ""
   },
   "logic.common.tools.web._connect_checked": {
+   "blocked_by": "logic.common.tools.web._public_addresses",
    "end_line": 197,
    "line": 176,
    "module": "logic.common.tools.web",
    "ok": false,
-   "reason": "coerce: Py.Exc \u2192 outside object builtins.OSError (line 195)",
-   "reason_key": "coerce"
+   "reason": "calls logic.common.tools.web._public_addresses (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.tools.web._guarded_opener": {
    "end_line": 273,
@@ -32420,7 +32516,7 @@
    "line": 296,
    "module": "logic.inference.openai_compatible",
    "ok": false,
-   "reason": "calls logic.inference.openai_compatible._is_connection_failure (isinstance-class)",
+   "reason": "calls logic.inference.openai_compatible._is_connection_failure (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "logic.inference.openai_compatible.OpenAICompatibleChatModel._normalise": {
@@ -32495,12 +32591,13 @@
    "source_sha": "81e29552ee96f21d"
   },
   "logic.inference.openai_compatible.OpenAICompatibleChatModel._post": {
+   "blocked_by": "logic.inference.openai_compatible.OpenAICompatibleChatModel._post_once",
    "end_line": 522,
    "line": 509,
    "module": "logic.inference.openai_compatible",
    "ok": false,
-   "reason": "raise-expr (line 520)",
-   "reason_key": "raise-expr"
+   "reason": "calls logic.inference.openai_compatible.OpenAICompatibleChatModel._post_once (with-src-object)",
+   "reason_key": "calls-blocked"
   },
   "logic.inference.openai_compatible.OpenAICompatibleChatModel._post_once": {
    "end_line": 568,
@@ -32671,16 +32768,6 @@
   },
   "logic.inference.openai_compatible.OpenAICompatibleChatModel._unreachable_message": {
    "end_line": 573,
-   "ext": {
-    "builtins.Exception.__str__": {
-     "kind": "method",
-     "raises": [],
-     "ret": {
-      "kind": "str"
-     },
-     "targets": []
-    }
-   },
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abopenai_compatible\u00bb.\u00abOpenAICompatibleChatModel\u00bb.\u00ab_unreachable_message\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Inference/Openai_compatible.lean",
@@ -32699,7 +32786,7 @@
     [
      "exc",
      {
-      "kind": "ext",
+      "kind": "exc",
       "name": "builtins.Exception"
      }
     ]
@@ -33282,16 +33369,6 @@
   },
   "logic.inference.openai_compatible._TransientInferenceError.__init__": {
    "end_line": 226,
-   "ext": {
-    "builtins.Exception.__str__": {
-     "kind": "method",
-     "raises": [],
-     "ret": {
-      "kind": "str"
-     },
-     "targets": []
-    }
-   },
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abopenai_compatible\u00bb.\u00ab_TransientInferenceError\u00bb.\u00ab__init__\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Inference/Openai_compatible.lean",
@@ -33310,7 +33387,7 @@
     [
      "final",
      {
-      "kind": "ext",
+      "kind": "exc",
       "name": "builtins.Exception"
      }
     ]
@@ -33398,28 +33475,31 @@
    "source_sha": "d52864bd5bf371e9"
   },
   "logic.inference.openai_compatible._is_connection_failure": {
+   "blocked_by": "logic.inference.openai_compatible._unwrap",
    "end_line": 269,
    "line": 240,
    "module": "logic.inference.openai_compatible",
    "ok": false,
-   "reason": "isinstance-class: builtins.ConnectionError (line 258)",
-   "reason_key": "isinstance-class"
+   "reason": "calls logic.inference.openai_compatible._unwrap (coerce)",
+   "reason_key": "calls-blocked"
   },
   "logic.inference.openai_compatible._is_name_lookup_failure": {
+   "blocked_by": "logic.inference.openai_compatible._unwrap",
    "end_line": 275,
    "line": 272,
    "module": "logic.inference.openai_compatible",
    "ok": false,
-   "reason": "isinstance-class: socket.gaierror (line 275)",
-   "reason_key": "isinstance-class"
+   "reason": "calls logic.inference.openai_compatible._unwrap (coerce)",
+   "reason_key": "calls-blocked"
   },
   "logic.inference.openai_compatible._is_network_change": {
+   "blocked_by": "logic.inference.openai_compatible._NETWORK_CHANGED_ERRNOS",
    "end_line": 281,
    "line": 278,
    "module": "logic.inference.openai_compatible",
    "ok": false,
-   "reason": "isinstance-class: builtins.OSError (line 281)",
-   "reason_key": "isinstance-class"
+   "reason": "calls logic.inference.openai_compatible._NETWORK_CHANGED_ERRNOS (name)",
+   "reason_key": "calls-blocked"
   },
   "logic.inference.openai_compatible._last_chars": {
    "end_line": 691,
@@ -33540,8 +33620,8 @@
    "line": 229,
    "module": "logic.inference.openai_compatible",
    "ok": false,
-   "reason": "isinstance-class: urllib.error.URLError (line 237)",
-   "reason_key": "isinstance-class"
+   "reason": "coerce: Py.Exc \u2192 outside object urllib.error.URLError (line 237)",
+   "reason_key": "coerce"
   },
   "logic.inference.registry.CAMPUS_BASE_URL": {
    "end_line": 221,
@@ -34828,12 +34908,13 @@
    "source_sha": "efdd2367c8623cce"
   },
   "logic.persistence.FileSessionStore._read": {
+   "blocked_by": "logic.persistence.SessionRecord.from_dict",
    "end_line": 609,
    "line": 556,
    "module": "logic.persistence",
    "ok": false,
-   "reason": "builtin:type (line 597)",
-   "reason_key": "builtin:type"
+   "reason": "calls logic.persistence.SessionRecord.from_dict (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.persistence.FileSessionStore._write_gitignore": {
    "end_line": 645,
@@ -34968,7 +35049,7 @@
    "line": 508,
    "module": "logic.persistence",
    "ok": false,
-   "reason": "calls logic.persistence.FileSessionStore._read (builtin:type)",
+   "reason": "calls logic.persistence.FileSessionStore._read (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "logic.persistence.FileSessionStore.resolve": {
@@ -37613,12 +37694,12 @@
    "reason_key": "calls-blocked"
   },
   "logic.session.Session._record": {
-   "blocked_by": "logic.common.memory.SessionMemory.record",
+   "blocked_by": "logic.session.Session._emit",
    "end_line": 1919,
    "line": 1871,
    "module": "logic.session",
    "ok": false,
-   "reason": "calls logic.common.memory.SessionMemory.record (calls-blocked)",
+   "reason": "calls logic.session.Session._emit (field-default)",
    "reason_key": "calls-blocked"
   },
   "logic.session.Session._require_usable_context": {
@@ -38225,12 +38306,13 @@
    "reason_key": "unpack-target"
   },
   "logic.session.Session.return_to_recorded_model": {
+   "blocked_by": "logic.connections.provider_settings",
    "end_line": 1185,
    "line": 1133,
    "module": "logic.session",
    "ok": false,
-   "reason": "coerce: Py.Exc \u2192 Py.\u00ablogic\u00bb.\u00aberrors\u00bb.\u00abConfigurationError\u00bb (line 1170)",
-   "reason_key": "coerce"
+   "reason": "calls logic.connections.provider_settings (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.session.Session.review_changes_with": {
    "end_line": 1390,
@@ -39068,12 +39150,43 @@
    "source_sha": "f8ebf45235428006"
   },
   "logic.session._unusable_reason": {
+   "calls": [
+    "logic.credentials.CredentialStore.resolve",
+    "logic.inference.registry.available_providers"
+   ],
    "end_line": 2064,
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00ab_unusable_reason\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Session.lean",
    "line": 2055,
    "module": "logic.session",
-   "ok": false,
-   "reason": "str-of: Py.\u00ablogic\u00bb.\u00aberrors\u00bb.\u00abConfigurationError\u00bb (line 2064)",
-   "reason_key": "str-of"
+   "ok": true,
+   "params": [
+    [
+     "provider",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "error",
+     {
+      "kind": "exc",
+      "name": "logic.errors.ConfigurationError"
+     }
+    ],
+    [
+     "credentials",
+     {
+      "kind": "ref",
+      "name": "logic.credentials.CredentialStore"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "3bd9e7f499fe294b"
   },
   "logic.session._usual_address": {
    "calls": [
@@ -39115,19 +39228,47 @@
   },
   "logic.session.failure_message": {
    "end_line": 502,
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abfailure_message\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Session.lean",
    "line": 490,
    "module": "logic.session",
-   "ok": false,
-   "reason": "isinstance-class: logic.errors.MalformedToolCallError (line 500)",
-   "reason_key": "isinstance-class"
+   "ok": true,
+   "params": [
+    [
+     "exc",
+     {
+      "kind": "exc",
+      "name": "builtins.BaseException"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "9e7775d468987fcf"
   },
   "logic.session.failure_stop_reason": {
    "end_line": 512,
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abfailure_stop_reason\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Session.lean",
    "line": 505,
    "module": "logic.session",
-   "ok": false,
-   "reason": "isinstance-class: logic.errors.InferenceError (line 512)",
-   "reason_key": "isinstance-class"
+   "ok": true,
+   "params": [
+    [
+     "exc",
+     {
+      "kind": "exc",
+      "name": "builtins.BaseException"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "e05764565c6bd8bd"
   },
   "logic.session.serves_requested_window": {
    "end_line": 256,
@@ -42053,12 +42194,13 @@
    "reason_key": "calls-blocked"
   },
   "logic.workflows.staged.StagedWorkflow._check_time": {
+   "blocked_by": "logic.workflows.staged.StagedWorkflow._out_of_time",
    "end_line": 1281,
    "line": 1271,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "raise-expr (line 1281)",
-   "reason_key": "raise-expr"
+   "reason": "calls logic.workflows.staged.StagedWorkflow._out_of_time (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.workflows.staged.StagedWorkflow._final_answer": {
    "calls": [
@@ -43767,11 +43909,25 @@
   },
   "logic.workflows.staged._bound_reason": {
    "end_line": 1661,
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00ab_bound_reason\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Workflows/Staged.lean",
    "line": 1656,
    "module": "logic.workflows.staged",
-   "ok": false,
-   "reason": "isinstance-class: logic.errors.TimeBudgetExhausted (line 1657)",
-   "reason_key": "isinstance-class"
+   "ok": true,
+   "params": [
+    [
+     "exc",
+     {
+      "kind": "exc",
+      "name": "builtins.Exception"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "419d218bee4ee2d1"
   },
   "logic.workflows.staged._bounds_from_tuning": {
    "calls": [
@@ -49649,14 +49805,6 @@
   "tui.headless._ended_by": {
    "end_line": 242,
    "ext": {
-    "builtins.SystemExit.code": {
-     "kind": "attr",
-     "raises": [],
-     "ret": {
-      "kind": "any"
-     },
-     "targets": []
-    },
     "signal.Signals": {
      "kind": "new",
      "raises": [
@@ -49711,7 +49859,7 @@
     [
      "exc",
      {
-      "kind": "ext",
+      "kind": "exc",
       "name": "builtins.SystemExit"
      }
     ]
@@ -49752,12 +49900,53 @@
    "source_sha": "4abe1a3d7431605e"
   },
   "tui.headless._failure": {
+   "calls": [
+    "logic.session.failure_message",
+    "tui.headless._ended_by",
+    "tui.headless._text"
+   ],
    "end_line": 223,
+   "kind": "function",
+   "lean": "Py.\u00abtui\u00bb.\u00abheadless\u00bb.\u00ab_failure\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Tui/Headless.lean",
    "line": 205,
    "module": "tui.headless",
-   "ok": false,
-   "reason": "isinstance-class: logic.errors.MalformedToolCallError (line 213)",
-   "reason_key": "isinstance-class"
+   "ok": true,
+   "params": [
+    [
+     "exc",
+     {
+      "kind": "exc",
+      "name": "builtins.BaseException"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "args": [
+       {
+        "kind": "str"
+       },
+       {
+        "kind": "str"
+       }
+      ],
+      "kind": "dict"
+     },
+     {
+      "args": [
+       {
+        "kind": "exc",
+        "name": "builtins.BaseException"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    "kind": "tuple"
+   },
+   "source_sha": "8718a532e9d05a12"
   },
   "tui.headless._result": {
    "end_line": 360,
@@ -49778,11 +49967,25 @@
   },
   "tui.headless._text": {
    "end_line": 231,
+   "kind": "function",
+   "lean": "Py.\u00abtui\u00bb.\u00abheadless\u00bb.\u00ab_text\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Tui/Headless.lean",
    "line": 226,
    "module": "tui.headless",
-   "ok": false,
-   "reason": "builtin:type (line 229)",
-   "reason_key": "builtin:type"
+   "ok": true,
+   "params": [
+    [
+     "exc",
+     {
+      "kind": "exc",
+      "name": "builtins.BaseException"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "16476db668803a8b"
   },
   "tui.headless._writer": {
    "end_line": 323,
@@ -58151,7 +58354,7 @@
     [
      "final",
      {
-      "kind": "ext",
+      "kind": "exc",
       "name": "builtins.Exception"
      }
     ]

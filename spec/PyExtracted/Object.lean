@@ -95,6 +95,14 @@ instance : PyObject String where
   __bool__ s := pure (s != "")
   __lt__ a b := pure (decide (a < b))
 
+/-- An exception object: `str` is its message; `==` is the object's identity where it has one
+(a heap object), else its class and message. -/
+instance : PyObject Exc where
+  typeName := "BaseException"
+  __repr__ e := pure (Value.pyRepr (.exc e))
+  __str__ e := pure e.msg
+  __eq__ a b := pure (a == b)
+
 instance : PyObject Bytes where
   typeName := "bytes"
   __repr__ b := pure (bytesRepr b.data)

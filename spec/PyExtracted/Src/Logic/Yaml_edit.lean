@@ -113,7 +113,7 @@ def Py.«logic».«yaml_edit».«_render» («value» : Py.Value) : Py.M (Option
   if (← (do if !(Py.Value.isa «value» "str" || Py.Value.isa «value» "int" || Py.Value.isa «value» "float" || Py.Value.isa «value» "bool") then (do let __v1 ← (Py.fromValue «value» : Py.M Unit); pure (false)) else pure false)) then
     return none
   «dumped» := (← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.ishl 1 30; pure ((Py.toValue (__v2 : Int)))); Py.ext "yaml.safe_dump" [(Py.toValue ((Py.Dict.ofList [((Py.toValue ("k" : String)), «value»)]) : (Py.Dict Py.Value Py.Value))), (Py.Value.dict [(Py.Value.str "default_flow_style", (Py.toValue (false : Bool))), (Py.Value.str "allow_unicode", (Py.toValue (true : Bool))), (Py.Value.str "width", __v3)])]); (Py.fromValue __v4 : Py.M String)))
-  «text» := (← (do let __v6 ← (do let __v5 ← Py.len "k: "; pure ((Py.Str.slice «dumped» (some __v5) none))); pure ((Py.Str.rstripChars __v6 "\n"))))
+  «text» := (← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.len "k: "; pure ((some __v5))); pure ((Py.Str.slice «dumped» __v6 none))); pure ((Py.Str.rstripChars __v7 "\n"))))
   return (if (Py.Str.contains «text» "\n") then none else (some «text»))
 
 def Py.«logic».«yaml_edit».«_split_value» («rest» : String) : Py.M (Option (String × String)) := do
@@ -140,8 +140,8 @@ def Py.«logic».«yaml_edit».«_split_value» («rest» : String) : Py.M (Opti
       «close» := (← Py.«logic».«yaml_edit».«_closing_single_quote» «text»)
     else
       «found» := (← Py.ext "re.search" [(Py.toValue ("\\s#" : String)), (Py.toValue («text» : String))])
-      «value» := (← (do if (← Py.__bool__ «found») then (do let __v2 ← (do let __v1 ← Py.ext "re.Match.start" [«found»]; (Py.fromValue __v1 : Py.M Int)); pure ((Py.Str.slice «text» none (some __v2)))) else pure «text»))
-      «comment» := (← (do if (← Py.__bool__ «found») then (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.ext "re.Match.start" [«found»]; (Py.fromValue __v3 : Py.M Int)); pure ((Py.Str.slice «text» (some __v4) none))); pure ((Py.Str.lstrip __v5))) else pure ""))
+      «value» := (← (do if (← Py.__bool__ «found») then (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "re.Match.start" [«found»]; (Py.fromValue __v1 : Py.M Int)); pure ((some __v2))); pure ((Py.Str.slice «text» none __v3))) else pure «text»))
+      «comment» := (← (do if (← Py.__bool__ «found») then (do let __v7 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← Py.ext "re.Match.start" [«found»]; (Py.fromValue __v4 : Py.M Int)); pure ((some __v5))); pure ((Py.Str.slice «text» __v6 none))); pure ((Py.Str.lstrip __v7))) else pure ""))
       return (some ((Py.Str.rstrip «value»), «comment»))
   if «close».isNone then
     return none
@@ -150,7 +150,7 @@ def Py.«logic».«yaml_edit».«_split_value» («rest» : String) : Py.M (Opti
   «value» := «_ds_5»
   «remainder» := «_ds_6»
   «stripped» := (Py.Str.lstripChars «remainder» " ")
-  if (← (do let __v6 ← (do if (← Py.__bool__ «stripped») then pure (Py.toValue (!(Py.Str.startswith «stripped» "#") : Bool)) else pure (Py.toValue («stripped» : String))); Py.__bool__ __v6)) then
+  if (← (do let __v8 ← (do if (← Py.__bool__ «stripped») then pure (Py.toValue (!(Py.Str.startswith «stripped» "#") : Bool)) else pure (Py.toValue («stripped» : String))); Py.__bool__ __v8)) then
     return none
   return (some («value», «stripped»))
 
