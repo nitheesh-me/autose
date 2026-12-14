@@ -35,8 +35,6 @@ instance : Py.FromValue Py.«logic».«workflows».«staged».«WorkflowBounds»
   | .record _ fs => do pure { «max_validation_iterations» := (← Py.fieldOf "logic.workflows.staged.WorkflowBounds" fs "max_validation_iterations"), «time_budget_seconds» := (← Py.fieldOf "logic.workflows.staged.WorkflowBounds" fs "time_budget_seconds"), «max_format_retries» := (← Py.fieldOf "logic.workflows.staged.WorkflowBounds" fs "max_format_retries"), «max_tool_rounds» := (← Py.fieldOf "logic.workflows.staged.WorkflowBounds" fs "max_tool_rounds") }
   | v => v.castError "expected logic.workflows.staged.WorkflowBounds, got"
 
-def Py.«logic».«workflows».«staged».«DEFAULT_BOUNDS» : Py.«logic».«workflows».«staged».«WorkflowBounds» :=
-  ({ «max_validation_iterations» := Py.«logic».«limits».«UNLIMITED», «time_budget_seconds» := (Float.ofInt Py.«logic».«limits».«UNLIMITED»), «max_format_retries» := Py.«logic».«limits».«UNLIMITED», «max_tool_rounds» := Py.«logic».«limits».«UNLIMITED» } : Py.«logic».«workflows».«staged».«WorkflowBounds»)
 
 def Py.«logic».«workflows».«staged».«EARLIER_CHECK_PREFIX» : String :=
   "earlier_"
@@ -53,6 +51,15 @@ def Py.«logic».«workflows».«staged».«RETRY_PAUSE_SECONDS» : Float :=
 def Py.«logic».«workflows».«staged».«SAME_FAILURE_LIMIT» : Int :=
   5
 
+
+def Py.«logic».«workflows».«staged».«StagedWorkflow».«__init__» («self» : Py.Value) («tier» : String) («stages» : (List String)) («bounds» : (Option Py.«logic».«workflows».«staged».«WorkflowBounds»)) («clock» : Py.Value) («pause» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  Py.setAttr «self» "_tier" (Py.toValue («tier» : String))
+  Py.setAttr «self» "_stages" (Py.Value.tuple ((«stages» : (List String)).map Py.toValue))
+  Py.setAttr «self» "_explicit_bounds" (Py.toValue («bounds» : (Option Py.«logic».«workflows».«staged».«WorkflowBounds»)))
+  Py.setAttr «self» "_clock_source" «clock»
+  let _ ← (do let __v1 ← (do if (← Py.__bool__ «pause») then pure «pause» else pure (Py.Value.record "builtins.function" [("__qualname__", Py.Value.str "logic.workflows.staged._wait")])); Py.setAttr «self» "_pause" __v1)
+  return ()
 
 instance : Py.PyObject Py.«logic».«workflows».«staged».«WorkflowBounds» where
   typeName := "WorkflowBounds"
@@ -82,6 +89,19 @@ def Py.«logic».«workflows».«staged».«StagedWorkflow».«_final_answer» (
 
 def Py.«logic».«workflows».«staged».«StagedWorkflow».«_index_of» («self» : Py.Value) («stage» : String) : Py.M Int := do
   return (← (do if (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_stages"; (Py.fromValue __v1 : Py.M (List String))); pure ((__v2.contains «stage»)))) then (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_stages"; (Py.fromValue __v3 : Py.M (List String))); Py.List.index __v4 «stage») else pure 0))
+
+def Py.«logic».«workflows».«staged».«StagedWorkflow».«_precedes» («self» : Py.Value) («artifact» : String) («stage_name» : String) : Py.M Bool := do
+  let mut «_ds_11» : String := default
+  let mut «producer» : String := default
+  «_ds_11» := ""
+  for («_ds_9», «_ds_10») in (← (do let __v2 ← (do let __v1 ← (Py.readGlobal "logic.workflows.stages.STAGES"); (Py.fromValue __v1 : Py.M (Py.Dict String Py.«logic».«workflows».«stages».«StageSpec»))); pure ((__v2.items)))) do
+    if (← Py.__eq__ «_ds_10».«artifact» «artifact») then
+      «_ds_11» := «_ds_9»
+      break
+  «producer» := «_ds_11»
+  if (← (do if (← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_stages"; (Py.fromValue __v3 : Py.M (List String))); pure (!(__v4.contains «producer»)))) then pure true else (do let __v6 ← (do let __v5 ← Py.getAttr «self» "_stages"; (Py.fromValue __v5 : Py.M (List String))); pure (!(__v6.contains «stage_name»))))) then
+    return false
+  return (← (do let __v11 ← (do let __v8 ← (do let __v7 ← Py.getAttr «self» "_stages"; (Py.fromValue __v7 : Py.M (List String))); Py.List.index __v8 «producer»); let __v12 ← (do let __v10 ← (do let __v9 ← Py.getAttr «self» "_stages"; (Py.fromValue __v9 : Py.M (List String))); Py.List.index __v10 «stage_name»); pure (decide (__v11 < __v12))))
 
 def Py.«logic».«workflows».«staged».«StagedWorkflow».«stages» («self» : Py.Value) : Py.M (List String) := do
   return (← (do let __v1 ← Py.getAttr «self» "_stages"; (Py.fromValue __v1 : Py.M (List String))))

@@ -113,6 +113,33 @@ def Py.«logic».«common».«tools».«shell».«_as_parents» («word» : Stri
     return «word»
   return (← (do let __v5 ← (List.flatten <$> ((← Py.Str.split «word» "/")).mapM (fun «part» => ((fun __x => [__x]) <$> (do let __v4 ← Py.«logic».«common».«tools».«shell».«_may_be_parent» «part»; pure ((if __v4 then ".." else «part»)))))); pure ((Py.Str.join "/" __v5))))
 
+def Py.«logic».«common».«tools».«shell».«_glued_value» («word» : String) : Py.M (Option String) := do
+  let mut «index» : Int := default
+  if (!(Py.Str.startswith «word» "-") || (Py.Str.startswith «word» "--")) then
+    return none
+  «index» := 1
+  for _ in Py.forever do
+    if !(← (do if (← (do let __v1 ← Py.len «word»; pure (decide («index» < __v1)))) then (do if (← (do let __v2 ← Py.Str.getItem «word» «index»; pure ((Py.Str.isascii __v2)))) then (do let __v3 ← Py.Str.getItem «word» «index»; pure ((Py.Str.isalnum __v3))) else pure false) else pure false)) then break
+    «index» := («index» + 1)
+  if (← (do if decide («index» < 2) then pure true else (do if (← (do let __v4 ← Py.len «word»; pure (decide («index» ≥ __v4)))) then pure true else (do let __v5 ← Py.Str.getItem «word» «index»; pure (!(Py.Str.contains "/~." __v5)))))) then
+    return none
+  return (some (Py.Str.slice «word» (some «index») none))
+
+def Py.«logic».«common».«tools».«shell».«_candidates» («word» : String) : Py.M (List String) := do
+  let mut «found» : (List String) := default
+  let mut «match» : Py.Value := default
+  let mut «glued» : (Option String) := default
+  if (Py.«logic».«common».«tools».«shell».«_OPERATORS».contains «word») then
+    return []
+  «found» := [«word»]
+  «match» := (← Py.ext "re.Pattern.match" [(Py.Value.handle "re.Pattern" 1493967521), (Py.toValue («word» : String))])
+  if (← (do let __v1 ← (do if (← Py.__bool__ «match») then Py.ext "re.Match.group" [«match», (Py.toValue ("value" : String))] else pure «match»); Py.__bool__ __v1)) then
+    «found» := (← (do let __v3 ← (do let __v2 ← Py.ext "re.Match.group" [«match», (Py.toValue ("value" : String))]; (Py.fromValue __v2 : Py.M String)); pure («found» ++ [__v3])))
+  «glued» := (← Py.«logic».«common».«tools».«shell».«_glued_value» «word»)
+  if (← Py.__bool__ «glued») then
+    «found» := «found» ++ [(Py.narrow «glued»)]
+  return «found»
+
 def Py.«logic».«common».«tools».«shell».«_cd_target» («rest» : (List String)) : Py.M String := do
   let mut «index» : Int := default
   let mut «target» : String := default
@@ -231,6 +258,30 @@ def Py.«logic».«common».«tools».«shell».«_resolve» («word» : String)
   if (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "pathlib.Path.is_absolute" [«path»]; (Py.fromValue __v1 : Py.M Bool)); pure (!__v2)); pure ((__v3 && !«base».isNone)))) then
     «path» := (← Py.ext "pathlib.Path.__truediv__" [«base», «path»])
   return «path»
+
+def Py.«logic».«common».«tools».«shell».«_runs_a_shell» («words» : (List String)) : Py.M Bool := do
+  let mut «start» : Bool := default
+  let mut «skip_target» : Bool := default
+  let mut «wrapped» : Bool := default
+  «start» := true
+  «skip_target» := false
+  «wrapped» := false
+  for «word» in «words» do
+    if (← (do if (← Py.«logic».«common».«tools».«shell».«_is_shell» «word») then pure true else (do let __v1 ← Py.__eq__ «word» "."; pure ((__v1 && «start»))))) then
+      return true
+    if «skip_target» then
+      «skip_target» := false
+      continue
+    if («start» && ((Py.Str.isascii «word») && (Py.Str.isdigit «word»))) then
+      continue
+    if (← (do if «start» then Py.«logic».«common».«tools».«shell».«_is_redirection» «word» else pure false)) then
+      «skip_target» := true
+      continue
+    if («wrapped» && (Py.Str.startswith «word» "-")) then
+      continue
+    «wrapped» := («start» && ([("command", "builtin", "exec").1, ("command", "builtin", "exec").2.1, ("command", "builtin", "exec").2.2].contains «word»))
+    «start» := (← (do if (Py.«logic».«common».«tools».«shell».«_COMMAND_STARTS».contains «word») then pure true else (do if (Py.«logic».«common».«tools».«shell».«_RESERVED_STARTS».contains «word») then pure true else (do if («start» && ([("command", "builtin", "exec").1, ("command", "builtin", "exec").2.1, ("command", "builtin", "exec").2.2].contains «word»)) then pure true else (do if «start» then (do let __v3 ← (do let __v2 ← Py.ext "re.Pattern.match" [(Py.Value.handle "re.Pattern" 1493967521), (Py.toValue («word» : String))]; Py.__bool__ __v2); pure ((__v3 && !(Py.Str.startswith «word» "-")))) else pure false)))))
+  return false
 
 def Py.«logic».«common».«tools».«shell».«_unmask» («text» : String) : Py.M String := do
   let mut «text» := «text»

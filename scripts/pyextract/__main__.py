@@ -14,7 +14,9 @@ from __future__ import annotations
 import argparse
 import collections
 import json
+import os
 import sys
+import traceback
 from typing import Any
 
 from .frontend import ROOT, SRC, load
@@ -110,6 +112,8 @@ def main(argv: list[str] | None = None) -> int:
         try:
             items[full] = tr.translate_function(full)
         except Exception as e:  # noqa: BLE001
+            if os.environ.get("PYEXTRACT_TRACE"):
+                traceback.print_exc()
             r = FnResult(full, tr.func_module[full], f.line, f.end_line or f.line, False,
                          reason=f"translator-error: {type(e).__name__}: {e}", reason_key="translator-error")
             items[full] = r
@@ -563,6 +567,8 @@ def build_manifest(items: dict[str, FnResult], types: dict[str, TypeResult], fil
                 e["generator"] = True
             if r.state:
                 e["state"] = True
+            if r.stub:
+                e["stub"] = True
             if r.is_method_of:
                 e["method_of"] = r.is_method_of
             e["kind"] = r.kind

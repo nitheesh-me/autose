@@ -2,6 +2,7 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
+import PyExtracted.Src.Logic.Tiers
 import PyExtracted.Src.Logic.Workflows.Staged
 import PyExtracted.Src.Logic.Workflows.Stages
 
@@ -12,6 +13,10 @@ set_option maxRecDepth 4096
 def Py.«logic».«workflows».«forge».«FORGE_STAGES» : (List String) :=
   [Py.«logic».«workflows».«stages».«DESIGN», Py.«logic».«workflows».«stages».«PLAN», Py.«logic».«workflows».«stages».«EXECUTE»]
 
+
+def Py.«logic».«workflows».«forge».«ForgeWorkflow».«__init__» («self» : Py.Value) («bounds» : (Option Py.«logic».«workflows».«staged».«WorkflowBounds»)) («kwargs» : (Py.Dict String Py.Value)) : Py.M Unit := do
+  let _ ← (do let __s ← Py.bindArgs "__init__" [{ name := "tier", kind := .posOrKw, dflt := none }, { name := "stages", kind := .posOrKw, dflt := none }, { name := "bounds", kind := .kwOnly, dflt := some (Py.toValue (none : (Option Py.«logic».«workflows».«staged».«WorkflowBounds»))) }, { name := "clock", kind := .kwOnly, dflt := some Py.Value.none }, { name := "pause", kind := .kwOnly, dflt := some Py.Value.none }] ([(Py.toValue (Py.«logic».«tiers».«FORGE» : String))] ++ [(Py.Value.tuple ((Py.«logic».«workflows».«forge».«FORGE_STAGES» : (List String)).map Py.toValue))]) ([("bounds", (Py.toValue («bounds» : (Option Py.«logic».«workflows».«staged».«WorkflowBounds»))))] ++ («kwargs».entries.map fun (k, v) => (k, Py.toValue v))); Py.«logic».«workflows».«staged».«StagedWorkflow».«__init__» «self» (← (Py.fromValue (__s.getD 0 Py.Value.none) : Py.M String)) (← (Py.fromValue (__s.getD 1 Py.Value.none) : Py.M (List String))) (← (Py.fromValue (__s.getD 2 Py.Value.none) : Py.M (Option Py.«logic».«workflows».«staged».«WorkflowBounds»))) (← (Py.fromValue (__s.getD 3 Py.Value.none) : Py.M Py.Value)) (← (Py.fromValue (__s.getD 4 Py.Value.none) : Py.M Py.Value)) : Py.M Unit)
+  return ()
 
 def Py.«logic».«workflows».«forge».«__all__» : (List String) :=
   ["ForgeWorkflow", "FORGE_STAGES"]

@@ -199,6 +199,20 @@ instance : Py.PyObject Py.«logic».«persistence».«QueuedRequest» where
     if !(← Py.__eq__ a.«queued_at» b.«queued_at») then return false
     return true
 
+def Py.«logic».«persistence».«_float» («value» : Py.Value) : Py.M Float := do
+  let mut «number» : Float := default
+  try
+    «number» := (← Py.Value.toFloat «value»)
+  catch __e1 =>
+    if __e1.isa "TypeError" || __e1.isa "ValueError" || __e1.isa "OverflowError" then
+      return (0.0 : Float)
+    else
+      throw __e1
+  return (← (do let __v3 ← (do let __v2 ← Py.ext "math.isfinite" [(Py.toValue («number» : Float))]; (Py.fromValue __v2 : Py.M Bool)); pure ((if __v3 then «number» else (0.0 : Float)))))
+
+def Py.«logic».«persistence».«QueuedRequest».«from_dict» («document» : (Py.Dict String Py.Value)) : Py.M Py.«logic».«persistence».«QueuedRequest» := do
+  return (← (do let __v1 ← Py.Value.strM («document».getD "id" (Py.toValue ("" : String))); let __v2 ← Py.Value.strM («document».getD "prompt" (Py.toValue ("" : String))); let __v3 ← Py.Value.strM («document».getD "tier" (Py.toValue ("" : String))); let __v4 ← Py.«logic».«persistence».«_float» («document».getD "queued_at" Py.Value.none); pure (({ «id» := __v1, «prompt» := __v2, «tier» := __v3, «queued_at» := __v4 } : Py.«logic».«persistence».«QueuedRequest»))))
+
 def Py.«logic».«persistence».«QueuedRequest».«to_dict» («self» : Py.«logic».«persistence».«QueuedRequest») : Py.M (Py.Dict String Py.Value) := do
   return (Py.Dict.ofList [("id", (Py.toValue («self».«id» : String))), ("prompt", (Py.toValue («self».«prompt» : String))), ("tier", (Py.toValue («self».«tier» : String))), ("queued_at", (Py.toValue («self».«queued_at» : Float)))])
 
@@ -271,6 +285,26 @@ def Py.«logic».«persistence».«SessionRecord».«to_dict» («self» : Py.«
 def Py.«logic».«persistence».«SessionRecord».«total_tokens» («self» : Py.«logic».«persistence».«SessionRecord») : Py.M Int := do
   return («self».«prompt_tokens» + «self».«completion_tokens»)
 
+
+def Py.«logic».«persistence».«SessionStore».«delete» («self» : Py.Value) («session_id» : String) : Py.M Bool := do
+  pure ()
+  Py.Value.castError "a Protocol method body returns None" Py.Value.none
+
+def Py.«logic».«persistence».«SessionStore».«latest» («self» : Py.Value) : Py.M (Option Py.«logic».«persistence».«SessionRecord») := do
+  pure ()
+  return none
+
+def Py.«logic».«persistence».«SessionStore».«list» («self» : Py.Value) («limit» : Int) : Py.M (List Py.«logic».«persistence».«SessionRecord») := do
+  pure ()
+  Py.Value.castError "a Protocol method body returns None" Py.Value.none
+
+def Py.«logic».«persistence».«SessionStore».«load» («self» : Py.Value) («session_id» : String) : Py.M (Option Py.«logic».«persistence».«SessionRecord») := do
+  pure ()
+  return none
+
+def Py.«logic».«persistence».«SessionStore».«save» («self» : Py.Value) («record» : Py.«logic».«persistence».«SessionRecord») : Py.M Unit := do
+  pure ()
+  return ()
 
 structure Py.«logic».«persistence».«SessionStoreError» where
 

@@ -2,6 +2,10 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
+import PyExtracted.Src.Logic.Common.Tool
+import PyExtracted.Src.Logic.Common.Tools.Background
+import PyExtracted.Src.Logic.Common.Tools.Editing
+import PyExtracted.Src.Logic.Common.Tools.Git
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -21,6 +25,20 @@ def Py.«logic».«common».«tools».«NETWORK_TOOL_NAMES» : (List String) :=
 
 def Py.«logic».«common».«tools».«READ_ONLY_TOOL_NAMES» : (List String) :=
   ["read_file", "list_files", "search_files", "find_files", "git_status", "git_diff", "git_log"]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 def Py.«logic».«common».«tools».«__all__» : (List String) :=
   ["BUILTIN_TOOLS", "READ_ONLY_TOOL_NAMES", "MUTATING_TOOL_NAMES", "NETWORK_TOOL_NAMES", "GIT_TOOL_NAMES", "KNOWLEDGE_TOOL_NAMES", "BACKGROUND_TOOL_NAMES", "catalog_subset"]

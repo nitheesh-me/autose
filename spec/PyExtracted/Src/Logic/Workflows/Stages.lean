@@ -10,6 +10,8 @@ import PyExtracted.Src.Logic.Common.Tool
 import PyExtracted.Src.Logic.Common.Tools
 import PyExtracted.Src.Logic.Common.Workspace
 import PyExtracted.Src.Logic.Inference.Base
+import PyExtracted.Src.Logic.Requirements
+import PyExtracted.Src.Logic.Workflows.Prompts
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -55,6 +57,16 @@ instance : Py.FromValue Py.«logic».«workflows».«stages».«StageSpec» wher
   | .record _ fs => do pure { «name» := (← Py.fieldOf "logic.workflows.stages.StageSpec" fs "name"), «title» := (← Py.fieldOf "logic.workflows.stages.StageSpec" fs "title"), «system_prompt» := (← Py.fieldOf "logic.workflows.stages.StageSpec" fs "system_prompt"), «tool_names» := (← Py.fieldOf "logic.workflows.stages.StageSpec" fs "tool_names"), «allowed_statuses» := (← Py.fieldOf "logic.workflows.stages.StageSpec" fs "allowed_statuses"), «guard» := (← Py.fieldOf "logic.workflows.stages.StageSpec" fs "guard"), «artifact» := (← Py.fieldOf "logic.workflows.stages.StageSpec" fs "artifact"), «label» := (← Py.fieldOf "logic.workflows.stages.StageSpec" fs "label"), «reads_only» := (← Py.fieldOf "logic.workflows.stages.StageSpec" fs "reads_only") }
   | v => v.castError "expected logic.workflows.stages.StageSpec, got"
 
+def Py.«logic».«workflows».«stages».«VALIDATE» : String :=
+  "validate"
+
+def Py.«logic».«workflows».«stages».«_read_only»  : Py.M (List String) := do
+  return Py.«logic».«common».«tools».«READ_ONLY_TOOL_NAMES»
+
+def Py.«logic».«workflows».«stages».«_shell»  : Py.M (List String) := do
+  return (["run_command"] ++ Py.«logic».«common».«tools».«BACKGROUND_TOOL_NAMES»)
+
+
 
 def Py.«logic».«workflows».«stages».«StageAgent».«keeps_a_stopped_reply» : Bool :=
   false
@@ -64,9 +76,6 @@ def Py.«logic».«workflows».«stages».«StageSpec».«can_write» («self» 
 
 def Py.«logic».«workflows».«stages».«StageSpec».«owns_ledger» («self» : Py.«logic».«workflows».«stages».«StageSpec») : Py.M Bool := do
   return (Py.truthy «self».«allowed_statuses»)
-
-def Py.«logic».«workflows».«stages».«VALIDATE» : String :=
-  "validate"
 
 def Py.«logic».«workflows».«stages».«VALIDATE_SCRATCH_DIRECTORY» : String :=
   ".autose-scratch"
@@ -96,9 +105,6 @@ def Py.«logic».«workflows».«stages».«_common_prefix» («first» : String
 def Py.«logic».«workflows».«stages».«_posix_shell»  : Py.M Bool := do
   return (← (do let __v2 ← (do let __v1 ← (Py.readGlobal "os.name"); (Py.fromValue __v1 : Py.M String)); pure (!(← Py.__eq__ __v2 "nt"))))
 
-def Py.«logic».«workflows».«stages».«_read_only»  : Py.M (List String) := do
-  return Py.«logic».«common».«tools».«READ_ONLY_TOOL_NAMES»
-
 def Py.«logic».«workflows».«stages».«_shares_its_file» («path» : Py.Value) : Py.M Bool := do
   let mut «info» : Py.Value := default
   try
@@ -109,6 +115,3 @@ def Py.«logic».«workflows».«stages».«_shares_its_file» («path» : Py.Va
     else
       throw __e1
   return (← (do if (← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.ext "os.stat_result.st_mode" [«info»]; (Py.fromValue __v2 : Py.M Int)); pure ((Py.toValue (__v3 : Int)))); Py.ext "stat.S_ISREG" [__v4]); (Py.fromValue __v5 : Py.M Bool))) then (do let __v7 ← (do let __v6 ← Py.ext "os.stat_result.st_nlink" [«info»]; (Py.fromValue __v6 : Py.M Int)); pure (decide (__v7 > 1))) else pure false))
-
-def Py.«logic».«workflows».«stages».«_shell»  : Py.M (List String) := do
-  return (["run_command"] ++ Py.«logic».«common».«tools».«BACKGROUND_TOOL_NAMES»)

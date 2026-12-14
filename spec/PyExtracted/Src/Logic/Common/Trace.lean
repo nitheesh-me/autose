@@ -181,6 +181,17 @@ def Py.«logic».«common».«trace».«_TOOL_KEYS» : (List String) :=
 def Py.«logic».«common».«trace».«__all__» : (List String) :=
   ["RunTrace", "TraceRecorder", "MAX_TRACE_STEPS", "MAX_TRACE_ROUNDS", "TRACE_PREVIEW_CHARS", "TRACE_ARGUMENT_CHARS"]
 
+def Py.«logic».«common».«trace».«_float» («value» : Py.Value) : Py.M Float := do
+  let mut «number» : Float := default
+  try
+    «number» := (← Py.Value.toFloat «value»)
+  catch __e1 =>
+    if __e1.isa "TypeError" || __e1.isa "ValueError" || __e1.isa "OverflowError" then
+      return (0.0 : Float)
+    else
+      throw __e1
+  return (← (do let __v3 ← (do let __v2 ← Py.ext "math.isfinite" [(Py.toValue («number» : Float))]; (Py.fromValue __v2 : Py.M Bool)); pure ((if __v3 then «number» else (0.0 : Float)))))
+
 def Py.«logic».«common».«trace».«_items» («value» : Py.Value) : Py.M (List (Py.Dict String Py.Value)) := do
   if !(Py.Value.isa «value» "list" || Py.Value.isa «value» "tuple") then
     return []

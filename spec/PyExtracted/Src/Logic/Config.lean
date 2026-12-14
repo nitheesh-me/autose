@@ -132,6 +132,19 @@ def Py.«logic».«config».«_deep_merge» («base» : (Py.Dict String Py.Value
   return «merged»
 partial_fixpoint
 
+def Py.«logic».«config».«_float» («value» : Py.Value) («fallback» : Float) («label» : String) : Py.M Float := do
+  if (← Py.__bool__ (if «value».isNone then (Py.toValue («value».isNone : Bool)) else (Py.toValue ((«value» == (Py.toValue "")) : Bool)))) then
+    return «fallback»
+  try
+    return (← Py.Value.toFloat «value»)
+  catch __e1 =>
+    if __e1.isa "TypeError" || __e1.isa "ValueError" then
+      let «exc» := __e1
+      Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] (← (do let __v2 ← Py.__repr__ «value»; pure ((«label» ++ " must be a number, got " ++ __v2))))
+    else
+      throw __e1
+  Py.builtinRaise "RuntimeError" "fell off the end"
+
 def Py.«logic».«config».«_is_workspace_file» («path» : Py.Value) («root» : Py.Value) («others» : (List Py.Value)) : Py.M Bool := do
   let mut «target» : Py.Value := default
   let mut «settings» : Py.Value := default
@@ -149,6 +162,13 @@ def Py.«logic».«config».«_mapping» («value» : Py.Value) («label» : Str
   if !(Py.Value.isa «value» "dict") then
     Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] (← (do let __v1 ← Py.__repr__ «value»; pure ((«label» ++ " must be a mapping, got " ++ __v1))))
   return (← (do let __v3 ← (do let __v2 ← (Py.fromValue «value» : Py.M (Py.Dict Py.Value Py.Value)); (Py.fromValue (Py.toValue (__v2 : (Py.Dict Py.Value Py.Value))) : Py.M (Py.Dict String Py.Value))); pure ((Py.Dict.ofList ((__v3.entries))))))
+
+def Py.«logic».«config».«_optional_float» («value» : Py.Value) («fallback» : (Option Float)) («label» : String) : Py.M (Option Float) := do
+  if «value».isNone then
+    return «fallback»
+  if (← Py.__bool__ (if («value» == (Py.toValue "")) then (Py.toValue ((«value» == (Py.toValue "")) : Bool)) else (Py.toValue ((match «value» with | .bool false => true | _ => false) : Bool)))) then
+    return none
+  return (← (do let __v2 ← (do let __c1 ← (do if (← Py.__bool__ «fallback») then pure (Py.narrow «fallback») else pure (0.0 : Float)); Py.«logic».«config».«_float» «value» __c1 «label» : Py.M Float); pure ((some __v2))))
 
 def Py.«logic».«config».«_prompt_override_warnings» («overrides» : (Py.Dict String String)) : Py.M (List String) := do
   let mut «unknown» : (List String) := default

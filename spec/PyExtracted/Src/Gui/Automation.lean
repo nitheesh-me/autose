@@ -33,6 +33,18 @@ def Py.«gui».«automation».«AutomationRunner».«stop» («self» : Py.Value
     let _ ← (do let __v4 ← Py.ext "threading.Thread.join" [«thread», (Py.Value.dict [(Py.Value.str "timeout", (Py.toValue («wait» : Float)))])]; (Py.fromValue __v4 : Py.M Unit))
   return ()
 
+def Py.«gui».«automation».«Desk».«is_running» («self» : Py.Value) («session_id» : String) : Py.M Bool := do
+  pure ()
+  Py.Value.castError "a Protocol method body returns None" Py.Value.none
+
+def Py.«gui».«automation».«Desk».«publish_automation» («self» : Py.Value) («frame» : (Py.Dict String Py.Value)) : Py.M Unit := do
+  pure ()
+  return ()
+
+def Py.«gui».«automation».«Desk».«start_unattended» («self» : Py.Value) («title» : String) («prompt» : String) («tier» : (Option String)) («origin» : (Py.Dict String Py.Value)) : Py.M String := do
+  pure ()
+  Py.Value.castError "a Protocol method body returns None" Py.Value.none
+
 structure Py.«gui».«automation».«SkippedRun» where
 
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson

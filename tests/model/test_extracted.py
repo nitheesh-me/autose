@@ -43,7 +43,11 @@ if not MANIFEST.exists():
 MAN = json.loads(MANIFEST.read_text())
 FUNCS = {k: v for k, v in MAN["functions"].items() if v["ok"]}
 ONLY = os.environ.get("EXTRACTED", "")
+# A Protocol stub returns None; where its declared type cannot hold that, the model flags the call
+# (castError): nothing to compare.
 SELECTED = sorted(k for k in FUNCS if FUNCS[k].get("kind") not in ("global", "outside-global")
+                  and not (FUNCS[k].get("stub") and FUNCS[k].get("ret", {}).get("kind") not in
+                           ("unit", "opt", "any", "ext", "ref"))
                   and (not ONLY or any(k == p or k.startswith(p + ".") for p in ONLY.split(","))))
 
 
@@ -766,7 +770,10 @@ def call_python(full: str, entry: dict, args: list[Any]) -> Any:
     result = _call_python(full, entry, args)
     # A generator function's result is the items it yields, iterated to the end at once (as the
     # Lean side runs it: Py.Gen.toList).
-    return list(result) if entry.get("generator") else result
+    if entry.get("generator"):
+        # An @contextmanager function returns its generator wrapped: the items are the generator's.
+        return list(getattr(result, "gen", result))
+    return result
 
 
 def _call_python(full: str, entry: dict, args: list[Any]) -> Any:

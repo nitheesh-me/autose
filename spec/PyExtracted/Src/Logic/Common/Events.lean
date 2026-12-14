@@ -51,6 +51,10 @@ instance : Py.PyObject Py.«logic».«common».«events».«Event» where
 def Py.«logic».«common».«events».«Event».«to_dict» («self» : Py.«logic».«common».«events».«Event») : Py.M (Py.Dict String Py.Value) := do
   return (← (do let __v3 ← (do let __v2 ← (do let __v1 ← (Py.fromValue (Py.toValue («self».«data» : (Py.Dict String Py.Value))) : Py.M (Py.Dict Py.Value Py.Value)); pure ((Py.Dict.ofList ((__v1.entries))))); pure ((Py.toValue (__v2 : (Py.Dict Py.Value Py.Value))))); pure ((Py.Dict.ofList [("type", (Py.toValue («self».«type» : String))), ("message", (Py.toValue («self».«message» : String))), ("data", __v3), ("timestamp", (Py.toValue («self».«timestamp» : Float)))]))))
 
+def Py.«logic».«common».«events».«EventSink».«emit» («self» : Py.Value) («event» : Py.«logic».«common».«events».«Event») : Py.M Unit := do
+  pure ()
+  return ()
+
 
 def Py.«logic».«common».«events».«NullEventSink».«emit» («self» : Py.Value) («event» : Py.«logic».«common».«events».«Event») : Py.M Unit := do
   return ()

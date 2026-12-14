@@ -33,6 +33,10 @@ instance : Py.PyObject Py.«logic».«inference».«catalog».«LoadedWindow» w
     return true
 
 
+def Py.«logic».«inference».«catalog».«LoadedWindowReader».«loaded_window» («self» : Py.Value) («name» : String) : Py.M (Option Py.«logic».«inference».«catalog».«LoadedWindow») := do
+  pure ()
+  return none
+
 
 structure Py.«logic».«inference».«catalog».«ModelInfo» where
   «name» : String
@@ -56,6 +60,10 @@ instance : Py.FromValue Py.«logic».«inference».«catalog».«ModelInfo» whe
   fromValue
   | .record _ fs => do pure { «name» := (← Py.fieldOf "logic.inference.catalog.ModelInfo" fs "name"), «context_length» := (← Py.fieldOf "logic.inference.catalog.ModelInfo" fs "context_length"), «context_length_measured» := (← Py.fieldOf "logic.inference.catalog.ModelInfo" fs "context_length_measured"), «max_context_length» := (← Py.fieldOf "logic.inference.catalog.ModelInfo" fs "max_context_length"), «supports_tools» := (← Py.fieldOf "logic.inference.catalog.ModelInfo" fs "supports_tools"), «parameter_size» := (← Py.fieldOf "logic.inference.catalog.ModelInfo" fs "parameter_size"), «quantization» := (← Py.fieldOf "logic.inference.catalog.ModelInfo" fs "quantization"), «size_bytes» := (← Py.fieldOf "logic.inference.catalog.ModelInfo" fs "size_bytes"), «family» := (← Py.fieldOf "logic.inference.catalog.ModelInfo" fs "family"), «gpu_fraction» := (← Py.fieldOf "logic.inference.catalog.ModelInfo" fs "gpu_fraction") }
   | v => v.castError "expected logic.inference.catalog.ModelInfo, got"
+
+def Py.«logic».«inference».«catalog».«ModelCatalog».«list_models» («self» : Py.Value) : Py.M (List Py.«logic».«inference».«catalog».«ModelInfo») := do
+  pure ()
+  Py.Value.castError "a Protocol method body returns None" Py.Value.none
 
 instance : Py.PyObject Py.«logic».«inference».«catalog».«ModelInfo» where
   typeName := "ModelInfo"

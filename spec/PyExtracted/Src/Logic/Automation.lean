@@ -28,6 +28,13 @@ instance : Py.FromValue Py.«logic».«automation».«AutomationError» where
 
 
 
+def Py.«logic».«automation».«AutomationStore».«_mark_unreadable» («self» : Py.Value) («problem» : String) : Py.M Unit := do
+  let mut «self» := «self»
+  Py.setAttr «self» "_unreadable" (Py.toValue (true : Bool))
+  let _ ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "problems"; (Py.fromValue __v1 : Py.M (List String))); pure ((__v2 ++ [«problem»]))); pure ((Py.toValue (__v3 : (List String))))); Py.setAttr «self» "problems" __v4)
+  let _ ← (do let __v8 ← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "problems"; (Py.fromValue __v5 : Py.M (List String))); pure ((Py.List.delSlice __v6 none (some (-10))))); pure ((Py.toValue (__v7 : (List String))))); Py.setAttr «self» "problems" __v8)
+  return ()
+
 def Py.«logic».«automation».«AutomationStore».«_stamp» («self» : Py.Value) : Py.M (Option (Int × Int)) := do
   let mut «stat» : Py.Value := default
   try
@@ -95,6 +102,18 @@ def Py.«logic».«automation».«AutomationStore».«workspace_root» («self»
   return (← Py.getAttr «self» "_root")
 
 
+def Py.«logic».«automation».«Cadence».«describe» («self» : Py.Value) : Py.M String := do
+  pure ()
+  Py.Value.castError "a Protocol method body returns None" Py.Value.none
+
+def Py.«logic».«automation».«Cadence».«next_after» («self» : Py.Value) («moment» : Float) : Py.M Float := do
+  pure ()
+  Py.Value.castError "a Protocol method body returns None" Py.Value.none
+
+def Py.«logic».«automation».«Cadence».«spec» («self» : Py.Value) : Py.M Py.Value := do
+  pure ()
+  return Py.Value.none
+
 structure Py.«logic».«automation».«CommandResult» where
   «exit_code» : Int
   «output» : String
@@ -119,6 +138,18 @@ instance : Py.PyObject Py.«logic».«automation».«CommandResult» where
     if !(← Py.__eq__ a.«output» b.«output») then return false
     return true
 
+
+def Py.«logic».«automation».«CommandRunner».«__call__» («self» : Py.Value) («command» : String) («root» : Py.Value) («timeout» : Float) : Py.M Py.«logic».«automation».«CommandResult» := do
+  pure ()
+  Py.Value.castError "a Protocol method body returns None" Py.Value.none
+
+def Py.«logic».«automation».«CommandTrust».«allows» («self» : Py.Value) («command» : String) : Py.M Bool := do
+  pure ()
+  Py.Value.castError "a Protocol method body returns None" Py.Value.none
+
+def Py.«logic».«automation».«CommandTrust».«trust» («self» : Py.Value) («command» : String) : Py.M Unit := do
+  pure ()
+  return ()
 
 structure Py.«logic».«automation».«CronCadence» where
   «expression» : String
@@ -381,6 +412,10 @@ def Py.«logic».«automation».«bound_output» («output» : String) («limit�
 def Py.«logic».«automation».«WatchOutcome».«to_dict» («self» : Py.«logic».«automation».«WatchOutcome») : Py.M (Py.Dict String Py.Value) := do
   return (← (do let __v2 ← (do let __v1 ← Py.«logic».«automation».«bound_output» «self».«output» Py.«logic».«automation».«OUTPUT_LIMIT»; pure ((Py.toValue (__v1 : String)))); pure ((Py.Dict.ofList [("id", (Py.toValue («self».«watcher_id» : String))), ("triggered", (Py.toValue («self».«triggered» : Bool))), ("baseline", (Py.toValue («self».«baseline» : Bool))), ("exit_code", (Py.toValue («self».«exit_code» : (Option Int)))), ("output", __v2), ("refused", (Py.toValue («self».«refused» : String)))]))))
 
+def Py.«logic».«automation».«WatchTrigger».«fires» («self» : Py.Value) («previous» : Py.«logic».«automation».«Observation») («current» : Py.«logic».«automation».«Observation») : Py.M Bool := do
+  pure ()
+  Py.Value.castError "a Protocol method body returns None" Py.Value.none
+
 def Py.«logic».«automation».«Watcher».«has_baseline» («self» : Py.Value) : Py.M Bool := do
   return (← (do if (← (do let __v3 ← (do let __v2 ← Py.getAttrOr «self» "last_output_digest" (Py.toValue ("" : String)); (Py.fromValue __v2 : Py.M String)); Py.__bool__ __v3)) then pure true else (do let __v5 ← (do let __v4 ← Py.getAttrOr «self» "last_exit_code" (Py.toValue (none : (Option Int))); (Py.fromValue __v4 : Py.M (Option Int))); pure (__v5.isSome))))
 
@@ -418,6 +453,11 @@ def Py.«logic».«automation».«_WATCHER_FIELDS» : (String × String × Strin
 def Py.«logic».«automation».«__all__» : (List String) :=
   ["AUTOMATION_FILE", "OUTPUT_LIMIT", "WATCH_TIMEOUT_SECONDS", "AutomationError", "InvalidAutomationError", "UnknownAutomationError", "Cadence", "IntervalCadence", "CronCadence", "parse_cadence", "WatchTrigger", "Observation", "TRIGGERS", "CommandResult", "CommandRunner", "run_watch_command", "CommandTrust", "RememberedTrust", "TrustFile", "Schedule", "Watcher", "Due", "WatchOutcome", "AutomationStore", "render_prompt", "bound_output"]
 
+def Py.«logic».«automation».«_cron_number» («text» : String) («name» : String) («item» : String) : Py.M Int := do
+  if (!(Py.Str.isdigit «text») || !(Py.Str.isascii «text»)) then
+    Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] ("the " ++ «name» ++ " field '" ++ «item» ++ "' is not understood: use numbers, '*', a-b ranges, */n steps or comma lists")
+  return (← Py.parseInt «text»)
+
 def Py.«logic».«automation».«_enabled» («value» : Py.Value) : Py.M Bool := do
   if !(Py.Value.isa «value» "bool") then
     Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] "enabled must be true or false"
@@ -431,8 +471,25 @@ def Py.«logic».«automation».«_interval» («minutes» : Int) : Py.M Py.«lo
 def Py.«logic».«automation».«_list» («value» : Py.Value) : Py.M (List Py.Value) := do
   return (← (do if (Py.Value.isa «value» "list") then (Py.fromValue «value» : Py.M (List Py.Value)) else pure []))
 
+def Py.«logic».«automation».«_minutes» («value» : Py.Value) : Py.M Int := do
+  let mut «value» := «value»
+  if (Py.Value.isa «value» "bool") then
+    Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] "every_minutes must be a whole number of minutes"
+  if (← (do if (Py.Value.isa «value» "str") then (do let __v2 ← (do let __v1 ← (Py.fromValue «value» : Py.M String); pure ((Py.Str.strip __v1))); pure ((Py.Str.isdigit __v2))) else pure false)) then
+    «value» := (← (do let __v5 ← (do let __v4 ← (do let __v3 ← (Py.fromValue «value» : Py.M String); pure ((Py.Str.strip __v3))); Py.parseInt __v4); pure ((Py.toValue (__v5 : Int)))))
+  if (← (do if (Py.Value.isa «value» "float") then (do let __v6 ← (Py.fromValue «value» : Py.M Float); pure ((Py.Float.isInteger __v6))) else pure false)) then
+    «value» := (← (do let __v8 ← (do let __v7 ← (Py.fromValue «value» : Py.M Float); Py.floatToInt __v7); pure ((Py.toValue (__v8 : Int)))))
+  if !(Py.Value.isa «value» "int") then
+    Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] "every_minutes must be a whole number of minutes"
+  if (← (do let __v9 ← (Py.fromValue «value» : Py.M Int); pure (decide (__v9 < 1)))) then
+    Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] "every_minutes must be at least 1"
+  return (← (Py.fromValue «value» : Py.M Int))
+
 def Py.«logic».«automation».«_new_id»  : Py.M String := do
   return (← (do let __v1 ← Py.ext "secrets.token_hex" [(Py.toValue (6 : Int))]; (Py.fromValue __v1 : Py.M String)))
+
+def Py.«logic».«automation».«_optional_float» («value» : Py.Value) : Py.M (Option Float) := do
+  return (← (do if ((Py.Value.isa «value» "int" || Py.Value.isa «value» "float") && !(Py.Value.isa «value» "bool")) then (do let __v1 ← Py.Value.toFloat «value»; pure ((some __v1))) else pure none))
 
 def Py.«logic».«automation».«_text» («fields» : (Py.Dict String Py.Value)) («key» : String) («limit» : Int) («label» : String) : Py.M String := do
   let mut «value» : Py.Value := default

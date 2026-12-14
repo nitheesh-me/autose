@@ -57,25 +57,6 @@ instance : Py.FromValue Py.«logic».«workflows».«base».«WorkflowOutcome» 
   | .record _ fs => do pure { «tier» := (← Py.fieldOf "logic.workflows.base.WorkflowOutcome" fs "tier"), «answer» := (← Py.fieldOf "logic.workflows.base.WorkflowOutcome" fs "answer"), «stop_reason» := (← Py.fieldOf "logic.workflows.base.WorkflowOutcome" fs "stop_reason"), «usage» := (← Py.fieldOf "logic.workflows.base.WorkflowOutcome" fs "usage"), «artifacts» := (← Py.fieldOf "logic.workflows.base.WorkflowOutcome" fs "artifacts"), «files_changed» := (← Py.fieldOf "logic.workflows.base.WorkflowOutcome" fs "files_changed"), «changes» := (← Py.fieldOf "logic.workflows.base.WorkflowOutcome" fs "changes"), «requirements» := (← Py.fieldOf "logic.workflows.base.WorkflowOutcome" fs "requirements"), «route» := (← Py.fieldOf "logic.workflows.base.WorkflowOutcome" fs "route") }
   | v => v.castError "expected logic.workflows.base.WorkflowOutcome, got"
 
-instance : Py.PyObject Py.«logic».«workflows».«base».«WorkflowOutcome» where
-  typeName := "WorkflowOutcome"
-  mro := ["WorkflowOutcome", "object"]
-  __repr__ x := do return "WorkflowOutcome(" ++ "tier=" ++ (← Py.__repr__ x.«tier») ++ ", " ++ "answer=" ++ (← Py.__repr__ x.«answer») ++ ", " ++ "stop_reason=" ++ (← Py.__repr__ x.«stop_reason») ++ ", " ++ "usage=" ++ (← Py.__repr__ x.«usage») ++ ", " ++ "artifacts=" ++ (← Py.__repr__ x.«artifacts») ++ ", " ++ "files_changed=" ++ (← Py.__repr__ x.«files_changed») ++ ", " ++ "changes=" ++ (← Py.__repr__ x.«changes») ++ ", " ++ "requirements=" ++ (← Py.__repr__ x.«requirements») ++ ", " ++ "route=" ++ (← Py.__repr__ x.«route») ++ ")"
-  __eq__ a b := do
-    if !(← Py.__eq__ a.«tier» b.«tier») then return false
-    if !(← Py.__eq__ a.«answer» b.«answer») then return false
-    if !(← Py.__eq__ a.«stop_reason» b.«stop_reason») then return false
-    if !(← Py.__eq__ a.«usage» b.«usage») then return false
-    if !(← Py.__eq__ a.«artifacts» b.«artifacts») then return false
-    if !(← Py.__eq__ a.«files_changed» b.«files_changed») then return false
-    if !(← Py.__eq__ a.«changes» b.«changes») then return false
-    if !(← Py.__eq__ a.«requirements» b.«requirements») then return false
-    if !(← Py.__eq__ a.«route» b.«route») then return false
-    return true
-
-def Py.«logic».«workflows».«base».«WorkflowOutcome».«succeeded» («self» : Py.«logic».«workflows».«base».«WorkflowOutcome») : Py.M Bool := do
-  return (← Py.__eq__ «self».«stop_reason» "completed")
-
 structure Py.«logic».«workflows».«base».«WorkflowRequest» where
   «prompt» : String
   «workspace» : Py.«logic».«common».«workspace».«Workspace»
@@ -103,6 +84,37 @@ instance : Py.FromValue Py.«logic».«workflows».«base».«WorkflowRequest» 
   fromValue
   | .record _ fs => do pure { «prompt» := (← Py.fieldOf "logic.workflows.base.WorkflowRequest" fs "prompt"), «workspace» := (← Py.fieldOf "logic.workflows.base.WorkflowRequest" fs "workspace"), «model» := (← Py.fieldOf "logic.workflows.base.WorkflowRequest" fs "model"), «events» := (← Py.fieldOf "logic.workflows.base.WorkflowRequest" fs "events"), «approval_gate» := (← Py.fieldOf "logic.workflows.base.WorkflowRequest" fs "approval_gate"), «approval_policy» := (← Py.fieldOf "logic.workflows.base.WorkflowRequest" fs "approval_policy"), «cancel» := (← Py.fieldOf "logic.workflows.base.WorkflowRequest" fs "cancel"), «journal» := (← Py.fieldOf "logic.workflows.base.WorkflowRequest" fs "journal"), «session_context» := (← Py.fieldOf "logic.workflows.base.WorkflowRequest" fs "session_context"), «context_limit» := (← Py.fieldOf "logic.workflows.base.WorkflowRequest" fs "context_limit"), «tuning» := (← Py.fieldOf "logic.workflows.base.WorkflowRequest" fs "tuning"), «prompt_overrides» := (← Py.fieldOf "logic.workflows.base.WorkflowRequest" fs "prompt_overrides"), «plan_review» := (← Py.fieldOf "logic.workflows.base.WorkflowRequest" fs "plan_review"), «processes» := (← Py.fieldOf "logic.workflows.base.WorkflowRequest" fs "processes"), «review_changes» := (← Py.fieldOf "logic.workflows.base.WorkflowRequest" fs "review_changes") }
   | v => v.castError "expected logic.workflows.base.WorkflowRequest, got"
+
+def Py.«logic».«workflows».«base».«Workflow».«run» («self» : Py.Value) («request» : Py.«logic».«workflows».«base».«WorkflowRequest») : Py.M Py.«logic».«workflows».«base».«WorkflowOutcome» := do
+  pure ()
+  Py.Value.castError "a Protocol method body returns None" Py.Value.none
+
+def Py.«logic».«workflows».«base».«Workflow».«stream» («self» : Py.Value) («request» : Py.«logic».«workflows».«base».«WorkflowRequest») : Py.M (List String) := do
+  pure ()
+  Py.Value.castError "a Protocol method body returns None" Py.Value.none
+
+def Py.«logic».«workflows».«base».«Workflow».«tier» («self» : Py.Value) : Py.M String := do
+  pure ()
+  Py.Value.castError "a Protocol method body returns None" Py.Value.none
+
+instance : Py.PyObject Py.«logic».«workflows».«base».«WorkflowOutcome» where
+  typeName := "WorkflowOutcome"
+  mro := ["WorkflowOutcome", "object"]
+  __repr__ x := do return "WorkflowOutcome(" ++ "tier=" ++ (← Py.__repr__ x.«tier») ++ ", " ++ "answer=" ++ (← Py.__repr__ x.«answer») ++ ", " ++ "stop_reason=" ++ (← Py.__repr__ x.«stop_reason») ++ ", " ++ "usage=" ++ (← Py.__repr__ x.«usage») ++ ", " ++ "artifacts=" ++ (← Py.__repr__ x.«artifacts») ++ ", " ++ "files_changed=" ++ (← Py.__repr__ x.«files_changed») ++ ", " ++ "changes=" ++ (← Py.__repr__ x.«changes») ++ ", " ++ "requirements=" ++ (← Py.__repr__ x.«requirements») ++ ", " ++ "route=" ++ (← Py.__repr__ x.«route») ++ ")"
+  __eq__ a b := do
+    if !(← Py.__eq__ a.«tier» b.«tier») then return false
+    if !(← Py.__eq__ a.«answer» b.«answer») then return false
+    if !(← Py.__eq__ a.«stop_reason» b.«stop_reason») then return false
+    if !(← Py.__eq__ a.«usage» b.«usage») then return false
+    if !(← Py.__eq__ a.«artifacts» b.«artifacts») then return false
+    if !(← Py.__eq__ a.«files_changed» b.«files_changed») then return false
+    if !(← Py.__eq__ a.«changes» b.«changes») then return false
+    if !(← Py.__eq__ a.«requirements» b.«requirements») then return false
+    if !(← Py.__eq__ a.«route» b.«route») then return false
+    return true
+
+def Py.«logic».«workflows».«base».«WorkflowOutcome».«succeeded» («self» : Py.«logic».«workflows».«base».«WorkflowOutcome») : Py.M Bool := do
+  return (← Py.__eq__ «self».«stop_reason» "completed")
 
 
 def Py.«logic».«workflows».«base».«__all__» : (List String) :=

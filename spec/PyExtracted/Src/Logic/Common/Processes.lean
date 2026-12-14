@@ -37,6 +37,57 @@ def Py.«logic».«common».«processes».«BackgroundProcess».«_append» («s
         let _ ← (do let __v25 ← (do let __v24 ← (do let __v23 ← (do let __v22 ← Py.getAttr «self» "_links"; (Py.fromValue __v22 : Py.M (List String))); pure ((__v23 ++ [«link»]))); pure ((Py.toValue (__v24 : (List String))))); Py.setAttr «self» "_links" __v25)
   return ()
 
+def Py.«logic».«common».«processes».«_as_shown» («line» : String) : Py.M String := do
+  let mut «parts» : (List String) := default
+  if !(Py.Str.contains «line» "\r") then
+    return «line»
+  «parts» := (← (List.flatten <$> ((← Py.Str.split «line» "\r")).mapM (fun «part» => (do if (← Py.__bool__ «part») then pure [«part»] else pure []))))
+  return (← (do if (← Py.__bool__ «parts») then Py.List.getItem «parts» (-1) else pure ""))
+
+def Py.«logic».«common».«processes».«_unfinished» («raw» : String) : Py.M String := do
+  let mut «raw» := «raw»
+  let mut «_» : Py.Value := default
+  let mut «redrawn» : String := default
+  let mut «last» : String := default
+  if (Py.Str.contains «raw» "\r") then
+    let __t1 ← Py.Str.rpartitionM (Py.Str.rstripChars «raw» "\r") "\r"
+    «redrawn» := __t1.2.1
+    «last» := __t1.2.2
+    if (← Py.__bool__ «redrawn») then
+      «raw» := («last» ++ (if (Py.Str.endswith «raw» "\r") then "\r" else ""))
+  return (Py.Str.slice «raw» (some (-Py.«logic».«common».«processes».«_MAX_LINE_CHARS»)) none)
+
+def Py.«logic».«common».«processes».«BackgroundProcess».«_feed» («self» : Py.Value) («text» : String) : Py.M Unit := do
+  let mut «self» := «self»
+  let mut «pending» : String := default
+  let mut «_ds_2» : (List String) := default
+  let mut «complete» : (List String) := default
+  let mut «rest» : String := default
+  if !(Py.truthy «text») then
+    return ()
+  let __cm1 ← Py.getAttr «self» "_lock"
+  let _ ← Py.ext "_thread.LockType.__enter__" [__cm1]
+  let __tok1 ← Py.token
+  try
+    «pending» := (← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_partial"; (Py.fromValue __v2 : Py.M String)); pure ((__v3 ++ «text»))); pure ((Py.Str.replace __v4 "\r\n" "\n"))))
+    «_ds_2» := (← Py.Str.split «pending» "\n")
+    if (← (do let __v5 ← Py.len «_ds_2»; pure (decide (__v5 < 1)))) then
+      Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] (← (do let __v7 ← (do let __v6 ← Py.len «_ds_2»; pure (Py.PyStr.str __v6)); pure (("not enough values to unpack (expected at least 1, got " ++ __v7 ++ ")"))))
+    «complete» := (← (do let __v9 ← (do let __v8 ← Py.len «_ds_2»; pure ((__v8 - 1))); pure ((Py.List.slice «_ds_2» (some 0) (some __v9)))))
+    «rest» := (← (do let __v11 ← (do let __v10 ← Py.len «_ds_2»; pure ((__v10 - 1))); Py.List.getItem «_ds_2» __v11))
+    for «line» in «complete» do
+      let _ ← (do let __v12 ← Py.«logic».«common».«processes».«_as_shown» «line»; Py.«logic».«common».«processes».«BackgroundProcess».«_append» «self» __v12)
+    let _ ← (do let __v14 ← (do let __v13 ← Py.«logic».«common».«processes».«_unfinished» «rest»; pure ((Py.toValue (__v13 : String)))); Py.setAttr «self» "_partial" __v14)
+    pure ()
+  catch __e1 =>
+    Py.markExited __tok1
+    if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
+      throw __e1
+  finally
+    if !(← Py.exitedQ __tok1) then
+      let _ ← Py.ext "_thread.LockType.__exit__" [__cm1, Py.Value.none]
+  return ()
+
 def Py.«logic».«common».«processes».«BackgroundProcess».«await_end» («self» : Py.Value) («until» : Float) : Py.M Unit := do
   let _ ← (do let __v7 ← (do let __v5 ← Py.getAttr «self» "_exited"; let __v6 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "time.monotonic" []; (Py.fromValue __v1 : Py.M Float)); pure ((«until» - __v2))); pure ((Py.fmax (0.0 : Float) __v3))); pure ((Py.toValue (__v4 : Float)))); Py.ext "threading.Event.wait" [__v5, __v6]); (Py.fromValue __v7 : Py.M Bool))
   if (← (do let __v8 ← Py.getAttr «self» "_pipe_may_close"; (Py.fromValue __v8 : Py.M Bool))) then
@@ -76,13 +127,6 @@ instance : Py.FromValue Py.«logic».«common».«processes».«OutputSlice» wh
   fromValue
   | .record _ fs => do pure { «lines» := (← Py.fieldOf "logic.common.processes.OutputSlice" fs "lines"), «start» := (← Py.fieldOf "logic.common.processes.OutputSlice" fs "start"), «cursor» := (← Py.fieldOf "logic.common.processes.OutputSlice" fs "cursor"), «skipped» := (← Py.fieldOf "logic.common.processes.OutputSlice" fs "skipped"), «partial» := (← Py.fieldOf "logic.common.processes.OutputSlice" fs "partial") }
   | v => v.castError "expected logic.common.processes.OutputSlice, got"
-
-def Py.«logic».«common».«processes».«_as_shown» («line» : String) : Py.M String := do
-  let mut «parts» : (List String) := default
-  if !(Py.Str.contains «line» "\r") then
-    return «line»
-  «parts» := (← (List.flatten <$> ((← Py.Str.split «line» "\r")).mapM (fun «part» => (do if (← Py.__bool__ «part») then pure [«part»] else pure []))))
-  return (← (do if (← Py.__bool__ «parts») then Py.List.getItem «parts» (-1) else pure ""))
 
 def Py.«logic».«common».«processes».«BackgroundProcess».«output» («self» : Py.Value) («since» : Int) : Py.M Py.«logic».«common».«processes».«OutputSlice» := do
   let mut «since» := «since»
@@ -327,6 +371,45 @@ def Py.«logic».«common».«processes».«_exit_on_signal» («signum» : Py.V
   Py.raise "SystemExit" ["SystemExit", "BaseException"] (← (do let __v1 ← Py.Value.arith "+" (Py.toValue (128 : Int)) «signum»; Py.Value.strM __v1))
 
 
+
+def Py.«logic».«common».«processes».«_sandboxed_members» («leader» : Int) : Py.M (List Int) := do
+  let mut «groups» : (Py.Dict Int (Int × Int)) := default
+  let mut «entries» : (List String) := default
+  let mut «file» : Py.Value := default
+  let mut «stat» : String := default
+  let mut «fields» : (List String) := default
+  «groups» := (Py.Dict.ofList [])
+  try
+    «entries» := (← (List.flatten <$> ((← (do let __v3 ← (do let __v2 ← Py.ext "os.scandir" [(Py.toValue ("/proc" : String))]; Py.ext "os._ScandirIterator.__iter__" [__v2]); (Py.fromValue __v3 : Py.M (List Py.Value))))).mapM (fun «entry» => (do if (← (do let __v5 ← (do let __v4 ← Py.ext "os.DirEntry.name" [«entry»]; (Py.fromValue __v4 : Py.M String)); pure ((Py.Str.isdigit __v5)))) then ((fun __x => [__x]) <$> (do let __v6 ← Py.ext "os.DirEntry.name" [«entry»]; (Py.fromValue __v6 : Py.M String))) else pure []))))
+  catch __e1 =>
+    if __e1.isa "OSError" then
+      return []
+    else
+      throw __e1
+  for «name» in «entries» do
+    try
+      let __cm8 ← Py.ext "builtins.open" [(Py.toValue (("/proc/" ++ «name» ++ "/stat") : String)), (Py.Value.dict [(Py.Value.str "encoding", (Py.toValue ("ascii" : String))), (Py.Value.str "errors", (Py.toValue ("replace" : String)))])]
+      «file» := (← Py.ext "_io.TextIOWrapper.__enter__" [__cm8])
+      let __tok8 ← Py.token
+      try
+        «stat» := (← (do let __v9 ← Py.ext "_io.TextIOWrapper.read" [«file»]; (Py.fromValue __v9 : Py.M String)))
+        pure ()
+      catch __e8 =>
+        Py.markExited __tok8
+        if !(Py.truthy (← Py.ext "_io.TextIOWrapper.__exit__" [__cm8, (Py.Value.str __e8.cls)])) then
+          throw __e8
+      finally
+        if !(← Py.exitedQ __tok8) then
+          let _ ← Py.ext "_io.TextIOWrapper.__exit__" [__cm8, Py.Value.none]
+    catch __e7 =>
+      if __e7.isa "OSError" then
+        continue
+      else
+        throw __e7
+    «fields» := (← (do let __v11 ← (do let __v10 ← Py.Str.rpartitionM «stat» ")"; pure (__v10.2.2)); pure ((Py.Str.splitWs __v11))))
+    if (← (do if (← (do let __v12 ← Py.len «fields»; pure (decide (__v12 ≥ 3)))) then (do if (← (do let __v13 ← Py.List.getItem «fields» 2; pure ((Py.Str.isdigit __v13)))) then (do let __v14 ← Py.List.getItem «fields» 1; pure ((Py.Str.isdigit __v14))) else pure false) else pure false)) then
+      «groups» := (← (do let __v19 ← Py.parseInt «name»; let __v20 ← (do let __v17 ← (do let __v15 ← Py.List.getItem «fields» 1; Py.parseInt __v15); let __v18 ← (do let __v16 ← Py.List.getItem «fields» 2; Py.parseInt __v16); pure ((__v17, __v18))); pure («groups».set __v19 __v20)))
+  return (← (List.flatten <$> ((«groups».items)).mapM (fun («pid», («parent», «group»)) => (do if (← (do if (← Py.__eq__ «group» «leader») then (do if (← (do pure (!(← Py.__eq__ «pid» «leader»)))) then (do pure (!(← Py.__eq__ «parent» «leader»))) else pure false) else pure false)) then pure [«pid»] else pure []))))
 
 def Py.«logic».«common».«processes».«_unbuffered_environment»  : Py.M (Py.Dict String String) := do
   return (← Py.«logic».«common».«environment».«child_environment» true)

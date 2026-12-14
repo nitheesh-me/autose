@@ -154,6 +154,64 @@ def isIdentical (a b : Value) : M Bool :=
   | some r => pure r
   | Option.none => Value.castError "the identity of two equal values" a
 
+/-- `del xs[lo:hi]`: everything outside the slice (Python's clamping, as `List.slice`). -/
+def List.delSlice {α : Type} (xs : List α) (lo hi : Option Int) : List α :=
+  let (a, b) := sliceBounds xs.length lo hi
+  xs.take a ++ xs.drop b
+
+/-- `del xs[i]`: CPython's IndexError out of range. -/
+def List.delAt {α : Type} (xs : List α) (i : Int) : M (List α) :=
+  match normIdx xs.length i with
+  | some j => pure (xs.eraseIdx j)
+  | Option.none => builtinRaise "IndexError" "list assignment index out of range"
+
+/-- The binding of a dataclass constructor's `**mapping`, once every argument is evaluated: a key
+that is no field (`free`: the fields the call leaves open) or that the call also names is CPython's
+TypeError, and so is a required field that neither the call nor the mapping gives. -/
+def kwCheck (free named required : List String) (d : Dict String Value) : M Unit := do
+  for (k, _) in d.entries do
+    if named.contains k then
+      builtinRaise "TypeError" s!"__init__() got multiple values for argument '{k}'"
+    if !free.contains k then
+      builtinRaise "TypeError" s!"__init__() got an unexpected keyword argument '{k}'"
+  for r in required do
+    if (d.get? r).isNone then
+      builtinRaise "TypeError" s!"__init__() missing 1 required argument: '{r}'"
+
+/-- `f.is_integer()`: finite and equal to its floor (CPython: inf and nan are not integers). -/
+def Float.isInteger (f : Float) : Bool := !f.isNaN && !f.isInf && f.floor == f
+
+/-- `s.partition(sep)`: CPython's ValueError for an empty separator. -/
+def Str.partitionM (s sep : String) : M (String × String × String) :=
+  if sep.isEmpty then builtinRaise "ValueError" "empty separator" else pure (Str.partition s sep)
+
+/-- `s.rpartition(sep)`: at the last occurrence — the first in the reversed string, reversed back;
+`("", "", s)` when there is none; CPython's ValueError for an empty separator. -/
+def Str.rpartitionM (s sep : String) : M (String × String × String) :=
+  if sep.isEmpty then builtinRaise "ValueError" "empty separator" else
+    let rev (x : String) : String := String.ofList x.toList.reverse
+    let (a, b, c) := Str.partition (rev s) (rev sep)
+    pure (if b.isEmpty then ("", "", s) else (rev c, sep, rev a))
+
+/-- `s.isascii()`: every character below 128 (true for ""). -/
+def Str.isascii (s : String) : Bool := s.toList.all (·.toNat < 128)
+
+/-- `float(i)` for an int: CPython's OverflowError when it is too large for a float. -/
+def intToFloat (i : Int) : M Float :=
+  let f := Float.ofInt i
+  if f.isInf then builtinRaise "OverflowError" "int too large to convert to float" else pure f
+
+/-- `float(x)` for a dynamic value: numbers as CPython converts them; a string's parse is not
+modelled (flagged, not guessed); None and containers are its TypeError. -/
+def Value.toFloat : Value → M Float
+  | .float f => pure f
+  | .int i => intToFloat i
+  | .bool b => pure (if b then 1.0 else 0.0)
+  | .str s => Value.castError "float() of a string is not modelled" (.str s)
+  | v@(.none) | v@(.list _) | v@(.tuple _) | v@(.dict _) =>
+    builtinRaise "TypeError" s!"float() argument must be a string or a real number, not '{v.typeName}'"
+  | v => Value.castError "float() of an object" v
+
 /-! ## any and all over a generator
 
 `any(e for x in xs if c)` stops at the first true element and `all(…)` at the first false one: the
@@ -225,6 +283,24 @@ def reopened {β : Type} (m : M β) : M β :=
 closes the generator at its yield. -/
 instance {α : Type} : ForIn M (Gen α) α where
   forIn g b f := reopened (g.run (closingThrough f) b)
+
+/-- How a `with` body ended: fell through, returned a value, or left by `break` / `continue`. -/
+inductive Flow (ρ : Type) where
+  | next | ret (v : ρ) | brk | cont
+  deriving Inhabited
+
+/-- `with cm() as x: body` for an `@contextmanager` generator: the generator runs to its yield, the
+body is the consumer of that one item (an exception in it is raised in the generator at the yield,
+which `finally` blocks see), then the generator runs on to its end. No yield, or a second one, is
+contextlib's RuntimeError. -/
+def withGen {α σ : Type} (g : Gen α) (body : α → M σ) : M σ := do
+  let r ← g.run (fun a (acc : Option σ) => do
+      match acc with
+      | some _ => builtinRaise "RuntimeError" "generator didn't stop"
+      | Option.none => pure (.yield (some (← body a)))) Option.none
+  match r with
+  | some v => pure v
+  | Option.none => builtinRaise "RuntimeError" "generator didn't yield"
 
 /-- `list(g)`: every item, in order. -/
 def Gen.toList {α : Type} (g : Gen α) : M (List α) :=

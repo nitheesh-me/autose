@@ -41,6 +41,25 @@ def Py.«logic».«common».«approval».«ApprovalDecision».«deny» («reason
   return ({ «approved» := false, «reason» := «reason» } : Py.«logic».«common».«approval».«ApprovalDecision»)
 
 
+structure Py.«logic».«common».«approval».«ApprovalRequest» where
+  «tool_name» : String
+  «arguments» : (Py.Dict String Py.Value)
+  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«common».«approval».«ApprovalRequest» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«common».«approval».«ApprovalRequest» := ⟨fun x => .record "logic.common.approval.ApprovalRequest" [("tool_name", Py.toValue x.«tool_name»), ("arguments", Py.toValue x.«arguments»)]⟩
+
+instance : Py.FromValue Py.«logic».«common».«approval».«ApprovalRequest» where
+  fromValue
+  | .record _ fs => do pure { «tool_name» := (← Py.fieldOf "logic.common.approval.ApprovalRequest" fs "tool_name"), «arguments» := (← Py.fieldOf "logic.common.approval.ApprovalRequest" fs "arguments") }
+  | v => v.castError "expected logic.common.approval.ApprovalRequest, got"
+
+def Py.«logic».«common».«approval».«ApprovalGate».«request» («self» : Py.Value) («request» : Py.«logic».«common».«approval».«ApprovalRequest») : Py.M Py.«logic».«common».«approval».«ApprovalDecision» := do
+  pure ()
+  Py.Value.castError "a Protocol method body returns None" Py.Value.none
+
 structure Py.«logic».«common».«approval».«ApprovalPolicy» where
   «tools» : (List String)
   deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
@@ -69,21 +88,6 @@ def Py.«logic».«common».«approval».«ApprovalPolicy».«including_edits» 
 
 def Py.«logic».«common».«approval».«ApprovalPolicy».«requires» («self» : Py.«logic».«common».«approval».«ApprovalPolicy») («tool_name» : String) : Py.M Bool := do
   return («self».«tools».contains «tool_name»)
-
-structure Py.«logic».«common».«approval».«ApprovalRequest» where
-  «tool_name» : String
-  «arguments» : (Py.Dict String Py.Value)
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
-
-instance : Py.Opaque Py.«logic».«common».«approval».«ApprovalRequest» := ⟨⟩
-
-/-- As a dynamic value: field by field. -/
-instance : Py.ToValue Py.«logic».«common».«approval».«ApprovalRequest» := ⟨fun x => .record "logic.common.approval.ApprovalRequest" [("tool_name", Py.toValue x.«tool_name»), ("arguments", Py.toValue x.«arguments»)]⟩
-
-instance : Py.FromValue Py.«logic».«common».«approval».«ApprovalRequest» where
-  fromValue
-  | .record _ fs => do pure { «tool_name» := (← Py.fieldOf "logic.common.approval.ApprovalRequest" fs "tool_name"), «arguments» := (← Py.fieldOf "logic.common.approval.ApprovalRequest" fs "arguments") }
-  | v => v.castError "expected logic.common.approval.ApprovalRequest, got"
 
 instance : Py.PyObject Py.«logic».«common».«approval».«ApprovalRequest» where
   typeName := "ApprovalRequest"

@@ -314,27 +314,138 @@
   },
   "gui.automation.Desk.is_running": {
    "end_line": 58,
+   "kind": "method",
+   "lean": "Py.\u00abgui\u00bb.\u00abautomation\u00bb.\u00abDesk\u00bb.\u00abis_running\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Automation.lean",
    "line": 58,
+   "method_of": "gui.automation.Desk",
    "module": "gui.automation",
-   "ok": false,
-   "reason": "protocol-stub: gui.automation.Desk.is_running",
-   "reason_key": "protocol-stub"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "gui.automation.Desk"
+     }
+    ],
+    [
+     "session_id",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "43b1dba4f6edfa30",
+   "stub": true
   },
   "gui.automation.Desk.publish_automation": {
    "end_line": 60,
+   "kind": "method",
+   "lean": "Py.\u00abgui\u00bb.\u00abautomation\u00bb.\u00abDesk\u00bb.\u00abpublish_automation\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Automation.lean",
    "line": 60,
+   "method_of": "gui.automation.Desk",
    "module": "gui.automation",
-   "ok": false,
-   "reason": "protocol-stub: gui.automation.Desk.publish_automation",
-   "reason_key": "protocol-stub"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "gui.automation.Desk"
+     }
+    ],
+    [
+     "frame",
+     {
+      "args": [
+       {
+        "kind": "str"
+       },
+       {
+        "kind": "any"
+       }
+      ],
+      "kind": "dict"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "95b630b130137d52",
+   "stub": true
   },
   "gui.automation.Desk.start_unattended": {
    "end_line": 56,
+   "kind": "method",
+   "kwonly": [
+    "title",
+    "prompt",
+    "tier",
+    "origin"
+   ],
+   "lean": "Py.\u00abgui\u00bb.\u00abautomation\u00bb.\u00abDesk\u00bb.\u00abstart_unattended\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Automation.lean",
    "line": 49,
+   "method_of": "gui.automation.Desk",
    "module": "gui.automation",
-   "ok": false,
-   "reason": "protocol-stub: gui.automation.Desk.start_unattended",
-   "reason_key": "protocol-stub"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "gui.automation.Desk"
+     }
+    ],
+    [
+     "title",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "prompt",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "tier",
+     {
+      "args": [
+       {
+        "kind": "str"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "origin",
+     {
+      "args": [
+       {
+        "kind": "str"
+       },
+       {
+        "kind": "any"
+       }
+      ],
+      "kind": "dict"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "24ffabd1336ccde3",
+   "stub": true
   },
   "gui.automation.TICK_SECONDS": {
    "end_line": 41,
@@ -578,7 +689,7 @@
    "line": 2366,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "calls logic.automation.AutomationStore.add_schedule (construct-star)",
+   "reason": "calls logic.automation.AutomationStore.add_schedule (replace-of)",
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._add_watcher": {
@@ -587,7 +698,7 @@
    "line": 2384,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "calls logic.automation.AutomationStore.add_watcher (construct-star)",
+   "reason": "calls logic.automation.AutomationStore.add_watcher (replace-of)",
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._add_workspace_allowance": {
@@ -717,7 +828,7 @@
    "line": 2376,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "calls logic.automation.AutomationStore.delete_schedule (with-src-object)",
+   "reason": "calls logic.automation.AutomationStore.delete_schedule (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._delete_watcher": {
@@ -726,7 +837,7 @@
    "line": 2394,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "calls logic.automation.AutomationStore.delete_watcher (with-src-object)",
+   "reason": "calls logic.automation.AutomationStore.delete_watcher (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._deny_pending": {
@@ -1200,13 +1311,77 @@
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._review_plan": {
-   "blocked_by": "gui.bridge._Live.mark",
+   "calls": [
+    "gui.bridge.SessionBridge._publish_for",
+    "gui.bridge._Live.mark",
+    "gui.bridge._PlanPending.__init__",
+    "gui.bridge._PlanPending.payload",
+    "logic.session.Session.stop_requested",
+    "logic.workflows.review.PlanDecision.approve",
+    "logic.workflows.review.PlanDecision.stop"
+   ],
    "end_line": 1671,
+   "ext": {
+    "_thread.RLock.__enter__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": []
+    },
+    "_thread.RLock.__exit__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": []
+    },
+    "threading.Event.wait": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "bool"
+     },
+     "targets": []
+    }
+   },
+   "kind": "method",
+   "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_review_plan\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 1643,
+   "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
-   "ok": false,
-   "reason": "calls gui.bridge._Live.mark (del)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "gui.bridge.SessionBridge"
+     }
+    ],
+    [
+     "live",
+     {
+      "kind": "ref",
+      "name": "gui.bridge._Live"
+     }
+    ],
+    [
+     "review",
+     {
+      "kind": "user",
+      "name": "logic.workflows.review.PlanReview"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "user",
+    "name": "logic.workflows.review.PlanDecision"
+   },
+   "source_sha": "e5578e2afc242fe0"
   },
   "gui.bridge.SessionBridge._revoke_workspace_allowance": {
    "blocked_by": "logic.saved_allowances.AllowanceFile.remove",
@@ -1314,7 +1489,7 @@
    "line": 2370,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "calls logic.automation.AutomationStore.update_schedule (with-src-object)",
+   "reason": "calls logic.automation.AutomationStore.update_schedule (builtin:setattr)",
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._update_watcher": {
@@ -1323,7 +1498,7 @@
    "line": 2388,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "calls logic.automation.AutomationStore.update_watcher (with-src-object)",
+   "reason": "calls logic.automation.AutomationStore.update_watcher (builtin:setattr)",
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._work": {
@@ -1395,7 +1570,7 @@
    "line": 2320,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "calls logic.automation.AutomationStore.payload (with-src-object)",
+   "reason": "calls logic.automation.AutomationStore.payload (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.automation_action": {
@@ -1429,8 +1604,8 @@
    "line": 932,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "del (line 957)",
-   "reason_key": "del"
+   "reason": "builtin:next (line 959)",
+   "reason_key": "builtin:next"
   },
   "gui.bridge.SessionBridge.connect": {
    "end_line": 877,
@@ -2517,12 +2692,65 @@
    "source_sha": "360ee2738b585f11"
   },
   "gui.bridge._Live.mark": {
+   "calls": [
+    "gui.bridge.LANE_SECONDS"
+   ],
    "end_line": 455,
+   "ext": {
+    "time.time": {
+     "kind": "call",
+     "raises": [],
+     "ret": {
+      "kind": "float"
+     },
+     "targets": [
+      {
+       "global": "time",
+       "module": "gui.bridge",
+       "path": [
+        "time"
+       ]
+      }
+     ]
+    }
+   },
+   "kind": "method",
+   "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_Live\u00bb.\u00abmark\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 442,
+   "method_of": "gui.bridge._Live",
    "module": "gui.bridge",
-   "ok": false,
-   "reason": "del (line 455)",
-   "reason_key": "del"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "gui.bridge._Live"
+     }
+    ],
+    [
+     "status",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "at",
+     {
+      "args": [
+       {
+        "kind": "float"
+       }
+      ],
+      "kind": "opt"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "aabc8fb98f452636"
   },
   "gui.bridge._Live.queue_payload": {
    "end_line": 430,
@@ -3063,12 +3291,13 @@
    "source_sha": "539cc150a84a13e9"
   },
   "gui.bridge._keep_queue": {
+   "blocked_by": "logic.session.Session.keep_queue",
    "end_line": 3047,
    "line": 3031,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "builtin:float (line 3039)",
-   "reason_key": "builtin:float"
+   "reason": "calls logic.session.Session.keep_queue (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "gui.bridge._remote_host": {
    "end_line": 2934,
@@ -5363,12 +5592,13 @@
    "reason_key": "calls-blocked"
   },
   "logic.automation.AutomationStore._after_check": {
+   "blocked_by": "logic.automation.AutomationStore._fresh",
    "end_line": 1004,
    "line": 982,
    "module": "logic.automation",
    "ok": false,
-   "reason": "with-src-object: (Py.Gen Unit) (line 991)",
-   "reason_key": "with-src-object"
+   "reason": "calls logic.automation.AutomationStore._fresh (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.automation.AutomationStore._fresh": {
    "blocked_by": "logic.automation.AutomationStore._load",
@@ -5380,21 +5610,42 @@
    "reason_key": "calls-blocked"
   },
   "logic.automation.AutomationStore._load": {
-   "blocked_by": "logic.automation.AutomationStore._mark_unreadable",
+   "blocked_by": "logic.automation._schedule_from",
    "end_line": 1064,
    "line": 1039,
    "module": "logic.automation",
    "ok": false,
-   "reason": "calls logic.automation.AutomationStore._mark_unreadable (del)",
+   "reason": "calls logic.automation._schedule_from (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "logic.automation.AutomationStore._mark_unreadable": {
    "end_line": 1069,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abautomation\u00bb.\u00abAutomationStore\u00bb.\u00ab_mark_unreadable\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Automation.lean",
    "line": 1066,
+   "method_of": "logic.automation.AutomationStore",
    "module": "logic.automation",
-   "ok": false,
-   "reason": "del (line 1069)",
-   "reason_key": "del"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.automation.AutomationStore"
+     }
+    ],
+    [
+     "problem",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "ad943fc9bc981ce5"
   },
   "logic.automation.AutomationStore._save": {
    "calls": [
@@ -5648,48 +5899,50 @@
    "line": 803,
    "module": "logic.automation",
    "ok": false,
-   "reason": "construct-star (line 805)",
-   "reason_key": "construct-star"
+   "reason": "replace-of: Py.Value (line 810)",
+   "reason_key": "replace-of"
   },
   "logic.automation.AutomationStore.add_watcher": {
    "end_line": 871,
    "line": 864,
    "module": "logic.automation",
    "ok": false,
-   "reason": "construct-star (line 866)",
-   "reason_key": "construct-star"
+   "reason": "replace-of: Py.Value (line 871)",
+   "reason_key": "replace-of"
   },
   "logic.automation.AutomationStore.check_watcher": {
    "end_line": 962,
    "line": 907,
    "module": "logic.automation",
    "ok": false,
-   "reason": "with-src-object: (Py.Gen Unit) (line 920)",
-   "reason_key": "with-src-object"
+   "reason": "replace-of: Py.Value (line 921)",
+   "reason_key": "replace-of"
   },
   "logic.automation.AutomationStore.delete_schedule": {
+   "blocked_by": "logic.automation.AutomationStore._fresh",
    "end_line": 836,
    "line": 832,
    "module": "logic.automation",
    "ok": false,
-   "reason": "with-src-object: (Py.Gen Unit) (line 833)",
-   "reason_key": "with-src-object"
+   "reason": "calls logic.automation.AutomationStore._fresh (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.automation.AutomationStore.delete_watcher": {
+   "blocked_by": "logic.automation.AutomationStore._fresh",
    "end_line": 905,
    "line": 901,
    "module": "logic.automation",
    "ok": false,
-   "reason": "with-src-object: (Py.Gen Unit) (line 902)",
-   "reason_key": "with-src-object"
+   "reason": "calls logic.automation.AutomationStore._fresh (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.automation.AutomationStore.due": {
    "end_line": 799,
    "line": 778,
    "module": "logic.automation",
    "ok": false,
-   "reason": "with-src-object: (Py.Gen Unit) (line 780)",
-   "reason_key": "with-src-object"
+   "reason": "replace-of: Py.Value (line 781)",
+   "reason_key": "replace-of"
   },
   "logic.automation.AutomationStore.path": {
    "end_line": 721,
@@ -5716,68 +5969,69 @@
    "source_sha": "3d97fec2f9aa886c"
   },
   "logic.automation.AutomationStore.payload": {
+   "blocked_by": "logic.automation.Schedule.to_dict",
    "end_line": 757,
    "line": 748,
    "module": "logic.automation",
    "ok": false,
-   "reason": "with-src-object: (Py.Gen Unit) (line 749)",
-   "reason_key": "with-src-object"
+   "reason": "calls logic.automation.Schedule.to_dict (isinstance-class)",
+   "reason_key": "calls-blocked"
   },
   "logic.automation.AutomationStore.record_schedule_run": {
    "end_line": 852,
    "line": 838,
    "module": "logic.automation",
    "ok": false,
-   "reason": "with-src-object: (Py.Gen Unit) (line 845)",
-   "reason_key": "with-src-object"
+   "reason": "replace-of: Py.Value (line 852)",
+   "reason_key": "replace-of"
   },
   "logic.automation.AutomationStore.record_schedule_skipped": {
    "end_line": 860,
    "line": 854,
    "module": "logic.automation",
    "ok": false,
-   "reason": "with-src-object: (Py.Gen Unit) (line 856)",
-   "reason_key": "with-src-object"
+   "reason": "replace-of: Py.Value (line 860)",
+   "reason_key": "replace-of"
   },
   "logic.automation.AutomationStore.record_watcher_skipped": {
    "end_line": 980,
    "line": 974,
    "module": "logic.automation",
    "ok": false,
-   "reason": "with-src-object: (Py.Gen Unit) (line 976)",
-   "reason_key": "with-src-object"
+   "reason": "replace-of: Py.Value (line 980)",
+   "reason_key": "replace-of"
   },
   "logic.automation.AutomationStore.record_watcher_started": {
    "end_line": 972,
    "line": 964,
    "module": "logic.automation",
    "ok": false,
-   "reason": "with-src-object: (Py.Gen Unit) (line 965)",
-   "reason_key": "with-src-object"
+   "reason": "replace-of: Py.Value (line 972)",
+   "reason_key": "replace-of"
   },
   "logic.automation.AutomationStore.schedule": {
    "end_line": 739,
    "line": 737,
    "module": "logic.automation",
    "ok": false,
-   "reason": "with-src-object: (Py.Gen Unit) (line 738)",
-   "reason_key": "with-src-object"
+   "reason": "replace-of: Py.Value (line 739)",
+   "reason_key": "replace-of"
   },
   "logic.automation.AutomationStore.schedules": {
    "end_line": 731,
    "line": 729,
    "module": "logic.automation",
    "ok": false,
-   "reason": "with-src-object: (Py.Gen Unit) (line 730)",
-   "reason_key": "with-src-object"
+   "reason": "replace-of: Py.Value (line 731)",
+   "reason_key": "replace-of"
   },
   "logic.automation.AutomationStore.summary": {
    "end_line": 776,
    "line": 759,
    "module": "logic.automation",
    "ok": false,
-   "reason": "with-src-object: (Py.Gen Unit) (line 760)",
-   "reason_key": "with-src-object"
+   "reason": "walrus (line 1)",
+   "reason_key": "walrus"
   },
   "logic.automation.AutomationStore.trusted": {
    "blocked_by": "logic.automation.RememberedTrust.allows",
@@ -5793,32 +6047,32 @@
    "line": 812,
    "module": "logic.automation",
    "ok": false,
-   "reason": "with-src-object: (Py.Gen Unit) (line 816)",
-   "reason_key": "with-src-object"
+   "reason": "builtin:setattr (line 821)",
+   "reason_key": "builtin:setattr"
   },
   "logic.automation.AutomationStore.update_watcher": {
    "end_line": 899,
    "line": 873,
    "module": "logic.automation",
    "ok": false,
-   "reason": "with-src-object: (Py.Gen Unit) (line 883)",
-   "reason_key": "with-src-object"
+   "reason": "builtin:setattr (line 893)",
+   "reason_key": "builtin:setattr"
   },
   "logic.automation.AutomationStore.watcher": {
    "end_line": 743,
    "line": 741,
    "module": "logic.automation",
    "ok": false,
-   "reason": "with-src-object: (Py.Gen Unit) (line 742)",
-   "reason_key": "with-src-object"
+   "reason": "replace-of: Py.Value (line 743)",
+   "reason_key": "replace-of"
   },
   "logic.automation.AutomationStore.watchers": {
    "end_line": 735,
    "line": 733,
    "module": "logic.automation",
    "ok": false,
-   "reason": "with-src-object: (Py.Gen Unit) (line 734)",
-   "reason_key": "with-src-object"
+   "reason": "replace-of: Py.Value (line 735)",
+   "reason_key": "replace-of"
   },
   "logic.automation.AutomationStore.workspace_root": {
    "end_line": 725,
@@ -5846,51 +6100,189 @@
   },
   "logic.automation.Cadence.describe": {
    "end_line": 139,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abautomation\u00bb.\u00abCadence\u00bb.\u00abdescribe\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Automation.lean",
    "line": 138,
+   "method_of": "logic.automation.Cadence",
    "module": "logic.automation",
-   "ok": false,
-   "reason": "protocol-stub: logic.automation.Cadence.describe",
-   "reason_key": "protocol-stub"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.automation.Cadence"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "0f127f54de63ddea",
+   "stub": true
   },
   "logic.automation.Cadence.next_after": {
    "end_line": 136,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abautomation\u00bb.\u00abCadence\u00bb.\u00abnext_after\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Automation.lean",
    "line": 135,
+   "method_of": "logic.automation.Cadence",
    "module": "logic.automation",
-   "ok": false,
-   "reason": "protocol-stub: logic.automation.Cadence.next_after",
-   "reason_key": "protocol-stub"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.automation.Cadence"
+     }
+    ],
+    [
+     "moment",
+     {
+      "kind": "float"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "float"
+   },
+   "source_sha": "c3b706f7d9d0ee76",
+   "stub": true
   },
   "logic.automation.Cadence.spec": {
    "end_line": 133,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00abautomation\u00bb.\u00abCadence\u00bb.\u00abspec\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Automation.lean",
    "line": 131,
+   "method_of": "logic.automation.Cadence",
    "module": "logic.automation",
-   "ok": false,
-   "reason": "protocol-stub: logic.automation.Cadence.spec",
-   "reason_key": "protocol-stub"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.automation.Cadence"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "any"
+   },
+   "source_sha": "4650cce7345d4a55",
+   "stub": true
   },
   "logic.automation.CommandRunner.__call__": {
    "end_line": 389,
+   "kind": "method",
+   "kwonly": [
+    "root",
+    "timeout"
+   ],
+   "lean": "Py.\u00ablogic\u00bb.\u00abautomation\u00bb.\u00abCommandRunner\u00bb.\u00ab__call__\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Automation.lean",
    "line": 388,
+   "method_of": "logic.automation.CommandRunner",
    "module": "logic.automation",
-   "ok": false,
-   "reason": "protocol-stub: logic.automation.CommandRunner.__call__",
-   "reason_key": "protocol-stub"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.automation.CommandRunner"
+     }
+    ],
+    [
+     "command",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "root",
+     {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     }
+    ],
+    [
+     "timeout",
+     {
+      "kind": "float"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "user",
+    "name": "logic.automation.CommandResult"
+   },
+   "source_sha": "ffe7f5f52a7d10cb",
+   "stub": true
   },
   "logic.automation.CommandTrust.allows": {
    "end_line": 463,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abautomation\u00bb.\u00abCommandTrust\u00bb.\u00aballows\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Automation.lean",
    "line": 463,
+   "method_of": "logic.automation.CommandTrust",
    "module": "logic.automation",
-   "ok": false,
-   "reason": "protocol-stub: logic.automation.CommandTrust.allows",
-   "reason_key": "protocol-stub"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.automation.CommandTrust"
+     }
+    ],
+    [
+     "command",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "fb544e0ebaf6a91a",
+   "stub": true
   },
   "logic.automation.CommandTrust.trust": {
    "end_line": 465,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abautomation\u00bb.\u00abCommandTrust\u00bb.\u00abtrust\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Automation.lean",
    "line": 465,
+   "method_of": "logic.automation.CommandTrust",
    "module": "logic.automation",
-   "ok": false,
-   "reason": "protocol-stub: logic.automation.CommandTrust.trust",
-   "reason_key": "protocol-stub"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.automation.CommandTrust"
+     }
+    ],
+    [
+     "command",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "7c0ac3cc4bbf108f",
+   "stub": true
   },
   "logic.automation.CronCadence._day_matches": {
    "end_line": 259,
@@ -6351,7 +6743,7 @@
    "line": 546,
    "module": "logic.automation",
    "ok": false,
-   "reason": "calls logic.automation.parse_cadence (method:float.is_integer)",
+   "reason": "calls logic.automation.parse_cadence (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "logic.automation.Schedule.refresh": {
@@ -6631,11 +7023,41 @@
   },
   "logic.automation.WatchTrigger.fires": {
    "end_line": 350,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abautomation\u00bb.\u00abWatchTrigger\u00bb.\u00abfires\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Automation.lean",
    "line": 349,
+   "method_of": "logic.automation.WatchTrigger",
    "module": "logic.automation",
-   "ok": false,
-   "reason": "protocol-stub: logic.automation.WatchTrigger.fires",
-   "reason_key": "protocol-stub"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.automation.WatchTrigger"
+     }
+    ],
+    [
+     "previous",
+     {
+      "kind": "user",
+      "name": "logic.automation.Observation"
+     }
+    ],
+    [
+     "current",
+     {
+      "kind": "user",
+      "name": "logic.automation.Observation"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "8045888148306ad7",
+   "stub": true
   },
   "logic.automation.Watcher.has_baseline": {
    "end_line": 610,
@@ -6951,11 +7373,36 @@
   },
   "logic.automation._cron_number": {
    "end_line": 303,
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abautomation\u00bb.\u00ab_cron_number\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Automation.lean",
    "line": 297,
    "module": "logic.automation",
-   "ok": false,
-   "reason": "method:str.isascii (line 298)",
-   "reason_key": "method:str.isascii"
+   "ok": true,
+   "params": [
+    [
+     "text",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "name",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "item",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "int"
+   },
+   "source_sha": "953e84aec3b2d23c"
   },
   "logic.automation._digest": {
    "end_line": 454,
@@ -7036,11 +7483,24 @@
   },
   "logic.automation._minutes": {
    "end_line": 1140,
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abautomation\u00bb.\u00ab_minutes\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Automation.lean",
    "line": 1129,
    "module": "logic.automation",
-   "ok": false,
-   "reason": "method:float.is_integer (line 1134)",
-   "reason_key": "method:float.is_integer"
+   "ok": true,
+   "params": [
+    [
+     "value",
+     {
+      "kind": "any"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "int"
+   },
+   "source_sha": "e6094ea58a22f350"
   },
   "logic.automation._new_id": {
    "end_line": 526,
@@ -7076,11 +7536,29 @@
   },
   "logic.automation._optional_float": {
    "end_line": 1217,
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abautomation\u00bb.\u00ab_optional_float\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Automation.lean",
    "line": 1216,
    "module": "logic.automation",
-   "ok": false,
-   "reason": "builtin:float (line 1217)",
-   "reason_key": "builtin:float"
+   "ok": true,
+   "params": [
+    [
+     "value",
+     {
+      "kind": "any"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "float"
+     }
+    ],
+    "kind": "opt"
+   },
+   "source_sha": "92db89f4d2c350f0"
   },
   "logic.automation._parse_cron_field": {
    "end_line": 294,
@@ -7091,12 +7569,13 @@
    "reason_key": "builtin:range"
   },
   "logic.automation._schedule_from": {
+   "blocked_by": "logic.automation.Schedule.refresh",
    "end_line": 1250,
    "line": 1236,
    "module": "logic.automation",
    "ok": false,
-   "reason": "construct-star (line 1240)",
-   "reason_key": "construct-star"
+   "reason": "calls logic.automation.Schedule.refresh (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.automation._schedule_record": {
    "end_line": 1233,
@@ -7129,12 +7608,13 @@
    "source_sha": "eb772744f985d45c"
   },
   "logic.automation._schedule_values": {
+   "blocked_by": "logic.automation._collect",
    "end_line": 1185,
    "line": 1171,
    "module": "logic.automation",
    "ok": false,
-   "reason": "translator-error: AttributeError: attribute '_fullname' of 'TypeInfo' undefined",
-   "reason_key": "translator-error"
+   "reason": "calls logic.automation._collect (call-expr)",
+   "reason_key": "calls-blocked"
   },
   "logic.automation._text": {
    "end_line": 1111,
@@ -7232,12 +7712,13 @@
    "source_sha": "d7ded9de2d56a738"
   },
   "logic.automation._watcher_from": {
+   "blocked_by": "logic.automation._watcher_values",
    "end_line": 1290,
    "line": 1274,
    "module": "logic.automation",
    "ok": false,
-   "reason": "construct-star (line 1279)",
-   "reason_key": "construct-star"
+   "reason": "calls logic.automation._watcher_values (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.automation._watcher_record": {
    "end_line": 1271,
@@ -7270,12 +7751,13 @@
    "source_sha": "9c0721c36a55a3f6"
   },
   "logic.automation._watcher_values": {
+   "blocked_by": "logic.automation._collect",
    "end_line": 1213,
    "line": 1197,
    "module": "logic.automation",
    "ok": false,
-   "reason": "translator-error: AttributeError: attribute '_fullname' of 'TypeInfo' undefined",
-   "reason_key": "translator-error"
+   "reason": "calls logic.automation._collect (call-expr)",
+   "reason_key": "calls-blocked"
   },
   "logic.automation.bound_output": {
    "end_line": 439,
@@ -7305,12 +7787,13 @@
    "source_sha": "97cae1ea80128ff2"
   },
   "logic.automation.parse_cadence": {
+   "blocked_by": "logic.automation.CronCadence.parse",
    "end_line": 320,
    "line": 306,
    "module": "logic.automation",
    "ok": false,
-   "reason": "method:float.is_integer (line 312)",
-   "reason_key": "method:float.is_integer"
+   "reason": "calls logic.automation.CronCadence.parse (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.automation.render_prompt": {
    "calls": [
@@ -9822,11 +10305,35 @@
   },
   "logic.common.approval.ApprovalGate.request": {
    "end_line": 165,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abapproval\u00bb.\u00abApprovalGate\u00bb.\u00abrequest\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Approval.lean",
    "line": 164,
+   "method_of": "logic.common.approval.ApprovalGate",
    "module": "logic.common.approval",
-   "ok": false,
-   "reason": "protocol-stub: logic.common.approval.ApprovalGate.request",
-   "reason_key": "protocol-stub"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.common.approval.ApprovalGate"
+     }
+    ],
+    [
+     "request",
+     {
+      "kind": "user",
+      "name": "logic.common.approval.ApprovalRequest"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "user",
+    "name": "logic.common.approval.ApprovalDecision"
+   },
+   "source_sha": "43ce25cc3907d781",
+   "stub": true
   },
   "logic.common.approval.ApprovalPolicy.default": {
    "calls": [
@@ -11316,12 +11823,13 @@
    "source_sha": "ba7a696c5441ec78"
   },
   "logic.common.changes.ChangeJournal.record": {
+   "blocked_by": "logic.common.changes.ChangeJournal._display",
    "end_line": 500,
    "line": 403,
    "module": "logic.common.changes",
    "ok": false,
-   "reason": "del (line 468)",
-   "reason_key": "del"
+   "reason": "calls logic.common.changes.ChangeJournal._display (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.changes.ChangeJournal.revert": {
    "blocked_by": "logic.common.changes.ChangeJournal._revert_one",
@@ -12701,11 +13209,33 @@
   },
   "logic.common.context.TokenEstimator.estimate": {
    "end_line": 175,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abcontext\u00bb.\u00abTokenEstimator\u00bb.\u00abestimate\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Context.lean",
    "line": 174,
+   "method_of": "logic.common.context.TokenEstimator",
    "module": "logic.common.context",
-   "ok": false,
-   "reason": "protocol-stub: logic.common.context.TokenEstimator.estimate",
-   "reason_key": "protocol-stub"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.common.context.TokenEstimator"
+     }
+    ],
+    [
+     "value",
+     {
+      "kind": "any"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "int"
+   },
+   "source_sha": "5bb04dd4d73a0b68",
+   "stub": true
   },
   "logic.common.context._OMISSION_NOTICE": {
    "end_line": 135,
@@ -13064,11 +13594,34 @@
   },
   "logic.common.events.EventSink.emit": {
    "end_line": 59,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abevents\u00bb.\u00abEventSink\u00bb.\u00abemit\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Events.lean",
    "line": 58,
+   "method_of": "logic.common.events.EventSink",
    "module": "logic.common.events",
-   "ok": false,
-   "reason": "protocol-stub: logic.common.events.EventSink.emit",
-   "reason_key": "protocol-stub"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.common.events.EventSink"
+     }
+    ],
+    [
+     "event",
+     {
+      "kind": "user",
+      "name": "logic.common.events.Event"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "86437edae17bdac7",
+   "stub": true
   },
   "logic.common.events.NullEventSink.emit": {
    "end_line": 66,
@@ -14305,12 +14858,43 @@
    "source_sha": "b04a2f4be0a78dad"
   },
   "logic.common.memory.RequestMemory.note_command": {
+   "calls": [
+    "logic.common.memory._MAX_COMMANDS_KEPT",
+    "logic.common.memory._MAX_COMMAND_OUTPUT_CHARS"
+   ],
    "end_line": 253,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abmemory\u00bb.\u00abRequestMemory\u00bb.\u00abnote_command\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Memory.lean",
    "line": 248,
+   "method_of": "logic.common.memory.RequestMemory",
    "module": "logic.common.memory",
-   "ok": false,
-   "reason": "del (line 253)",
-   "reason_key": "del"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.common.memory.RequestMemory"
+     }
+    ],
+    [
+     "command",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "output",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "51ce868f7027b34f"
   },
   "logic.common.memory.RequestMemory.note_file_changed": {
    "calls": [
@@ -14403,12 +14987,43 @@
    "source_sha": "3d792352b2ba2006"
   },
   "logic.common.memory.RequestMemory.record_attempt": {
+   "calls": [
+    "logic.common.memory._MAX_RETRY_DIGEST",
+    "logic.common.memory._MAX_RETRY_FEEDBACK_CHARS"
+   ],
    "end_line": 215,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abmemory\u00bb.\u00abRequestMemory\u00bb.\u00abrecord_attempt\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Memory.lean",
    "line": 204,
+   "method_of": "logic.common.memory.RequestMemory",
    "module": "logic.common.memory",
-   "ok": false,
-   "reason": "del (line 215)",
-   "reason_key": "del"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.common.memory.RequestMemory"
+     }
+    ],
+    [
+     "stage",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "feedback",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "951715467d9c2da4"
   },
   "logic.common.memory.RequestMemory.retry_digest": {
    "calls": [
@@ -14945,13 +15560,56 @@
    "source_sha": "fcc51d8f1b9b2e64"
   },
   "logic.common.processes.BackgroundProcess._feed": {
-   "blocked_by": "logic.common.processes._unfinished",
+   "calls": [
+    "logic.common.processes.BackgroundProcess._append",
+    "logic.common.processes._as_shown",
+    "logic.common.processes._unfinished"
+   ],
    "end_line": 540,
+   "ext": {
+    "_thread.LockType.__enter__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": []
+    },
+    "_thread.LockType.__exit__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": []
+    }
+   },
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abprocesses\u00bb.\u00abBackgroundProcess\u00bb.\u00ab_feed\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Processes.lean",
    "line": 532,
+   "method_of": "logic.common.processes.BackgroundProcess",
    "module": "logic.common.processes",
-   "ok": false,
-   "reason": "calls logic.common.processes._unfinished (method:str.rpartition)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.common.processes.BackgroundProcess"
+     }
+    ],
+    [
+     "text",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "866151cae518e917"
   },
   "logic.common.processes.BackgroundProcess._group_exists": {
    "end_line": 295,
@@ -16229,11 +16887,173 @@
   },
   "logic.common.processes._sandboxed_members": {
    "end_line": 782,
+   "ext": {
+    "_io.TextIOWrapper.__enter__": {
+     "kind": "method",
+     "raises": [
+      [
+       "builtins.OSError",
+       [
+        "OSError",
+        "Exception",
+        "BaseException"
+       ]
+      ]
+     ],
+     "ret": {
+      "kind": "ext",
+      "name": "_io.TextIOWrapper"
+     },
+     "targets": []
+    },
+    "_io.TextIOWrapper.__exit__": {
+     "kind": "method",
+     "raises": [
+      [
+       "builtins.OSError",
+       [
+        "OSError",
+        "Exception",
+        "BaseException"
+       ]
+      ]
+     ],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": []
+    },
+    "_io.TextIOWrapper.read": {
+     "kind": "method",
+     "raises": [
+      [
+       "builtins.OSError",
+       [
+        "OSError",
+        "Exception",
+        "BaseException"
+       ]
+      ]
+     ],
+     "ret": {
+      "kind": "str"
+     },
+     "targets": []
+    },
+    "builtins.open": {
+     "kind": "call",
+     "raises": [
+      [
+       "builtins.OSError",
+       [
+        "OSError",
+        "Exception",
+        "BaseException"
+       ]
+      ]
+     ],
+     "ret": {
+      "kind": "ext",
+      "name": "_io.TextIOWrapper"
+     },
+     "targets": [
+      {
+       "global": "open",
+       "module": "logic.common.processes",
+       "path": []
+      }
+     ]
+    },
+    "os.DirEntry.name": {
+     "kind": "attr",
+     "raises": [
+      [
+       "builtins.OSError",
+       [
+        "OSError",
+        "Exception",
+        "BaseException"
+       ]
+      ]
+     ],
+     "ret": {
+      "kind": "str"
+     },
+     "targets": []
+    },
+    "os._ScandirIterator.__iter__": {
+     "kind": "method",
+     "raises": [
+      [
+       "builtins.OSError",
+       [
+        "OSError",
+        "Exception",
+        "BaseException"
+       ]
+      ]
+     ],
+     "ret": {
+      "args": [
+       {
+        "kind": "ext",
+        "name": "os.DirEntry"
+       }
+      ],
+      "kind": "list"
+     },
+     "targets": []
+    },
+    "os.scandir": {
+     "kind": "call",
+     "raises": [
+      [
+       "builtins.OSError",
+       [
+        "OSError",
+        "Exception",
+        "BaseException"
+       ]
+      ]
+     ],
+     "ret": {
+      "kind": "ext",
+      "name": "os._ScandirIterator"
+     },
+     "targets": [
+      {
+       "global": "os",
+       "module": "logic.common.processes",
+       "path": [
+        "scandir"
+       ]
+      }
+     ]
+    }
+   },
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abprocesses\u00bb.\u00ab_sandboxed_members\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Processes.lean",
    "line": 757,
    "module": "logic.common.processes",
-   "ok": false,
-   "reason": "method:str.rpartition (line 776)",
-   "reason_key": "method:str.rpartition"
+   "ok": true,
+   "params": [
+    [
+     "leader",
+     {
+      "kind": "int"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "int"
+     }
+    ],
+    "kind": "list"
+   },
+   "source_sha": "b605d2e2faf6b870"
   },
   "logic.common.processes._stop_together": {
    "end_line": 1032,
@@ -16269,12 +17089,28 @@
    "source_sha": "83e7c6fb39cc86db"
   },
   "logic.common.processes._unfinished": {
+   "calls": [
+    "logic.common.processes._MAX_LINE_CHARS"
+   ],
    "end_line": 796,
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abprocesses\u00bb.\u00ab_unfinished\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Processes.lean",
    "line": 785,
    "module": "logic.common.processes",
-   "ok": false,
-   "reason": "method:str.rpartition (line 793)",
-   "reason_key": "method:str.rpartition"
+   "ok": true,
+   "params": [
+    [
+     "raw",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "333ed64322c7315d"
   },
   "logic.common.processes.background_form": {
    "end_line": 159,
@@ -18856,11 +19692,58 @@
   },
   "logic.common.tool_output.ToolOutputStore.save": {
    "end_line": 72,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtool_output\u00bb.\u00abToolOutputStore\u00bb.\u00absave\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Tool_output.lean",
    "line": 71,
+   "method_of": "logic.common.tool_output.ToolOutputStore",
    "module": "logic.common.tool_output",
-   "ok": false,
-   "reason": "protocol-stub: logic.common.tool_output.ToolOutputStore.save",
-   "reason_key": "protocol-stub"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.common.tool_output.ToolOutputStore"
+     }
+    ],
+    [
+     "tool_name",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "arguments",
+     {
+      "args": [
+       {
+        "kind": "str"
+       },
+       {
+        "kind": "any"
+       }
+      ],
+      "kind": "dict"
+     }
+    ],
+    [
+     "result",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "str"
+     }
+    ],
+    "kind": "opt"
+   },
+   "source_sha": "95852a8228f5fa18",
+   "stub": true
   },
   "logic.common.tool_output._UNSAFE_NAME": {
    "end_line": 60,
@@ -19054,116 +19937,211 @@
    "source_sha": ""
   },
   "logic.common.tools._EDIT_FILE": {
+   "calls": [
+    "logic.common.tools.editing.MAX_EDITS_PER_CALL"
+   ],
    "end_line": 207,
+   "kind": "global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00ab_EDIT_FILE\u00bb",
    "line": 162,
    "module": "logic.common.tools",
-   "ok": false,
-   "reason": "translator-error: AttributeError: attribute '_fullname' of 'TypeInfo' undefined",
-   "reason_key": "translator-error"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ref",
+    "name": "logic.common.tool.Tool"
+   },
+   "source_sha": ""
   },
   "logic.common.tools._FETCH_URL": {
    "end_line": 373,
+   "kind": "global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00ab_FETCH_URL\u00bb",
    "line": 356,
    "module": "logic.common.tools",
-   "ok": false,
-   "reason": "translator-error: AttributeError: attribute '_fullname' of 'TypeInfo' undefined",
-   "reason_key": "translator-error"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ref",
+    "name": "logic.common.tool.Tool"
+   },
+   "source_sha": ""
   },
   "logic.common.tools._FIND_FILES": {
    "end_line": 132,
+   "kind": "global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00ab_FIND_FILES\u00bb",
    "line": 117,
    "module": "logic.common.tools",
-   "ok": false,
-   "reason": "translator-error: AttributeError: attribute '_fullname' of 'TypeInfo' undefined",
-   "reason_key": "translator-error"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ref",
+    "name": "logic.common.tool.Tool"
+   },
+   "source_sha": ""
   },
   "logic.common.tools._GIT_DIFF": {
    "end_line": 240,
+   "kind": "global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00ab_GIT_DIFF\u00bb",
    "line": 221,
    "module": "logic.common.tools",
-   "ok": false,
-   "reason": "translator-error: AttributeError: attribute '_fullname' of 'TypeInfo' undefined",
-   "reason_key": "translator-error"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ref",
+    "name": "logic.common.tool.Tool"
+   },
+   "source_sha": ""
   },
   "logic.common.tools._GIT_LOG": {
+   "calls": [
+    "logic.common.tools.git.GIT_LOG_DEFAULT_COUNT",
+    "logic.common.tools.git.GIT_LOG_MAX_COUNT"
+   ],
    "end_line": 263,
+   "kind": "global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00ab_GIT_LOG\u00bb",
    "line": 242,
    "module": "logic.common.tools",
-   "ok": false,
-   "reason": "translator-error: AttributeError: attribute '_fullname' of 'TypeInfo' undefined",
-   "reason_key": "translator-error"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ref",
+    "name": "logic.common.tool.Tool"
+   },
+   "source_sha": ""
   },
   "logic.common.tools._GIT_STATUS": {
    "end_line": 219,
+   "kind": "global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00ab_GIT_STATUS\u00bb",
    "line": 209,
    "module": "logic.common.tools",
-   "ok": false,
-   "reason": "translator-error: AttributeError: attribute '_fullname' of 'TypeInfo' undefined",
-   "reason_key": "translator-error"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ref",
+    "name": "logic.common.tool.Tool"
+   },
+   "source_sha": ""
   },
   "logic.common.tools._LIST_FILES": {
    "end_line": 90,
+   "kind": "global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00ab_LIST_FILES\u00bb",
    "line": 71,
    "module": "logic.common.tools",
-   "ok": false,
-   "reason": "translator-error: AttributeError: attribute '_fullname' of 'TypeInfo' undefined",
-   "reason_key": "translator-error"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ref",
+    "name": "logic.common.tool.Tool"
+   },
+   "source_sha": ""
   },
   "logic.common.tools._PROCESS_OUTPUT": {
+   "calls": [
+    "logic.common.tools.background.OUTPUT_DEFAULT_LINES",
+    "logic.common.tools.background.OUTPUT_MAX_LINES"
+   ],
    "end_line": 320,
+   "kind": "global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00ab_PROCESS_OUTPUT\u00bb",
    "line": 297,
    "module": "logic.common.tools",
-   "ok": false,
-   "reason": "translator-error: AttributeError: attribute '_fullname' of 'TypeInfo' undefined",
-   "reason_key": "translator-error"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ref",
+    "name": "logic.common.tool.Tool"
+   },
+   "source_sha": ""
   },
   "logic.common.tools._READ_FILE": {
    "end_line": 69,
+   "kind": "global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00ab_READ_FILE\u00bb",
    "line": 46,
    "module": "logic.common.tools",
-   "ok": false,
-   "reason": "translator-error: AttributeError: attribute '_fullname' of 'TypeInfo' undefined",
-   "reason_key": "translator-error"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ref",
+    "name": "logic.common.tool.Tool"
+   },
+   "source_sha": ""
   },
   "logic.common.tools._RUN_COMMAND": {
    "end_line": 295,
+   "kind": "global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00ab_RUN_COMMAND\u00bb",
    "line": 265,
    "module": "logic.common.tools",
-   "ok": false,
-   "reason": "translator-error: AttributeError: attribute '_fullname' of 'TypeInfo' undefined",
-   "reason_key": "translator-error"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ref",
+    "name": "logic.common.tool.Tool"
+   },
+   "source_sha": ""
   },
   "logic.common.tools._SEARCH_FILES": {
    "end_line": 115,
+   "kind": "global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00ab_SEARCH_FILES\u00bb",
    "line": 92,
    "module": "logic.common.tools",
-   "ok": false,
-   "reason": "translator-error: AttributeError: attribute '_fullname' of 'TypeInfo' undefined",
-   "reason_key": "translator-error"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ref",
+    "name": "logic.common.tool.Tool"
+   },
+   "source_sha": ""
   },
   "logic.common.tools._STOP_PROCESS": {
    "end_line": 336,
+   "kind": "global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00ab_STOP_PROCESS\u00bb",
    "line": 322,
    "module": "logic.common.tools",
-   "ok": false,
-   "reason": "translator-error: AttributeError: attribute '_fullname' of 'TypeInfo' undefined",
-   "reason_key": "translator-error"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ref",
+    "name": "logic.common.tool.Tool"
+   },
+   "source_sha": ""
   },
   "logic.common.tools._WEB_SEARCH": {
    "end_line": 354,
+   "kind": "global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00ab_WEB_SEARCH\u00bb",
    "line": 338,
    "module": "logic.common.tools",
-   "ok": false,
-   "reason": "translator-error: AttributeError: attribute '_fullname' of 'TypeInfo' undefined",
-   "reason_key": "translator-error"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ref",
+    "name": "logic.common.tool.Tool"
+   },
+   "source_sha": ""
   },
   "logic.common.tools._WRITE_FILE": {
    "end_line": 160,
+   "kind": "global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00ab_WRITE_FILE\u00bb",
    "line": 134,
    "module": "logic.common.tools",
-   "ok": false,
-   "reason": "translator-error: AttributeError: attribute '_fullname' of 'TypeInfo' undefined",
-   "reason_key": "translator-error"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ref",
+    "name": "logic.common.tool.Tool"
+   },
+   "source_sha": ""
   },
   "logic.common.tools.__all__": {
    "end_line": 44,
@@ -21440,13 +22418,56 @@
    "reason_key": "cref-alias"
   },
   "logic.common.tools.shell._candidates": {
-   "blocked_by": "logic.common.tools.shell._glued_value",
+   "calls": [
+    "logic.common.tools.shell._OPERATORS",
+    "logic.common.tools.shell._glued_value"
+   ],
    "end_line": 1091,
+   "ext": {
+    "re.Match.group": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": []
+    },
+    "re.Pattern.match": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "re.Match"
+     },
+     "targets": []
+    }
+   },
+   "ext_globals": {
+    "logic.common.tools.shell:_ASSIGNMENT": "re.Pattern"
+   },
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abshell\u00bb.\u00ab_candidates\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Tools/Shell.lean",
    "line": 1075,
    "module": "logic.common.tools.shell",
-   "ok": false,
-   "reason": "calls logic.common.tools.shell._glued_value (method:str.isascii)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "word",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "str"
+     }
+    ],
+    "kind": "list"
+   },
+   "source_sha": "0ec06536f590f98d"
   },
   "logic.common.tools.shell._cd_target": {
    "calls": [
@@ -21513,11 +22534,29 @@
   },
   "logic.common.tools.shell._glued_value": {
    "end_line": 1110,
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abshell\u00bb.\u00ab_glued_value\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Tools/Shell.lean",
    "line": 1094,
    "module": "logic.common.tools.shell",
-   "ok": false,
-   "reason": "method:str.isascii (line 1106)",
-   "reason_key": "method:str.isascii"
+   "ok": true,
+   "params": [
+    [
+     "word",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "str"
+     }
+    ],
+    "kind": "opt"
+   },
+   "source_sha": "2f64298e10f8749d"
   },
   "logic.common.tools.shell._handed_literals": {
    "end_line": 634,
@@ -21953,12 +22992,12 @@
    "reason_key": "global/nonlocal"
   },
   "logic.common.tools.shell._refuse_command": {
-   "blocked_by": "logic.common.tools.shell._candidates",
+   "blocked_by": "logic.common.tools.shell._refuse_handed_strings",
    "end_line": 553,
    "line": 487,
    "module": "logic.common.tools.shell",
    "ok": false,
-   "reason": "calls logic.common.tools.shell._candidates (calls-blocked)",
+   "reason": "calls logic.common.tools.shell._refuse_handed_strings (generator-type)",
    "reason_key": "calls-blocked"
   },
   "logic.common.tools.shell._refuse_handed_strings": {
@@ -21970,12 +23009,12 @@
    "reason_key": "generator-type"
   },
   "logic.common.tools.shell._refuse_inner_text": {
-   "blocked_by": "logic.common.tools.shell._candidates",
+   "blocked_by": "logic.common.tools.shell._refuse_word",
    "end_line": 1072,
    "line": 1042,
    "module": "logic.common.tools.shell",
    "ok": false,
-   "reason": "calls logic.common.tools.shell._candidates (calls-blocked)",
+   "reason": "calls logic.common.tools.shell._refuse_word (method:str.split)",
    "reason_key": "calls-blocked"
   },
   "logic.common.tools.shell._refuse_word": {
@@ -22050,12 +23089,50 @@
    "source_sha": "815e046932ae90bd"
   },
   "logic.common.tools.shell._runs_a_shell": {
+   "calls": [
+    "logic.common.tools.shell._COMMAND_STARTS",
+    "logic.common.tools.shell._RESERVED_STARTS",
+    "logic.common.tools.shell._is_redirection",
+    "logic.common.tools.shell._is_shell"
+   ],
    "end_line": 702,
+   "ext": {
+    "re.Pattern.match": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "re.Match"
+     },
+     "targets": []
+    }
+   },
+   "ext_globals": {
+    "logic.common.tools.shell:_ASSIGNMENT": "re.Pattern"
+   },
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abshell\u00bb.\u00ab_runs_a_shell\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Tools/Shell.lean",
    "line": 670,
    "module": "logic.common.tools.shell",
-   "ok": false,
-   "reason": "method:str.isascii (line 688)",
-   "reason_key": "method:str.isascii"
+   "ok": true,
+   "params": [
+    [
+     "words",
+     {
+      "args": [
+       {
+        "kind": "str"
+       }
+      ],
+      "kind": "list"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "62ab871b8ea3210b"
   },
   "logic.common.tools.shell._scripts_run_by_a_shell": {
    "calls": [
@@ -22973,12 +24050,12 @@
    "source_sha": ""
   },
   "logic.common.trace.RunTrace.from_dict": {
-   "blocked_by": "logic.common.trace._float",
+   "blocked_by": "logic.common.trace._int",
    "end_line": 223,
    "line": 174,
    "module": "logic.common.trace",
    "ok": false,
-   "reason": "calls logic.common.trace._float (builtin:float)",
+   "reason": "calls logic.common.trace._int (builtin:int)",
    "reason_key": "calls-blocked"
   },
   "logic.common.trace.RunTrace.has_steps": {
@@ -23803,11 +24880,42 @@
   },
   "logic.common.trace._float": {
    "end_line": 723,
+   "ext": {
+    "math.isfinite": {
+     "kind": "call",
+     "raises": [],
+     "ret": {
+      "kind": "bool"
+     },
+     "targets": [
+      {
+       "global": "math",
+       "module": "logic.common.trace",
+       "path": [
+        "isfinite"
+       ]
+      }
+     ]
+    }
+   },
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtrace\u00bb.\u00ab_float\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Trace.lean",
    "line": 718,
    "module": "logic.common.trace",
-   "ok": false,
-   "reason": "builtin:float (line 720)",
-   "reason_key": "builtin:float"
+   "ok": true,
+   "params": [
+    [
+     "value",
+     {
+      "kind": "any"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "float"
+   },
+   "source_sha": "67c99cbda676b7f1"
   },
   "logic.common.trace._int": {
    "end_line": 715,
@@ -25266,11 +26374,36 @@
   },
   "logic.config._float": {
    "end_line": 749,
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abconfig\u00bb.\u00ab_float\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Config.lean",
    "line": 743,
    "module": "logic.config",
-   "ok": false,
-   "reason": "builtin:float (line 747)",
-   "reason_key": "builtin:float"
+   "ok": true,
+   "params": [
+    [
+     "value",
+     {
+      "kind": "any"
+     }
+    ],
+    [
+     "fallback",
+     {
+      "kind": "float"
+     }
+    ],
+    [
+     "label",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "float"
+   },
+   "source_sha": "c7cce683370cec9a"
   },
   "logic.config._from_document": {
    "end_line": 620,
@@ -25424,13 +26557,50 @@
    "source_sha": "76c3d831e9d6e613"
   },
   "logic.config._optional_float": {
-   "blocked_by": "logic.config._float",
+   "calls": [
+    "logic.config._float"
+   ],
    "end_line": 778,
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abconfig\u00bb.\u00ab_optional_float\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Config.lean",
    "line": 773,
    "module": "logic.config",
-   "ok": false,
-   "reason": "calls logic.config._float (builtin:float)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "value",
+     {
+      "kind": "any"
+     }
+    ],
+    [
+     "fallback",
+     {
+      "args": [
+       {
+        "kind": "float"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "label",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "float"
+     }
+    ],
+    "kind": "opt"
+   },
+   "source_sha": "ee1638efce8a536b"
   },
   "logic.config._optional_int": {
    "end_line": 740,
@@ -27557,27 +28727,222 @@
   },
   "logic.inference.base.ChatModel.complete": {
    "end_line": 41,
+   "kind": "method",
+   "kwonly": [
+    "tools",
+    "max_output_tokens",
+    "reasoning_effort"
+   ],
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abbase\u00bb.\u00abChatModel\u00bb.\u00abcomplete\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Inference/Base.lean",
    "line": 28,
+   "method_of": "logic.inference.base.ChatModel",
    "module": "logic.inference.base",
-   "ok": false,
-   "reason": "protocol-stub: logic.inference.base.ChatModel.complete",
-   "reason_key": "protocol-stub"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.inference.base.ChatModel"
+     }
+    ],
+    [
+     "messages",
+     {
+      "args": [
+       {
+        "args": [
+         {
+          "kind": "any"
+         },
+         {
+          "kind": "any"
+         }
+        ],
+        "kind": "dict"
+       }
+      ],
+      "kind": "list"
+     }
+    ],
+    [
+     "tools",
+     {
+      "args": [
+       {
+        "args": [
+         {
+          "args": [
+           {
+            "kind": "any"
+           },
+           {
+            "kind": "any"
+           }
+          ],
+          "kind": "dict"
+         }
+        ],
+        "kind": "list"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "max_output_tokens",
+     {
+      "args": [
+       {
+        "kind": "int"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "reasoning_effort",
+     {
+      "args": [
+       {
+        "kind": "str"
+       }
+      ],
+      "kind": "opt"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "user",
+    "name": "logic.inference.types.CompletionResult"
+   },
+   "source_sha": "d2f582476c8b0476",
+   "stub": true
   },
   "logic.inference.base.ChatModel.model": {
    "end_line": 26,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abbase\u00bb.\u00abChatModel\u00bb.\u00abmodel\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Inference/Base.lean",
    "line": 24,
+   "method_of": "logic.inference.base.ChatModel",
    "module": "logic.inference.base",
-   "ok": false,
-   "reason": "protocol-stub: logic.inference.base.ChatModel.model",
-   "reason_key": "protocol-stub"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.inference.base.ChatModel"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "05f00c8964b97347",
+   "stub": true
   },
   "logic.inference.base.ChatModel.stream": {
    "end_line": 56,
+   "kind": "method",
+   "kwonly": [
+    "tools",
+    "max_output_tokens",
+    "reasoning_effort"
+   ],
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abbase\u00bb.\u00abChatModel\u00bb.\u00abstream\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Inference/Base.lean",
    "line": 43,
+   "method_of": "logic.inference.base.ChatModel",
    "module": "logic.inference.base",
-   "ok": false,
-   "reason": "protocol-stub: logic.inference.base.ChatModel.stream",
-   "reason_key": "protocol-stub"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.inference.base.ChatModel"
+     }
+    ],
+    [
+     "messages",
+     {
+      "args": [
+       {
+        "args": [
+         {
+          "kind": "any"
+         },
+         {
+          "kind": "any"
+         }
+        ],
+        "kind": "dict"
+       }
+      ],
+      "kind": "list"
+     }
+    ],
+    [
+     "tools",
+     {
+      "args": [
+       {
+        "args": [
+         {
+          "args": [
+           {
+            "kind": "any"
+           },
+           {
+            "kind": "any"
+           }
+          ],
+          "kind": "dict"
+         }
+        ],
+        "kind": "list"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "max_output_tokens",
+     {
+      "args": [
+       {
+        "kind": "int"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "reasoning_effort",
+     {
+      "args": [
+       {
+        "kind": "str"
+       }
+      ],
+      "kind": "opt"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "user",
+      "name": "logic.inference.types.StreamChunk"
+     }
+    ],
+    "kind": "list"
+   },
+   "source_sha": "1747018af03ca625",
+   "stub": true
   },
   "logic.inference.base.__all__": {
    "end_line": 17,
@@ -27600,19 +28965,69 @@
   },
   "logic.inference.catalog.LoadedWindowReader.loaded_window": {
    "end_line": 151,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abcatalog\u00bb.\u00abLoadedWindowReader\u00bb.\u00abloaded_window\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Inference/Catalog.lean",
    "line": 150,
+   "method_of": "logic.inference.catalog.LoadedWindowReader",
    "module": "logic.inference.catalog",
-   "ok": false,
-   "reason": "protocol-stub: logic.inference.catalog.LoadedWindowReader.loaded_window",
-   "reason_key": "protocol-stub"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.inference.catalog.LoadedWindowReader"
+     }
+    ],
+    [
+     "name",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "user",
+      "name": "logic.inference.catalog.LoadedWindow"
+     }
+    ],
+    "kind": "opt"
+   },
+   "source_sha": "ce8740f5a5e9ba36",
+   "stub": true
   },
   "logic.inference.catalog.ModelCatalog.list_models": {
    "end_line": 130,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abcatalog\u00bb.\u00abModelCatalog\u00bb.\u00ablist_models\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Inference/Catalog.lean",
    "line": 129,
+   "method_of": "logic.inference.catalog.ModelCatalog",
    "module": "logic.inference.catalog",
-   "ok": false,
-   "reason": "protocol-stub: logic.inference.catalog.ModelCatalog.list_models",
-   "reason_key": "protocol-stub"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.inference.catalog.ModelCatalog"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "user",
+      "name": "logic.inference.catalog.ModelInfo"
+     }
+    ],
+    "kind": "list"
+   },
+   "source_sha": "a1107f26ecbc240c",
+   "stub": true
   },
   "logic.inference.catalog.ModelInfo.describe": {
    "end_line": 122,
@@ -28215,12 +29630,13 @@
    "source_sha": "329fbf1a3511c9ec"
   },
   "logic.inference.ollama.OllamaCatalog._loaded": {
+   "blocked_by": "logic.inference.catalog.fetch_json",
    "end_line": 134,
    "line": 108,
    "module": "logic.inference.ollama",
    "ok": false,
-   "reason": "builtin:float (line 129)",
-   "reason_key": "builtin:float"
+   "reason": "calls logic.inference.catalog.fetch_json (with-src-object)",
+   "reason_key": "calls-blocked"
   },
   "logic.inference.ollama.OllamaCatalog._to_model_info": {
    "blocked_by": "logic.inference.ollama._positive_int",
@@ -28246,7 +29662,7 @@
    "line": 92,
    "module": "logic.inference.ollama",
    "ok": false,
-   "reason": "calls logic.inference.ollama.OllamaCatalog._loaded (builtin:float)",
+   "reason": "calls logic.inference.ollama.OllamaCatalog._loaded (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "logic.inference.ollama.OllamaCatalog.root": {
@@ -28281,7 +29697,7 @@
    "line": 83,
    "module": "logic.inference.ollama",
    "ok": false,
-   "reason": "calls logic.inference.ollama.OllamaCatalog._loaded (builtin:float)",
+   "reason": "calls logic.inference.ollama.OllamaCatalog._loaded (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "logic.inference.ollama.OllamaCatalog.version": {
@@ -31819,13 +33235,38 @@
    "source_sha": "0879e9e30c2b92e0"
   },
   "logic.persistence.QueuedRequest.from_dict": {
-   "blocked_by": "logic.persistence._float",
+   "calls": [
+    "logic.persistence._float"
+   ],
    "end_line": 232,
+   "kind": "classmethod",
+   "lean": "Py.\u00ablogic\u00bb.\u00abpersistence\u00bb.\u00abQueuedRequest\u00bb.\u00abfrom_dict\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Persistence.lean",
    "line": 225,
+   "method_of": "logic.persistence.QueuedRequest",
    "module": "logic.persistence",
-   "ok": false,
-   "reason": "calls logic.persistence._float (builtin:float)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "document",
+     {
+      "args": [
+       {
+        "kind": "str"
+       },
+       {
+        "kind": "any"
+       }
+      ],
+      "kind": "dict"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "user",
+    "name": "logic.persistence.QueuedRequest"
+   },
+   "source_sha": "ffc607e83e59e07d"
   },
   "logic.persistence.QueuedRequest.to_dict": {
    "end_line": 223,
@@ -31903,12 +33344,12 @@
    "reason_key": "method:setdefault"
   },
   "logic.persistence.SessionRecord.from_dict": {
-   "blocked_by": "logic.persistence.QueuedRequest.from_dict",
+   "blocked_by": "logic.persistence._int",
    "end_line": 371,
    "line": 325,
    "module": "logic.persistence",
    "ok": false,
-   "reason": "calls logic.persistence.QueuedRequest.from_dict (calls-blocked)",
+   "reason": "calls logic.persistence._int (builtin:int)",
    "reason_key": "calls-blocked"
   },
   "logic.persistence.SessionRecord.title": {
@@ -31981,43 +33422,166 @@
   },
   "logic.persistence.SessionStore.delete": {
    "end_line": 436,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abpersistence\u00bb.\u00abSessionStore\u00bb.\u00abdelete\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Persistence.lean",
    "line": 435,
+   "method_of": "logic.persistence.SessionStore",
    "module": "logic.persistence",
-   "ok": false,
-   "reason": "protocol-stub: logic.persistence.SessionStore.delete",
-   "reason_key": "protocol-stub"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.persistence.SessionStore"
+     }
+    ],
+    [
+     "session_id",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "7aeef10f83a2f882",
+   "stub": true
   },
   "logic.persistence.SessionStore.latest": {
    "end_line": 433,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abpersistence\u00bb.\u00abSessionStore\u00bb.\u00ablatest\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Persistence.lean",
    "line": 432,
+   "method_of": "logic.persistence.SessionStore",
    "module": "logic.persistence",
-   "ok": false,
-   "reason": "protocol-stub: logic.persistence.SessionStore.latest",
-   "reason_key": "protocol-stub"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.persistence.SessionStore"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "user",
+      "name": "logic.persistence.SessionRecord"
+     }
+    ],
+    "kind": "opt"
+   },
+   "source_sha": "8e09d2df18b2dfe0",
+   "stub": true
   },
   "logic.persistence.SessionStore.list": {
    "end_line": 430,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abpersistence\u00bb.\u00abSessionStore\u00bb.\u00ablist\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Persistence.lean",
    "line": 429,
+   "method_of": "logic.persistence.SessionStore",
    "module": "logic.persistence",
-   "ok": false,
-   "reason": "protocol-stub: logic.persistence.SessionStore.list",
-   "reason_key": "protocol-stub"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.persistence.SessionStore"
+     }
+    ],
+    [
+     "limit",
+     {
+      "kind": "int"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "user",
+      "name": "logic.persistence.SessionRecord"
+     }
+    ],
+    "kind": "list"
+   },
+   "source_sha": "1fc1edc41731bcad",
+   "stub": true
   },
   "logic.persistence.SessionStore.load": {
    "end_line": 427,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abpersistence\u00bb.\u00abSessionStore\u00bb.\u00abload\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Persistence.lean",
    "line": 426,
+   "method_of": "logic.persistence.SessionStore",
    "module": "logic.persistence",
-   "ok": false,
-   "reason": "protocol-stub: logic.persistence.SessionStore.load",
-   "reason_key": "protocol-stub"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.persistence.SessionStore"
+     }
+    ],
+    [
+     "session_id",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "user",
+      "name": "logic.persistence.SessionRecord"
+     }
+    ],
+    "kind": "opt"
+   },
+   "source_sha": "7f3f86fc5e117688",
+   "stub": true
   },
   "logic.persistence.SessionStore.save": {
    "end_line": 424,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abpersistence\u00bb.\u00abSessionStore\u00bb.\u00absave\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Persistence.lean",
    "line": 423,
+   "method_of": "logic.persistence.SessionStore",
    "module": "logic.persistence",
-   "ok": false,
-   "reason": "protocol-stub: logic.persistence.SessionStore.save",
-   "reason_key": "protocol-stub"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.persistence.SessionStore"
+     }
+    ],
+    [
+     "record",
+     {
+      "kind": "user",
+      "name": "logic.persistence.SessionRecord"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "1c075ba79b0d0ec5",
+   "stub": true
   },
   "logic.persistence.TurnRecord.from_dict": {
    "blocked_by": "logic.common.trace.RunTrace.from_dict",
@@ -32317,11 +33881,42 @@
   },
   "logic.persistence._float": {
    "end_line": 851,
+   "ext": {
+    "math.isfinite": {
+     "kind": "call",
+     "raises": [],
+     "ret": {
+      "kind": "bool"
+     },
+     "targets": [
+      {
+       "global": "math",
+       "module": "logic.persistence",
+       "path": [
+        "isfinite"
+       ]
+      }
+     ]
+    }
+   },
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abpersistence\u00bb.\u00ab_float\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Persistence.lean",
    "line": 842,
    "module": "logic.persistence",
-   "ok": false,
-   "reason": "builtin:float (line 846)",
-   "reason_key": "builtin:float"
+   "ok": true,
+   "params": [
+    [
+     "value",
+     {
+      "kind": "any"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "float"
+   },
+   "source_sha": "170b0c83c8363770"
   },
   "logic.persistence._int": {
    "end_line": 839,
@@ -36564,27 +38159,95 @@
   },
   "logic.workflows.base.Workflow.run": {
    "end_line": 164,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abbase\u00bb.\u00abWorkflow\u00bb.\u00abrun\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Workflows/Base.lean",
    "line": 163,
+   "method_of": "logic.workflows.base.Workflow",
    "module": "logic.workflows.base",
-   "ok": false,
-   "reason": "protocol-stub: logic.workflows.base.Workflow.run",
-   "reason_key": "protocol-stub"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.workflows.base.Workflow"
+     }
+    ],
+    [
+     "request",
+     {
+      "kind": "user",
+      "name": "logic.workflows.base.WorkflowRequest"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "user",
+    "name": "logic.workflows.base.WorkflowOutcome"
+   },
+   "source_sha": "009eaa618b9813f1",
+   "stub": true
   },
   "logic.workflows.base.Workflow.stream": {
    "end_line": 176,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abbase\u00bb.\u00abWorkflow\u00bb.\u00abstream\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Workflows/Base.lean",
    "line": 166,
+   "method_of": "logic.workflows.base.Workflow",
    "module": "logic.workflows.base",
-   "ok": false,
-   "reason": "protocol-stub: logic.workflows.base.Workflow.stream",
-   "reason_key": "protocol-stub"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.workflows.base.Workflow"
+     }
+    ],
+    [
+     "request",
+     {
+      "kind": "user",
+      "name": "logic.workflows.base.WorkflowRequest"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "str"
+     }
+    ],
+    "kind": "list"
+   },
+   "source_sha": "0d85c24ae58782f1",
+   "stub": true
   },
   "logic.workflows.base.Workflow.tier": {
    "end_line": 161,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abbase\u00bb.\u00abWorkflow\u00bb.\u00abtier\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Workflows/Base.lean",
    "line": 159,
+   "method_of": "logic.workflows.base.Workflow",
    "module": "logic.workflows.base",
-   "ok": false,
-   "reason": "protocol-stub: logic.workflows.base.Workflow.tier",
-   "reason_key": "protocol-stub"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.workflows.base.Workflow"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "0a9a6e68b2972864",
+   "stub": true
   },
   "logic.workflows.base.WorkflowOutcome.succeeded": {
    "end_line": 152,
@@ -36735,13 +38398,59 @@
    "source_sha": ""
   },
   "logic.workflows.craft.CraftWorkflow.__init__": {
-   "blocked_by": "logic.workflows.staged.StagedWorkflow.__init__",
+   "calls": [
+    "logic.tiers.CRAFT",
+    "logic.workflows.craft.CRAFT_STAGES",
+    "logic.workflows.staged.StagedWorkflow.__init__"
+   ],
    "end_line": 24,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abcraft\u00bb.\u00abCraftWorkflow\u00bb.\u00ab__init__\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Workflows/Craft.lean",
    "line": 23,
+   "method_of": "logic.workflows.craft.CraftWorkflow",
    "module": "logic.workflows.craft",
-   "ok": false,
-   "reason": "calls logic.workflows.staged.StagedWorkflow.__init__ (translator-error)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.workflows.craft.CraftWorkflow"
+     }
+    ],
+    [
+     "bounds",
+     {
+      "args": [
+       {
+        "kind": "user",
+        "name": "logic.workflows.staged.WorkflowBounds"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "kwargs",
+     {
+      "args": [
+       {
+        "kind": "str"
+       },
+       {
+        "kind": "any"
+       }
+      ],
+      "kind": "dict"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "80a28190ddd3d342",
+   "varkw": "kwargs"
   },
   "logic.workflows.craft.__all__": {
    "end_line": 17,
@@ -36787,13 +38496,59 @@
    "source_sha": ""
   },
   "logic.workflows.forge.ForgeWorkflow.__init__": {
-   "blocked_by": "logic.workflows.staged.StagedWorkflow.__init__",
+   "calls": [
+    "logic.tiers.FORGE",
+    "logic.workflows.forge.FORGE_STAGES",
+    "logic.workflows.staged.StagedWorkflow.__init__"
+   ],
    "end_line": 28,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abforge\u00bb.\u00abForgeWorkflow\u00bb.\u00ab__init__\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Workflows/Forge.lean",
    "line": 27,
+   "method_of": "logic.workflows.forge.ForgeWorkflow",
    "module": "logic.workflows.forge",
-   "ok": false,
-   "reason": "calls logic.workflows.staged.StagedWorkflow.__init__ (translator-error)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.workflows.forge.ForgeWorkflow"
+     }
+    ],
+    [
+     "bounds",
+     {
+      "args": [
+       {
+        "kind": "user",
+        "name": "logic.workflows.staged.WorkflowBounds"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "kwargs",
+     {
+      "args": [
+       {
+        "kind": "str"
+       },
+       {
+        "kind": "any"
+       }
+      ],
+      "kind": "dict"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "3dfe5903a90fe778",
+   "varkw": "kwargs"
   },
   "logic.workflows.forge.__all__": {
    "end_line": 21,
@@ -37261,11 +39016,35 @@
   },
   "logic.workflows.review.PlanReviewGate.review": {
    "end_line": 74,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abreview\u00bb.\u00abPlanReviewGate\u00bb.\u00abreview\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Workflows/Review.lean",
    "line": 73,
+   "method_of": "logic.workflows.review.PlanReviewGate",
    "module": "logic.workflows.review",
-   "ok": false,
-   "reason": "protocol-stub: logic.workflows.review.PlanReviewGate.review",
-   "reason_key": "protocol-stub"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.workflows.review.PlanReviewGate"
+     }
+    ],
+    [
+     "review",
+     {
+      "kind": "user",
+      "name": "logic.workflows.review.PlanReview"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "user",
+    "name": "logic.workflows.review.PlanDecision"
+   },
+   "source_sha": "f9993215fc3948fa",
+   "stub": true
   },
   "logic.workflows.review.__all__": {
    "end_line": 15,
@@ -37664,12 +39443,13 @@
    "reason_key": "calls-blocked"
   },
   "logic.workflows.spark.SparkWorkflow._build": {
+   "blocked_by": "logic.common.changes.track_changes",
    "end_line": 218,
    "line": 175,
    "module": "logic.workflows.spark",
    "ok": false,
-   "reason": "translator-error: AttributeError: attribute '_fullname' of 'TypeInfo' undefined",
-   "reason_key": "translator-error"
+   "reason": "calls logic.common.changes.track_changes (method:any.has_tool)",
+   "reason_key": "calls-blocked"
   },
   "logic.workflows.spark.SparkWorkflow._outcome": {
    "end_line": 249,
@@ -37769,9 +39549,8 @@
     "logic.limits.UNLIMITED"
    ],
    "end_line": 246,
-   "kind": "const",
+   "kind": "global",
    "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00abDEFAULT_BOUNDS\u00bb",
-   "lean_file": "spec/PyExtracted/Src/Logic/Workflows/Staged.lean",
    "line": 246,
    "module": "logic.workflows.staged",
    "ok": true,
@@ -37862,11 +39641,80 @@
   },
   "logic.workflows.staged.StagedWorkflow.__init__": {
    "end_line": 533,
+   "kind": "method",
+   "kwonly": [
+    "bounds",
+    "clock",
+    "pause"
+   ],
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00abStagedWorkflow\u00bb.\u00ab__init__\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Workflows/Staged.lean",
    "line": 516,
+   "method_of": "logic.workflows.staged.StagedWorkflow",
    "module": "logic.workflows.staged",
-   "ok": false,
-   "reason": "translator-error: AttributeError: attribute '_fullname' of 'TypeInfo' undefined",
-   "reason_key": "translator-error"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.workflows.staged.StagedWorkflow"
+     }
+    ],
+    [
+     "tier",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "stages",
+     {
+      "args": [
+       {
+        "kind": "str"
+       }
+      ],
+      "kind": "list"
+     }
+    ],
+    [
+     "bounds",
+     {
+      "args": [
+       {
+        "kind": "user",
+        "name": "logic.workflows.staged.WorkflowBounds"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "clock",
+     {
+      "kind": "ext",
+      "name": "callable",
+      "ret": {
+       "kind": "float"
+      }
+     }
+    ],
+    [
+     "pause",
+     {
+      "kind": "ext",
+      "name": "callable",
+      "ret": {
+       "kind": "any"
+      }
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "554271caedb398f6"
   },
   "logic.workflows.staged.StagedWorkflow._adopt": {
    "blocked_by": "logic.requirements.parse_requirements",
@@ -38034,13 +39882,42 @@
    "reason_key": "calls-blocked"
   },
   "logic.workflows.staged.StagedWorkflow._precedes": {
-   "blocked_by": "logic.workflows.stages.STAGES",
    "end_line": 1258,
+   "globals": [
+    "logic.workflows.stages.STAGES"
+   ],
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00abStagedWorkflow\u00bb.\u00ab_precedes\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Workflows/Staged.lean",
    "line": 1251,
+   "method_of": "logic.workflows.staged.StagedWorkflow",
    "module": "logic.workflows.staged",
-   "ok": false,
-   "reason": "calls logic.workflows.stages.STAGES (translator-error)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.workflows.staged.StagedWorkflow"
+     }
+    ],
+    [
+     "artifact",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "stage_name",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "8123023cf3124000"
   },
   "logic.workflows.staged.StagedWorkflow._repair_format": {
    "blocked_by": "logic.common.agent.BaseAgent.repair_output",
@@ -40429,12 +42306,41 @@
    "source_sha": ""
   },
   "logic.workflows.stages.STAGES": {
+   "calls": [
+    "logic.requirements.EXECUTE_STATUSES",
+    "logic.requirements.PLAN_STATUSES",
+    "logic.requirements.VALIDATE_STATUSES",
+    "logic.workflows.prompts.DESIGN_PROMPT",
+    "logic.workflows.prompts.EXECUTE_PROMPT",
+    "logic.workflows.prompts.PLAN_PROMPT",
+    "logic.workflows.prompts.VALIDATE_PROMPT",
+    "logic.workflows.stages.DESIGN",
+    "logic.workflows.stages.EXECUTE",
+    "logic.workflows.stages.PLAN",
+    "logic.workflows.stages.VALIDATE",
+    "logic.workflows.stages._read_only",
+    "logic.workflows.stages._shell"
+   ],
    "end_line": 352,
+   "kind": "global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstages\u00bb.\u00abSTAGES\u00bb",
    "line": 304,
    "module": "logic.workflows.stages",
-   "ok": false,
-   "reason": "translator-error: AttributeError: attribute '_fullname' of 'TypeInfo' undefined",
-   "reason_key": "translator-error"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "args": [
+     {
+      "kind": "str"
+     },
+     {
+      "kind": "user",
+      "name": "logic.workflows.stages.StageSpec"
+     }
+    ],
+    "kind": "dict"
+   },
+   "source_sha": ""
   },
   "logic.workflows.stages.StageAgent.__init__": {
    "end_line": 410,
@@ -43947,11 +45853,26 @@
   },
   "tui.commands.COMMANDS": {
    "end_line": 503,
+   "kind": "const",
+   "lean": "Py.\u00abtui\u00bb.\u00abcommands\u00bb.\u00abCOMMANDS\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Tui/Commands.lean",
    "line": 475,
    "module": "tui.commands",
-   "ok": false,
-   "reason": "translator-error: AttributeError: attribute '_fullname' of 'TypeInfo' undefined",
-   "reason_key": "translator-error"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "args": [
+     {
+      "kind": "str"
+     },
+     {
+      "kind": "user",
+      "name": "tui.commands.Command"
+     }
+    ],
+    "kind": "dict"
+   },
+   "source_sha": ""
   },
   "tui.commands._EDITED_SINCE": {
    "calls": [
@@ -44075,13 +45996,63 @@
    "reason_key": "calls-blocked"
   },
   "tui.commands._help": {
-   "blocked_by": "tui.commands.command_help",
+   "calls": [
+    "tui.commands._TIPS",
+    "tui.commands.command_help",
+    "tui.render.help_table",
+    "tui.theme.THEME"
+   ],
    "end_line": 103,
+   "ext": {
+    "rich.console.Console.print": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "unit"
+     },
+     "targets": []
+    },
+    "rich.text.Text": {
+     "kind": "new",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "rich.text.Text"
+     },
+     "targets": [
+      {
+       "global": "Text",
+       "module": "tui.commands",
+       "path": []
+      }
+     ]
+    }
+   },
+   "kind": "function",
+   "lean": "Py.\u00abtui\u00bb.\u00abcommands\u00bb.\u00ab_help\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Tui/Commands.lean",
    "line": 99,
    "module": "tui.commands",
-   "ok": false,
-   "reason": "calls tui.commands.command_help (calls-blocked)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "app",
+     {
+      "kind": "ref",
+      "name": "tui.app.App"
+     }
+    ],
+    [
+     "argument",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "37058b4a47ffd4a0"
   },
   "tui.commands._mention_resumable_changes": {
    "end_line": 431,
@@ -44250,22 +46221,126 @@
    "reason_key": "calls-blocked"
   },
   "tui.commands.command_help": {
-   "blocked_by": "tui.commands.COMMANDS",
+   "calls": [
+    "tui.commands.COMMANDS"
+   ],
    "end_line": 82,
+   "kind": "function",
+   "lean": "Py.\u00abtui\u00bb.\u00abcommands\u00bb.\u00abcommand_help\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Tui/Commands.lean",
    "line": 81,
    "module": "tui.commands",
-   "ok": false,
-   "reason": "calls tui.commands.COMMANDS (translator-error)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "args": [
+     {
+      "kind": "str"
+     },
+     {
+      "kind": "str"
+     }
+    ],
+    "kind": "dict"
+   },
+   "source_sha": "5b4d4e0202e4722b"
   },
   "tui.commands.dispatch": {
-   "blocked_by": "tui.commands.COMMANDS",
+   "calls": [
+    "tui.commands.COMMANDS",
+    "tui.render.error_panel",
+    "tui.render.warning_text",
+    "tui.theme.THEME"
+   ],
    "end_line": 78,
+   "ext": {
+    "callable.__call__": {
+     "kind": "call",
+     "raises": [
+      [
+       "logic.errors.AutoSEError",
+       [
+        "AutoSEError",
+        "Exception",
+        "BaseException"
+       ]
+      ]
+     ],
+     "ret": {
+      "kind": "bool"
+     },
+     "targets": []
+    },
+    "difflib.get_close_matches": {
+     "kind": "call",
+     "raises": [],
+     "ret": {
+      "args": [
+       {
+        "kind": "str"
+       }
+      ],
+      "kind": "list"
+     },
+     "targets": [
+      {
+       "global": "difflib",
+       "module": "tui.commands",
+       "path": [
+        "get_close_matches"
+       ]
+      }
+     ]
+    },
+    "rich.console.Console.print": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "unit"
+     },
+     "targets": []
+    },
+    "rich.text.Text": {
+     "kind": "new",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "rich.text.Text"
+     },
+     "targets": [
+      {
+       "global": "Text",
+       "module": "tui.commands",
+       "path": []
+      }
+     ]
+    }
+   },
+   "kind": "function",
+   "lean": "Py.\u00abtui\u00bb.\u00abcommands\u00bb.\u00abdispatch\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Tui/Commands.lean",
    "line": 62,
    "module": "tui.commands",
-   "ok": false,
-   "reason": "calls tui.commands.COMMANDS (translator-error)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "app",
+     {
+      "kind": "ref",
+      "name": "tui.app.App"
+     }
+    ],
+    [
+     "line",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "5710508f7e571e32"
   },
   "tui.commands.is_command": {
    "end_line": 59,

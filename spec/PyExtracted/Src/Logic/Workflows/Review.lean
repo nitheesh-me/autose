@@ -78,5 +78,9 @@ instance : Py.PyObject Py.«logic».«workflows».«review».«PlanReview» wher
     return true
 
 
+def Py.«logic».«workflows».«review».«PlanReviewGate».«review» («self» : Py.Value) («review» : Py.«logic».«workflows».«review».«PlanReview») : Py.M Py.«logic».«workflows».«review».«PlanDecision» := do
+  pure ()
+  Py.Value.castError "a Protocol method body returns None" Py.Value.none
+
 def Py.«logic».«workflows».«review».«__all__» : (List String) :=
   ["PlanDecision", "PlanReview", "PlanReviewGate", "PlanAction"]

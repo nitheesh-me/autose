@@ -197,6 +197,10 @@ instance : Py.PyObject Py.«logic».«common».«context».«PreparedRequest» w
 def Py.«logic».«common».«context».«TOOL_RESULT_BUDGET_FRACTION» : Float :=
   (Float.ofScientific 340000000000000024424906541753443889319896697998046875 true 54)
 
+def Py.«logic».«common».«context».«TokenEstimator».«estimate» («self» : Py.Value) («value» : Py.Value) : Py.M Int := do
+  pure ()
+  Py.Value.castError "a Protocol method body returns None" Py.Value.none
+
 def Py.«logic».«common».«context».«_OMISSION_NOTICE» : String :=
   "[Earlier session context and tool exploration were omitted to fit the configured context window. The canonical stage inputs below remain authoritative.]"
 

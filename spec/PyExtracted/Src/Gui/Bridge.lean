@@ -189,6 +189,77 @@ def Py.«gui».«bridge».«SessionBridge».«_require_nothing_running» («self
     (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 ← (do let __v5 ← (do let __v4 ← Py.len «busy»; pure (Py.PyStr.str __v4)); pure (("cannot " ++ «action» ++ " while " ++ __v5 ++ " other session(s) are working (" ++ «names» ++ ") — stop them or wait"))); let __k0 := 409; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 __k0; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
   return ()
 
+def Py.«gui».«bridge».«_Live».«mark» («self» : Py.Value) («status» : String) («at» : (Option Float)) : Py.M Unit := do
+  let mut «now» : Float := default
+  let mut «cutoff» : Float := default
+  «now» := (← (do if «at».isNone then (do let __v1 ← Py.ext "time.time" []; (Py.fromValue __v1 : Py.M Float)) else pure (Py.narrow «at»)))
+  if (← (do let __v9 ← (do let __b8 ← (do let __v2 ← Py.getAttr «self» "lane"; (Py.fromValue __v2 : Py.M (List (Float × String)))); (do if (← Py.__bool__ __b8) then (do let __v7 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "lane"; (Py.fromValue __v3 : Py.M (List (Float × String)))); Py.List.getItem __v4 (-1)); pure (__v5.2)); pure ((← Py.__eq__ __v6 «status»))); pure ((Py.toValue (__v7 : Bool)))) else pure (Py.toValue (__b8 : (List (Float × String)))))); Py.__bool__ __v9)) then
+    return ()
+  let _ ← (do let __v13 ← (do let __v12 ← (do let __v11 ← (do let __v10 ← Py.getAttr «self» "lane"; (Py.fromValue __v10 : Py.M (List (Float × String)))); pure ((__v11 ++ [(«now», «status»)]))); pure ((Py.toValue (__v12 : (List (Float × String)))))); Py.setAttr «self» "lane" __v13)
+  «cutoff» := («now» - (Float.ofInt Py.«gui».«bridge».«LANE_SECONDS»))
+  for _ in Py.forever do
+    if !(← (do if (← (do let __v16 ← (do let __v15 ← (do let __v14 ← Py.getAttr «self» "lane"; (Py.fromValue __v14 : Py.M (List (Float × String)))); Py.len __v15); pure (decide (__v16 > 1)))) then (do let __v20 ← (do let __v19 ← (do let __v18 ← (do let __v17 ← Py.getAttr «self» "lane"; (Py.fromValue __v17 : Py.M (List (Float × String)))); Py.List.getItem __v18 1); pure (__v19.1)); pure (decide (__v20 ≤ «cutoff»))) else pure false)) then break
+    let _ ← (do let __v24 ← (do let __v23 ← (do let __v22 ← (do let __v21 ← Py.getAttr «self» "lane"; (Py.fromValue __v21 : Py.M (List (Float × String)))); Py.List.delAt __v22 0); pure ((Py.toValue (__v23 : (List (Float × String)))))); Py.setAttr «self» "lane" __v24)
+  return ()
+
+def Py.«gui».«bridge».«_PlanPending».«__init__» («self» : Py.Value) («review» : Py.«logic».«workflows».«review».«PlanReview») : Py.M Unit := do
+  let mut «self» := «self»
+  let _ ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "secrets.token_hex" [(Py.toValue (8 : Int))]; (Py.fromValue __v1 : Py.M String)); pure ((Py.toValue (__v2 : String)))); Py.setAttr «self» "id" __v3)
+  Py.setAttr «self» "review" (Py.toValue («review» : Py.«logic».«workflows».«review».«PlanReview»))
+  let _ ← (do let __v4 ← Py.ext "threading.Event" []; Py.setAttr «self» "answered" __v4)
+  Py.setAttr «self» "decision" (Py.toValue (none : (Option Py.«logic».«workflows».«review».«PlanDecision»)))
+  return ()
+
+def Py.«gui».«bridge».«_PlanPending».«payload» («self» : Py.Value) : Py.M (Py.Dict String Py.Value) := do
+  return (← (do let __v26 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "id"; (Py.fromValue __v1 : Py.M String)); pure ((Py.toValue (__v2 : String)))); let __v27 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "review"; (Py.fromValue __v3 : Py.M Py.«logic».«workflows».«review».«PlanReview»)); pure (__v4.«plan»)); pure ((Py.toValue (__v5 : String)))); let __v28 ← (do let __v10 ← (List.flatten <$> ((← (do let __v7 ← (do let __v6 ← Py.getAttr «self» "review"; (Py.fromValue __v6 : Py.M Py.«logic».«workflows».«review».«PlanReview»)); pure (__v7.«requirements»)))).mapM (fun «item» => ((fun __x => [__x]) <$> (do let __v9 ← (do let __v8 ← (Py.fromValue (Py.toValue («item» : (Py.Dict String String))) : Py.M (Py.Dict Py.Value Py.Value)); pure ((Py.Dict.ofList ((__v8.entries))))); pure ((Py.toValue (__v9 : (Py.Dict Py.Value Py.Value)))))))); pure ((Py.toValue (__v10 : (List Py.Value))))); let __v29 ← (do let __v13 ← (do let __v12 ← (do let __v11 ← Py.getAttr «self» "review"; (Py.fromValue __v11 : Py.M Py.«logic».«workflows».«review».«PlanReview»)); pure (__v12.«pass_number»)); pure ((Py.toValue (__v13 : Int)))); let __v30 ← (do let __v16 ← (do let __v15 ← (do let __v14 ← Py.getAttr «self» "review"; (Py.fromValue __v14 : Py.M Py.«logic».«workflows».«review».«PlanReview»)); pure (__v15.«problem»)); pure ((Py.toValue (__v16 : String)))); let __v31 ← (do let __v22 ← (do pure ((← (do let __v20 ← (do let __v19 ← Py.getAttr «self» "review"; (Py.fromValue __v19 : Py.M Py.«logic».«workflows».«review».«PlanReview»)); pure (__v20.«files_changed»))).map (fun __x21 => (Py.toValue (__x21 : String))))); pure ((Py.toValue (__v22 : (List Py.Value))))); let __v32 ← (do let __v25 ← (do let __v24 ← (do let __v23 ← Py.getAttr «self» "review"; (Py.fromValue __v23 : Py.M Py.«logic».«workflows».«review».«PlanReview»)); pure (__v24.«after_execute»)); pure ((Py.toValue (__v25 : Bool)))); pure ((Py.Dict.ofList [("id", __v26), ("plan", __v27), ("requirements", __v28), ("pass_number", __v29), ("problem", __v30), ("files_changed", __v31), ("after_execute", __v32)]))))
+
+def Py.«gui».«bridge».«SessionBridge».«_review_plan» («self» : Py.Value) («live» : Py.Value) («review» : Py.«logic».«workflows».«review».«PlanReview») : Py.M Py.«logic».«workflows».«review».«PlanDecision» := do
+  let mut «live» := «live»
+  let mut «pending» : Py.Value := default
+  let mut «decision» : Py.«logic».«workflows».«review».«PlanDecision» := default
+  if (← (do if (← (do let __v1 ← Py.getAttr «self» "_yolo"; (Py.fromValue __v1 : Py.M Bool))) then (do let __v3 ← (do let __v2 ← Py.getAttr «live» "unattended"; (Py.fromValue __v2 : Py.M Bool)); pure (!__v3)) else pure false)) then
+    return (← Py.«logic».«workflows».«review».«PlanDecision».«approve»)
+  «pending» := (← (do let __o ← Py.alloc "gui.bridge._PlanPending"; let _ ← Py.«gui».«bridge».«_PlanPending».«__init__» __o «review»; pure __o))
+  let __cm4 ← Py.getAttr «self» "_lock"
+  let _ ← Py.ext "_thread.RLock.__enter__" [__cm4]
+  let __tok4 ← Py.token
+  try
+    Py.setAttr «live» "plan_pending" «pending»
+    let _ ← Py.«gui».«bridge».«_Live».«mark» «live» "waiting" none
+    let _ ← (do let __c7 ← (do let __v6 ← (do let __v5 ← Py.«gui».«bridge».«_PlanPending».«payload» «pending»; pure ((Py.toValue (__v5 : (Py.Dict String Py.Value))))); pure ((Py.Dict.ofList [("kind", (Py.toValue ("plan_review" : String))), ("review", __v6)]))); Py.«gui».«bridge».«SessionBridge».«_publish_for» «self» «live» __c7 : Py.M Unit)
+    pure ()
+  catch __e4 =>
+    Py.markExited __tok4
+    if !(Py.truthy (← Py.ext "_thread.RLock.__exit__" [__cm4, (Py.Value.str __e4.cls)])) then
+      throw __e4
+  finally
+    if !(← Py.exitedQ __tok4) then
+      let _ ← Py.ext "_thread.RLock.__exit__" [__cm4, Py.Value.none]
+  for _ in Py.forever do
+    if !(← (do let __v10 ← (do let __v9 ← (do let __v8 ← Py.getAttr «pending» "answered"; Py.ext "threading.Event.wait" [__v8, (Py.toValue ((1.0 : Float) : Float))]); (Py.fromValue __v9 : Py.M Bool)); pure (!__v10))) then break
+    if (← (do let __v11 ← Py.getAttr «live» "session"; Py.«logic».«session».«Session».«stop_requested» __v11)) then
+      let _ ← (do let __v14 ← (do let __v13 ← (do let __v12 ← Py.«logic».«workflows».«review».«PlanDecision».«stop» "the run was stopped at plan review"; pure ((some __v12))); pure ((Py.toValue (__v13 : (Option Py.«logic».«workflows».«review».«PlanDecision»))))); Py.setAttr «pending» "decision" __v14)
+      break
+  «decision» := (← (do let __b16 ← (do let __v15 ← Py.getAttr «pending» "decision"; (Py.fromValue __v15 : Py.M (Option Py.«logic».«workflows».«review».«PlanDecision»))); (do if (← Py.__bool__ __b16) then pure (Py.narrow __b16) else Py.«logic».«workflows».«review».«PlanDecision».«stop» "the plan review ended unanswered")))
+  let __cm17 ← Py.getAttr «self» "_lock"
+  let _ ← Py.ext "_thread.RLock.__enter__" [__cm17]
+  let __tok17 ← Py.token
+  try
+    if (← (do let __v18 ← Py.getAttr «live» "plan_pending"; pure ((← Py.isIdentical __v18 «pending»)))) then
+      Py.setAttr «live» "plan_pending" Py.Value.none
+      if (← (do let __v21 ← (do let __v20 ← (do let __v19 ← Py.getAttr «live» "pending"; (Py.fromValue __v19 : Py.M (Py.Dict String Py.Value))); pure (Py.truthy __v20)); pure (!__v21))) then
+        let _ ← Py.«gui».«bridge».«_Live».«mark» «live» "working" none
+    let _ ← (do let __c25 ← (do let __v24 ← (do let __v23 ← (do let __v22 ← Py.getAttr «pending» "id"; (Py.fromValue __v22 : Py.M String)); pure ((Py.toValue (__v23 : String)))); pure ((Py.Dict.ofList [("kind", (Py.toValue ("plan_review_closed" : String))), ("id", __v24), ("action", (Py.toValue («decision».«action» : String)))]))); Py.«gui».«bridge».«SessionBridge».«_publish_for» «self» «live» __c25 : Py.M Unit)
+    pure ()
+  catch __e17 =>
+    Py.markExited __tok17
+    if !(Py.truthy (← Py.ext "_thread.RLock.__exit__" [__cm17, (Py.Value.str __e17.cls)])) then
+      throw __e17
+  finally
+    if !(← Py.exitedQ __tok17) then
+      let _ ← Py.ext "_thread.RLock.__exit__" [__cm17, Py.Value.none]
+  return «decision»
+
 def Py.«gui».«bridge».«SessionBridge».«_target» («self» : Py.Value) («session_id» : (Option String)) : Py.M Py.Value := do
   let mut «live» : Py.Value := default
   let __cm1 ← Py.getAttr «self» "_lock"
@@ -445,17 +516,6 @@ def Py.«gui».«bridge».«_Pending».«__init__» («self» : Py.Value) («req
   let _ ← (do let __v7 ← Py.ext "threading.Event" []; Py.setAttr «self» "answered" __v7)
   Py.setAttr «self» "decision" (Py.toValue (none : (Option Py.«logic».«common».«approval».«ApprovalDecision»)))
   return ()
-
-def Py.«gui».«bridge».«_PlanPending».«__init__» («self» : Py.Value) («review» : Py.«logic».«workflows».«review».«PlanReview») : Py.M Unit := do
-  let mut «self» := «self»
-  let _ ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "secrets.token_hex" [(Py.toValue (8 : Int))]; (Py.fromValue __v1 : Py.M String)); pure ((Py.toValue (__v2 : String)))); Py.setAttr «self» "id" __v3)
-  Py.setAttr «self» "review" (Py.toValue («review» : Py.«logic».«workflows».«review».«PlanReview»))
-  let _ ← (do let __v4 ← Py.ext "threading.Event" []; Py.setAttr «self» "answered" __v4)
-  Py.setAttr «self» "decision" (Py.toValue (none : (Option Py.«logic».«workflows».«review».«PlanDecision»)))
-  return ()
-
-def Py.«gui».«bridge».«_PlanPending».«payload» («self» : Py.Value) : Py.M (Py.Dict String Py.Value) := do
-  return (← (do let __v26 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "id"; (Py.fromValue __v1 : Py.M String)); pure ((Py.toValue (__v2 : String)))); let __v27 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "review"; (Py.fromValue __v3 : Py.M Py.«logic».«workflows».«review».«PlanReview»)); pure (__v4.«plan»)); pure ((Py.toValue (__v5 : String)))); let __v28 ← (do let __v10 ← (List.flatten <$> ((← (do let __v7 ← (do let __v6 ← Py.getAttr «self» "review"; (Py.fromValue __v6 : Py.M Py.«logic».«workflows».«review».«PlanReview»)); pure (__v7.«requirements»)))).mapM (fun «item» => ((fun __x => [__x]) <$> (do let __v9 ← (do let __v8 ← (Py.fromValue (Py.toValue («item» : (Py.Dict String String))) : Py.M (Py.Dict Py.Value Py.Value)); pure ((Py.Dict.ofList ((__v8.entries))))); pure ((Py.toValue (__v9 : (Py.Dict Py.Value Py.Value)))))))); pure ((Py.toValue (__v10 : (List Py.Value))))); let __v29 ← (do let __v13 ← (do let __v12 ← (do let __v11 ← Py.getAttr «self» "review"; (Py.fromValue __v11 : Py.M Py.«logic».«workflows».«review».«PlanReview»)); pure (__v12.«pass_number»)); pure ((Py.toValue (__v13 : Int)))); let __v30 ← (do let __v16 ← (do let __v15 ← (do let __v14 ← Py.getAttr «self» "review"; (Py.fromValue __v14 : Py.M Py.«logic».«workflows».«review».«PlanReview»)); pure (__v15.«problem»)); pure ((Py.toValue (__v16 : String)))); let __v31 ← (do let __v22 ← (do pure ((← (do let __v20 ← (do let __v19 ← Py.getAttr «self» "review"; (Py.fromValue __v19 : Py.M Py.«logic».«workflows».«review».«PlanReview»)); pure (__v20.«files_changed»))).map (fun __x21 => (Py.toValue (__x21 : String))))); pure ((Py.toValue (__v22 : (List Py.Value))))); let __v32 ← (do let __v25 ← (do let __v24 ← (do let __v23 ← Py.getAttr «self» "review"; (Py.fromValue __v23 : Py.M Py.«logic».«workflows».«review».«PlanReview»)); pure (__v24.«after_execute»)); pure ((Py.toValue (__v25 : Bool)))); pure ((Py.Dict.ofList [("id", __v26), ("plan", __v27), ("requirements", __v28), ("pass_number", __v29), ("problem", __v30), ("files_changed", __v31), ("after_execute", __v32)]))))
 
 def Py.«gui».«bridge».«_RESENT_MARK» : String :=
   "\n\n*— the connection dropped part-way: the text above was cut off, and the answer below replaces it —*\n\n"
