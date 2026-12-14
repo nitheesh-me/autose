@@ -89,3 +89,11 @@ def Py.«logic».«common».«tools».«web».«_guarded_opener»  : Py.M Py.Val
 
 def Py.«logic».«common».«tools».«web».«_non_public_reason» («host» : String) («address» : String) : Py.M String := do
   return ("'" ++ «host» ++ "' resolves to a non-public address (" ++ «address» ++ "); fetching internal or private network locations is not allowed.")
+
+def Py.«logic».«common».«tools».«web».«_refused_connection» («exc» : Py.Exc) : Py.M String := do
+  let mut «reason» : Py.Value := default
+  «reason» := (← (do let __r := «exc»; let __d := (Py.toValue (() : Unit)); try pure (← (Py.Exc.attr __r "reason")) catch __e => if __e.isa "AttributeError" then pure __d else throw __e))
+  return (← (do if (Py.Value.isa «reason» "NonPublicAddressError") then (do let __v2 ← (do let __v1 ← (Py.fromValue «reason» : Py.M Py.Exc); Py.Exc.attr __v1 "blocked_reason"); (Py.fromValue __v2 : Py.M String)) else pure ""))
+
+def Py.«logic».«common».«tools».«web».«_through_proxy» («req» : Py.Value) : Py.M Bool := do
+  return (← (do if (← (do let __v1 ← (do let __r := «req»; let __d := (Py.toValue (() : Unit)); try pure (← Py.ext "urllib.request.Request._tunnel_host" [__r]) catch __e => if __e.isa "AttributeError" then pure __d else throw __e); Py.__bool__ __v1)) then pure true else (do let __v2 ← Py.ext "urllib.request.Request.has_proxy" [«req»]; (Py.fromValue __v2 : Py.M Bool))))

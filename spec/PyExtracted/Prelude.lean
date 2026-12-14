@@ -18,20 +18,7 @@ namespace Py
 
 open Lean
 
-/-- A Python exception, raised or held as a value: its class, the class's MRO by name, and `str(exc)`. -/
-structure Exc where
-  cls : String
-  mro : List String
-  msg : String
-  /-- The exception object on the heap (its class's full name and address), for a `src/` exception
-  class with its own `__init__`. -/
-  obj : Option (String × Nat) := none
-  /-- How many generator bodies this exception is passing back through as they are closed (a `for`
-  loop left by it: GeneratorExit at each one's yield, Builtins.lean). While it is, no `except`
-  clause matches it; their `finally` blocks run. 0 for every exception raised as usual. -/
-  closing : Nat := 0
-  deriving Repr, DecidableEq, Inhabited
-
+mutual
 /-- A Python value whose type the translation does not fix: `Any`, a union of builtins, or an
 object from outside `src/` (`handle`), or an object of a mutable class on the heap (`ref`). -/
 inductive Value where
@@ -57,6 +44,24 @@ inductive Value where
   /-- An exception object, as a value (`except E as e`, a parameter typed with an exception class). -/
   | exc (e : Exc)
   deriving Inhabited, Repr
+
+/-- A Python exception, raised or held as a value: its class, the class's MRO by name, and `str(exc)`. -/
+structure Exc where
+  cls : String
+  mro : List String
+  msg : String
+  /-- Its arguments (`e.args`), when known: what `E(a, b)` was given. `none` where only the message
+  is (an exception the model raises with a message of its own making). -/
+  args : Option (List Value) := none
+  /-- The exception object on the heap (its class's full name and address), for a `src/` exception
+  class with its own `__init__`. -/
+  obj : Option (String × Nat) := none
+  /-- How many generator bodies this exception is passing back through as they are closed (a `for`
+  loop left by it: GeneratorExit at each one's yield, Builtins.lean). While it is, no `except`
+  clause matches it; their `finally` blocks run. 0 for every exception raised as usual. -/
+  closing : Nat := 0
+  deriving Inhabited, Repr
+end
 
 /-- A call out of the translated code, as made: what was called and with what. -/
 structure Call where
@@ -115,8 +120,8 @@ instance {ε α} [DecidableEq ε] [DecidableEq α] : DecidableEq (Except ε α) 
 /-- `isinstance(exc, cls)` by name. -/
 def Exc.isa (e : Exc) (cls : String) : Bool := e.closing == 0 && e.mro.contains cls
 
-def raise {α} (cls : String) (mro : List String) (msg : String) : M α :=
-  throw { cls := cls, mro := mro, msg := msg }
+def raise {α} (cls : String) (mro : List String) (msg : String) (args : Option (List Value) := none) : M α :=
+  throw { cls := cls, mro := mro, msg := msg, args := args }
 
 def builtinMro : String → List String
   | "ValueError" => ["ValueError", "Exception", "BaseException"]
@@ -693,27 +698,6 @@ namespace Py
 
 open Lean
 
-/-! ### Exceptions as JSON: `{"exc": [cls, mro, str(e), obj]}`, `obj` a heap reference or null -/
-
-def excToJson (e : Exc) : Json :=
-  Json.mkObj [("exc", Json.arr #[e.cls, Json.arr (e.mro.map Json.str).toArray, e.msg,
-    match e.obj with
-    | some (c, a) => Json.mkObj [("ref", Json.arr #[c, a])]
-    | none => Json.null])]
-
-def excFromJson? (j : Json) : Except String Exc := do
-  let xs ← j.getObjValAs? (Array Json) "exc"
-  let obj ← match xs.getD 3 .null with
-    | .null => pure none
-    | r => do
-      let h ← r.getObjValAs? (Array Json) "ref"
-      pure (some (← (h.getD 0 .null).getStr?, ← (h.getD 1 .null).getNat?))
-  pure { cls := ← (xs.getD 0 .null).getStr?, mro := ← (← (xs.getD 1 .null).getArr?).toList.mapM (·.getStr?),
-         msg := ← (xs.getD 2 .null).getStr?, obj }
-
-instance : ToJson Exc := ⟨excToJson⟩
-instance : FromJson Exc := ⟨excFromJson?⟩
-
 /-! ### bytes -/
 
 /-- `repr(b)` for bytes, as CPython writes it: `b'…'`, `"` quotes when only `'` appears. -/
@@ -789,7 +773,8 @@ partial def pyEq : Value → Value → Bool
   | record c fs, record d gs => c == d && fs.length == gs.length &&
       (fs.zip gs).all fun ((k, v), (k', v')) => k == k' && pyEq v v'
   | enumv c m, enumv d n => c == d && m == n
-  | exc a, exc b => a == b
+  -- Exception objects: the same class, message and object (identity, where there is one).
+  | exc a, exc b => a.cls == b.cls && a.msg == b.msg && a.obj == b.obj
   | a, b =>
     match a.num?, b.num? with
     | some (.inl x), some (.inl y) => x == y
@@ -843,7 +828,10 @@ partial def pyRepr : Value → String
   | ref cls a => s!"<{cls} @{a}>"
   | record cls fs => cls ++ "(" ++ ", ".intercalate (fs.map fun (k, v) => k ++ "=" ++ pyRepr v) ++ ")"
   | enumv cls m => s!"<{cls}.{m}>"
-  | exc e => e.cls ++ "(" ++ (if e.msg.isEmpty then "" else Str.repr e.msg) ++ ")"
+  | exc e => e.cls ++ "(" ++ (match e.args with
+      | some xs => ", ".intercalate (xs.map pyRepr)
+      -- (only its message known: as the one argument it would be; `__repr__` flags this one)
+      | Option.none => if e.msg.isEmpty then "" else Str.repr e.msg) ++ ")"
 
 /-- `str(v)`. -/
 def pyStr : Value → String
@@ -1009,7 +997,13 @@ partial def Value.toJson : Value → Json
   | .record cls fs => Json.mkObj [("record", Json.arr #[cls, Json.arr (fs.map fun (k, v) =>
       Json.arr #[k, v.toJson]).toArray])]
   | .enumv cls m => Json.mkObj [("enum", Json.arr #[cls, m])]
-  | .exc e => excToJson e
+  | .exc e => Json.mkObj [("exc", Json.arr #[e.cls, Json.arr (e.mro.map Json.str).toArray, e.msg,
+      (match e.obj with
+       | some (c, a) => Json.mkObj [("ref", Json.arr #[c, a])]
+       | Option.none => Json.null),
+      (match e.args with
+       | some xs => Json.arr (xs.map Value.toJson).toArray
+       | Option.none => Json.null)])]
 
 partial def Value.fromJson? (j : Json) : Except String Value :=
   match j with
@@ -1032,7 +1026,18 @@ partial def Value.fromJson? (j : Json) : Except String Value :=
       return .handle (← (h.getD 0 .null).getStr?) (← (h.getD 1 .null).getNat?)
     if let .ok h := j.getObjValAs? (Array Json) "ref" then
       return .ref (← (h.getD 0 .null).getStr?) (← (h.getD 1 .null).getNat?)
-    if let .ok e := excFromJson? j then return .exc e
+    if let .ok xs := j.getObjValAs? (Array Json) "exc" then
+      let obj ← match xs.getD 3 .null with
+        | .null => pure Option.none
+        | r => do
+          let h ← r.getObjValAs? (Array Json) "ref"
+          pure (some (← (h.getD 0 .null).getStr?, ← (h.getD 1 .null).getNat?))
+      let args ← match xs.getD 4 .null with
+        | .null => pure Option.none
+        | a => do pure (some (← (← a.getArr?).toList.mapM Value.fromJson?))
+      return .exc { cls := ← (xs.getD 0 .null).getStr?,
+                    mro := ← (← (xs.getD 1 .null).getArr?).toList.mapM (·.getStr?),
+                    msg := ← (xs.getD 2 .null).getStr?, obj, args }
     if let .ok h := j.getObjValAs? (Array Json) "enum" then
       return .enumv (← (h.getD 0 .null).getStr?) (← (h.getD 1 .null).getStr?)
     if let .ok h := j.getObjValAs? (Array Json) "record" then
@@ -1048,6 +1053,14 @@ partial def Value.fromJson? (j : Json) : Except String Value :=
 instance : ToJson Value := ⟨Value.toJson⟩
 instance : FromJson Value := ⟨Value.fromJson?⟩
 
+/-- An exception as JSON: `{"exc": [cls, mro, str(e), obj, args]}`, the object a heap reference or
+null, the arguments a list or null (unknown). -/
+instance : ToJson Exc := ⟨fun e => Value.toJson (.exc e)⟩
+instance : FromJson Exc := ⟨fun j => do
+  match ← Value.fromJson? j with
+  | .exc e => pure e
+  | _ => throw "not an exception"⟩
+
 end Py
 
 namespace Py
@@ -1058,8 +1071,11 @@ open Lean
 instance : FromJson Answer := ⟨fun j => do
   if let .ok v := j.getObjVal? "ret" then return .ret (← fromJson? v)
   let r ← j.getObjValAs? (Array Json) "raise"
+  let args ← match r.getD 3 .null with
+    | .null => pure none
+    | a => do pure (some (← (← a.getArr?).toList.mapM Value.fromJson?))
   return .raise { cls := ← (r.getD 0 .null).getStr?, mro := ← fromJson? (r.getD 1 .null),
-                  msg := ← (r.getD 2 .null).getStr? }⟩
+                  msg := ← (r.getD 2 .null).getStr?, args }⟩
 
 instance : ToJson Call := ⟨fun c => Json.arr #[c.name, Json.arr (c.args.map toJson).toArray]⟩
 
@@ -1136,12 +1152,14 @@ def excMessage (o : Value) : M String := do
   | .tuple [x] => x.strM
   | v => pure v.pyRepr
 
-/-- An exception object built on the heap, as an exception value. -/
+/-- An exception object built on the heap, as an exception value: its message, its arguments and
+the object. -/
 def excOfObj (cls : String) (mro : List String) (o : Value) : M Exc := do
   let msg ← excMessage o
+  let args := match ← getAttrOr o "args" (.tuple []) with | .tuple xs => some xs | _ => none
   match o with
-  | .ref c a => pure { cls := cls, mro := mro, msg := msg, obj := some (c, a) }
-  | _ => pure { cls := cls, mro := mro, msg := msg }
+  | .ref c a => pure { cls := cls, mro := mro, msg := msg, args := args, obj := some (c, a) }
+  | _ => pure { cls := cls, mro := mro, msg := msg, args := args }
 
 /-- `raise e` for an exception object built on the heap. -/
 def raiseObj {α} (cls : String) (mro : List String) (o : Value) : M α := do
@@ -1155,10 +1173,16 @@ def Exc.attr (e : Exc) (a : String) : M Value :=
   match e.obj with
   | some (c, addr) => getAttr (.ref c addr) a
   | none =>
-    -- Only the message is held: `args` as the one argument it came from; any other attribute (a
-    -- SystemExit's `code`, an OSError's `errno`) is not modelled, flagged rather than refused.
-    if a == "args" then pure (.tuple [.str e.msg])
-    else Value.castError s!"the attribute {a} of a {e.cls} is not modelled" (.exc e)
+    -- `args`, and SystemExit's `code` (no argument: None; one: it; more: the tuple), from the
+    -- arguments when they are known. Anything else (an OSError's `errno`), and any of these when
+    -- only the message is, is not modelled: flagged, never refused.
+    match a, e.args with
+    | "args", some xs => pure (.tuple xs)
+    | "code", some xs =>
+      if e.mro.contains "SystemExit" then
+        pure (match xs with | [] => .none | [x] => x | xs => .tuple xs)
+      else Value.castError s!"the attribute {a} of a {e.cls} is not modelled" (.exc e)
+    | _, _ => Value.castError s!"the attribute {a} of a {e.cls} is not modelled" (.exc e)
 
 
 /-- `sorted(xs, key=key, reverse=reverse)` and `xs.sort(...)`: each key computed once, in order;

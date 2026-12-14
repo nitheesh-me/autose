@@ -130,7 +130,7 @@ def Py.«logic».«requirements».«require_same_ids» («expected» : (List Py.
     «problems» := «problems» ++ [("dropped " ++ (Py.Str.join ", " «missing»))]
   if (← Py.__bool__ «added») then
     «problems» := «problems» ++ [("invented " ++ (Py.Str.join ", " «added»))]
-  Py.raise "RequirementsFormatError" ["RequirementsFormatError", "ValueError", "Exception", "BaseException"] (("The requirement IDs changed: " ++ (Py.Str.join "; " «problems»)) ++ ". Echo back exactly the IDs you were given, updating only status and evidence.")
+  (do let __x0 := (("The requirement IDs changed: " ++ (Py.Str.join "; " «problems»)) ++ ". Echo back exactly the IDs you were given, updating only status and evidence."); let __m := __x0; Py.raise "RequirementsFormatError" ["RequirementsFormatError", "ValueError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
 
 def Py.«logic».«requirements».«strip_requirements_section» («text» : String) : Py.M String := do
   let mut «headings» : (List Py.Value) := default

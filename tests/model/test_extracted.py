@@ -268,7 +268,7 @@ def encode_exception(e: BaseException) -> dict:
     info = MAN["types"].get(full)
     obj = Heap.current.ref(e, full) if info is not None and info.get("kind") == "object" else None
     mro = [c.__name__ for c in type(e).__mro__ if c is not object]
-    return {"exc": [type(e).__name__, mro, str(e), obj]}
+    return {"exc": [type(e).__name__, mro, str(e), obj, [encode_any(a) for a in e.args]]}
 
 
 _INHERITED = object()  # a patched method the class had only inherited
@@ -635,7 +635,7 @@ class World:
         if raises and self.data.draw(st.integers(0, 3), label=f"{name} raises?") == 0:
             fullname, mro = self.data.draw(st.sampled_from(raises), label=f"{name} raises")
             exc = exception_class(fullname)(self.data.draw(TEXT, label="message"))
-            self.answers.append({"raise": [type(exc).__name__, mro, str(exc)]})
+            self.answers.append({"raise": [type(exc).__name__, mro, str(exc), [encode_any(a) for a in exc.args]]})
             raise exc
         ret = site["ret"]
         if name == "callable.__call__" and args and isinstance(args[0], Handle) and args[0].ret:
@@ -989,6 +989,10 @@ def test_extracted_agrees_with_python(full: str, lean: Lean) -> None:
                 result = None
                 try:
                     result = call_python(full, entry, list(args))
+                    if entry.get("returns_self"):
+                        # A frozen record's `__post_init__` set its fields in place; the Lean side
+                        # returns the record it leaves.
+                        result = args[0]
                     want = ("ok", None)
                 except CallBudget:
                     # A loop driven by outside answers (CronCadence._search steps through days, each

@@ -42,6 +42,15 @@ instance : Py.FromValue Py.«logic».«inference».«settings».«InferenceSetti
   | .record _ fs => do pure { «base_url» := (← Py.fieldOf "logic.inference.settings.InferenceSettings" fs "base_url"), «model» := (← Py.fieldOf "logic.inference.settings.InferenceSettings" fs "model"), «api_key» := (← Py.fieldOf "logic.inference.settings.InferenceSettings" fs "api_key"), «provider» := (← Py.fieldOf "logic.inference.settings.InferenceSettings" fs "provider"), «context_limit» := (← Py.fieldOf "logic.inference.settings.InferenceSettings" fs "context_limit"), «temperature» := (← Py.fieldOf "logic.inference.settings.InferenceSettings" fs "temperature"), «timeout» := (← Py.fieldOf "logic.inference.settings.InferenceSettings" fs "timeout"), «discovery_timeout» := (← Py.fieldOf "logic.inference.settings.InferenceSettings" fs "discovery_timeout"), «stream» := (← Py.fieldOf "logic.inference.settings.InferenceSettings" fs "stream"), «request_extras» := (← Py.fieldOf "logic.inference.settings.InferenceSettings" fs "request_extras") }
   | v => v.castError "expected logic.inference.settings.InferenceSettings, got"
 
+def Py.«logic».«inference».«settings».«InferenceSettings».«__post_init__» («self» : Py.«logic».«inference».«settings».«InferenceSettings») : Py.M Py.«logic».«inference».«settings».«InferenceSettings» := do
+  let mut «self» := «self»
+  if (!(Py.truthy «self».«base_url») || !(Py.truthy (Py.Str.strip «self».«base_url»))) then
+    (do let __x0 := "inference.base_url is required"; let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+  «self» := { «self» with «base_url» := (Py.Str.rstripChars (Py.Str.strip «self».«base_url») "/") }
+  «self» := { «self» with «model» := (← (do let __v1 ← (do if (← Py.__bool__ «self».«model») then pure «self».«model» else pure ""); pure ((Py.Str.strip __v1)))) }
+  «self» := { «self» with «provider» := (← (do let __v2 ← (do if (← Py.__bool__ «self».«provider») then pure «self».«provider» else pure Py.«logic».«inference».«settings».«DEFAULT_PROVIDER»); pure ((Py.Str.strip __v2)))) }
+  return «self»
+
 instance : Py.PyObject Py.«logic».«inference».«settings».«InferenceSettings» where
   typeName := "InferenceSettings"
   mro := ["InferenceSettings", "object"]
@@ -64,8 +73,14 @@ def Py.«logic».«inference».«settings».«InferenceSettings».«is_ready» (
 
 def Py.«logic».«inference».«settings».«InferenceSettings».«require_model» («self» : Py.«logic».«inference».«settings».«InferenceSettings») : Py.M Py.«logic».«inference».«settings».«InferenceSettings» := do
   if !(Py.truthy «self».«model») then
-    Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] ("no model selected for " ++ «self».«base_url» ++ ". Choose one from the runtime's available models, or set inference.model.")
+    (do let __x0 := ("no model selected for " ++ «self».«base_url» ++ ". Choose one from the runtime's available models, or set inference.model."); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   return «self»
+
+def Py.«logic».«inference».«settings».«InferenceSettings».«with_context_limit» («self» : Py.«logic».«inference».«settings».«InferenceSettings») («context_limit» : (Option Int)) : Py.M Py.«logic».«inference».«settings».«InferenceSettings» := do
+  return (← (do let __o := { «self» with «context_limit» := «context_limit» }; Py.«logic».«inference».«settings».«InferenceSettings».«__post_init__» __o))
+
+def Py.«logic».«inference».«settings».«InferenceSettings».«with_model» («self» : Py.«logic».«inference».«settings».«InferenceSettings») («model» : String) : Py.M Py.«logic».«inference».«settings».«InferenceSettings» := do
+  return (← (do let __o := { «self» with «model» := «model» }; Py.«logic».«inference».«settings».«InferenceSettings».«__post_init__» __o))
 
 def Py.«logic».«inference».«settings».«__all__» : (List String) :=
   ["same_address", "InferenceSettings", "DEFAULT_PROVIDER", "DEFAULT_BASE_URL", "DEFAULT_REQUEST_TIMEOUT", "DEFAULT_DISCOVERY_TIMEOUT"]

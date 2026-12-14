@@ -13,13 +13,6 @@ def Py.«logic».«common».«events».«CallbackEventSink».«__init__» («sel
   Py.setAttr «self» "_callback" «callback»
   return ()
 
-
-
-def Py.«logic».«common».«events».«CompositeEventSink».«__init__» («self» : Py.Value) («sinks» : (List Py.Value)) : Py.M Unit := do
-  let mut «self» := «self»
-  Py.setAttr «self» "_sinks" (Py.Value.tuple ((«sinks» : (List Py.Value)).map Py.toValue))
-  return ()
-
 structure Py.«logic».«common».«events».«Event» where
   «type» : String
   «message» : String
@@ -36,6 +29,23 @@ instance : Py.FromValue Py.«logic».«common».«events».«Event» where
   fromValue
   | .record _ fs => do pure { «type» := (← Py.fieldOf "logic.common.events.Event" fs "type"), «message» := (← Py.fieldOf "logic.common.events.Event" fs "message"), «data» := (← Py.fieldOf "logic.common.events.Event" fs "data"), «timestamp» := (← Py.fieldOf "logic.common.events.Event" fs "timestamp") }
   | v => v.castError "expected logic.common.events.Event, got"
+
+def Py.«logic».«common».«events».«CallbackEventSink».«emit» [Py.Funcs] («self» : Py.Value) («event» : Py.«logic».«common».«events».«Event») : Py.M Unit := do
+  try
+    let _ ← (do let __v2 ← Py.getAttr «self» "_callback"; Py.callValue __v2 [(Py.toValue («event» : Py.«logic».«common».«events».«Event»))])
+  catch __e1 =>
+    if __e1.isa "Exception" then
+      return ()
+    else
+      throw __e1
+  return ()
+
+
+
+def Py.«logic».«common».«events».«CompositeEventSink».«__init__» («self» : Py.Value) («sinks» : (List Py.Value)) : Py.M Unit := do
+  let mut «self» := «self»
+  Py.setAttr «self» "_sinks" (Py.Value.tuple ((«sinks» : (List Py.Value)).map Py.toValue))
+  return ()
 
 instance : Py.PyObject Py.«logic».«common».«events».«Event» where
   typeName := "Event"

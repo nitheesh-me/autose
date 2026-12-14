@@ -3,6 +3,7 @@ import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
 import PyExtracted.Src.Logic.Inference.Catalog
+import PyExtracted.Src.Logic.Inference.Settings
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -51,6 +52,19 @@ def Py.«logic».«inference».«discovery».«DetectedRuntime».«model» («se
       «_ds_4» := (some «_ds_3»)
       break
   return «_ds_4»
+
+def Py.«logic».«inference».«discovery».«DetectedRuntime».«settings» («self» : Py.«logic».«inference».«discovery».«DetectedRuntime») («model» : String) : Py.M Py.«logic».«inference».«settings».«InferenceSettings» := do
+  let mut «chosen» : String := default
+  let mut «_ds_2» : (Option Py.«logic».«inference».«catalog».«ModelInfo») := default
+  let mut «info» : (Option Py.«logic».«inference».«catalog».«ModelInfo») := default
+  «chosen» := (← (do if (← Py.__bool__ «model») then pure «model» else (do if (← Py.__bool__ «self».«models») then (do let __v1 ← Py.List.getItem «self».«models» 0; pure (__v1.«name»)) else pure "")))
+  «_ds_2» := none
+  for «_ds_1» in «self».«models» do
+    if (← Py.__eq__ «_ds_1».«name» «chosen») then
+      «_ds_2» := (some «_ds_1»)
+      break
+  «info» := «_ds_2»
+  return (← (do let __o := (← (do let __v3 ← (do let __v2 ← Py.__bool__ «info»; pure ((if __v2 then (Py.narrow «info»).«context_length» else none))); pure (({ «base_url» := «self».«base_url», «model» := «chosen», «api_key» := "", «provider» := «self».«provider», «context_limit» := __v3, «temperature» := (Float.ofScientific 200000000000000011102230246251565404236316680908203125 true 54), «timeout» := (some Py.«logic».«inference».«settings».«DEFAULT_REQUEST_TIMEOUT»), «discovery_timeout» := Py.«logic».«inference».«settings».«DEFAULT_DISCOVERY_TIMEOUT», «stream» := true, «request_extras» := Py.Dict.empty } : Py.«logic».«inference».«settings».«InferenceSettings»)))); Py.«logic».«inference».«settings».«InferenceSettings».«__post_init__» __o))
 
 def Py.«logic».«inference».«discovery».«DetectedRuntime».«summary» («self» : Py.«logic».«inference».«discovery».«DetectedRuntime») : Py.M String := do
   if !«self».«reachable» then

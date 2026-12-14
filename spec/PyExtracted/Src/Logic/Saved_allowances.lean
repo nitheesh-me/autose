@@ -23,6 +23,40 @@ def Py.«logic».«saved_allowances».«AllowanceFile».«__init__» («self» :
 def Py.«logic».«saved_allowances».«AllowanceFile».«_inside_message» («self» : Py.Value) : Py.M String := do
   return (← (do let __v6 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_path"; Py.ext "pathlib.Path.__str__" [__v1]); (Py.fromValue __v2 : Py.M String)); let __v7 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_path"; Py.ext "pathlib.Path.parent" [__v3]); Py.ext "pathlib.Path.__str__" [__v4]); (Py.fromValue __v5 : Py.M String)); pure (("rules for this workspace are off: the file that would keep them, " ++ __v6 ++ ", is inside the workspace, where the agent could write it. Run AutoSE on a folder that does not contain " ++ __v7 ++ ", or set XDG_CONFIG_HOME outside it."))))
 
+def Py.«logic».«saved_allowances».«_is_hex» («text» : String) : Py.M Bool := do
+  try
+    return (← (do let __v3 ← (do let __v2 ← Py.Bytes.fromhex «text»; Py.len __v2); pure (decide (__v3 ≥ 16))))
+  catch __e1 =>
+    if __e1.isa "ValueError" then
+      return false
+    else
+      throw __e1
+  Py.builtinRaise "RuntimeError" "fell off the end"
+
+def Py.«logic».«saved_allowances».«AllowanceFile».«_read» («self» : Py.Value) : Py.M (Py.Dict String Py.Value) := do
+  let mut «loaded» : Py.Value := default
+  let mut «key» : Py.Value := default
+  let mut «workspaces» : (Py.Dict String (List (String × String))) := default
+  let mut «stored» : Py.Value := default
+  try
+    «loaded» := (← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_path"; Py.ext "pathlib.Path.read_text" [__v2, (Py.Value.dict [(Py.Value.str "encoding", (Py.toValue ("utf-8" : String)))])]); (Py.fromValue __v3 : Py.M String)); pure ((Py.toValue (__v4 : String)))); Py.ext "json.loads" [__v5]))
+  catch __e1 =>
+    if __e1.isa "OSError" || __e1.isa "ValueError" then
+      «loaded» := (Py.toValue ((Py.Dict.ofList []) : (Py.Dict Py.Value Py.Value)))
+    else
+      throw __e1
+  if !(Py.Value.isa «loaded» "dict") then
+    «loaded» := (Py.toValue ((Py.Dict.ofList []) : (Py.Dict Py.Value Py.Value)))
+  «key» := (← (do let __v6 ← (Py.fromValue «loaded» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v6.getD (Py.toValue ("key" : String)) Py.Value.none))))
+  «workspaces» := (Py.Dict.ofList [])
+  «stored» := (← (do let __v7 ← (Py.fromValue «loaded» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v7.getD (Py.toValue ("workspaces" : String)) Py.Value.none))))
+  if (Py.Value.isa «stored» "dict") then
+    for («path», «rules») in (← (do let __v8 ← (Py.fromValue «stored» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v8.items)))) do
+      if !(Py.Value.isa «rules» "list") then
+        continue
+      «workspaces» := (← (do let __v15 ← Py.Value.strM «path»; let __v16 ← (List.flatten <$> ((← (Py.fromValue «rules» : Py.M (List Py.Value)))).mapM (fun «rule» => (do if (Py.Value.isa «rule» "dict") then ((fun __x => [__x]) <$> (do let __v13 ← (do let __v10 ← (do let __v9 ← (Py.fromValue «rule» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v9.getD (Py.toValue ("tool" : String)) (Py.toValue ("" : String))))); Py.Value.strM __v10); let __v14 ← (do let __v12 ← (do let __v11 ← (Py.fromValue «rule» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v11.getD (Py.toValue ("pattern" : String)) (Py.toValue ("" : String))))); Py.Value.strM __v12); pure ((__v13, __v14)))) else pure []))); pure («workspaces».set __v15 __v16)))
+  return (← (do let __v19 ← (do let __v18 ← (do if (← (do if (Py.Value.isa «key» "str") then (do let __v17 ← (Py.fromValue «key» : Py.M String); Py.«logic».«saved_allowances».«_is_hex» __v17) else pure false)) then (Py.fromValue «key» : Py.M String) else pure ""); pure ((Py.toValue (__v18 : String)))); pure ((Py.Dict.ofList [("key", __v19), ("workspaces", (Py.toValue («workspaces» : (Py.Dict String (List (String × String))))))]))))
+
 def Py.«logic».«saved_allowances».«AllowanceFile».«for_workspace» («workspace» : Py.Value) : Py.M Py.Value := do
   return (← (do let __o ← Py.alloc "logic.saved_allowances.AllowanceFile"; let _ ← (do let __c2 ← (do let __v1 ← Py.«logic».«user_config».«user_config_dir»; Py.ext "pathlib.Path.__truediv__" [__v1, (Py.toValue (Py.«logic».«saved_allowances».«ALLOWANCES_FILENAME» : String))]); Py.«logic».«saved_allowances».«AllowanceFile».«__init__» __o __c2 «workspace» : Py.M Unit); pure __o))
 
@@ -56,5 +90,5 @@ def Py.«logic».«saved_allowances».«recheck_rule» («tool» : String) («pa
   let mut «allowance» : Py.«logic».«common».«allowances».«Allowance» := default
   «allowance» := (← Py.«logic».«common».«allowances».«allowance_for_rule» «tool» «pattern»)
   if (← (do pure (!(← Py.__eq__ «allowance».«pattern» «pattern»)))) then
-    Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] "it is not written the way AutoSE saves rules"
+    (do let __x0 := "it is not written the way AutoSE saves rules"; let __m := __x0; Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   return «allowance»

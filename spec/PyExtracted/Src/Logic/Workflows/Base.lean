@@ -117,6 +117,13 @@ instance : Py.PyObject Py.«logic».«workflows».«base».«WorkflowOutcome» w
 def Py.«logic».«workflows».«base».«WorkflowOutcome».«succeeded» («self» : Py.«logic».«workflows».«base».«WorkflowOutcome») : Py.M Bool := do
   return (← Py.__eq__ «self».«stop_reason» "completed")
 
+def Py.«logic».«workflows».«base».«WorkflowRequest».«review_words» [Py.Funcs] («self» : Py.«logic».«workflows».«base».«WorkflowRequest») : Py.M String := do
+  let mut «changes» : (List Py.«logic».«common».«changes».«FileChange») := default
+  if (Py.Value.isa «self».«review_changes» "str") then
+    return (← (Py.fromValue «self».«review_changes» : Py.M String))
+  «changes» := (← (do if !«self».«journal».isNone then Py.«logic».«common».«changes».«ChangeJournal».«changes» «self».«journal» else pure []))
+  return (← (do let __v1 ← Py.callValue «self».«review_changes» [(Py.Value.tuple ((«changes» : (List Py.«logic».«common».«changes».«FileChange»)).map Py.toValue))]; (Py.fromValue __v1 : Py.M String)))
+
 
 def Py.«logic».«workflows».«base».«__all__» : (List String) :=
   ["ReviewChanges", "TERMINAL_REVIEW_CHANGES", "WorkflowRequest", "WorkflowOutcome", "Workflow", "WorkflowFactory", "UnavailableTierError", "register_workflow", "create_workflow", "available_tiers", "supports_tier"]

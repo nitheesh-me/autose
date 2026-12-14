@@ -35,13 +35,13 @@ def Py.«logic».«user_config».«_parse_mapping» («text» : String) («path�
   catch __e1 =>
     if __e1.isa "YAMLError" then
       let «exc» := __e1
-      Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] (← (do let __v3 ← (do let __v2 ← Py.ext "pathlib.Path.__str__" [«path»]; (Py.fromValue __v2 : Py.M String)); pure ((__v3 ++ " is not valid YAML: " ++ «exc».msg))))
+      (do let __x0 ← (do let __v3 ← (do let __v2 ← Py.ext "pathlib.Path.__str__" [«path»]; (Py.fromValue __v2 : Py.M String)); pure ((__v3 ++ " is not valid YAML: " ++ «exc».msg))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
     else
       throw __e1
   if «loaded».isNone then
     return (Py.Dict.ofList [])
   if !(Py.Value.isa «loaded» "dict") then
-    Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] (← (do let __v5 ← (do let __v4 ← Py.ext "pathlib.Path.__str__" [«path»]; (Py.fromValue __v4 : Py.M String)); pure ((__v5 ++ " must contain a YAML mapping at the top level"))))
+    (do let __x0 ← (do let __v5 ← (do let __v4 ← Py.ext "pathlib.Path.__str__" [«path»]; (Py.fromValue __v4 : Py.M String)); pure ((__v5 ++ " must contain a YAML mapping at the top level"))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   return (← (do let __v6 ← (Py.fromValue «loaded» : Py.M (Py.Dict Py.Value Py.Value)); (Py.fromValue (Py.toValue (__v6 : (Py.Dict Py.Value Py.Value))) : Py.M (Py.Dict String Py.Value))))
 
 def Py.«logic».«user_config».«_read_text» («path» : Py.Value) : Py.M String := do
@@ -52,7 +52,7 @@ def Py.«logic».«user_config».«_read_text» («path» : Py.Value) : Py.M Str
   catch __e3 =>
     if __e3.isa "OSError" then
       let «exc» := __e3
-      Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] (← (do let __v6 ← (do let __v5 ← Py.ext "pathlib.Path.__str__" [«path»]; (Py.fromValue __v5 : Py.M String)); pure (("could not read " ++ __v6 ++ ": " ++ «exc».msg))))
+      (do let __x0 ← (do let __v6 ← (do let __v5 ← Py.ext "pathlib.Path.__str__" [«path»]; (Py.fromValue __v5 : Py.M String)); pure (("could not read " ++ __v6 ++ ": " ++ «exc».msg))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
     else
       throw __e3
   Py.builtinRaise "RuntimeError" "fell off the end"

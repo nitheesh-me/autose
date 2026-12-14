@@ -72,7 +72,7 @@ def Py.«logic».«common».«processes».«BackgroundProcess».«_feed» («sel
     «pending» := (← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_partial"; (Py.fromValue __v2 : Py.M String)); pure ((__v3 ++ «text»))); pure ((Py.Str.replace __v4 "\r\n" "\n"))))
     «_ds_2» := (← Py.Str.split «pending» "\n")
     if (← (do let __v5 ← Py.len «_ds_2»; pure (decide (__v5 < 1)))) then
-      Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] (← (do let __v7 ← (do let __v6 ← Py.len «_ds_2»; pure (Py.PyStr.str __v6)); pure (("not enough values to unpack (expected at least 1, got " ++ __v7 ++ ")"))))
+      (do let __x0 ← (do let __v7 ← (do let __v6 ← Py.len «_ds_2»; pure (Py.PyStr.str __v6)); pure (("not enough values to unpack (expected at least 1, got " ++ __v7 ++ ")"))); let __m := __x0; Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
     «complete» := (← (do let __v10 ← (do let __v9 ← (do let __v8 ← Py.len «_ds_2»; pure ((__v8 - 1))); pure ((some __v9))); pure ((Py.List.slice «_ds_2» (some 0) __v10))))
     «rest» := (← (do let __v12 ← (do let __v11 ← Py.len «_ds_2»; pure ((__v11 - 1))); Py.List.getItem «_ds_2» __v12))
     for «line» in «complete» do
@@ -290,7 +290,7 @@ def Py.«logic».«common».«processes».«ProcessManager».«get» («self» :
     if !(← Py.exitedQ __tok1) then
       let _ ← Py.ext "_thread.LockType.__exit__" [__cm1, Py.Value.none]
   if «process».isNone then
-    Py.raise "UnknownProcessError" ["UnknownProcessError", "ProcessError", "AutoSEError", "Exception", "BaseException"] ("there is no background process '" ++ «process_id» ++ "' here")
+    (do let __x0 := ("there is no background process '" ++ «process_id» ++ "' here"); let __m := __x0; Py.raise "UnknownProcessError" ["UnknownProcessError", "ProcessError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   return «process»
 
 def Py.«logic».«common».«processes».«ProcessManager».«processes» («self» : Py.Value) : Py.M (List Py.Value) := do
@@ -368,7 +368,7 @@ def Py.«logic».«common».«processes».«__all__» : (List String) :=
   ["BackgroundProcess", "OutputSlice", "ProcessError", "ProcessManager", "UnknownProcessError", "background_form", "stop_every_process", "stop_managers", "exit_cleanly_on_termination", "MAX_OUTPUT_LINES", "MAX_RUNNING_PER_SESSION", "STOP_GRACE_SECONDS", "RUNNING", "EXITED", "STOPPED", "SUPPORTED"]
 
 def Py.«logic».«common».«processes».«_exit_on_signal» («signum» : Py.Value) («frame» : Py.Value) : Py.M Unit := do
-  Py.raise "SystemExit" ["SystemExit", "BaseException"] (← (do let __v1 ← Py.Value.arith "+" (Py.toValue (128 : Int)) «signum»; Py.Value.strM __v1))
+  (do let __x0 ← Py.Value.arith "+" (Py.toValue (128 : Int)) «signum»; let __m ← Py.Value.strM __x0; Py.raise "SystemExit" ["SystemExit", "BaseException"] __m (some [__x0]))
 
 
 

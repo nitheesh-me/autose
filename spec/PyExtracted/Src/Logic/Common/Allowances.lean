@@ -232,10 +232,10 @@ def Py.«logic».«common».«allowances».«allowance_for_rule» («tool» : St
   if (← Py.__eq__ «tool» "run_command") then
     «pattern» := (Py.Str.stripChars «pattern» Py.«logic».«common».«allowances».«_ENDS»)
     if !(Py.truthy «pattern») then
-      Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] "name the command, for example: pytest -q"
+      (do let __x0 := "name the command, for example: pytest -q"; let __m := __x0; Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
     «offer» := (← Py.«logic».«common».«allowances».«_offer» ({ «tool_name» := «tool», «arguments» := (Py.Dict.ofList [("command", (Py.toValue («pattern» : String)))]) } : Py.«logic».«common».«approval».«ApprovalRequest»))
     if «offer».«allowance».isNone then
-      Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] («pattern» ++ " can only be allowed one call at a time: " ++ «offer».«reason»)
+      (do let __x0 := («pattern» ++ " can only be allowed one call at a time: " ++ «offer».«reason»); let __m := __x0; Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
     return (Py.narrow «offer».«allowance»)
   «pattern» := (Py.Str.strip «pattern»)
   if (← Py.__eq__ «tool» "fetch_url") then
@@ -243,8 +243,8 @@ def Py.«logic».«common».«allowances».«allowance_for_rule» («tool» : St
     if (Py.Str.contains «host» "://") then
       «host» := (← (do let __b3 ← (do let __v2 ← (do let __v1 ← Py.ext "urllib.parse.urlparse" [(Py.toValue («host» : String))]; Py.ext "urllib.parse.ParseResult.hostname" [__v1]); (Py.fromValue __v2 : Py.M (Option String))); (do if (← Py.__bool__ __b3) then pure (Py.narrow __b3) else pure "")))
     if (← (do let __v5 ← (do let __v4 ← Py.ext "re.Pattern.match" [(Py.Value.handle "re.Pattern" 1711100446), (Py.toValue («host» : String))]; pure (Py.truthy __v4)); pure (!__v5))) then
-      Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] "name a host, for example: docs.python.org"
+      (do let __x0 := "name a host, for example: docs.python.org"; let __m := __x0; Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
     return ({ «tool» := «tool», «pattern» := «host» } : Py.«logic».«common».«allowances».«Allowance»)
   if (Py.«logic».«common».«allowances».«_WHOLE_TOOLS».contains «tool») then
     return ({ «tool» := «tool», «pattern» := "" } : Py.«logic».«common».«allowances».«Allowance»)
-  Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] («tool» ++ " cannot be allowed by a rule")
+  (do let __x0 := («tool» ++ " cannot be allowed by a rule"); let __m := __x0; Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))

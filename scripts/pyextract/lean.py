@@ -248,6 +248,9 @@ class FnResult:
     lifted: list[tuple[str, list[LTy], LTy]] = field(default_factory=list)
     #: Functions this one names as values (`target=worker`): the function table's entries.
     fn_values: set[str] = field(default_factory=set)
+    #: A frozen record's `__post_init__` that sets fields: returns the record it leaves (Python's
+    #: returns None and has changed `self` in place).
+    returns_self: bool = False
     is_method_of: str = ""
     kind: str = "function"  # function method staticmethod property const
     kwonly: list[str] = field(default_factory=list)
@@ -751,6 +754,15 @@ class Translator:
     def is_exception(self, info: N.TypeInfo) -> bool:
         return any(b.fullname == "builtins.BaseException" for b in info.mro)
 
+    def rebuilds_self(self, info: N.TypeInfo) -> bool:
+        """A frozen record whose `__post_init__` sets fields through `object.__setattr__(self, …)`:
+        its `__post_init__` is a function from the record to the record it leaves."""
+        post = info.get("__post_init__")
+        if post is None or not isinstance(post.node, N.FuncDef) or post.node.info is not info:
+            return False
+        return any(_setattr_self(e) is not None for st_ in _all_stmts(post.node.body.body)
+                   for e in _stmt_exprs(st_))
+
     def class_fields(self, info: N.TypeInfo) -> list[tuple[str, T.Type | None]]:
         if "dataclass" in info.metadata:
             return [(a["name"], info.names[a["name"]].node.type if a["name"] in info.names else None)
@@ -1113,6 +1125,13 @@ class FnTranslator:
             self.locals[name] = lt
             res.uses_types |= _user_types(lt)
         self.ret = self.tr.ty(ct.ret_type, f"{f.fullname} -> ") if not f.is_generator else UNIT
+        #: The `self` a record's `__post_init__` rebuilds (`object.__setattr__(self, …)`), returned.
+        self.rebuild_self: str | None = None
+        if f.name == "__post_init__" and self_type is not None and self_type.kind == "user" and \
+                self.tr.rebuilds_self(f.info):
+            self.rebuild_self = f.arguments[0].variable.name
+            self.ret = self_type
+            res.returns_self = True
         if f.is_generator:
             self.gen_elem = self.generator_item(ct.ret_type, f.fullname)
             res.generator = True
@@ -1121,6 +1140,8 @@ class FnTranslator:
         res.params = params
         res.ret = self.ret if self.gen_elem is None else lst(self.gen_elem)
         self._collect_locals(f.body.body)
+        if self.rebuild_self:
+            self.assigned.add(self.rebuild_self)
         self._promote_locals(f.body.body)
         for _, t in self.locals.items():
             res.uses_types |= _user_types(t)
@@ -1141,7 +1162,9 @@ class FnTranslator:
             res.lean = "".join(t + "\n" for t in self.__dict__.get("lifted_text", [])) + res.lean
             return
         if not self.terminates(f.body.body):
-            if self.ret.kind == "unit":
+            if self.rebuild_self:
+                body_lines.append(f"  return {ident(self.rebuild_self)}")
+            elif self.ret.kind == "unit":
                 body_lines.append("  return ()")
             elif self.ret.kind == "opt":
                 body_lines.append("  return none")
@@ -1714,6 +1737,17 @@ class FnTranslator:
                 return [head] + body
             if isinstance(s.expr, (N.YieldExpr, N.YieldFromExpr)):
                 raise Unsupported("yield-outside-generator")
+            sa = _setattr_self(s.expr)
+            if sa is not None and getattr(self, "rebuild_self", None) == sa[0]:
+                # `object.__setattr__(self, "f", v)` on a frozen record: the record, rebuilt.
+                field_ty = next((t for n, t in self.tr.translate_type(self.f.info.fullname).fields
+                                 if n == sa[1]), None)
+                if field_ty is None:
+                    raise Unsupported("setattr-unknown-field", sa[1])
+                v = self.expr_as(sa[2], field_ty)
+                me = ident(sa[0])
+                return [ind + f"{me} := {{ {me} with {ident(sa[1])} := " +
+                        (f"(← {v.code})" if v.mon else par(v.code)) + " }"]
             if isinstance(s.expr, N.CallExpr) and isinstance(s.expr.callee, N.MemberExpr) and \
                     s.expr.callee.name in MUTATING_METHODS and not self.outside_receiver(s.expr.callee.expr):
                 return self.mutating_call(s.expr, ind)
@@ -1737,6 +1771,8 @@ class FnTranslator:
                 raise Unsupported("generator-return-value")
             return [ind + "return __acc"]
         if isinstance(s, N.ReturnStmt):
+            if s.expr is None and getattr(self, "rebuild_self", None):
+                return [ind + f"return {ident(self.rebuild_self)}"]
             if s.expr is None:
                 return [ind + ("return ()" if self.ret.kind == "unit" else "return none")]
             t = self.expr_as(s.expr, self.ret)
@@ -2293,21 +2329,39 @@ class FnTranslator:
             # Built on the heap, then raised (Py.raiseObj): the form DR-033's proofs reason about.
             return self.raise_object(info, call, self.mro_code(info), "Py.raiseObj")
         if info.fullname.startswith("builtins.") or info.fullname in self.tr.classes:
-            msg = self.exc_message(call)
-            m = f"(← {msg.code})" if msg.mon else par(msg.code)
-            return f"Py.raise {lean_str(info.name)} {self.mro_code(info)} {m}"
+            return self.exc_build(info, call, lambda m, a: f"Py.raise {lean_str(info.name)} "
+                                  f"{self.mro_code(info)} {m} (some {a})")
         raise Unsupported("raise-unknown", info.fullname)
 
-    def exc_message(self, call: N.CallExpr | None) -> Tm:
-        """`str(E(args))` for an exception class without its own `__init__`: its one argument."""
+    def exc_build(self, info: N.TypeInfo, call: N.CallExpr | None, finish: Callable[[str, str], str]) -> str:
+        """`E(args)` for an exception class without its own `__init__`: each argument evaluated
+        once, in order; then `str(e)` and `e.args` as CPython's `BaseException` makes them (no
+        argument, ""; one, its `str`, a KeyError's its `repr`; more, the `repr` of the tuple),
+        given to `finish` (Lean code for the message and the argument list) — an `M` action."""
         args = call.args if call is not None else []
         if call is not None and any(k != N.ARG_POS for k in call.arg_kinds):
             raise Unsupported("raise-kwargs")
-        if not args:
-            return Tm('""', False, STR)
-        if len(args) == 1:
-            return self.to_str(self.expr(args[0]))
-        raise Unsupported("exception-args")
+        steps: list[str] = []
+        names: list[str] = []
+        typed: list[Tm] = []
+        for k, a in enumerate(args):
+            t = self.expr(a)
+            v = f"__x{k}"
+            steps.append(f"let {v} ← {t.code}" if t.mon else f"let {v} := {par(t.code)}")
+            names.append(v)
+            typed.append(Tm(v, False, t.ty))
+        vals = "[" + ", ".join(self.coerce(t, ANY).code for t in typed) + "]"
+        if not typed:
+            msg = Tm('""', False, STR)
+        elif len(typed) > 1:
+            msg = Tm(f"(Py.Value.pyRepr (Py.Value.tuple {vals}))", False, STR)
+        elif any(b.fullname == "builtins.KeyError" for b in info.mro):
+            msg = Tm(f"(Py.Value.pyRepr {par(self.coerce(typed[0], ANY).code)})", False, STR)
+        else:
+            msg = self.to_str(typed[0])
+        steps.append(f"let __m ← {msg.code}" if msg.mon else f"let __m := {par(msg.code)}")
+        steps.append(finish("__m", vals))
+        return "(do " + "; ".join(steps) + ")"
 
     @staticmethod
     def mro_code(info: N.TypeInfo) -> str:
@@ -2321,9 +2375,9 @@ class FnTranslator:
         if info.fullname in self.tr.classes and self.tr.is_heap(info):
             return Tm(self.raise_object(info, call, mro_code, "Py.excOfObj"), True, ty)
         if info.fullname.startswith("builtins.") or info.fullname in self.tr.classes:
-            msg = self.exc_message(call)
-            return bind([msg], lambda cs: f"({{ cls := {lean_str(info.name)}, mro := {mro_code}, "
-                        f"msg := {cs[0]} }} : Py.Exc)", ty)
+            code = self.exc_build(info, call, lambda m, a: f"pure ({{ cls := {lean_str(info.name)}, "
+                                  f"mro := {mro_code}, msg := {m}, args := some {a} }} : Py.Exc)")
+            return Tm(code, True, ty)
         raise Unsupported("raise-unknown", info.fullname)
 
     def raise_object(self, info: N.TypeInfo, call: N.CallExpr | None, mro_code: str, finish: str) -> str:
@@ -3476,6 +3530,10 @@ class FnTranslator:
                             raise Unsupported("virtual-call", f"{info.fullname}.{callee.name}")
                         return self.call_function(f.fullname, [], e.args, e, kinds=e.arg_kinds, names=e.arg_names,
                                                   skip_first=f.is_class)
+                if info.fullname == "builtins.bytes" and callee.name == "fromhex" and len(e.args) == 1 and \
+                        e.arg_kinds == [N.ARG_POS]:
+                    h = self.expr_as(e.args[0], STR)
+                    return Tm(_flatten_mon(bind([h], lambda cs: f"Py.Bytes.fromhex {par(cs[0])}", BYTES)), True, BYTES)
                 if info.fullname.startswith("builtins."):
                     # `object.__setattr__(self, ...)` in a frozen record's `__post_init__` and the
                     # like: not an outside call, and not expressible on immutable records.
@@ -3510,7 +3568,10 @@ class FnTranslator:
                     return self.call_function(f.fullname, [recv], e.args, e, kinds=e.arg_kinds,
                                               names=e.arg_names, bound=True)
                 found = self.heap_field(recv.ty.pyname, callee.name)
-                if found is not None and found[0].kind == "ext" and found[0].name == "callable":
+                if found is not None and (found[0].kind == "any" or
+                                          (found[0].kind == "ext" and found[0].name == "callable")):
+                    # A callable held in a field (`self._callback(event)`), typed or dynamic: called
+                    # as a value (Py.callValue: a src/ function through the table; else outside).
                     f = self.coerce(self.expr(callee), found[0])
                     return self.ext_call_expr("callable.__call__", e, None, recv=f)
                 raise Unsupported("method", f"{recv.ty.pyname}.{callee.name}")
@@ -3525,7 +3586,7 @@ class FnTranslator:
                                               names=e.arg_names, bound=True)
                 tres = self.tr.translate_type(recv.ty.pyname)
                 ft = dict(tres.fields).get(callee.name) if tres.ok else None
-                if ft is not None and ft.kind == "ext" and ft.name == "callable":
+                if ft is not None and (ft.kind == "any" or (ft.kind == "ext" and ft.name == "callable")):
                     f = bind([recv], lambda cs: f"{par(cs[0])}.{ident(callee.name)}", ft)
                     return self.ext_call_expr("callable.__call__", e, None, recv=f)
                 raise Unsupported("method", f"{recv.ty.pyname}.{callee.name}")
@@ -3608,8 +3669,11 @@ class FnTranslator:
         info = self.tr.classes[obj.ty.pyname]
         post = info.get("__post_init__")
         if post is not None and isinstance(post.node, N.FuncDef) and post.node.info.fullname != "builtins.object":
-            check = self.call_function(post.node.fullname, [Tm("__o", False, obj.ty)], [], post.node, bound=True)
+            check = self.call_function(post.node.fullname, [Tm("__o", False, obj.ty)], [], post.node, bound=True,
+                                       coerce_result=False)
             oc = f"(← {r.code})" if r.mon else r.code
+            if self.tr.rebuilds_self(info):
+                return Tm(f"(do let __o := {oc}; {check.code})", True, obj.ty)  # the record it leaves
             return Tm(f"(do let __o := {oc}; let _ ← {check.code}; pure __o)", True, obj.ty)
         return r
 
@@ -3895,8 +3959,11 @@ class FnTranslator:
         post = info.get("__post_init__")
         if post is not None and isinstance(post.node, N.FuncDef) and post.node.info.fullname != "builtins.object":
             # ``__post_init__`` runs on the new object; it may only check (raise), not assign.
-            check = self.call_function(post.node.fullname, [Tm("__o", False, ty)], [], post.node, bound=True)
+            check = self.call_function(post.node.fullname, [Tm("__o", False, ty)], [], post.node, bound=True,
+                                       coerce_result=False)
             oc = f"(← {obj.code})" if obj.mon else obj.code
+            if self.tr.rebuilds_self(info):
+                return Tm(f"(do let __o := {oc}; {check.code})", True, ty)  # the record it leaves
             return Tm(f"(do let __o := {oc}; let _ ← {check.code}; pure __o)", True, ty)
         return obj
 
@@ -3996,6 +4063,23 @@ class FnTranslator:
         return Tm(f"(do match {par(kw.code)}.get? {lean_str(name)} with | some __x => {got_c} | none => {miss})",
                   True, ft)
 
+    def factory_default(self, info: N.TypeInfo, name: str, f: N.Expression) -> Tm:
+        """`field(default_factory=f)`: `f()`, called afresh for each object made. A src/ class is
+        constructed with its own defaults; an outside function (`time.time`) is an outside call,
+        whose stand-in the tests install where the dataclass's own module names it."""
+        node = f.node if isinstance(f, (N.NameExpr, N.MemberExpr)) else None
+        if isinstance(node, N.TypeInfo) and node.fullname in self.tr.classes:
+            return self.construct(node, N.CallExpr(f, [], [], []))
+        mp = self.module_path(f.expr) if isinstance(f, N.MemberExpr) else None
+        if mp is not None and isinstance(node, (N.FuncDef, N.Decorator, N.OverloadedFuncDef)) and \
+                mp[2].split(".")[0] not in SRC_PACKAGES:
+            glob, path, modname = mp
+            ft = self.tr.translate_type(info.fullname).fields
+            ret = next(t for n, t in ft if n == name)
+            target = {"module": info.module_name, "global": glob, "path": path + [f.name]}
+            return self.ext(f"{modname}.{f.name}", "call", [], ret, target)
+        raise Unsupported("field-default", f"{info.fullname}.{name}")
+
     def field_default(self, info: N.TypeInfo, name: str) -> Tm:
         for s in info.defn.defs.body:
             if isinstance(s, N.AssignmentStmt) and any(isinstance(lv, N.NameExpr) and lv.name == name
@@ -4012,6 +4096,8 @@ class FnTranslator:
                                 a.fullname in ("builtins.list", "builtins.dict", "builtins.tuple", "builtins.set"):
                             return Tm("[]" if a.fullname != "builtins.dict" else "Py.Dict.empty", False,
                                       LTy("list", (UNIT,)) if a.fullname != "builtins.dict" else LTy("dict", (UNIT, UNIT)))
+                        if nm == "default_factory":
+                            return self.factory_default(info, name, a)
                     raise Unsupported("field-default", f"{info.fullname}.{name}")
                 return self.expr(rv)
         raise Unsupported("missing-field", f"{info.fullname}.{name}")
@@ -4241,9 +4327,39 @@ class FnTranslator:
         if name == "reversed" and len(args) == 1:
             it = self.iterable(e.args[0])
             return bind([it], lambda cs: f"({par(cs[0])}.reverse)", it.ty)
+        if name == "getattr" and len(e.args) in (2, 3) and isinstance(e.args[1], N.StrExpr):
+            return self.getattr_call(args[0], e.args[1].value, args[2] if len(args) == 3 else None, e)
         if name == "isinstance" and len(args) == 2:
             return self.isinstance(args[0], e.args[1])
         raise Unsupported("builtin:" + name)
+
+    def getattr_call(self, recv: Tm, attr: str, dflt: Tm | None, e: N.CallExpr) -> Tm:
+        """`getattr(x, "name"[, default])` with a literal name. The arguments are evaluated first
+        (the default too); then an outside object's attribute is read (an outside call, which may
+        raise AttributeError: the default, when there is one), a src/ object's field is read from
+        the heap (unset: the default). A method as a value, a computed name: refused."""
+        want = self.mtype(e)
+        if recv.ty.kind == "ext":
+            mro = ["AttributeError", "Exception", "BaseException"]
+            self.handlers.append([("AttributeError", mro)] if dflt is not None else [])
+            try:
+                read = self.ext(f"{recv.ty.name}.{attr}", "attr", [Tm("__r", False, recv.ty)], want)
+            finally:
+                self.handlers.pop()
+        elif recv.ty.kind == "ref" and self.heap_field(recv.ty.pyname, attr) is not None:
+            read = self.coerce(Tm(f'(Py.getAttr __r {lean_str(attr)})', True, ANY), want)
+        elif recv.ty.kind == "exc":
+            read = self.coerce(Tm(f'(Py.Exc.attr __r {lean_str(attr)})', True, ANY), want)
+        else:
+            raise Unsupported("builtin:getattr", f"{recv.ty.lean()}.{attr}")
+        rc = f"(← {read.code})" if read.mon else par(read.code)
+        head = f"let __r ← {recv.code}" if recv.mon else f"let __r := {par(recv.code)}"
+        if dflt is None:
+            return Tm(f"(do {head}; pure {rc})", True, want)
+        d = self.coerce(dflt, want)
+        dh = f"let __d ← {d.code}" if d.mon else f"let __d := {par(d.code)}"
+        return Tm(f"(do {head}; {dh}; try pure {rc} catch __e => "
+                  f"if __e.isa \"AttributeError\" then pure __d else throw __e)", True, want)
 
     def dict_call(self, e: N.CallExpr) -> Tm:
         """``dict(mapping)``, ``dict(pairs)``, ``dict(k=v, ...)`` and ``dict(mapping, k=v)``: a fresh
@@ -4605,6 +4721,15 @@ def _balanced(code: str) -> bool:
             if depth == 0 and i != len(code) - 1:
                 return False
     return depth == 0
+
+
+def _setattr_self(e: N.Expression) -> tuple[str, str, N.Expression] | None:
+    """`object.__setattr__(name, "field", value)`: (name, field, value)."""
+    if isinstance(e, N.CallExpr) and isinstance(e.callee, N.MemberExpr) and e.callee.name == "__setattr__" and \
+            isinstance(e.callee.expr, N.NameExpr) and e.callee.expr.fullname == "builtins.object" and \
+            len(e.args) == 3 and isinstance(e.args[0], N.NameExpr) and isinstance(e.args[1], N.StrExpr):
+        return e.args[0].name, e.args[1].value, e.args[2]
+    return None
 
 
 def _flatten_mon(t: Tm) -> str:

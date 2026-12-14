@@ -83,7 +83,7 @@ instance : Py.FromValue Py.«logic».«common».«sandbox».«SandboxSettings» 
 
 def Py.«logic».«common».«sandbox».«SandboxSettings».«__post_init__» («self» : Py.«logic».«common».«sandbox».«SandboxSettings») : Py.M Unit := do
   if !([Py.«logic».«common».«sandbox».«MODES».1, Py.«logic».«common».«sandbox».«MODES».2.1, Py.«logic».«common».«sandbox».«MODES».2.2].contains «self».«mode») then
-    Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] (← (do let __v1 ← Py.__repr__ «self».«mode»; pure (("sandbox.mode must be one of " ++ (Py.Str.join ", " [Py.«logic».«common».«sandbox».«MODES».1, Py.«logic».«common».«sandbox».«MODES».2.1, Py.«logic».«common».«sandbox».«MODES».2.2]) ++ ", got " ++ __v1))))
+    (do let __x0 ← (do let __v1 ← Py.__repr__ «self».«mode»; pure (("sandbox.mode must be one of " ++ (Py.Str.join ", " [Py.«logic».«common».«sandbox».«MODES».1, Py.«logic».«common».«sandbox».«MODES».2.1, Py.«logic».«common».«sandbox».«MODES».2.2]) ++ ", got " ++ __v1))); let __m := __x0; Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   return ()
 
 instance : Py.PyObject Py.«logic».«common».«sandbox».«SandboxSettings» where

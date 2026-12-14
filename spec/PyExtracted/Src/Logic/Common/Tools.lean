@@ -50,5 +50,5 @@ def Py.«logic».«common».«tools».«catalog_subset» («names» : (List Stri
   «missing» := (← (List.flatten <$> («names»).mapM (fun «name» => (do if (← (do let __v2 ← (do let __v1 ← (Py.readGlobal "logic.common.tools.BUILTIN_TOOLS"); (Py.fromValue __v1 : Py.M (Py.Dict String Py.Value))); pure (!(__v2.contains «name»)))) then pure [«name»] else pure []))))
   if (← Py.__bool__ «missing») then
     «listed» := (← (do let __v5 ← (do let __v4 ← (List.flatten <$> («missing»).mapM (fun «name» => ((fun __x => [__x]) <$> Py.__repr__ «name»))); pure ((Py.sorted __v4))); pure ((Py.Str.join ", " __v5))))
-    Py.raise "KeyError" ["KeyError", "LookupError", "Exception", "BaseException"] ("unknown built-in tool(s): " ++ «listed»)
+    (do let __x0 := ("unknown built-in tool(s): " ++ «listed»); let __m := (Py.Value.pyRepr (Py.toValue (__x0 : String))); Py.raise "KeyError" ["KeyError", "LookupError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   return (← (do let __v9 ← (List.flatten <$> («names»).mapM (fun «name» => ((fun __x => [__x]) <$> (do let __v8 ← (do let __v7 ← (do let __v6 ← (Py.readGlobal "logic.common.tools.BUILTIN_TOOLS"); (Py.fromValue __v6 : Py.M (Py.Dict String Py.Value))); Py.Dict.getItem __v7 «name»); pure ((«name», __v8)))))); pure ((Py.Dict.ofList __v9))))

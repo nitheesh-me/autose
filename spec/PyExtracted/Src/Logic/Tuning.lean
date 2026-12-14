@@ -3,6 +3,7 @@ import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
 import PyExtracted.Src.Logic.Limits
+import PyExtracted.Src.Logic.Tiers
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -210,6 +211,15 @@ instance : Py.FromValue Py.«logic».«tuning».«Tuning» where
   fromValue
   | .record _ fs => do pure { «context» := (← Py.fieldOf "logic.tuning.Tuning" fs "context"), «tool_output» := (← Py.fieldOf "logic.tuning.Tuning" fs "tool_output"), «shell» := (← Py.fieldOf "logic.tuning.Tuning" fs "shell"), «editing» := (← Py.fieldOf "logic.tuning.Tuning" fs "editing"), «classifier» := (← Py.fieldOf "logic.tuning.Tuning" fs "classifier"), «session» := (← Py.fieldOf "logic.tuning.Tuning" fs "session"), «tiers» := (← Py.fieldOf "logic.tuning.Tuning" fs "tiers") }
   | v => v.castError "expected logic.tuning.Tuning, got"
+
+def Py.«logic».«tuning».«Tuning».«__post_init__» («self» : Py.«logic».«tuning».«Tuning») : Py.M Py.«logic».«tuning».«Tuning» := do
+  let mut «self» := «self»
+  let mut «unknown» : (List String) := default
+  «unknown» := (← (do ((Py.setDiff (fun x y => Py.Value.pyEq x y) ((Py.dedup «self».«tiers».keys).map (fun (x : String) => Py.toValue x)) (Py.dedup (Py.«logic».«tiers».«TIERS».map (fun (x : String) => Py.toValue x))))).mapM (fun __x1 => (Py.fromValue __x1 : Py.M String))))
+  if Py.truthy «unknown» then
+    (do let __x0 := ("unknown tier(s) in Tuning.tiers: " ++ (Py.Str.join ", " (Py.sorted «unknown»))); let __m := __x0; Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+  «self» := { «self» with «tiers» := (← (do let __v7 ← (do let __v6 ← (List.flatten <$> (Py.«logic».«tiers».«TIERS»).mapM (fun «tier» => ((fun __x => [__x]) <$> (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.intToFloat Py.«logic».«limits».«UNLIMITED»; pure (({ «max_tool_rounds» := Py.«logic».«limits».«UNLIMITED», «max_validation_iterations» := Py.«logic».«limits».«UNLIMITED», «time_budget_seconds» := __v2, «max_format_retries» := Py.«logic».«limits».«UNLIMITED» } : Py.«logic».«tuning».«TierBounds»))); pure ((«self».«tiers».getD «tier» __v3))); pure ((Py.toValue (__v4 : Py.«logic».«tuning».«TierBounds»)))); pure (((Py.toValue («tier» : String)), __v5)))))); pure ((Py.Dict.ofList __v6))); (Py.fromValue (Py.toValue (__v7 : (Py.Dict Py.Value Py.Value))) : Py.M (Py.Dict String Py.«logic».«tuning».«TierBounds»)))) }
+  return «self»
 
 instance : Py.PyObject Py.«logic».«tuning».«Tuning» where
   typeName := "Tuning"

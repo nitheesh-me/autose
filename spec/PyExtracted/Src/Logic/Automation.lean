@@ -85,14 +85,14 @@ def Py.«logic».«automation».«AutomationStore».«_schedule» («self» : Py
   let mut «found» : Py.Value := default
   «found» := (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_schedules"; (Py.fromValue __v1 : Py.M (Py.Dict String Py.Value))); pure ((__v2.getD «schedule_id» Py.Value.none))))
   if «found».isNone then
-    Py.raise "UnknownAutomationError" ["UnknownAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] ("no schedule has the id '" ++ «schedule_id» ++ "'")
+    (do let __x0 := ("no schedule has the id '" ++ «schedule_id» ++ "'"); let __m := __x0; Py.raise "UnknownAutomationError" ["UnknownAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   return «found»
 
 def Py.«logic».«automation».«AutomationStore».«_watcher» («self» : Py.Value) («watcher_id» : String) : Py.M Py.Value := do
   let mut «found» : Py.Value := default
   «found» := (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_watchers"; (Py.fromValue __v1 : Py.M (Py.Dict String Py.Value))); pure ((__v2.getD «watcher_id» Py.Value.none))))
   if «found».isNone then
-    Py.raise "UnknownAutomationError" ["UnknownAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] ("no watcher has the id '" ++ «watcher_id» ++ "'")
+    (do let __x0 := ("no watcher has the id '" ++ «watcher_id» ++ "'"); let __m := __x0; Py.raise "UnknownAutomationError" ["UnknownAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   return «found»
 
 def Py.«logic».«automation».«AutomationStore».«path» («self» : Py.Value) : Py.M Py.Value := do
@@ -256,7 +256,7 @@ def Py.«logic».«automation».«CronCadence».«next_after» («self» : Py.«
   let mut «found» : (Option Float) := default
   «found» := (← Py.«logic».«automation».«CronCadence».«_search» «self» «moment»)
   if «found».isNone then
-    Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] ("'" ++ «self».«expression» ++ "' never matches a real date")
+    (do let __x0 := ("'" ++ «self».«expression» ++ "' never matches a real date"); let __m := __x0; Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   return (Py.narrow «found»)
 
 def Py.«logic».«automation».«CronCadence».«spec» («self» : Py.«logic».«automation».«CronCadence») : Py.M String := do
@@ -510,17 +510,17 @@ def Py.«logic».«automation».«__all__» : (List String) :=
 
 def Py.«logic».«automation».«_cron_number» («text» : String) («name» : String) («item» : String) : Py.M Int := do
   if (!(Py.Str.isdigit «text») || !(Py.Str.isascii «text»)) then
-    Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] ("the " ++ «name» ++ " field '" ++ «item» ++ "' is not understood: use numbers, '*', a-b ranges, */n steps or comma lists")
+    (do let __x0 := ("the " ++ «name» ++ " field '" ++ «item» ++ "' is not understood: use numbers, '*', a-b ranges, */n steps or comma lists"); let __m := __x0; Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   return (← Py.parseInt «text»)
 
 def Py.«logic».«automation».«_enabled» («value» : Py.Value) : Py.M Bool := do
   if !(Py.Value.isa «value» "bool") then
-    Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] "enabled must be true or false"
+    (do let __x0 := "enabled must be true or false"; let __m := __x0; Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   return (← (Py.fromValue «value» : Py.M Bool))
 
 def Py.«logic».«automation».«_interval» («minutes» : Int) : Py.M Py.«logic».«automation».«IntervalCadence» := do
   if decide («minutes» < 1) then
-    Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] "an interval must be at least 1 minute"
+    (do let __x0 := "an interval must be at least 1 minute"; let __m := __x0; Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   return ({ «minutes» := «minutes» } : Py.«logic».«automation».«IntervalCadence»)
 
 def Py.«logic».«automation».«_list» («value» : Py.Value) : Py.M (List Py.Value) := do
@@ -529,15 +529,15 @@ def Py.«logic».«automation».«_list» («value» : Py.Value) : Py.M (List Py
 def Py.«logic».«automation».«_minutes» («value» : Py.Value) : Py.M Int := do
   let mut «value» := «value»
   if (Py.Value.isa «value» "bool") then
-    Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] "every_minutes must be a whole number of minutes"
+    (do let __x0 := "every_minutes must be a whole number of minutes"; let __m := __x0; Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   if (← (do if (Py.Value.isa «value» "str") then (do let __v2 ← (do let __v1 ← (Py.fromValue «value» : Py.M String); pure ((Py.Str.strip __v1))); pure ((Py.Str.isdigit __v2))) else pure false)) then
     «value» := (← (do let __v5 ← (do let __v4 ← (do let __v3 ← (Py.fromValue «value» : Py.M String); pure ((Py.Str.strip __v3))); Py.parseInt __v4); pure ((Py.toValue (__v5 : Int)))))
   if (← (do if (Py.Value.isa «value» "float") then (do let __v6 ← (Py.fromValue «value» : Py.M Float); pure ((Py.Float.isInteger __v6))) else pure false)) then
     «value» := (← (do let __v8 ← (do let __v7 ← (Py.fromValue «value» : Py.M Float); Py.floatToInt __v7); pure ((Py.toValue (__v8 : Int)))))
   if !(Py.Value.isa «value» "int") then
-    Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] "every_minutes must be a whole number of minutes"
+    (do let __x0 := "every_minutes must be a whole number of minutes"; let __m := __x0; Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   if (← (do let __v9 ← (Py.fromValue «value» : Py.M Int); pure (decide (__v9 < 1)))) then
-    Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] "every_minutes must be at least 1"
+    (do let __x0 := "every_minutes must be at least 1"; let __m := __x0; Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   return (← (Py.fromValue «value» : Py.M Int))
 
 def Py.«logic».«automation».«_new_id»  : Py.M String := do
@@ -551,10 +551,10 @@ def Py.«logic».«automation».«_text» («fields» : (Py.Dict String Py.Value
   let mut «text» : String := default
   «value» := («fields».getD «key» Py.Value.none)
   if (← (do if !(Py.Value.isa «value» "str") then pure true else (do let __v3 ← (do let __v2 ← (do let __v1 ← (Py.fromValue «value» : Py.M String); pure ((Py.Str.strip __v1))); pure (Py.truthy __v2)); pure (!__v3)))) then
-    Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] («label» ++ " is required")
+    (do let __x0 := («label» ++ " is required"); let __m := __x0; Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   «text» := (← (do let __v4 ← (Py.fromValue «value» : Py.M String); pure ((Py.Str.strip __v4))))
   if (← (do let __v5 ← Py.len «text»; pure (decide (__v5 > «limit»)))) then
-    Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] («label» ++ " is longer than " ++ Py.PyStr.str «limit» ++ " characters")
+    (do let __x0 := («label» ++ " is longer than " ++ Py.PyStr.str «limit» ++ " characters"); let __m := __x0; Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   return «text»
 
 def Py.«logic».«automation».«_tier» («value» : Py.Value) : Py.M String := do
@@ -563,14 +563,14 @@ def Py.«logic».«automation».«_tier» («value» : Py.Value) : Py.M String :
   if ([("", "auto").1, ("", "auto").2].contains «text») then
     return ""
   if (← (do let __v4 ← Py.«logic».«tiers».«is_tier» «text»; pure (!__v4))) then
-    Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] ("'" ++ «text» ++ "' is not a tier; leave it empty for auto")
+    (do let __x0 := ("'" ++ «text» ++ "' is not a tier; leave it empty for auto"); let __m := __x0; Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   return «text»
 
 def Py.«logic».«automation».«_trigger» («value» : Py.Value) : Py.M String := do
   let mut «text» : String := default
   «text» := (← (do let __v3 ← (do let __v2 ← (do let __v1 ← (do if (← Py.__bool__ «value») then pure «value» else pure (Py.toValue ("" : String))); Py.Value.strM __v1); pure ((Py.Str.strip __v2))); pure ((Py.Str.lower __v3))))
   if (← (do let __v5 ← (do let __v4 ← (Py.readGlobal "logic.automation.TRIGGERS"); (Py.fromValue __v4 : Py.M (Py.Dict String Py.Value))); pure (!(__v5.contains «text»)))) then
-    Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] (← (do let __v15 ← (do let __v14 ← (do let __v13 ← (do let __v12 ← (do let __v11 ← (Py.readGlobal "logic.automation.TRIGGERS"); (Py.fromValue __v11 : Py.M (Py.Dict String Py.Value))); pure (__v12.keys)); pure ((Py.sorted __v13))); pure ((Py.Str.join ", " __v14))); pure (("trigger must be one of " ++ __v15))))
+    (do let __x0 ← (do let __v15 ← (do let __v14 ← (do let __v13 ← (do let __v12 ← (do let __v11 ← (Py.readGlobal "logic.automation.TRIGGERS"); (Py.fromValue __v11 : Py.M (Py.Dict String Py.Value))); pure (__v12.keys)); pure ((Py.sorted __v13))); pure ((Py.Str.join ", " __v14))); pure (("trigger must be one of " ++ __v15))); let __m := __x0; Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   return «text»
 
 def Py.«logic».«automation».«render_prompt» («template» : String) («output» : String) («exit_code» : Int) : Py.M String := do

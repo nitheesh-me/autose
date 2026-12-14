@@ -37,9 +37,9 @@ def Py.«logic».«inference».«ollama_chat».«_raise_for_error_text» («text
   if «status».isSome then
     let _ ← Py.«logic».«inference».«openai_compatible».«_raise_for_per_minute_limit» (Py.narrow «status») «text»
   if («in_stream» && (Py.Str.contains «lowered» Py.«logic».«inference».«ollama_chat».«_RATE_LIMIT_HINT»)) then
-    Py.raise "_RateLimitedInStream" ["_RateLimitedInStream", "InferenceError", "AutoSEError", "Exception", "BaseException"] ("ollama: " ++ «text»)
+    (do let __x0 := ("ollama: " ++ «text»); let __m := __x0; Py.raise "_RateLimitedInStream" ["_RateLimitedInStream", "InferenceError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   if («context» && (([Py.«logic».«inference».«ollama_chat».«_CONTEXT_ERROR_HINTS».1, Py.«logic».«inference».«ollama_chat».«_CONTEXT_ERROR_HINTS».2.1, Py.«logic».«inference».«ollama_chat».«_CONTEXT_ERROR_HINTS».2.2.1, Py.«logic».«inference».«ollama_chat».«_CONTEXT_ERROR_HINTS».2.2.2].map (fun «hint» => (Py.toValue ((Py.Str.contains «lowered» «hint») : Bool)))).any Py.truthy)) then
-    Py.raise "ProviderContextLengthError" ["ProviderContextLengthError", "InferenceError", "AutoSEError", "Exception", "BaseException"] (← (do if (← Py.__bool__ «text») then pure «text» else pure "context window exceeded"))
+    (do let __x0 ← (do if (← Py.__bool__ «text») then pure «text» else pure "context window exceeded"); let __m := __x0; Py.raise "ProviderContextLengthError" ["ProviderContextLengthError", "InferenceError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   return ()
 
 def Py.«logic».«inference».«ollama_chat».«OllamaChatModel».«_raise_for_http_error» («exc» : Py.Value) : Py.M Unit := do

@@ -71,7 +71,7 @@ def Py.«logic».«inference».«registry».«get_provider» («name» : String)
   «provider» := (← (do let __v4 ← (do let __v3 ← (Py.readGlobal "logic.inference.registry._PROVIDERS"); (Py.fromValue __v3 : Py.M (Py.Dict String Py.«logic».«inference».«registry».«Provider»))); pure ((__v4.get? «key»))))
   if «provider».isNone then
     «known» := (← (do let __b14 ← (do let __v13 ← (do let __v12 ← (do let __v11 ← (do let __v10 ← (Py.readGlobal "logic.inference.registry._PROVIDERS"); (Py.fromValue __v10 : Py.M (Py.Dict String Py.«logic».«inference».«registry».«Provider»))); pure (__v11.keys)); pure ((Py.sorted __v12))); pure ((Py.Str.join ", " __v13))); (do if (← Py.__bool__ __b14) then pure __b14 else pure "none")))
-    Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] ("unknown inference provider '" ++ «name» ++ "'. Registered: " ++ «known» ++ ".")
+    (do let __x0 := ("unknown inference provider '" ++ «name» ++ "'. Registered: " ++ «known» ++ "."); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   return (Py.narrow «provider»)
 
 def Py.«logic».«inference».«registry».«create_chat_model» [Py.Funcs] («settings» : Py.«logic».«inference».«settings».«InferenceSettings») : Py.M Py.Value := do

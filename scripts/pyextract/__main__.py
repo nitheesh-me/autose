@@ -592,6 +592,8 @@ def build_manifest(items: dict[str, FnResult], types: dict[str, TypeResult], fil
                 e["varkw"] = r.varkw
             if r.inout:
                 e["inout"] = r.inout
+            if r.returns_self:
+                e["returns_self"] = True
         else:
             e["reason"] = r.reason
             e["reason_key"] = r.reason_key

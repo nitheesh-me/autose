@@ -191,7 +191,7 @@ def Py.«logic».«common».«memory».«RequestMemory».«note_file_changed» (
 
 def Py.«logic».«common».«memory».«RequestMemory».«put» («self» : Py.Value) («name» : String) («content» : String) : Py.M Unit := do
   if (← (do let __v2 ← Py.len «content»; let __v3 ← (do let __v1 ← Py.getAttr «self» "_max_artifact_chars"; (Py.fromValue __v1 : Py.M Int)); pure (decide (__v2 > __v3)))) then
-    Py.raise "ArtifactTooLargeError" ["ArtifactTooLargeError", "Exception", "BaseException"] (← (do let __v7 ← (do let __v4 ← Py.len «content»; pure (Py.PyStr.str __v4)); let __v8 ← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "_max_artifact_chars"; (Py.fromValue __v5 : Py.M Int)); pure (Py.PyStr.str __v6)); pure (("the '" ++ «name» ++ "' artifact is " ++ __v7 ++ " characters, over the " ++ __v8 ++ " limit for one stage output. Produce a more concise artifact rather than a longer one."))))
+    (do let __x0 ← (do let __v7 ← (do let __v4 ← Py.len «content»; pure (Py.PyStr.str __v4)); let __v8 ← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "_max_artifact_chars"; (Py.fromValue __v5 : Py.M Int)); pure (Py.PyStr.str __v6)); pure (("the '" ++ «name» ++ "' artifact is " ++ __v7 ++ " characters, over the " ++ __v8 ++ " limit for one stage output. Produce a more concise artifact rather than a longer one."))); let __m := __x0; Py.raise "ArtifactTooLargeError" ["ArtifactTooLargeError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   let _ ← (do let __v12 ← (do let __v11 ← (do let __v10 ← (do let __v9 ← Py.getAttr «self» "_artifacts"; (Py.fromValue __v9 : Py.M (Py.Dict String String))); pure ((__v10.set «name» «content»))); pure ((Py.toValue (__v11 : (Py.Dict String String))))); Py.setAttr «self» "_artifacts" __v12)
   return ()
 

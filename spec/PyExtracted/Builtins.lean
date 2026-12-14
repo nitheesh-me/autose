@@ -428,7 +428,12 @@ def callValue [Funcs] (f : Value) (args : List Value) : M Value :=
     | some (.str n), _ => Funcs.call n (caps ++ args)
     | _, some (.str n) => Funcs.call n args
     | _, _ => ext "callable.__call__" (f :: args)
-  | _ => ext "callable.__call__" (f :: args)
+  -- An outside object: its own `__call__`, answered by the outside world.
+  | .handle _ _ => ext "callable.__call__" (f :: args)
+  -- A src/ object or class called: its `__call__` or constructor, not reached this way.
+  | v@(.ref _ _) | v@(.record _ _) => Value.castError "calling this object is not modelled" v
+  -- Builtin values are not callable: CPython's TypeError.
+  | v => builtinRaise "TypeError" s!"'{v.typeName}' object is not callable"
 
 /-! ## Loops through the protocol -/
 

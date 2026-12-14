@@ -80,7 +80,7 @@ def Py.«logic».«inference».«openai_compatible».«_raise_for_per_minute_lim
   «message» := __t1.2.2
   if !([(«code», «kind»).1, («code», «kind»).2].contains Py.«logic».«inference».«openai_compatible».«_RATE_LIMIT_CODE») then
     return ()
-  Py.raise "ProviderRateLimitError" ["ProviderRateLimitError", "InferenceError", "AutoSEError", "Exception", "BaseException"] (← (do let __v3 ← (do let __v2 ← Py.__bool__ «message»; pure ((if __v2 then (" The provider said: " ++ «message») else ""))); pure (("the provider refused the request as larger than its per-minute token limit (HTTP 413). Send less (a narrower request, or a smaller context window), or raise the limit with the provider." ++ __v3))))
+  (do let __x0 ← (do let __v3 ← (do let __v2 ← Py.__bool__ «message»; pure ((if __v2 then (" The provider said: " ++ «message») else ""))); pure (("the provider refused the request as larger than its per-minute token limit (HTTP 413). Send less (a narrower request, or a smaller context window), or raise the limit with the provider." ++ __v3))); let __m := __x0; Py.raise "ProviderRateLimitError" ["ProviderRateLimitError", "InferenceError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
 
 def Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_raise_for_http_error» («exc» : Py.Value) : Py.M Unit := do
   let mut «body» : String := default
@@ -97,7 +97,7 @@ def Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel
   let _ ← (do let __c7 ← (do let __v6 ← Py.ext "urllib.error.HTTPError.code" [«exc»]; (Py.fromValue __v6 : Py.M Int)); Py.«logic».«inference».«openai_compatible».«_raise_for_per_minute_limit» __c7 «body» : Py.M Unit)
   «lowered» := (Py.Str.lower «body»)
   if (([Py.«logic».«inference».«openai_compatible».«_CONTEXT_ERROR_HINTS».1, Py.«logic».«inference».«openai_compatible».«_CONTEXT_ERROR_HINTS».2.1, Py.«logic».«inference».«openai_compatible».«_CONTEXT_ERROR_HINTS».2.2.1, Py.«logic».«inference».«openai_compatible».«_CONTEXT_ERROR_HINTS».2.2.2.1, Py.«logic».«inference».«openai_compatible».«_CONTEXT_ERROR_HINTS».2.2.2.2].map (fun «hint» => (Py.toValue ((Py.Str.contains «lowered» «hint») : Bool)))).any Py.truthy) then
-    Py.raise "ProviderContextLengthError" ["ProviderContextLengthError", "InferenceError", "AutoSEError", "Exception", "BaseException"] (← (do if (← Py.__bool__ «body») then pure «body» else (do let __v10 ← (do let __v9 ← (do let __v8 ← Py.ext "urllib.error.HTTPError.code" [«exc»]; (Py.fromValue __v8 : Py.M Int)); pure (Py.PyStr.str __v9)); pure (("HTTP " ++ __v10)))))
+    (do let __x0 ← (do if (← Py.__bool__ «body») then pure «body» else (do let __v10 ← (do let __v9 ← (do let __v8 ← Py.ext "urllib.error.HTTPError.code" [«exc»]; (Py.fromValue __v8 : Py.M Int)); pure (Py.PyStr.str __v9)); pure (("HTTP " ++ __v10)))); let __m := __x0; Py.raise "ProviderContextLengthError" ["ProviderContextLengthError", "InferenceError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   return ()
 
 def Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_request_body» («self» : Py.Value) («messages» : (List (Py.Dict Py.Value Py.Value))) («tools» : (Option (List (Py.Dict Py.Value Py.Value)))) («max_output_tokens» : (Option Int)) («stream» : Bool) («reasoning_effort» : (Option String)) : Py.M (Py.Dict String Py.Value) := do

@@ -99,9 +99,11 @@ instance : PyObject String where
 (a heap object), else its class and message. -/
 instance : PyObject Exc where
   typeName := "BaseException"
-  __repr__ e := pure (Value.pyRepr (.exc e))
+  -- `E(a, b)` from the arguments; only its message known: not modelled, flagged.
+  __repr__ e := if e.args.isSome then pure (Value.pyRepr (.exc e))
+    else Value.castError "repr of an exception whose arguments are not known" (.exc e)
   __str__ e := pure e.msg
-  __eq__ a b := pure (a == b)
+  __eq__ a b := pure (Value.pyEq (.exc a) (.exc b))
 
 instance : PyObject Bytes where
   typeName := "bytes"
@@ -177,6 +179,8 @@ instance : PyObject Value where
       match ← ext (cls ++ ".__repr__") [.handle cls id] with
       | .str s => pure s
       | v => v.typeError "__repr__ returned non-string"
+    | .exc e => if e.args.isSome then pure (Value.pyRepr (.exc e))
+      else Value.castError "repr of an exception whose arguments are not known" (.exc e)
     | v => pure (Value.pyRepr v)
   __str__ v := Value.strM v
   __eq__ a b := pure (Value.pyEq a b)

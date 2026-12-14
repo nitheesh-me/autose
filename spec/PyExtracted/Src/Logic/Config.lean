@@ -113,7 +113,7 @@ def Py.«logic».«config».«_bool» («value» : Py.Value) («fallback» : Boo
     return true
   if ([("false", "no", "off", "0").1, ("false", "no", "off", "0").2.1, ("false", "no", "off", "0").2.2.1, ("false", "no", "off", "0").2.2.2].contains «text») then
     return false
-  Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] (← (do let __v3 ← Py.__repr__ «value»; pure ((«label» ++ " must be true or false, got " ++ __v3))))
+  (do let __x0 ← (do let __v3 ← Py.__repr__ «value»; pure ((«label» ++ " must be true or false, got " ++ __v3))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
 
 def Py.«logic».«config».«_conventional_base_url» («provider» : String) : Py.M String := do
   let mut «registered» : (Option Py.«logic».«inference».«registry».«Provider») := default
@@ -140,7 +140,7 @@ def Py.«logic».«config».«_float» («value» : Py.Value) («fallback» : Fl
   catch __e1 =>
     if __e1.isa "TypeError" || __e1.isa "ValueError" then
       let «exc» := __e1
-      Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] (← (do let __v2 ← Py.__repr__ «value»; pure ((«label» ++ " must be a number, got " ++ __v2))))
+      (do let __x0 ← (do let __v2 ← Py.__repr__ «value»; pure ((«label» ++ " must be a number, got " ++ __v2))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
     else
       throw __e1
   Py.builtinRaise "RuntimeError" "fell off the end"
@@ -160,7 +160,7 @@ def Py.«logic».«config».«_mapping» («value» : Py.Value) («label» : Str
   if (← Py.__bool__ (if «value».isNone then (Py.toValue («value».isNone : Bool)) else (Py.toValue ((«value» == (Py.toValue "")) : Bool)))) then
     return (Py.Dict.ofList [])
   if !(Py.Value.isa «value» "dict") then
-    Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] (← (do let __v1 ← Py.__repr__ «value»; pure ((«label» ++ " must be a mapping, got " ++ __v1))))
+    (do let __x0 ← (do let __v1 ← Py.__repr__ «value»; pure ((«label» ++ " must be a mapping, got " ++ __v1))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   return (← (do let __v3 ← (do let __v2 ← (Py.fromValue «value» : Py.M (Py.Dict Py.Value Py.Value)); (Py.fromValue (Py.toValue (__v2 : (Py.Dict Py.Value Py.Value))) : Py.M (Py.Dict String Py.Value))); pure ((Py.Dict.ofList ((__v3.entries))))))
 
 def Py.«logic».«config».«_optional_float» («value» : Py.Value) («fallback» : (Option Float)) («label» : String) : Py.M (Option Float) := do
@@ -181,7 +181,7 @@ def Py.«logic».«config».«_prompt_overrides» («section» : Py.Value) : Py.
   if «section».isNone then
     return (Py.Dict.ofList [])
   if !(Py.Value.isa «section» "dict") then
-    Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] "config section 'prompts' must be a mapping of name to text"
+    (do let __x0 := "config section 'prompts' must be a mapping of name to text"; let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   return (← (do let __v4 ← (List.flatten <$> ((← (do let __v1 ← (Py.fromValue «section» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v1.items))))).mapM (fun («name», «text») => ((fun __x => [__x]) <$> (do let __v2 ← Py.Value.strM «name»; let __v3 ← Py.Value.strM «text»; pure ((__v2, __v3)))))); pure ((Py.Dict.ofList __v4))))
 
 def Py.«logic».«config».«_read_yaml» («path» : Py.Value) : Py.M (Py.Dict String Py.Value) := do
@@ -191,7 +191,7 @@ def Py.«logic».«config».«_read_yaml» («path» : Py.Value) : Py.M (Py.Dict
   catch __e1 =>
     if __e1.isa "ModuleNotFoundError" then
       let «exc» := __e1
-      Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] "PyYAML is required to read a config file; install autose's dependencies."
+      (do let __x0 := "PyYAML is required to read a config file; install autose's dependencies."; let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
     else
       throw __e1
   try
@@ -199,16 +199,16 @@ def Py.«logic».«config».«_read_yaml» («path» : Py.Value) : Py.M (Py.Dict
   catch __e2 =>
     if __e2.isa "YAMLError" then
       let «exc» := __e2
-      Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] (← (do let __v7 ← (do let __v6 ← Py.ext "pathlib.Path.__str__" [«path»]; (Py.fromValue __v6 : Py.M String)); pure ((__v7 ++ " is not valid YAML: " ++ «exc».msg))))
+      (do let __x0 ← (do let __v7 ← (do let __v6 ← Py.ext "pathlib.Path.__str__" [«path»]; (Py.fromValue __v6 : Py.M String)); pure ((__v7 ++ " is not valid YAML: " ++ «exc».msg))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
     else if __e2.isa "OSError" then
       let «exc» := __e2
-      Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] (← (do let __v9 ← (do let __v8 ← Py.ext "pathlib.Path.__str__" [«path»]; (Py.fromValue __v8 : Py.M String)); pure (("could not read " ++ __v9 ++ ": " ++ «exc».msg))))
+      (do let __x0 ← (do let __v9 ← (do let __v8 ← Py.ext "pathlib.Path.__str__" [«path»]; (Py.fromValue __v8 : Py.M String)); pure (("could not read " ++ __v9 ++ ": " ++ «exc».msg))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
     else
       throw __e2
   if «loaded».isNone then
     return (Py.Dict.ofList [])
   if !(Py.Value.isa «loaded» "dict") then
-    Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] (← (do let __v11 ← (do let __v10 ← Py.ext "pathlib.Path.__str__" [«path»]; (Py.fromValue __v10 : Py.M String)); pure ((__v11 ++ " must contain a YAML mapping at the top level"))))
+    (do let __x0 ← (do let __v11 ← (do let __v10 ← Py.ext "pathlib.Path.__str__" [«path»]; (Py.fromValue __v10 : Py.M String)); pure ((__v11 ++ " must contain a YAML mapping at the top level"))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   return (← (do let __v12 ← (Py.fromValue «loaded» : Py.M (Py.Dict Py.Value Py.Value)); (Py.fromValue (Py.toValue (__v12 : (Py.Dict Py.Value Py.Value))) : Py.M (Py.Dict String Py.Value))))
 
 def Py.«logic».«config».«_same_target» («inference» : Py.«logic».«inference».«settings».«InferenceSettings») («target» : (String × String)) : Py.M Bool := do
@@ -229,19 +229,19 @@ def Py.«logic».«config».«_sandbox_settings» («section» : Py.Value) : Py.
   «values» := (← Py.«logic».«config».«_mapping» «section» "config section 'sandbox'")
   «unknown» := (← (do ((Py.setDiff (fun x y => Py.Value.pyEq x y) ((Py.dedup «values».keys).map (fun (x : String) => Py.toValue x)) (Py.dedup [(Py.toValue ("mode" : String)), (Py.toValue ("network" : String)), (Py.toValue ("expose" : String)), (Py.toValue ("hide" : String))]))).mapM (fun __x1 => (Py.fromValue __x1 : Py.M String))))
   if Py.truthy «unknown» then
-    Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] ("unknown key(s) in 'sandbox': " ++ (Py.Str.join ", " (Py.sorted «unknown»)) ++ ". Valid keys: expose, hide, mode, network.")
+    (do let __x0 := ("unknown key(s) in 'sandbox': " ++ (Py.Str.join ", " (Py.sorted «unknown»)) ++ ". Valid keys: expose, hide, mode, network."); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   «mode» := («values».getD "mode" (Py.toValue ("auto" : String)))
   «mode» := (← (do let __v5 ← (do if (match «mode» with | .bool false => true | _ => false) then pure "off" else (do let __v4 ← (do let __v3 ← (do let __v2 ← (do if (← Py.__bool__ «mode») then pure «mode» else pure (Py.toValue ("auto" : String))); Py.Value.strM __v2); pure ((Py.Str.strip __v3))); pure ((Py.Str.lower __v4)))); pure ((Py.toValue (__v5 : String)))))
   «mode» := (← (do let __v10 ← (do let __b9 ← (do let __v8 ← (do let __v7 ← (do let __v6 ← Py.ext "os._Environ.get" [(Py.Value.handle "os._Environ" 685895984), (Py.toValue (Py.«logic».«config».«_ENV_SANDBOX» : String)), (Py.toValue ("" : String))]; (Py.fromValue __v6 : Py.M String)); pure ((Py.Str.strip __v7))); pure ((Py.Str.lower __v8))); (do if (← Py.__bool__ __b9) then pure __b9 else (Py.fromValue «mode» : Py.M String))); pure ((Py.toValue (__v10 : String)))))
   if (← (do let __v11 ← (Py.fromValue «mode» : Py.M String); pure (!([Py.«logic».«common».«sandbox».«MODES».1, Py.«logic».«common».«sandbox».«MODES».2.1, Py.«logic».«common».«sandbox».«MODES».2.2].contains __v11)))) then
-    Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] (← (do let __v13 ← (do let __v12 ← (Py.fromValue «mode» : Py.M String); Py.__repr__ __v12); pure (("sandbox.mode must be one of " ++ (Py.Str.join ", " [Py.«logic».«common».«sandbox».«MODES».1, Py.«logic».«common».«sandbox».«MODES».2.1, Py.«logic».«common».«sandbox».«MODES».2.2]) ++ ", got " ++ __v13))))
+    (do let __x0 ← (do let __v13 ← (do let __v12 ← (Py.fromValue «mode» : Py.M String); Py.__repr__ __v12); pure (("sandbox.mode must be one of " ++ (Py.Str.join ", " [Py.«logic».«common».«sandbox».«MODES».1, Py.«logic».«common».«sandbox».«MODES».2.1, Py.«logic».«common».«sandbox».«MODES».2.2]) ++ ", got " ++ __v13))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   «network» := (← Py.«logic».«config».«_bool» («values».getD "network" Py.Value.none) true "sandbox.network")
   «network» := (← (do let __c15 ← (do let __v14 ← Py.ext "os._Environ.get" [(Py.Value.handle "os._Environ" 685895984), (Py.toValue (Py.«logic».«config».«_ENV_SANDBOX_NETWORK» : String))]; (Py.fromValue __v14 : Py.M (Option String))); Py.«logic».«config».«_bool» (Py.toValue (__c15 : (Option String))) «network» Py.«logic».«config».«_ENV_SANDBOX_NETWORK» : Py.M Bool))
   «lists» := (Py.Dict.ofList [])
   for «key» in [("expose", "hide").1, ("expose", "hide").2] do
     «given» := (← (do if (← Py.__bool__ («values».getD «key» Py.Value.none)) then pure («values».getD «key» Py.Value.none) else pure (Py.toValue ([] : (List Py.Value)))))
     if (← (do if !(Py.Value.isa «given» "list") then pure true else (do let __v16 ← (do Py.allM (← (Py.fromValue «given» : Py.M (List Py.Value))) (fun «item» => pure (Py.Value.isa «item» "str"))); pure (!__v16)))) then
-      Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] (← (do let __v17 ← Py.__repr__ «given»; pure (("sandbox." ++ «key» ++ " must be a list of paths, got " ++ __v17))))
+      (do let __x0 ← (do let __v17 ← Py.__repr__ «given»; pure (("sandbox." ++ «key» ++ " must be a list of paths, got " ++ __v17))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
     «lists» := (← (do let __v19 ← (do ((← (Py.fromValue «given» : Py.M (List Py.Value)))).mapM (fun __x18 => (Py.fromValue __x18 : Py.M String))); pure («lists».set «key» __v19)))
   return (← (do let __o := (← (do let __v20 ← (Py.fromValue «mode» : Py.M String); let __v21 ← Py.Dict.getItem «lists» "expose"; let __v22 ← Py.Dict.getItem «lists» "hide"; pure (({ «mode» := __v20, «network» := «network», «expose» := __v21, «hide» := __v22 } : Py.«logic».«common».«sandbox».«SandboxSettings»)))); let _ ← Py.«logic».«common».«sandbox».«SandboxSettings».«__post_init__» __o; pure __o))
 
@@ -251,7 +251,7 @@ def Py.«logic».«config».«_section» («document» : (Py.Dict String Py.Valu
   if «value».isNone then
     return (Py.Dict.ofList [])
   if !(Py.Value.isa «value» "dict") then
-    Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] ("config section '" ++ «name» ++ "' must be a mapping")
+    (do let __x0 := ("config section '" ++ «name» ++ "' must be a mapping"); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   return (← (do let __v1 ← (Py.fromValue «value» : Py.M (Py.Dict Py.Value Py.Value)); (Py.fromValue (Py.toValue (__v1 : (Py.Dict Py.Value Py.Value))) : Py.M (Py.Dict String Py.Value))))
 
 def Py.«logic».«config».«config_search_paths»  : Py.M (List Py.Value) := do
@@ -288,7 +288,7 @@ def Py.«logic».«config».«write_example_config» («path» : Py.Value) : Py.
   let mut «target» : Py.Value := default
   «target» := (← (do let __v1 ← Py.ext "pathlib.Path" [«path»]; Py.ext "pathlib.Path.expanduser" [__v1]))
   if (← (do let __v2 ← Py.ext "pathlib.Path.exists" [«target»]; (Py.fromValue __v2 : Py.M Bool))) then
-    Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] (← (do let __v4 ← (do let __v3 ← Py.ext "pathlib.Path.__str__" [«target»]; (Py.fromValue __v3 : Py.M String)); pure (("refusing to overwrite existing config: " ++ __v4))))
+    (do let __x0 ← (do let __v4 ← (do let __v3 ← Py.ext "pathlib.Path.__str__" [«target»]; (Py.fromValue __v3 : Py.M String)); pure (("refusing to overwrite existing config: " ++ __v4))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   let _ ← (do let __v6 ← (do let __v5 ← Py.ext "pathlib.Path.parent" [«target»]; Py.ext "pathlib.Path.mkdir" [__v5, (Py.Value.dict [(Py.Value.str "parents", (Py.toValue (true : Bool))), (Py.Value.str "exist_ok", (Py.toValue (true : Bool)))])]); (Py.fromValue __v6 : Py.M Unit))
   let _ ← (do let __v7 ← Py.ext "pathlib.Path.write_text" [«target», (Py.toValue (Py.«logic».«config».«EXAMPLE_CONFIG» : String)), (Py.Value.dict [(Py.Value.str "encoding", (Py.toValue ("utf-8" : String)))])]; (Py.fromValue __v7 : Py.M Int))
   return «target»

@@ -13,6 +13,7 @@ import PyExtracted.Src.Logic.Common.Events
 import PyExtracted.Src.Logic.Common.Processes
 import PyExtracted.Src.Logic.Common.Trace
 import PyExtracted.Src.Logic.Config
+import PyExtracted.Src.Logic.Connections
 import PyExtracted.Src.Logic.Credentials
 import PyExtracted.Src.Logic.Inference.Catalog
 import PyExtracted.Src.Logic.Inference.Discovery
@@ -50,6 +51,18 @@ def Py.«gui».«bridge».«MAX_OPEN_SESSIONS» : Int :=
 
 
 
+
+def Py.«gui».«bridge».«SessionBridge».«_adopt_key» («self» : Py.Value) («provider» : String) («key» : String) : Py.M Unit := do
+  let mut «self» := «self»
+  let mut «keyless» : (Py.Dict String String) := default
+  let mut «setup» : (Option Py.«logic».«session».«SessionSetup») := default
+  «keyless» := (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_config"; (Py.fromValue __v1 : Py.M Py.«logic».«config».«AutoSEConfig»)); Py.«logic».«config».«AutoSEConfig».«keyless_addresses» __v2))
+  if (← (do if (← (do let __v6 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_config"; (Py.fromValue __v3 : Py.M Py.«logic».«config».«AutoSEConfig»)); pure (__v4.«inference»)); pure (__v5.«provider»)); pure ((← Py.__eq__ __v6 «provider»)))) then (do let __v11 ← (do let __c10 ← (do let __v9 ← (do let __v8 ← (do let __v7 ← Py.getAttr «self» "_config"; (Py.fromValue __v7 : Py.M Py.«logic».«config».«AutoSEConfig»)); pure (__v8.«inference»)); pure (__v9.«base_url»)); Py.«logic».«connections».«allowed_key» __c10 (some «keyless») : Py.M (Option String)); pure (__v11.isNone)) else pure false)) then
+    let _ ← (do let __v19 ← (do let __v18 ← (do let __v16 ← (do let __v12 ← Py.getAttr «self» "_config"; (Py.fromValue __v12 : Py.M Py.«logic».«config».«AutoSEConfig»)); let __v17 ← (do let __o := (← (do let __v15 ← (do let __v14 ← (do let __v13 ← Py.getAttr «self» "_config"; (Py.fromValue __v13 : Py.M Py.«logic».«config».«AutoSEConfig»)); pure (__v14.«inference»)); pure ({ __v15 with «api_key» := «key» }))); Py.«logic».«inference».«settings».«InferenceSettings».«__post_init__» __o); Py.«logic».«config».«AutoSEConfig».«with_inference» __v16 __v17); pure ((Py.toValue (__v18 : Py.«logic».«config».«AutoSEConfig»)))); Py.setAttr «self» "_config" __v19)
+  «setup» := (← (do let __v20 ← Py.getAttr «self» "_setup"; (Py.fromValue __v20 : Py.M (Option Py.«logic».«session».«SessionSetup»))))
+  if (← (do if «setup».isSome then (do if ((Py.narrow «setup»).«inference»).isSome then (do if (← Py.__eq__ ((Py.narrow ((Py.narrow «setup»).«inference»)).«provider») «provider») then (do let __v21 ← Py.«logic».«connections».«allowed_key» ((Py.narrow ((Py.narrow «setup»).«inference»)).«base_url») (some «keyless»); pure (__v21.isNone)) else pure false) else pure false) else pure false)) then
+    let _ ← (do let __v26 ← (do let __v25 ← (do let __v24 ← (do let __v23 ← (do let __v22 ← (do let __o := { (Py.narrow ((Py.narrow «setup»).«inference»)) with «api_key» := «key» }; Py.«logic».«inference».«settings».«InferenceSettings».«__post_init__» __o); pure ((some __v22))); pure ({ (Py.narrow «setup») with «inference» := __v23 })); pure ((some __v24))); pure ((Py.toValue (__v25 : (Option Py.«logic».«session».«SessionSetup»))))); Py.setAttr «self» "_setup" __v26)
+  return ()
 
 def Py.«gui».«bridge».«SessionBridge».«_default_payload» («self» : Py.Value) : Py.M (Py.Dict String Py.Value) := do
   let mut «setup» : (Option Py.«logic».«session».«SessionSetup») := default

@@ -123,7 +123,7 @@ def Py.«logic».«common».«approval».«ApprovalRequest».«to_dict» («self
 def Py.«logic».«common».«approval».«AutoApproveGate».«__init__» («self» : Py.Value) («authorized_by» : String) : Py.M Unit := do
   let mut «self» := «self»
   if (!(Py.truthy «authorized_by») || !(Py.truthy (Py.Str.strip «authorized_by»))) then
-    Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] "AutoApproveGate requires an explicit 'authorized_by' identifying who opted into unattended approval for this run."
+    (do let __x0 := "AutoApproveGate requires an explicit 'authorized_by' identifying who opted into unattended approval for this run."; let __m := __x0; Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   Py.setAttr «self» "_authorized_by" (Py.toValue ((Py.Str.strip «authorized_by») : String))
   return ()
 

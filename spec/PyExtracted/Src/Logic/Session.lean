@@ -284,6 +284,11 @@ def Py.«logic».«session».«_missing_key_warning» («settings» : Py.«logic
     return ""
   return (← Py.«logic».«connections».«missing_key_message» (Py.narrow «registered»))
 
+def Py.«logic».«session».«_names_an_endpoint» («configured» : Py.«logic».«inference».«settings».«InferenceSettings») : Py.M Bool := do
+  let mut «default» : Py.«logic».«inference».«settings».«InferenceSettings» := default
+  «default» := (← (do let __o := ({ «base_url» := Py.«logic».«inference».«settings».«DEFAULT_BASE_URL», «model» := "", «api_key» := "", «provider» := Py.«logic».«inference».«settings».«DEFAULT_PROVIDER», «context_limit» := none, «temperature» := (Float.ofScientific 200000000000000011102230246251565404236316680908203125 true 54), «timeout» := (some Py.«logic».«inference».«settings».«DEFAULT_REQUEST_TIMEOUT»), «discovery_timeout» := Py.«logic».«inference».«settings».«DEFAULT_DISCOVERY_TIMEOUT», «stream» := true, «request_extras» := Py.Dict.empty } : Py.«logic».«inference».«settings».«InferenceSettings»); Py.«logic».«inference».«settings».«InferenceSettings».«__post_init__» __o))
+  return (← (do if (← (do let __v3 ← (do let __v2 ← (do let __v1 ← (do if (← Py.__bool__ «configured».«provider») then pure «configured».«provider» else pure ""); pure ((Py.Str.strip __v1))); pure ((Py.Str.lower __v2))); pure (!(← Py.__eq__ __v3 Py.«logic».«inference».«settings».«DEFAULT_PROVIDER»)))) then pure true else (do let __v6 ← (do let __v5 ← (do let __v4 ← (do if (← Py.__bool__ «configured».«base_url») then pure «configured».«base_url» else pure ""); pure ((Py.Str.strip __v4))); pure ((Py.Str.rstripChars __v5 "/"))); pure (!(← Py.__eq__ __v6 (Py.Str.rstripChars «default».«base_url» "/"))))))
+
 def Py.«logic».«session».«_no_runtime_message» («runtimes» : (List Py.«logic».«inference».«discovery».«DetectedRuntime»)) : Py.M String := do
   let mut «reachable» : (List Py.«logic».«inference».«discovery».«DetectedRuntime») := default
   let mut «endpoints» : String := default
