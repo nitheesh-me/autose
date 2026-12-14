@@ -5,6 +5,7 @@ import PyExtracted.Builtins
 import PyExtracted.Src.Logic.Common.Sandbox
 import PyExtracted.Src.Logic.Inference.Settings
 import PyExtracted.Src.Logic.Tuning
+import PyExtracted.Src.Logic.User_config
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -50,6 +51,11 @@ def Py.«logic».«config».«AutoSEConfig».«keyless_addresses» («self» : P
   if !(Py.truthy «self».«workspace_address») then
     return (Py.Dict.ofList [])
   return (← (do let __v1 ← Py.«logic».«config».«_address» «self».«workspace_address»; pure ((Py.Dict.ofList [(__v1, «self».«workspace_key»)]))))
+
+def Py.«logic».«config».«AutoSEConfig».«resolve_workspace_root» («self» : Py.«logic».«config».«AutoSEConfig») : Py.M Py.Value := do
+  let mut «root» : Py.Value := default
+  «root» := (← (do if (← Py.__bool__ «self».«workspace_root») then pure «self».«workspace_root» else Py.ext "pathlib.Path.cwd" []))
+  return (← (do let __v2 ← (do let __v1 ← Py.ext "pathlib.Path" [«root»]; Py.ext "pathlib.Path.expanduser" [__v1]); Py.ext "pathlib.Path.resolve" [__v2]))
 
 def Py.«logic».«config».«AutoSEConfig».«with_inference» («self» : Py.«logic».«config».«AutoSEConfig») («inference» : Py.«logic».«inference».«settings».«InferenceSettings») : Py.M Py.«logic».«config».«AutoSEConfig» := do
   return ({ «self» with «inference» := «inference» })
@@ -119,6 +125,17 @@ def Py.«logic».«config».«_deep_merge» («base» : (Py.Dict String Py.Value
   return «merged»
 partial_fixpoint
 
+def Py.«logic».«config».«_is_workspace_file» («path» : Py.Value) («root» : Py.Value) («others» : (List Py.Value)) : Py.M Bool := do
+  let mut «target» : Py.Value := default
+  let mut «settings» : Py.Value := default
+  «target» := (← (do let __v1 ← Py.ext "pathlib.Path.expanduser" [«path»]; Py.ext "pathlib.Path.resolve" [__v1]))
+  if (← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.ext "pathlib.Path.cwd" []; Py.ext "pathlib.Path.__truediv__" [__v2, (Py.Value.handle "pathlib.Path" 325637091)]); Py.ext "pathlib.Path.resolve" [__v3]); pure ((← Py.__eq__ «target» __v4)))) then
+    return true
+  if (← (do let __v14 ← (Py.anyM ([«root»] ++ «others») (fun «base» => (do let __v12 ← (do let __v10 ← Py.ext "pathlib.Path.expanduser" [«base»]; Py.ext "pathlib.Path.resolve" [__v10]); let __v13 ← (do let __v11 ← Py.ext "pathlib.Path.parents" [«target»]; (Py.fromValue __v11 : Py.M (List Py.Value))); pure ((__v13.contains __v12))))); pure (!__v14))) then
+    return false
+  «settings» := (← (do let __v16 ← (do let __v15 ← Py.«logic».«user_config».«user_config_dir»; Py.ext "pathlib.Path.expanduser" [__v15]); Py.ext "pathlib.Path.resolve" [__v16]))
+  return (← (do if (← (do pure (!(← Py.__eq__ «target» «settings»)))) then (do let __v18 ← (do let __v17 ← Py.ext "pathlib.Path.parents" [«target»]; (Py.fromValue __v17 : Py.M (List Py.Value))); pure (!(__v18.contains «settings»))) else pure false))
+
 def Py.«logic».«config».«_mapping» («value» : Py.Value) («label» : String) : Py.M (Py.Dict String Py.Value) := do
   if (← Py.__bool__ (if «value».isNone then (Py.toValue («value».isNone : Bool)) else (Py.toValue ((«value» == (Py.toValue "")) : Bool)))) then
     return (Py.Dict.ofList [])
@@ -141,6 +158,27 @@ def Py.«logic».«config».«_section» («document» : (Py.Dict String Py.Valu
   if !(Py.Value.isa «value» "dict") then
     Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] ("config section '" ++ «name» ++ "' must be a mapping")
   return (← (do let __v1 ← (Py.fromValue «value» : Py.M (Py.Dict Py.Value Py.Value)); (Py.fromValue (Py.toValue (__v1 : (Py.Dict Py.Value Py.Value))) : Py.M (Py.Dict String Py.Value))))
+
+def Py.«logic».«config».«config_search_paths»  : Py.M (List Py.Value) := do
+  let mut «paths» : (List Py.Value) := default
+  let mut «override» : (Option String) := default
+  «paths» := []
+  «override» := (← (do let __v1 ← Py.ext "os._Environ.get" [(Py.Value.handle "os._Environ" 685895984), (Py.toValue (Py.«logic».«config».«_ENV_CONFIG» : String))]; (Py.fromValue __v1 : Py.M (Option String))))
+  if (← Py.__bool__ «override») then
+    «paths» := (← (do let __v3 ← (do let __v2 ← Py.ext "pathlib.Path" [(Py.toValue ((Py.narrow «override») : String))]; Py.ext "pathlib.Path.expanduser" [__v2]); pure («paths» ++ [__v3])))
+  if (← (do let __v9 ← (do let __b8 ← (do let __v5 ← (do let __v4 ← (Py.readGlobal "os.name"); (Py.fromValue __v4 : Py.M String)); pure (!(← Py.__eq__ __v5 "nt"))); (do if __b8 then pure (Py.toValue (__b8 : Bool)) else (do let __v7 ← (do let __v6 ← Py.ext "os._Environ.get" [(Py.Value.handle "os._Environ" 685895984), (Py.toValue ("APPDATA" : String))]; (Py.fromValue __v6 : Py.M (Option String))); pure ((Py.toValue (__v7 : (Option String))))))); Py.__bool__ __v9)) then
+    «paths» := (← (do let __v11 ← (do let __v10 ← Py.«logic».«user_config».«user_config_dir»; Py.ext "pathlib.Path.__truediv__" [__v10, (Py.toValue (Py.«logic».«config».«CONFIG_FILENAME» : String))]); pure («paths» ++ [__v11])))
+  «paths» := (← (do let __v13 ← (do let __v12 ← Py.ext "pathlib.Path.cwd" []; Py.ext "pathlib.Path.__truediv__" [__v12, (Py.Value.handle "pathlib.Path" 325637091)]); pure («paths» ++ [__v13])))
+  return «paths»
+
+def Py.«logic».«config».«find_config_file»  : Py.M Py.Value := do
+  let mut «_ds_2» : Py.Value := default
+  «_ds_2» := Py.Value.none
+  for «_ds_1» in (← Py.«logic».«config».«config_search_paths») do
+    if (← (do let __v1 ← Py.ext "pathlib.Path.is_file" [«_ds_1»]; (Py.fromValue __v1 : Py.M Bool))) then
+      «_ds_2» := «_ds_1»
+      break
+  return «_ds_2»
 
 def Py.«logic».«config».«write_example_config» («path» : Py.Value) : Py.M Py.Value := do
   let mut «target» : Py.Value := default

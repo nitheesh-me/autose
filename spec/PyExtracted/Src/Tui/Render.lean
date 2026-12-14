@@ -3,6 +3,7 @@ import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
 import PyExtracted.Src.Logic.Common.Changes
+import PyExtracted.Src.Logic.Inference.Catalog
 import PyExtracted.Src.Tui.Theme
 
 set_option linter.unusedVariables false
@@ -95,6 +96,27 @@ def Py.«tui».«render».«help_table» («commands» : (Py.Dict String String)
   let _ ← (do let __v2 ← Py.ext "rich.table.Table.add_column" [«table», (Py.toValue ("What it does" : String))]; (Py.fromValue __v2 : Py.M Unit))
   for («name», «description») in («commands».items) do
     let _ ← (do let __v3 ← Py.ext "rich.table.Table.add_row" [«table», (Py.toValue («name» : String)), (Py.toValue («description» : String))]; (Py.fromValue __v3 : Py.M Unit))
+  return «table»
+
+def Py.«tui».«render».«model_table» («models» : (List Py.«logic».«inference».«catalog».«ModelInfo»)) («current» : String) : Py.M Py.Value := do
+  let mut «table» : Py.Value := default
+  let mut «tools» : Py.Value := default
+  «table» := (← Py.ext "rich.table.Table" [(Py.Value.dict [(Py.Value.str "border_style", (Py.toValue (Py.«tui».«theme».«THEME».«rule» : String)))])])
+  let _ ← (do let __v1 ← Py.ext "rich.table.Table.add_column" [«table», (Py.toValue ("" : String)), (Py.Value.dict [(Py.Value.str "width", (Py.toValue (1 : Int)))])]; (Py.fromValue __v1 : Py.M Unit))
+  let _ ← (do let __v2 ← Py.ext "rich.table.Table.add_column" [«table», (Py.toValue ("#" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String))), (Py.Value.str "justify", (Py.toValue ("right" : String)))])]; (Py.fromValue __v2 : Py.M Unit))
+  let _ ← (do let __v3 ← Py.ext "rich.table.Table.add_column" [«table», (Py.toValue ("Model" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«accent_dim» : String)))])]; (Py.fromValue __v3 : Py.M Unit))
+  let _ ← (do let __v4 ← Py.ext "rich.table.Table.add_column" [«table», (Py.toValue ("Size" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]; (Py.fromValue __v4 : Py.M Unit))
+  let _ ← (do let __v5 ← Py.ext "rich.table.Table.add_column" [«table», (Py.toValue ("Context" : String)), (Py.Value.dict [(Py.Value.str "justify", (Py.toValue ("right" : String))), (Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]; (Py.fromValue __v5 : Py.M Unit))
+  let _ ← (do let __v6 ← Py.ext "rich.table.Table.add_column" [«table», (Py.toValue ("Tools" : String)), (Py.Value.dict [(Py.Value.str "justify", (Py.toValue ("center" : String)))])]; (Py.fromValue __v6 : Py.M Unit))
+  for («index», «model») in (Py.List.enumerate «models» 1) do
+    if («model».«supports_tools» == some true) then
+      «tools» := (← Py.ext "rich.text.Text" [(Py.toValue (Py.«tui».«theme».«THEME».«ok_glyph» : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«success» : String)))])])
+    else
+      if («model».«supports_tools» == some false) then
+        «tools» := (← Py.ext "rich.text.Text" [(Py.toValue (Py.«tui».«theme».«THEME».«fail_glyph» : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«danger» : String)))])])
+      else
+        «tools» := (← Py.ext "rich.text.Text" [(Py.toValue ("?" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])])
+    let _ ← (do let __v17 ← (do let __v13 ← (do let __v9 ← (do let __v8 ← (do let __v7 ← Py.__eq__ «model».«name» «current»; pure ((if __v7 then Py.«tui».«theme».«THEME».«bullet» else ""))); pure ((Py.toValue (__v8 : String)))); Py.ext "rich.text.Text" [__v9, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«accent» : String)))])]); let __v14 ← (do let __v10 ← Py.__str__ «index»; pure ((Py.toValue (__v10 : String)))); let __v15 ← (do let __v11 ← (do if (← Py.__bool__ «model».«parameter_size») then pure «model».«parameter_size» else pure "—"); pure ((Py.toValue (__v11 : String)))); let __v16 ← (do let __v12 ← Py.«tui».«render».«_context» «model».«context_length»; pure ((Py.toValue (__v12 : String)))); Py.ext "rich.table.Table.add_row" [«table», __v13, __v14, (Py.toValue («model».«name» : String)), __v15, __v16, «tools»]); (Py.fromValue __v17 : Py.M Unit))
   return «table»
 
 def Py.«tui».«render».«requirements_table» («requirements» : (List (Py.Dict Py.Value Py.Value))) : Py.M Py.Value := do

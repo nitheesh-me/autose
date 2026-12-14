@@ -117,12 +117,13 @@
    "reason_key": "method:clear"
   },
   "gui.automation.AutomationRunner.stop": {
+   "blocked_by": "gui.automation.AutomationRunner",
    "end_line": 105,
    "line": 101,
    "module": "gui.automation",
    "ok": false,
-   "reason": "is-compare: Py.Value is Py.Value (line 104)",
-   "reason_key": "is-compare"
+   "reason": "uses type gui.automation.AutomationRunner",
+   "reason_key": "type-blocked"
   },
   "gui.automation.AutomationRunner.tick": {
    "blocked_by": "gui.automation.AutomationRunner._start_schedule",
@@ -437,13 +438,13 @@
    "reason_key": "method:pop"
   },
   "gui.bridge.SessionBridge._automation_store": {
-   "blocked_by": "logic.config.AutoSEConfig.resolve_workspace_root",
+   "blocked_by": "logic.automation.CommandTrust",
    "end_line": 2314,
    "line": 2310,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "calls logic.config.AutoSEConfig.resolve_workspace_root (call:pathlib.Path.cwd)",
-   "reason_key": "calls-blocked"
+   "reason": "uses type logic.automation.CommandTrust",
+   "reason_key": "type-blocked"
   },
   "gui.bridge.SessionBridge._broadcast_state": {
    "blocked_by": "gui.bridge.SessionBridge.snapshot",
@@ -451,7 +452,7 @@
    "line": 2873,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "calls gui.bridge.SessionBridge.snapshot (is-compare)",
+   "reason": "calls gui.bridge.SessionBridge.snapshot (binop)",
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._check_now": {
@@ -640,12 +641,13 @@
    "reason_key": "type-blocked"
   },
   "gui.bridge.SessionBridge._require_nothing_running": {
+   "blocked_by": "gui.bridge.SessionBridge",
    "end_line": 2921,
    "line": 2906,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "is-compare: Py.Value is Py.Value (line 2910)",
-   "reason_key": "is-compare"
+   "reason": "uses type gui.bridge.SessionBridge",
+   "reason_key": "type-blocked"
   },
   "gui.bridge.SessionBridge._resolve": {
    "blocked_by": "gui.bridge.SessionBridge._open_session",
@@ -675,12 +677,13 @@
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._review_plan": {
+   "blocked_by": "gui.bridge.SessionBridge._publish_for",
    "end_line": 1671,
    "line": 1643,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "is-compare: Py.Value is Py.Value (line 1664)",
-   "reason_key": "is-compare"
+   "reason": "calls gui.bridge.SessionBridge._publish_for (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._revoke_workspace_allowance": {
    "blocked_by": "gui.bridge.SessionBridge._publish",
@@ -692,12 +695,12 @@
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._rules_for": {
-   "blocked_by": "gui.bridge.SessionBridge._workspace_rules",
+   "blocked_by": "logic.saved_allowances.AllowanceFile.rules",
    "end_line": 1771,
    "line": 1756,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "calls gui.bridge.SessionBridge._workspace_rules (calls-blocked)",
+   "reason": "calls logic.saved_allowances.AllowanceFile.rules (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._run_now": {
@@ -762,22 +765,22 @@
    "reason_key": "iterate"
   },
   "gui.bridge.SessionBridge._workspace_allowances_payload": {
-   "blocked_by": "gui.bridge.SessionBridge._workspace_rules",
+   "blocked_by": "logic.saved_allowances.AllowanceFile.rules",
    "end_line": 1754,
    "line": 1752,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "calls gui.bridge.SessionBridge._workspace_rules (calls-blocked)",
+   "reason": "calls logic.saved_allowances.AllowanceFile.rules (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._workspace_rules": {
-   "blocked_by": "logic.config.AutoSEConfig.resolve_workspace_root",
+   "blocked_by": "gui.bridge.SessionBridge",
    "end_line": 1750,
    "line": 1744,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "calls logic.config.AutoSEConfig.resolve_workspace_root (call:pathlib.Path.cwd)",
-   "reason_key": "calls-blocked"
+   "reason": "uses type gui.bridge.SessionBridge",
+   "reason_key": "type-blocked"
   },
   "gui.bridge.SessionBridge.add_allowance": {
    "blocked_by": "gui.bridge.SessionBridge._add_workspace_allowance",
@@ -976,7 +979,7 @@
    "line": 732,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "calls gui.bridge.SessionBridge._automation_store (calls-blocked)",
+   "reason": "calls gui.bridge.SessionBridge._automation_store (type-blocked)",
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.rename_session": {
@@ -998,12 +1001,13 @@
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.resolve_approval": {
+   "blocked_by": "gui.bridge.SessionBridge._keep_allowances",
    "end_line": 1566,
    "line": 1481,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "is-compare: Py.Value is Py.Value (line 1551)",
-   "reason_key": "is-compare"
+   "reason": "calls gui.bridge.SessionBridge._keep_allowances (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.resolve_plan": {
    "blocked_by": "gui.bridge.SessionBridge",
@@ -1108,7 +1112,7 @@
    "line": 1019,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "calls gui.automation.AutomationRunner.stop (is-compare)",
+   "reason": "calls gui.automation.AutomationRunner.stop (type-blocked)",
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge.snapshot": {
@@ -1116,8 +1120,8 @@
    "line": 1031,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "is-compare: Py.Value is Py.Value (line 1053)",
-   "reason_key": "is-compare"
+   "reason": "binop: (List String) | Py.Value (line 1062)",
+   "reason_key": "binop"
   },
   "gui.bridge.SessionBridge.start_automation": {
    "blocked_by": "gui.automation.AutomationRunner.start",
@@ -1159,8 +1163,8 @@
    "line": 1364,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "is-compare: Py.Value is Py.Value (line 1437)",
-   "reason_key": "is-compare"
+   "reason": "attr: gui.bridge.SessionBridge._work (line 1438)",
+   "reason_key": "attr"
   },
   "gui.bridge.SessionBridge.subscribe": {
    "blocked_by": "gui.bridge.SessionBridge",
@@ -2365,22 +2369,84 @@
    "reason_key": "calls-blocked"
   },
   "gui.payloads.connection_payload": {
-   "blocked_by": "gui.payloads.model_payload",
+   "calls": [
+    "gui.payloads.model_payload",
+    "logic.connections.Connection.usable"
+   ],
    "end_line": 198,
+   "kind": "function",
+   "lean": "Py.\u00abgui\u00bb.\u00abpayloads\u00bb.\u00abconnection_payload\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Payloads.lean",
    "line": 175,
    "module": "gui.payloads",
-   "ok": false,
-   "reason": "calls gui.payloads.model_payload (calls-blocked)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "connection",
+     {
+      "kind": "user",
+      "name": "logic.connections.Connection"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "str"
+     },
+     {
+      "kind": "any"
+     }
+    ],
+    "kind": "dict"
+   },
+   "source_sha": "3a41f72ab3a54eba"
   },
   "gui.payloads.diagnosis_payload": {
-   "blocked_by": "logic.config.AutoSEConfig.resolve_workspace_root",
+   "calls": [
+    "gui.payloads.runtime_payload",
+    "logic.config.AutoSEConfig.resolve_workspace_root",
+    "logic.diagnostics.Diagnosis.healthy",
+    "logic.diagnostics.Diagnosis.total_models"
+   ],
    "end_line": 213,
+   "ext": {
+    "pathlib.Path.__str__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "str"
+     },
+     "targets": []
+    }
+   },
+   "kind": "function",
+   "lean": "Py.\u00abgui\u00bb.\u00abpayloads\u00bb.\u00abdiagnosis_payload\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Payloads.lean",
    "line": 201,
    "module": "gui.payloads",
-   "ok": false,
-   "reason": "calls logic.config.AutoSEConfig.resolve_workspace_root (call:pathlib.Path.cwd)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "diagnosis",
+     {
+      "kind": "user",
+      "name": "logic.diagnostics.Diagnosis"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "str"
+     },
+     {
+      "kind": "any"
+     }
+    ],
+    "kind": "dict"
+   },
+   "source_sha": "a23d1219d64f22a4"
   },
   "gui.payloads.event_payload": {
    "end_line": 269,
@@ -2413,13 +2479,48 @@
    "source_sha": "2f0c95861d7ab8b3"
   },
   "gui.payloads.model_payload": {
-   "blocked_by": "logic.inference.catalog.ModelInfo.is_tool_capable",
+   "calls": [
+    "logic.inference.catalog.ModelInfo.is_context_capped",
+    "logic.inference.catalog.ModelInfo.is_tool_capable"
+   ],
    "end_line": 160,
+   "kind": "function",
+   "lean": "Py.\u00abgui\u00bb.\u00abpayloads\u00bb.\u00abmodel_payload\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Payloads.lean",
    "line": 146,
    "module": "gui.payloads",
-   "ok": false,
-   "reason": "calls logic.inference.catalog.ModelInfo.is_tool_capable (is-compare)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "info",
+     {
+      "args": [
+       {
+        "kind": "user",
+        "name": "logic.inference.catalog.ModelInfo"
+       }
+      ],
+      "kind": "opt"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "args": [
+       {
+        "kind": "str"
+       },
+       {
+        "kind": "any"
+       }
+      ],
+      "kind": "dict"
+     }
+    ],
+    "kind": "opt"
+   },
+   "source_sha": "afefcbebbfc0e2fd"
   },
   "gui.payloads.record_payload": {
    "blocked_by": "logic.persistence.SessionRecord.files_changed",
@@ -2465,13 +2566,38 @@
    "source_sha": "8d589d2a4540eb75"
   },
   "gui.payloads.runtime_payload": {
-   "blocked_by": "gui.payloads.model_payload",
+   "calls": [
+    "gui.payloads.model_payload",
+    "logic.inference.discovery.DetectedRuntime.usable"
+   ],
    "end_line": 172,
+   "kind": "function",
+   "lean": "Py.\u00abgui\u00bb.\u00abpayloads\u00bb.\u00abruntime_payload\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Payloads.lean",
    "line": 163,
    "module": "gui.payloads",
-   "ok": false,
-   "reason": "calls gui.payloads.model_payload (calls-blocked)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "runtime",
+     {
+      "kind": "user",
+      "name": "logic.inference.discovery.DetectedRuntime"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "str"
+     },
+     {
+      "kind": "any"
+     }
+    ],
+    "kind": "dict"
+   },
+   "source_sha": "c43978e9904adf00"
   },
   "gui.payloads.session_title": {
    "blocked_by": "logic.persistence.request_title",
@@ -3197,13 +3323,178 @@
    "source_sha": "b5c701c6a79b4b7c"
   },
   "gui.service.install_service": {
-   "blocked_by": "gui.service.unit_path",
+   "calls": [
+    "gui.service.TOKEN_FILENAME",
+    "gui.service.render_unit",
+    "gui.service.unit_path",
+    "logic.user_config.atomic_write_text",
+    "logic.user_config.user_config_dir"
+   ],
    "end_line": 179,
+   "ext": {
+    "callable.__call__": {
+     "kind": "call",
+     "raises": [],
+     "ret": {
+      "kind": "unit"
+     },
+     "targets": []
+    },
+    "os._Environ.get": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "str"
+     },
+     "targets": []
+    },
+    "pathlib.Path.__str__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "str"
+     },
+     "targets": []
+    },
+    "pathlib.Path.__truediv__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     },
+     "targets": []
+    },
+    "pathlib.Path.exists": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "bool"
+     },
+     "targets": []
+    },
+    "pathlib.Path.expanduser": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     },
+     "targets": []
+    },
+    "pathlib.Path.is_dir": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "bool"
+     },
+     "targets": []
+    },
+    "pathlib.Path.mkdir": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "unit"
+     },
+     "targets": []
+    },
+    "pathlib.Path.parent": {
+     "kind": "attr",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     },
+     "targets": []
+    },
+    "pathlib.Path.resolve": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     },
+     "targets": []
+    }
+   },
+   "ext_globals": {
+    "gui.service:os.environ": "os._Environ"
+   },
+   "globals": [
+    "sys.executable",
+    "sys.platform"
+   ],
+   "kind": "function",
+   "kwonly": [
+    "workspace",
+    "port",
+    "host",
+    "platform",
+    "python",
+    "out"
+   ],
+   "lean": "Py.\u00abgui\u00bb.\u00abservice\u00bb.\u00abinstall_service\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Service.lean",
    "line": 137,
    "module": "gui.service",
-   "ok": false,
-   "reason": "calls gui.service.unit_path (call:pathlib.Path.home)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "workspace",
+     {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     }
+    ],
+    [
+     "port",
+     {
+      "kind": "int"
+     }
+    ],
+    [
+     "host",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "platform",
+     {
+      "args": [
+       {
+        "kind": "str"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "python",
+     {
+      "args": [
+       {
+        "kind": "str"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "out",
+     {
+      "kind": "ext",
+      "name": "callable",
+      "ret": {
+       "kind": "unit"
+      }
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "int"
+   },
+   "source_sha": "8e8bf23488518783"
   },
   "gui.service.render_unit": {
    "calls": [
@@ -3280,12 +3571,90 @@
    "reason_key": "type:os.stat_result"
   },
   "gui.service.unit_path": {
+   "calls": [
+    "gui.service.UNIT_NAME"
+   ],
    "end_line": 72,
+   "ext": {
+    "os._Environ.get": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "args": [
+       {
+        "kind": "str"
+       }
+      ],
+      "kind": "opt"
+     },
+     "targets": []
+    },
+    "pathlib.Path": {
+     "kind": "new",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     },
+     "targets": [
+      {
+       "global": "Path",
+       "module": "gui.service",
+       "path": []
+      }
+     ]
+    },
+    "pathlib.Path.__truediv__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     },
+     "targets": []
+    },
+    "pathlib.Path.expanduser": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     },
+     "targets": []
+    },
+    "pathlib.Path.home": {
+     "kind": "call",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     },
+     "targets": [
+      {
+       "global": "Path",
+       "module": "gui.service",
+       "path": [
+        "home"
+       ]
+      }
+     ]
+    }
+   },
+   "ext_globals": {
+    "gui.service:os.environ": "os._Environ"
+   },
+   "kind": "function",
+   "lean": "Py.\u00abgui\u00bb.\u00abservice\u00bb.\u00abunit_path\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Service.lean",
    "line": 68,
    "module": "gui.service",
-   "ok": false,
-   "reason": "call:pathlib.Path.home (line 71)",
-   "reason_key": "call:pathlib.Path.home"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "pathlib.Path"
+   },
+   "source_sha": "3b6de4cd43fdd37f"
   },
   "logic.__all__": {
    "end_line": 14,
@@ -3680,12 +4049,110 @@
    "source_sha": "7b53bae3b279ccff"
   },
   "logic.automation.CronCadence._search": {
+   "calls": [
+    "logic.automation.CronCadence._day_matches",
+    "logic.automation._SEARCH_DAYS"
+   ],
    "end_line": 251,
+   "ext": {
+    "datetime.datetime.__add__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "datetime.datetime"
+     },
+     "targets": []
+    },
+    "datetime.datetime.fromtimestamp": {
+     "kind": "call",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "datetime.datetime"
+     },
+     "targets": [
+      {
+       "global": "datetime",
+       "module": "logic.automation",
+       "path": [
+        "fromtimestamp"
+       ]
+      }
+     ]
+    },
+    "datetime.datetime.month": {
+     "kind": "attr",
+     "raises": [],
+     "ret": {
+      "kind": "int"
+     },
+     "targets": []
+    },
+    "datetime.datetime.replace": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "datetime.datetime"
+     },
+     "targets": []
+    },
+    "datetime.datetime.timestamp": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "float"
+     },
+     "targets": []
+    },
+    "datetime.timedelta": {
+     "kind": "new",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "datetime.timedelta"
+     },
+     "targets": [
+      {
+       "global": "timedelta",
+       "module": "logic.automation",
+       "path": []
+      }
+     ]
+    }
+   },
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abautomation\u00bb.\u00abCronCadence\u00bb.\u00ab_search\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Automation.lean",
    "line": 232,
+   "method_of": "logic.automation.CronCadence",
    "module": "logic.automation",
-   "ok": false,
-   "reason": "call:datetime.datetime.fromtimestamp (line 233)",
-   "reason_key": "call:datetime.datetime.fromtimestamp"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.automation.CronCadence"
+     }
+    ],
+    [
+     "moment",
+     {
+      "kind": "float"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "float"
+     }
+    ],
+    "kind": "opt"
+   },
+   "source_sha": "aa2fc9c39940b602"
   },
   "logic.automation.CronCadence.describe": {
    "end_line": 224,
@@ -3711,21 +4178,44 @@
    "source_sha": "c01ccc01d36157df"
   },
   "logic.automation.CronCadence.next_after": {
-   "blocked_by": "logic.automation.CronCadence._search",
+   "calls": [
+    "logic.automation.CronCadence._search"
+   ],
    "end_line": 230,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abautomation\u00bb.\u00abCronCadence\u00bb.\u00abnext_after\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Automation.lean",
    "line": 226,
+   "method_of": "logic.automation.CronCadence",
    "module": "logic.automation",
-   "ok": false,
-   "reason": "calls logic.automation.CronCadence._search (call:datetime.datetime.fromtimestamp)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.automation.CronCadence"
+     }
+    ],
+    [
+     "moment",
+     {
+      "kind": "float"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "float"
+   },
+   "source_sha": "b1af232259c12f68"
   },
   "logic.automation.CronCadence.parse": {
-   "blocked_by": "logic.automation.CronCadence._search",
+   "blocked_by": "logic.automation._parse_cron_field",
    "end_line": 217,
    "line": 188,
    "module": "logic.automation",
    "ok": false,
-   "reason": "calls logic.automation.CronCadence._search (call:datetime.datetime.fromtimestamp)",
+   "reason": "calls logic.automation._parse_cron_field (untyped)",
    "reason_key": "calls-blocked"
   },
   "logic.automation.CronCadence.spec": {
@@ -5468,8 +5958,8 @@
    "line": 534,
    "module": "logic.common.agent",
    "ok": false,
-   "reason": "virtual-call: logic.common.agent.BaseAgent.system_prompt (line 543)",
-   "reason_key": "virtual-call"
+   "reason": "expr:YieldFromExpr (line 641)",
+   "reason_key": "expr:YieldFromExpr"
   },
   "logic.common.agent.BaseAgent._recover_text_tool_call": {
    "end_line": 1519,
@@ -5504,12 +5994,13 @@
    "reason_key": "attr"
   },
   "logic.common.agent.BaseAgent._with_stage_rules": {
+   "blocked_by": "logic.workflows.stages.StageAgent.stage_rules",
    "end_line": 469,
    "line": 467,
    "module": "logic.common.agent",
    "ok": false,
-   "reason": "virtual-call: logic.common.agent.BaseAgent.stage_rules (line 468)",
-   "reason_key": "virtual-call"
+   "reason": "calls logic.workflows.stages.StageAgent.stage_rules (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.agent.BaseAgent.cancel_token": {
    "blocked_by": "logic.common.agent.BaseAgent",
@@ -5557,12 +6048,13 @@
    "reason_key": "type-blocked"
   },
   "logic.common.agent.BaseAgent.repair_output": {
+   "blocked_by": "logic.common.agent.BaseAgent.system_prompt",
    "end_line": 1465,
    "line": 1441,
    "module": "logic.common.agent",
    "ok": false,
-   "reason": "virtual-call: logic.common.agent.BaseAgent.system_prompt (line 1448)",
-   "reason_key": "virtual-call"
+   "reason": "calls logic.common.agent.BaseAgent.system_prompt (builtin:type)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.agent.BaseAgent.run": {
    "end_line": 521,
@@ -11733,8 +12225,8 @@
    "line": 1061,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "is-compare: Py.Value is Py.Value (line 1076)",
-   "reason_key": "is-compare"
+   "reason": "name: signal (line 1077)",
+   "reason_key": "name"
   },
   "logic.common.processes.stop_every_process": {
    "blocked_by": "logic.common.processes.stop_managers",
@@ -18489,12 +18981,13 @@
    "source_sha": "c686293bf3241ba6"
   },
   "logic.common.trace._field": {
+   "blocked_by": "logic.common.trace._int",
    "end_line": 683,
    "line": 672,
    "module": "logic.common.trace",
    "ok": false,
-   "reason": "is-compare: Py.Value is Bool (line 675)",
-   "reason_key": "is-compare"
+   "reason": "calls logic.common.trace._int (builtin:int)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.trace._float": {
    "end_line": 723,
@@ -18965,11 +19458,78 @@
   },
   "logic.common.workspace.Workspace.at": {
    "end_line": 34,
+   "ext": {
+    "pathlib.Path": {
+     "kind": "new",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     },
+     "targets": [
+      {
+       "global": "Path",
+       "module": "logic.common.workspace",
+       "path": []
+      }
+     ]
+    },
+    "pathlib.Path.cwd": {
+     "kind": "call",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     },
+     "targets": [
+      {
+       "global": "Path",
+       "module": "logic.common.workspace",
+       "path": [
+        "cwd"
+       ]
+      }
+     ]
+    },
+    "pathlib.Path.expanduser": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     },
+     "targets": []
+    },
+    "pathlib.Path.resolve": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     },
+     "targets": []
+    }
+   },
+   "kind": "classmethod",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abworkspace\u00bb.\u00abWorkspace\u00bb.\u00abat\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Workspace.lean",
    "line": 30,
+   "method_of": "logic.common.workspace.Workspace",
    "module": "logic.common.workspace",
-   "ok": false,
-   "reason": "call:pathlib.Path.cwd (line 33)",
-   "reason_key": "call:pathlib.Path.cwd"
+   "ok": true,
+   "params": [
+    [
+     "path",
+     {
+      "kind": "any"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "user",
+    "name": "logic.common.workspace.Workspace"
+   },
+   "source_sha": "54db105978f3ab9c"
   },
   "logic.common.workspace.Workspace.contains": {
    "blocked_by": "logic.common.workspace.Workspace.resolve",
@@ -19320,11 +19880,79 @@
   },
   "logic.config.AutoSEConfig.resolve_workspace_root": {
    "end_line": 141,
+   "ext": {
+    "pathlib.Path": {
+     "kind": "new",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     },
+     "targets": [
+      {
+       "global": "Path",
+       "module": "logic.config",
+       "path": []
+      }
+     ]
+    },
+    "pathlib.Path.cwd": {
+     "kind": "call",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     },
+     "targets": [
+      {
+       "global": "Path",
+       "module": "logic.config",
+       "path": [
+        "cwd"
+       ]
+      }
+     ]
+    },
+    "pathlib.Path.expanduser": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     },
+     "targets": []
+    },
+    "pathlib.Path.resolve": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     },
+     "targets": []
+    }
+   },
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abconfig\u00bb.\u00abAutoSEConfig\u00bb.\u00abresolve_workspace_root\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Config.lean",
    "line": 137,
+   "method_of": "logic.config.AutoSEConfig",
    "module": "logic.config",
-   "ok": false,
-   "reason": "call:pathlib.Path.cwd (line 140)",
-   "reason_key": "call:pathlib.Path.cwd"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.config.AutoSEConfig"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "ext",
+    "name": "pathlib.Path"
+   },
+   "source_sha": "c43040e950c3090e"
   },
   "logic.config.AutoSEConfig.with_inference": {
    "end_line": 144,
@@ -19725,12 +20353,112 @@
    "reason_key": "field-default"
   },
   "logic.config._is_workspace_file": {
+   "calls": [
+    "logic.user_config.user_config_dir"
+   ],
    "end_line": 456,
+   "ext": {
+    "pathlib.Path.__truediv__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     },
+     "targets": []
+    },
+    "pathlib.Path.cwd": {
+     "kind": "call",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     },
+     "targets": [
+      {
+       "global": "Path",
+       "module": "logic.config",
+       "path": [
+        "cwd"
+       ]
+      }
+     ]
+    },
+    "pathlib.Path.expanduser": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     },
+     "targets": []
+    },
+    "pathlib.Path.parents": {
+     "kind": "attr",
+     "raises": [],
+     "ret": {
+      "args": [
+       {
+        "kind": "ext",
+        "name": "pathlib.Path"
+       }
+      ],
+      "kind": "list"
+     },
+     "targets": []
+    },
+    "pathlib.Path.resolve": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     },
+     "targets": []
+    }
+   },
+   "ext_globals": {
+    "logic.config:WORKSPACE_CONFIG_PATH": "pathlib.Path"
+   },
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abconfig\u00bb.\u00ab_is_workspace_file\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Config.lean",
    "line": 439,
    "module": "logic.config",
-   "ok": false,
-   "reason": "call:pathlib.Path.cwd (line 449)",
-   "reason_key": "call:pathlib.Path.cwd"
+   "ok": true,
+   "params": [
+    [
+     "path",
+     {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     }
+    ],
+    [
+     "root",
+     {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     }
+    ],
+    [
+     "others",
+     {
+      "args": [
+       {
+        "kind": "ext",
+        "name": "pathlib.Path"
+       }
+      ],
+      "kind": "list"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "8553f9117a80f857",
+   "varargs": "others"
   },
   "logic.config._mapping": {
    "end_line": 770,
@@ -19768,12 +20496,13 @@
    "source_sha": "76c3d831e9d6e613"
   },
   "logic.config._optional_float": {
+   "blocked_by": "logic.config._float",
    "end_line": 778,
    "line": 773,
    "module": "logic.config",
    "ok": false,
-   "reason": "is-compare: Py.Value is Bool (line 776)",
-   "reason_key": "is-compare"
+   "reason": "calls logic.config._float (builtin:float)",
+   "reason_key": "calls-blocked"
   },
   "logic.config._optional_int": {
    "end_line": 740,
@@ -19924,12 +20653,12 @@
    "reason_key": "calls-blocked"
   },
   "logic.config._withhold_key_from_workspace_address": {
-   "blocked_by": "logic.config._is_workspace_file",
+   "blocked_by": "logic.config._other_workspaces",
    "end_line": 347,
    "line": 295,
    "module": "logic.config",
    "ok": false,
-   "reason": "calls logic.config._is_workspace_file (call:pathlib.Path.cwd)",
+   "reason": "calls logic.config._other_workspaces (index)",
    "reason_key": "calls-blocked"
   },
   "logic.config._without_approval_grant": {
@@ -19941,30 +20670,138 @@
    "reason_key": "mutates-shared-container"
   },
   "logic.config._workspace_inference": {
-   "blocked_by": "logic.config._is_workspace_file",
+   "blocked_by": "logic.config._other_workspaces",
    "end_line": 292,
    "line": 275,
    "module": "logic.config",
    "ok": false,
-   "reason": "calls logic.config._is_workspace_file (call:pathlib.Path.cwd)",
+   "reason": "calls logic.config._other_workspaces (index)",
    "reason_key": "calls-blocked"
   },
   "logic.config.config_search_paths": {
+   "calls": [
+    "logic.config.CONFIG_FILENAME",
+    "logic.config._ENV_CONFIG",
+    "logic.user_config.user_config_dir"
+   ],
    "end_line": 159,
+   "ext": {
+    "os._Environ.get": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "args": [
+       {
+        "kind": "str"
+       }
+      ],
+      "kind": "opt"
+     },
+     "targets": []
+    },
+    "pathlib.Path": {
+     "kind": "new",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     },
+     "targets": [
+      {
+       "global": "Path",
+       "module": "logic.config",
+       "path": []
+      }
+     ]
+    },
+    "pathlib.Path.__truediv__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     },
+     "targets": []
+    },
+    "pathlib.Path.cwd": {
+     "kind": "call",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     },
+     "targets": [
+      {
+       "global": "Path",
+       "module": "logic.config",
+       "path": [
+        "cwd"
+       ]
+      }
+     ]
+    },
+    "pathlib.Path.expanduser": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     },
+     "targets": []
+    }
+   },
+   "ext_globals": {
+    "logic.config:WORKSPACE_CONFIG_PATH": "pathlib.Path",
+    "logic.config:os.environ": "os._Environ"
+   },
+   "globals": [
+    "os.name"
+   ],
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abconfig\u00bb.\u00abconfig_search_paths\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Config.lean",
    "line": 150,
    "module": "logic.config",
-   "ok": false,
-   "reason": "call:pathlib.Path.cwd (line 158)",
-   "reason_key": "call:pathlib.Path.cwd"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "args": [
+     {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     }
+    ],
+    "kind": "list"
+   },
+   "source_sha": "5200d1473872e4ad"
   },
   "logic.config.find_config_file": {
-   "blocked_by": "logic.config.config_search_paths",
+   "calls": [
+    "logic.config.config_search_paths"
+   ],
    "end_line": 164,
+   "ext": {
+    "pathlib.Path.is_file": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "bool"
+     },
+     "targets": []
+    }
+   },
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abconfig\u00bb.\u00abfind_config_file\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Config.lean",
    "line": 162,
    "module": "logic.config",
-   "ok": false,
-   "reason": "calls logic.config.config_search_paths (call:pathlib.Path.cwd)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "pathlib.Path"
+   },
+   "source_sha": "05be5d6539fb96ab"
   },
   "logic.config.key_from_elsewhere": {
    "blocked_by": "logic.inference.settings.same_address",
@@ -19980,8 +20817,8 @@
    "line": 174,
    "module": "logic.config",
    "ok": false,
-   "reason": "call:pathlib.Path.cwd (line 205)",
-   "reason_key": "call:pathlib.Path.cwd"
+   "reason": "binop: (List String) + Py.Value (line 237)",
+   "reason_key": "binop"
   },
   "logic.config.save_workspace_context_limit": {
    "blocked_by": "logic.user_config.update_yaml_scalars",
@@ -20127,12 +20964,12 @@
    "source_sha": ""
   },
   "logic.connections._connection": {
-   "blocked_by": "logic.credentials.CredentialStore.usable",
+   "blocked_by": "logic.inference.discovery.probe_runtime",
    "end_line": 159,
    "line": 121,
    "module": "logic.connections",
    "ok": false,
-   "reason": "calls logic.credentials.CredentialStore.usable (calls-blocked)",
+   "reason": "calls logic.inference.discovery.probe_runtime (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "logic.connections.allowed_key": {
@@ -20270,12 +21107,12 @@
    "source_sha": "e2a27d47c6b1f97f"
   },
   "logic.credentials.CredentialStore._keys": {
-   "blocked_by": "logic.credentials.CredentialStore.path",
+   "blocked_by": "logic.user_config.read_yaml_mapping",
    "end_line": 147,
    "line": 137,
    "module": "logic.credentials",
    "ok": false,
-   "reason": "calls logic.credentials.CredentialStore.path (calls-blocked)",
+   "reason": "calls logic.user_config.read_yaml_mapping (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "logic.credentials.CredentialStore._keys_or_empty": {
@@ -20313,13 +21150,43 @@
    "reason_key": "calls-blocked"
   },
   "logic.credentials.CredentialStore.path": {
-   "blocked_by": "logic.user_config.user_config_dir",
+   "calls": [
+    "logic.credentials.CREDENTIALS_FILENAME",
+    "logic.user_config.user_config_dir"
+   ],
    "end_line": 133,
+   "ext": {
+    "pathlib.Path.__truediv__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     },
+     "targets": []
+    }
+   },
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcredentials\u00bb.\u00abCredentialStore\u00bb.\u00abpath\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Credentials.lean",
    "line": 129,
+   "method_of": "logic.credentials.CredentialStore",
    "module": "logic.credentials",
-   "ok": false,
-   "reason": "calls logic.user_config.user_config_dir (call:pathlib.Path.home)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.credentials.CredentialStore"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "ext",
+    "name": "pathlib.Path"
+   },
+   "source_sha": "ba687058c3a01b05"
   },
   "logic.credentials.CredentialStore.providers": {
    "blocked_by": "logic.credentials.CredentialStore._keys",
@@ -20365,12 +21232,12 @@
    "reason_key": "calls-blocked"
   },
   "logic.credentials.CredentialStore.usable": {
-   "blocked_by": "logic.credentials.CredentialStore.path",
+   "blocked_by": "logic.credentials.CredentialStore.stored",
    "end_line": 182,
    "line": 167,
    "module": "logic.credentials",
    "ok": false,
-   "reason": "calls logic.credentials.CredentialStore.path (calls-blocked)",
+   "reason": "calls logic.credentials.CredentialStore.stored (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "logic.credentials.CredentialStore.view": {
@@ -20619,13 +21486,34 @@
    "source_sha": ""
   },
   "logic.diagnostics._any_tool_capable": {
-   "blocked_by": "logic.inference.catalog.ModelInfo.is_tool_capable",
+   "calls": [
+    "logic.inference.catalog.ModelInfo.is_tool_capable"
+   ],
    "end_line": 218,
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abdiagnostics\u00bb.\u00ab_any_tool_capable\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Diagnostics.lean",
    "line": 215,
    "module": "logic.diagnostics",
-   "ok": false,
-   "reason": "calls logic.inference.catalog.ModelInfo.is_tool_capable (is-compare)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "runtimes",
+     {
+      "args": [
+       {
+        "kind": "user",
+        "name": "logic.inference.discovery.DetectedRuntime"
+       }
+      ],
+      "kind": "list"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "26406927df3f3bfa"
   },
   "logic.diagnostics._context_advisories": {
    "end_line": 212,
@@ -21522,11 +22410,26 @@
   },
   "logic.inference.catalog.ModelInfo.describe": {
    "end_line": 122,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abcatalog\u00bb.\u00abModelInfo\u00bb.\u00abdescribe\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Inference/Catalog.lean",
    "line": 106,
+   "method_of": "logic.inference.catalog.ModelInfo",
    "module": "logic.inference.catalog",
-   "ok": false,
-   "reason": "is-compare: (Option Bool) is Bool (line 120)",
-   "reason_key": "is-compare"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.inference.catalog.ModelInfo"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "3b662a91637f2f48"
   },
   "logic.inference.catalog.ModelInfo.is_context_capped": {
    "end_line": 104,
@@ -21553,11 +22456,26 @@
   },
   "logic.inference.catalog.ModelInfo.is_tool_capable": {
    "end_line": 90,
+   "kind": "property",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abcatalog\u00bb.\u00abModelInfo\u00bb.\u00abis_tool_capable\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Inference/Catalog.lean",
    "line": 83,
+   "method_of": "logic.inference.catalog.ModelInfo",
    "module": "logic.inference.catalog",
-   "ok": false,
-   "reason": "is-compare: (Option Bool) is Bool (line 90)",
-   "reason_key": "is-compare"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "user",
+      "name": "logic.inference.catalog.ModelInfo"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "efa57227746e3306"
   },
   "logic.inference.catalog.OpenAICompatibleCatalog.__init__": {
    "end_line": 166,
@@ -23165,8 +24083,8 @@
    "line": 524,
    "module": "logic.inference.openai_compatible",
    "ok": false,
-   "reason": "virtual-call: logic.inference.openai_compatible.OpenAICompatibleChatModel._build_request (line 525)",
-   "reason_key": "virtual-call"
+   "reason": "with-src-object: Py.Value (line 527)",
+   "reason_key": "with-src-object"
   },
   "logic.inference.openai_compatible.OpenAICompatibleChatModel._raise_for_http_error": {
    "blocked_by": "logic.inference.openai_compatible._raise_for_per_minute_limit",
@@ -23328,7 +24246,7 @@
    "line": 312,
    "module": "logic.inference.openai_compatible",
    "ok": false,
-   "reason": "virtual-call: logic.inference.openai_compatible.OpenAICompatibleChatModel._request_body (line 320)",
+   "reason": "virtual-call: logic.inference.openai_compatible.OpenAICompatibleChatModel._normalise (line 328)",
    "reason_key": "virtual-call"
   },
   "logic.inference.openai_compatible.OpenAICompatibleChatModel.model": {
@@ -23383,8 +24301,8 @@
    "line": 330,
    "module": "logic.inference.openai_compatible",
    "ok": false,
-   "reason": "virtual-call: logic.inference.openai_compatible.OpenAICompatibleChatModel._request_body (line 352)",
-   "reason_key": "virtual-call"
+   "reason": "with-src-object: Py.Value (line 368)",
+   "reason_key": "with-src-object"
   },
   "logic.inference.openai_compatible._CONTEXT_ERROR_CODES": {
    "end_line": 44,
@@ -26743,7 +27661,7 @@
    "line": 247,
    "module": "logic.saved_allowances",
    "ok": false,
-   "reason": "calls logic.saved_allowances._is_hex (call:builtins.bytes.fromhex)",
+   "reason": "calls logic.saved_allowances._is_hex (builtin-class-attr)",
    "reason_key": "calls-blocked"
   },
   "logic.saved_allowances.AllowanceFile._write": {
@@ -26763,13 +27681,43 @@
    "reason_key": "assign-target"
   },
   "logic.saved_allowances.AllowanceFile.for_workspace": {
-   "blocked_by": "logic.user_config.user_config_dir",
+   "calls": [
+    "logic.saved_allowances.ALLOWANCES_FILENAME",
+    "logic.saved_allowances.AllowanceFile.__init__",
+    "logic.user_config.user_config_dir"
+   ],
    "end_line": 101,
+   "ext": {
+    "pathlib.Path.__truediv__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     },
+     "targets": []
+    }
+   },
+   "kind": "classmethod",
+   "lean": "Py.\u00ablogic\u00bb.\u00absaved_allowances\u00bb.\u00abAllowanceFile\u00bb.\u00abfor_workspace\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Saved_allowances.lean",
    "line": 98,
+   "method_of": "logic.saved_allowances.AllowanceFile",
    "module": "logic.saved_allowances",
-   "ok": false,
-   "reason": "calls logic.user_config.user_config_dir (call:pathlib.Path.home)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "workspace",
+     {
+      "kind": "any"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "ref",
+    "name": "logic.saved_allowances.AllowanceFile"
+   },
+   "source_sha": "05a7d668498942fb"
   },
   "logic.saved_allowances.AllowanceFile.inside_workspace": {
    "end_line": 124,
@@ -27000,16 +27948,16 @@
    "line": 294,
    "module": "logic.saved_allowances",
    "ok": false,
-   "reason": "call:builtins.bytes.fromhex (line 296)",
-   "reason_key": "call:builtins.bytes.fromhex"
+   "reason": "builtin-class-attr: builtins.bytes.fromhex (line 296)",
+   "reason_key": "builtin-class-attr"
   },
   "logic.saved_allowances._mac": {
    "end_line": 291,
    "line": 289,
    "module": "logic.saved_allowances",
    "ok": false,
-   "reason": "call:builtins.bytes.fromhex (line 291)",
-   "reason_key": "call:builtins.bytes.fromhex"
+   "reason": "builtin-class-attr: builtins.bytes.fromhex (line 291)",
+   "reason_key": "builtin-class-attr"
   },
   "logic.saved_allowances._recheck_all": {
    "end_line": 81,
@@ -27037,13 +27985,13 @@
    "reason_key": "module-attr"
   },
   "logic.session.Session._allowances_file": {
-   "blocked_by": "logic.saved_allowances.AllowanceFile.for_workspace",
+   "blocked_by": "logic.session.Session",
    "end_line": 974,
    "line": 971,
    "module": "logic.session",
    "ok": false,
-   "reason": "calls logic.saved_allowances.AllowanceFile.for_workspace (calls-blocked)",
-   "reason_key": "calls-blocked"
+   "reason": "uses type logic.session.Session",
+   "reason_key": "type-blocked"
   },
   "logic.session.Session._blocker": {
    "end_line": 1569,
@@ -27280,12 +28228,12 @@
    "reason_key": "type-blocked"
   },
   "logic.session.Session.from_setup": {
-   "blocked_by": "logic.common.workspace.Workspace.at",
+   "blocked_by": "logic.config.key_from_elsewhere",
    "end_line": 701,
    "line": 654,
    "module": "logic.session",
    "ok": false,
-   "reason": "calls logic.common.workspace.Workspace.at (call:pathlib.Path.cwd)",
+   "reason": "calls logic.config.key_from_elsewhere (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "logic.session.Session.history": {
@@ -27441,12 +28389,13 @@
    "reason_key": "calls-blocked"
   },
   "logic.session.Session.request_stop": {
+   "blocked_by": "logic.common.cancel.CancelToken.request",
    "end_line": 764,
    "line": 746,
    "module": "logic.session",
    "ok": false,
-   "reason": "virtual-call: logic.common.cancel.CancelToken.request (line 757)",
-   "reason_key": "virtual-call"
+   "reason": "calls logic.common.cancel.CancelToken.request (call:threading.Event.is_set)",
+   "reason_key": "calls-blocked"
   },
   "logic.session.Session.request_tier": {
    "blocked_by": "logic.session.Session._set_tier",
@@ -27924,8 +28873,8 @@
    "line": 1993,
    "module": "logic.session",
    "ok": false,
-   "reason": "is-compare: (Option Bool) is Bool (line 2004)",
-   "reason_key": "is-compare"
+   "reason": "format-spec (line 2028)",
+   "reason_key": "format-spec"
   },
   "logic.session._configured_window": {
    "end_line": 2151,
@@ -29033,20 +29982,119 @@
   },
   "logic.user_config.user_config_dir": {
    "end_line": 60,
+   "ext": {
+    "os._Environ.get": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "args": [
+       {
+        "kind": "str"
+       }
+      ],
+      "kind": "opt"
+     },
+     "targets": []
+    },
+    "pathlib.Path": {
+     "kind": "new",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     },
+     "targets": [
+      {
+       "global": "Path",
+       "module": "logic.user_config",
+       "path": []
+      }
+     ]
+    },
+    "pathlib.Path.__truediv__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     },
+     "targets": []
+    },
+    "pathlib.Path.expanduser": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     },
+     "targets": []
+    },
+    "pathlib.Path.home": {
+     "kind": "call",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     },
+     "targets": [
+      {
+       "global": "Path",
+       "module": "logic.user_config",
+       "path": [
+        "home"
+       ]
+      }
+     ]
+    }
+   },
+   "ext_globals": {
+    "logic.user_config:os.environ": "os._Environ"
+   },
+   "globals": [
+    "os.name"
+   ],
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abuser_config\u00bb.\u00abuser_config_dir\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/User_config.lean",
    "line": 48,
    "module": "logic.user_config",
-   "ok": false,
-   "reason": "call:pathlib.Path.home (line 57)",
-   "reason_key": "call:pathlib.Path.home"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "pathlib.Path"
+   },
+   "source_sha": "fa6599ad392a6588"
   },
   "logic.user_config.user_config_file": {
-   "blocked_by": "logic.user_config.user_config_dir",
+   "calls": [
+    "logic.user_config.USER_CONFIG_FILENAME",
+    "logic.user_config.user_config_dir"
+   ],
    "end_line": 64,
+   "ext": {
+    "pathlib.Path.__truediv__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "pathlib.Path"
+     },
+     "targets": []
+    }
+   },
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abuser_config\u00bb.\u00abuser_config_file\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/User_config.lean",
    "line": 63,
    "module": "logic.user_config",
-   "ok": false,
-   "reason": "calls logic.user_config.user_config_dir (call:pathlib.Path.home)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "ext",
+    "name": "pathlib.Path"
+   },
+   "source_sha": "b36aa998c6c8beb3"
   },
   "logic.workflows.__all__": {
    "end_line": 57,
@@ -30441,7 +31489,7 @@
    "line": 1262,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "calls logic.workflows.verdict.derive_verdict (is-compare)",
+   "reason": "calls logic.workflows.verdict.derive_verdict (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "logic.workflows.staged.StagedWorkflow._keep_ledger": {
@@ -30476,7 +31524,7 @@
    "line": 985,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "calls logic.common.agent.BaseAgent.repair_output (virtual-call)",
+   "reason": "calls logic.common.agent.BaseAgent.repair_output (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "logic.workflows.staged.StagedWorkflow._review_plan": {
@@ -31549,12 +32597,13 @@
    "reason_key": "calls-blocked"
   },
   "logic.workflows.staged._StageStop.request": {
+   "blocked_by": "logic.common.cancel.CancelToken.request",
    "end_line": 324,
    "line": 323,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "virtual-call: logic.common.cancel.CancelToken.request (line 324)",
-   "reason_key": "virtual-call"
+   "reason": "calls logic.common.cancel.CancelToken.request (call:threading.Event.is_set)",
+   "reason_key": "calls-blocked"
   },
   "logic.workflows.staged._StageStop.requested": {
    "blocked_by": "logic.common.cancel.CancelToken.requested",
@@ -31566,12 +32615,13 @@
    "reason_key": "calls-blocked"
   },
   "logic.workflows.staged._StageStop.wait": {
+   "blocked_by": "logic.common.cancel.CancelToken.wait",
    "end_line": 352,
    "line": 349,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "virtual-call: logic.common.cancel.CancelToken.wait (line 352)",
-   "reason_key": "virtual-call"
+   "reason": "calls logic.common.cancel.CancelToken.wait (call:threading.Event.wait)",
+   "reason_key": "calls-blocked"
   },
   "logic.workflows.staged._THEN_END": {
    "end_line": 388,
@@ -32878,12 +33928,13 @@
    "source_sha": "be92e3d5512aaae7"
   },
   "logic.workflows.verdict.derive_verdict": {
+   "blocked_by": "logic.workflows.verdict._read_verdict_line",
    "end_line": 151,
    "line": 92,
    "module": "logic.workflows.verdict",
    "ok": false,
-   "reason": "is-compare: (Option Bool) is Bool (line 123)",
-   "reason_key": "is-compare"
+   "reason": "calls logic.workflows.verdict._read_verdict_line (coerce)",
+   "reason_key": "calls-blocked"
   },
   "logic.yaml_edit._DEFAULT_STEP": {
    "end_line": 54,
@@ -33413,12 +34464,55 @@
    "source_sha": "feccf24ec0cc51ef"
   },
   "tui.activity.ActivityIndicator._on_agent_cancelled": {
+   "calls": [
+    "tui.activity.ActivityIndicator._print_above",
+    "tui.theme.THEME"
+   ],
    "end_line": 542,
+   "ext": {
+    "rich.text.Text": {
+     "kind": "new",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "rich.text.Text"
+     },
+     "targets": [
+      {
+       "global": "Text",
+       "module": "tui.activity",
+       "path": []
+      }
+     ]
+    }
+   },
+   "kind": "method",
+   "lean": "Py.\u00abtui\u00bb.\u00abactivity\u00bb.\u00abActivityIndicator\u00bb.\u00ab_on_agent_cancelled\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Tui/Activity.lean",
    "line": 517,
+   "method_of": "tui.activity.ActivityIndicator",
    "module": "tui.activity",
-   "ok": false,
-   "reason": "is-compare: Py.Value is Bool (line 526)",
-   "reason_key": "is-compare"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "tui.activity.ActivityIndicator"
+     }
+    ],
+    [
+     "event",
+     {
+      "kind": "user",
+      "name": "logic.common.events.Event"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "6bad0cc195c5ddb4"
   },
   "tui.activity.ActivityIndicator._on_agent_context_thrashing": {
    "calls": [
@@ -34881,12 +35975,13 @@
    "source_sha": "a9ede7a0aaa1d751"
   },
   "tui.app.print_sessions": {
+   "blocked_by": "logic.persistence.FileSessionStore.list",
    "end_line": 523,
    "line": 514,
    "module": "tui.app",
    "ok": false,
-   "reason": "call:pathlib.Path.cwd (line 517)",
-   "reason_key": "call:pathlib.Path.cwd"
+   "reason": "calls logic.persistence.FileSessionStore.list (lambda)",
+   "reason_key": "calls-blocked"
   },
   "tui.app.run": {
    "end_line": 511,
@@ -35472,12 +36567,13 @@
    "reason_key": "calls-blocked"
   },
   "tui.commands._models": {
+   "blocked_by": "logic.session.Session.available_models",
    "end_line": 180,
    "line": 149,
    "module": "tui.commands",
    "ok": false,
-   "reason": "is-compare: (Option Bool) is Bool (line 176)",
-   "reason_key": "is-compare"
+   "reason": "calls logic.session.Session.available_models (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "tui.commands._next": {
    "blocked_by": "tui.app.App.follow_ups",
@@ -35668,12 +36764,12 @@
    "source_sha": ""
   },
   "tui.doctor.print_report": {
-   "blocked_by": "logic.config.AutoSEConfig.resolve_workspace_root",
+   "blocked_by": "logic.config.load_config",
    "end_line": 85,
    "line": 21,
    "module": "tui.doctor",
    "ok": false,
-   "reason": "calls logic.config.AutoSEConfig.resolve_workspace_root (call:pathlib.Path.cwd)",
+   "reason": "calls logic.config.load_config (binop)",
    "reason_key": "calls-blocked"
   },
   "tui.headless.EXIT_CONFIGURATION": {
@@ -35961,8 +37057,8 @@
    "line": 38,
    "module": "tui.interrupt",
    "ok": false,
-   "reason": "is-compare: Py.Value is Py.Value (line 56)",
-   "reason_key": "is-compare"
+   "reason": "nested-def (line 62)",
+   "reason_key": "nested-def"
   },
   "tui.keys.CTRL_O": {
    "end_line": 41,
@@ -36810,12 +37906,92 @@
    "reason_key": "mutates-shared-container"
   },
   "tui.render.model_table": {
+   "calls": [
+    "tui.render._context",
+    "tui.theme.THEME"
+   ],
    "end_line": 128,
+   "ext": {
+    "rich.table.Table": {
+     "kind": "new",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "rich.table.Table"
+     },
+     "targets": [
+      {
+       "global": "Table",
+       "module": "tui.render",
+       "path": []
+      }
+     ]
+    },
+    "rich.table.Table.add_column": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "unit"
+     },
+     "targets": []
+    },
+    "rich.table.Table.add_row": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "unit"
+     },
+     "targets": []
+    },
+    "rich.text.Text": {
+     "kind": "new",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "rich.text.Text"
+     },
+     "targets": [
+      {
+       "global": "Text",
+       "module": "tui.render",
+       "path": []
+      }
+     ]
+    }
+   },
+   "kind": "function",
+   "kwonly": [
+    "current"
+   ],
+   "lean": "Py.\u00abtui\u00bb.\u00abrender\u00bb.\u00abmodel_table\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Tui/Render.lean",
    "line": 105,
    "module": "tui.render",
-   "ok": false,
-   "reason": "is-compare: (Option Bool) is Bool (line 114)",
-   "reason_key": "is-compare"
+   "ok": true,
+   "params": [
+    [
+     "models",
+     {
+      "args": [
+       {
+        "kind": "user",
+        "name": "logic.inference.catalog.ModelInfo"
+       }
+      ],
+      "kind": "list"
+     }
+    ],
+    [
+     "current",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "any"
+   },
+   "source_sha": "ccc86ed60f062691"
   },
   "tui.render.outcome_panel": {
    "end_line": 899,

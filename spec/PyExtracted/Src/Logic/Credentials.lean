@@ -2,6 +2,7 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
+import PyExtracted.Src.Logic.User_config
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -16,6 +17,9 @@ def Py.«logic».«credentials».«CredentialStore».«__init__» («self» : Py
   Py.setAttr «self» "_path" «path»
   let _ ← (do let __v1 ← Py.ext "threading.Lock" []; Py.setAttr «self» "_lock" __v1)
   return ()
+
+def Py.«logic».«credentials».«CredentialStore».«path» («self» : Py.Value) : Py.M Py.Value := do
+  return (← (do let __b2 ← Py.getAttr «self» "_path"; (do if (← Py.__bool__ __b2) then pure __b2 else (do let __v1 ← Py.«logic».«user_config».«user_config_dir»; Py.ext "pathlib.Path.__truediv__" [__v1, (Py.toValue (Py.«logic».«credentials».«CREDENTIALS_FILENAME» : String))]))))
 
 structure Py.«logic».«credentials».«KeyView» where
   «has_key» : Bool

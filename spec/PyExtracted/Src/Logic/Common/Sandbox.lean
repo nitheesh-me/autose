@@ -238,7 +238,7 @@ def Py.«logic».«common».«sandbox».«_repository_mounts» («root» : Strin
     if (Py.Str.startswith «line» "gitdir:") then
       «target» := (← (do let __v11 ← (do let __v10 ← (do let __v9 ← Py.ext "os.path.join" [(Py.toValue («root» : String)), (Py.toValue ((Py.Str.strip (Py.Str.removeprefix «line» "gitdir:")) : String))]; (Py.fromValue __v9 : Py.M String)); pure ((Py.toValue (__v10 : String)))); Py.«logic».«common».«sandbox».«_real» __v11))
       «parts» := (← Py.Str.split «target» "/")
-      for «index» in (← (do let __v13 ← (do let __v12 ← Py.len «parts»; pure ((__v12 - 2))); Py.rangeStep __v13 0 (-1))) do
+      for «index» in (← (do let __v13 ← (do let __v12 ← Py.len «parts»; pure ((__v12 - 2))); Py.rangeOf __v13 0 (-1))) do
         if (← (do if (← (do let __v14 ← Py.List.getItem «parts» «index»; pure ((← Py.__eq__ __v14 ".git")))) then (do let __v15 ← Py.List.getItem «parts» («index» + 1); pure (([("worktrees", "modules").1, ("worktrees", "modules").2].contains __v15))) else pure false)) then
           «git_dir» := (Py.Str.join "/" (Py.List.slice «parts» none (some («index» + 1))))
           if (← (do if (← (do let __v16 ← Py.ext "callable.__call__" [«exists», (Py.toValue («git_dir» : String))]; (Py.fromValue __v16 : Py.M Bool))) then (do let __v17 ← Py.«logic».«common».«sandbox».«_under» «root» «git_dir»; pure (!__v17)) else pure false)) then

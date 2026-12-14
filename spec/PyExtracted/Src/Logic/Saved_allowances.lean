@@ -2,6 +2,7 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
+import PyExtracted.Src.Logic.User_config
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -20,6 +21,9 @@ def Py.«logic».«saved_allowances».«AllowanceFile».«__init__» («self» :
 
 def Py.«logic».«saved_allowances».«AllowanceFile».«_inside_message» («self» : Py.Value) : Py.M String := do
   return (← (do let __v6 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_path"; Py.ext "pathlib.Path.__str__" [__v1]); (Py.fromValue __v2 : Py.M String)); let __v7 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_path"; Py.ext "pathlib.Path.parent" [__v3]); Py.ext "pathlib.Path.__str__" [__v4]); (Py.fromValue __v5 : Py.M String)); pure (("rules for this workspace are off: the file that would keep them, " ++ __v6 ++ ", is inside the workspace, where the agent could write it. Run AutoSE on a folder that does not contain " ++ __v7 ++ ", or set XDG_CONFIG_HOME outside it."))))
+
+def Py.«logic».«saved_allowances».«AllowanceFile».«for_workspace» («workspace» : Py.Value) : Py.M Py.Value := do
+  return (← (do let __o ← Py.alloc "logic.saved_allowances.AllowanceFile"; let _ ← (do let __c2 ← (do let __v1 ← Py.«logic».«user_config».«user_config_dir»; Py.ext "pathlib.Path.__truediv__" [__v1, (Py.toValue (Py.«logic».«saved_allowances».«ALLOWANCES_FILENAME» : String))]); Py.«logic».«saved_allowances».«AllowanceFile».«__init__» __o __c2 «workspace» : Py.M Unit); pure __o))
 
 def Py.«logic».«saved_allowances».«AllowanceFile».«inside_workspace» («self» : Py.Value) : Py.M Bool := do
   let mut «workspace» : Py.Value := default

@@ -31,6 +31,16 @@ def Py.«tui».«activity».«ActivityIndicator».«_print_above» («self» : P
   Py.setAttr «self» "_line_open" (Py.toValue (false : Bool))
   return ()
 
+def Py.«tui».«activity».«ActivityIndicator».«_on_agent_cancelled» («self» : Py.Value) («event» : Py.«logic».«common».«events».«Event») : Py.M Unit := do
+  let mut «rounds» : Py.Value := default
+  let mut «kept» : String := default
+  let mut «said» : String := default
+  «rounds» := («event».«data».getD "rounds" (Py.toValue (0 : Int)))
+  «kept» := (if (match («event».«data».getD "kept" Py.Value.none) with | .bool false => true | _ => false) then "no finished reply to keep" else "keeping what it had")
+  «said» := (← (do if ((«event».«data».getD "cause" Py.Value.none) == (Py.toValue "time_budget")) then (do let __v2 ← (do let __v1 ← (do if (← Py.__bool__ («event».«data».getD "reason" Py.Value.none)) then pure («event».«data».getD "reason" Py.Value.none) else pure (Py.toValue ("the time budget ran out" : String))); Py.Value.strM __v1); pure ((": " ++ __v2))) else pure (" — " ++ «kept»)))
+  let _ ← (do let __v7 ← (do let __v6 ← (do let __v5 ← (do let __v3 ← Py.Value.strM («event».«data».getD "stage" (Py.toValue ("agent" : String))); let __v4 ← Py.Value.strM «rounds»; pure (("  " ++ Py.«tui».«theme».«THEME».«warn_glyph» ++ " " ++ __v3 ++ " stopped after " ++ __v4 ++ " round(s)" ++ «said»))); pure ((Py.toValue (__v5 : String)))); Py.ext "rich.text.Text" [__v6, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«warning» : String)))])]); Py.«tui».«activity».«ActivityIndicator».«_print_above» «self» __v7)
+  return ()
+
 def Py.«tui».«activity».«ActivityIndicator».«_on_agent_context_thrashing» («self» : Py.Value) («event» : Py.«logic».«common».«events».«Event») : Py.M Unit := do
   let _ ← (do let __v1 ← Py.ext "rich.text.Text" [(Py.toValue (("  " ++ Py.«tui».«theme».«THEME».«warn_glyph» ++ " " ++ «event».«message») : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«warning» : String)))])]; Py.«tui».«activity».«ActivityIndicator».«_print_above» «self» __v1)
   return ()

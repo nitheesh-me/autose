@@ -72,8 +72,22 @@ instance : Py.PyObject Py.«logic».«inference».«catalog».«ModelInfo» wher
     if !(← Py.__eq__ a.«gpu_fraction» b.«gpu_fraction») then return false
     return true
 
+def Py.«logic».«inference».«catalog».«ModelInfo».«describe» («self» : Py.«logic».«inference».«catalog».«ModelInfo») : Py.M String := do
+  let mut «parts» : (List String) := default
+  let mut «detail» : (List String) := default
+  «parts» := [«self».«name»]
+  «detail» := (← (List.flatten <$> ((← (do let __v4 ← (do let __v3 ← (do if (← Py.__bool__ «self».«context_length») then (do let __v2 ← (do let __v1 ← Py.floordiv (Py.narrow «self».«context_length») 1024; pure (Py.PyStr.str __v1)); pure ((__v2 ++ "k ctx"))) else pure ""); pure ((«self».«parameter_size», «self».«quantization», __v3))); pure ([__v4.1, __v4.2.1, __v4.2.2])))).mapM (fun «value» => (do if (← Py.__bool__ «value») then pure [«value»] else pure []))))
+  if (← Py.__bool__ «detail») then
+    «parts» := «parts» ++ [("(" ++ (Py.Str.join ", " «detail») ++ ")")]
+  if («self».«supports_tools» == some false) then
+    «parts» := «parts» ++ ["[no tool calling]"]
+  return (Py.Str.join " " «parts»)
+
 def Py.«logic».«inference».«catalog».«ModelInfo».«is_context_capped» («self» : Py.«logic».«inference».«catalog».«ModelInfo») : Py.M Bool := do
   return («self».«context_length».isSome && («self».«max_context_length».isSome && decide ((Py.narrow «self».«max_context_length») > (Py.narrow «self».«context_length»))))
+
+def Py.«logic».«inference».«catalog».«ModelInfo».«is_tool_capable» («self» : Py.«logic».«inference».«catalog».«ModelInfo») : Py.M Bool := do
+  return («self».«supports_tools» == some true)
 
 
 def Py.«logic».«inference».«catalog».«OpenAICompatibleCatalog».«__init__» («self» : Py.Value) («settings» : Py.«logic».«inference».«settings».«InferenceSettings») : Py.M Unit := do

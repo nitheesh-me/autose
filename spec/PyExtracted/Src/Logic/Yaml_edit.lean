@@ -37,7 +37,7 @@ def Py.«logic».«yaml_edit».«_block_end» («lines» : (List Py.Value)) («k
   let mut «indent» : Int := default
   let mut «line» : Py.Value := default
   «indent» := (← (do let __v1 ← Py.List.getItem «lines» «key_line»; Py.«logic».«yaml_edit».«_Line».«indent» __v1))
-  for «index» in (Py.range («key_line» + 1) «end») do
+  for «index» in (← Py.rangeOf («key_line» + 1) «end» 1) do
     «line» := (← Py.List.getItem «lines» «index»)
     if (← (do if (← Py.«logic».«yaml_edit».«_Line».«structural» «line») then (do let __v2 ← Py.«logic».«yaml_edit».«_Line».«indent» «line»; pure (decide (__v2 ≤ «indent»))) else pure false)) then
       return «index»
@@ -76,7 +76,7 @@ def Py.«logic».«yaml_edit».«_content_indent» («lines» : (List Py.Value))
   return none
 
 def Py.«logic».«yaml_edit».«_last_content» («lines» : (List Py.Value)) («start» : Int) («end» : Int) : Py.M (Option Int) := do
-  for «index» in (← Py.rangeStep («end» - 1) («start» - 1) (-1)) do
+  for «index» in (← Py.rangeOf («end» - 1) («start» - 1) (-1)) do
     if (← (do let __v1 ← Py.List.getItem «lines» «index»; Py.«logic».«yaml_edit».«_Line».«structural» __v1)) then
       return (some «index»)
   return none

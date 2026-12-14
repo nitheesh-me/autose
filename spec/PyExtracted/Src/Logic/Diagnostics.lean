@@ -41,5 +41,8 @@ def Py.«logic».«diagnostics».«Diagnosis».«total_models» («self» : Py.�
 def Py.«logic».«diagnostics».«__all__» : (List String) :=
   ["Diagnosis", "diagnose"]
 
+def Py.«logic».«diagnostics».«_any_tool_capable» («runtimes» : (List Py.«logic».«inference».«discovery».«DetectedRuntime»)) : Py.M Bool := do
+  return (← (Py.anyM «runtimes» (fun «runtime» => (Py.anyM «runtime».«models» (fun «model» => Py.«logic».«inference».«catalog».«ModelInfo».«is_tool_capable» «model»)))))
+
 def Py.«logic».«diagnostics».«_same_url» («left» : String) («right» : String) : Py.M Bool := do
   return (← Py.__eq__ (Py.Str.lower (Py.Str.rstripChars «left» "/")) (Py.Str.lower (Py.Str.rstripChars «right» "/")))

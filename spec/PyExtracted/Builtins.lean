@@ -129,6 +129,31 @@ def List.popAt {α : Type} [Inhabited α] (xs : List α) (k : Option Int) : M (�
   | some j => pure (xs.getD j default, xs.eraseIdx j)
   | Option.none => builtinRaise "IndexError" "pop index out of range"
 
+/-! ## `is`
+
+Identity, for the values that have one: `None`, `True`/`False` and enum members are singletons; a
+heap object is its address, an outside object its handle. Two values that differ are never the same
+object. Two equal numbers, strings or containers may or may not be (CPython caches small ints and
+interns some strings): the model does not decide that, and says so (castError), rather than guess. -/
+
+/-- `a is b` when the model can tell. -/
+def Value.identical? : Value → Value → Option Bool
+  | .none, .none => some true
+  | .bool a, .bool b => some (a == b)
+  | .ref _ a, .ref _ b => some (a == b)
+  | .handle c i, .handle d j => some (c == d && i == j)
+  | .enumv c a, .enumv d b => some (c == d && a == b)
+  -- A singleton or an object against anything else: never the same object (`True is 1` is False).
+  | .none, _ | _, .none | .bool _, _ | _, .bool _ | .ref _ _, _ | _, .ref _ _
+  | .handle _ _, _ | _, .handle _ _ | .enumv _ _, _ | _, .enumv _ _ => some false
+  | a, b => if Value.pyEq a b then Option.none else some false
+
+/-- `a is b`. -/
+def isIdentical (a b : Value) : M Bool :=
+  match Value.identical? a b with
+  | some r => pure r
+  | Option.none => Value.castError "the identity of two equal values" a
+
 /-! ## any and all over a generator
 
 `any(e for x in xs if c)` stops at the first true element and `all(…)` at the first false one: the
@@ -204,6 +229,35 @@ instance {α : Type} : ForIn M (Gen α) α where
 /-- `list(g)`: every item, in order. -/
 def Gen.toList {α : Type} (g : Gen α) : M (List α) :=
   g.run (fun a acc => pure (.yield (acc ++ [a]))) []
+
+/-! ## range
+
+A range is lazy, as Python's is: `for i in range(a, b, c)` takes one value at a time and builds
+nothing, so a loop that leaves early (or fails on its first step) over a huge range costs one step,
+not the range's length. -/
+
+/-- `range(start, stop, step)`. -/
+structure Range where
+  start : Int
+  stop : Int
+  step : Int
+
+/-- `range(...)`, with CPython's `ValueError` for a zero step. -/
+def rangeOf (start stop step : Int) : M Range :=
+  if step == 0 then builtinRaise "ValueError" "range() arg 3 must not be zero"
+  else pure ⟨start, stop, step⟩
+
+/-- The loop over a range from `i`: one value, then the rest. -/
+def rangeLoop {β : Type} (r : Range) (i : Int) (f : Int → β → M (ForInStep β)) (b : β) : M β :=
+  if (r.step > 0 && i < r.stop) || (r.step < 0 && i > r.stop) then do
+    match ← f i b with
+    | .done b' => pure b'
+    | .yield b' => rangeLoop r (i + r.step) f b'
+  else pure b
+partial_fixpoint
+
+instance : ForIn M Range Int where
+  forIn r b f := rangeLoop r r.start f b
 
 /-! ## Loops through the protocol -/
 

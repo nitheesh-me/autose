@@ -97,6 +97,11 @@ def Py.«logic».«common».«workspace».«Workspace».«_in_git_folder» («se
     return true
   return (← (do Py.anyM (← Py.«logic».«common».«workspace».«Workspace».«_git_folders» «self») (fun «folder» => (do if (← Py.__eq__ «path» «folder») then pure true else (do let __v9 ← (do let __v8 ← Py.ext "pathlib.Path.parents" [«path»]; (Py.fromValue __v8 : Py.M (List Py.Value))); pure ((__v9.contains «folder»)))))))
 
+def Py.«logic».«common».«workspace».«Workspace».«at» («path» : Py.Value) : Py.M Py.«logic».«common».«workspace».«Workspace» := do
+  let mut «base» : Py.Value := default
+  «base» := (← (do if «path».isNone then Py.ext "pathlib.Path.cwd" [] else (do let __v1 ← Py.ext "pathlib.Path" [«path»]; Py.ext "pathlib.Path.expanduser" [__v1])))
+  return (← (do let __v2 ← Py.ext "pathlib.Path.resolve" [«base»]; pure (({ «root» := __v2 } : Py.«logic».«common».«workspace».«Workspace»))))
+
 def Py.«logic».«common».«workspace».«Workspace».«display» («self» : Py.«logic».«common».«workspace».«Workspace») («path» : Py.Value) : Py.M String := do
   try
     return (← (do let __v3 ← (do let __v2 ← Py.ext "pathlib.Path.relative_to" [«path», «self».«root»]; Py.ext "pathlib.Path.as_posix" [__v2]); (Py.fromValue __v3 : Py.M String)))

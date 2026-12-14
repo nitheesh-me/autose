@@ -86,3 +86,19 @@ def Py.«logic».«user_config».«atomic_write_text» («path» : Py.Value) («
     else
       throw __e9
   return ()
+
+def Py.«logic».«user_config».«user_config_dir»  : Py.M Py.Value := do
+  let mut «appdata» : (Option String) := default
+  let mut «xdg» : (Option String) := default
+  let mut «base» : Py.Value := default
+  if (← (do let __v2 ← (do let __v1 ← (Py.readGlobal "os.name"); (Py.fromValue __v1 : Py.M String)); pure ((← Py.__eq__ __v2 "nt")))) then
+    «appdata» := (← (do let __v3 ← Py.ext "os._Environ.get" [(Py.Value.handle "os._Environ" 2881895874), (Py.toValue ("APPDATA" : String))]; (Py.fromValue __v3 : Py.M (Option String))))
+    if (← Py.__bool__ «appdata») then
+      return (← (do let __v4 ← Py.ext "pathlib.Path" [(Py.toValue ((Py.narrow «appdata») : String))]; Py.ext "pathlib.Path.__truediv__" [__v4, (Py.toValue ("AutoSE" : String))]))
+    return (← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.ext "pathlib.Path.home" []; Py.ext "pathlib.Path.__truediv__" [__v5, (Py.toValue ("AppData" : String))]); Py.ext "pathlib.Path.__truediv__" [__v6, (Py.toValue ("Roaming" : String))]); Py.ext "pathlib.Path.__truediv__" [__v7, (Py.toValue ("AutoSE" : String))]))
+  «xdg» := (← (do let __v8 ← Py.ext "os._Environ.get" [(Py.Value.handle "os._Environ" 2881895874), (Py.toValue ("XDG_CONFIG_HOME" : String))]; (Py.fromValue __v8 : Py.M (Option String))))
+  «base» := (← (do if (← Py.__bool__ «xdg») then (do let __v9 ← Py.ext "pathlib.Path" [(Py.toValue ((Py.narrow «xdg») : String))]; Py.ext "pathlib.Path.expanduser" [__v9]) else (do let __v10 ← Py.ext "pathlib.Path.home" []; Py.ext "pathlib.Path.__truediv__" [__v10, (Py.toValue (".config" : String))])))
+  return (← Py.ext "pathlib.Path.__truediv__" [«base», (Py.toValue ("autose" : String))])
+
+def Py.«logic».«user_config».«user_config_file»  : Py.M Py.Value := do
+  return (← (do let __v1 ← Py.«logic».«user_config».«user_config_dir»; Py.ext "pathlib.Path.__truediv__" [__v1, (Py.toValue (Py.«logic».«user_config».«USER_CONFIG_FILENAME» : String))]))

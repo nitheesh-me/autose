@@ -77,8 +77,43 @@ def Py.«logic».«automation».«CronCadence».«_day_matches» («self» : Py.
     return («in_month» || «in_week»)
   return («in_month» && «in_week»)
 
+def Py.«logic».«automation».«_SEARCH_DAYS» : Int :=
+  (366 * 8)
+
+def Py.«logic».«automation».«CronCadence».«_search» («self» : Py.«logic».«automation».«CronCadence») («moment» : Float) : Py.M (Option Float) := do
+  let mut «start» : Py.Value := default
+  let mut «day» : Py.Value := default
+  let mut «hours» : (List Int) := default
+  let mut «minutes» : (List Int) := default
+  let mut «candidate» : Py.Value := default
+  let mut «stamp» : Float := default
+  «start» := (← (do let __v1 ← Py.ext "datetime.datetime.fromtimestamp" [(Py.toValue («moment» : Float))]; Py.ext "datetime.datetime.replace" [__v1, (Py.Value.dict [(Py.Value.str "second", (Py.toValue (0 : Int))), (Py.Value.str "microsecond", (Py.toValue (0 : Int)))])]))
+  «start» := (← (do let __v2 ← Py.ext "datetime.timedelta" [(Py.Value.dict [(Py.Value.str "minutes", (Py.toValue (1 : Int)))])]; Py.ext "datetime.datetime.__add__" [«start», __v2]))
+  «day» := (← Py.ext "datetime.datetime.replace" [«start», (Py.Value.dict [(Py.Value.str "hour", (Py.toValue (0 : Int))), (Py.Value.str "minute", (Py.toValue (0 : Int)))])])
+  «hours» := (Py.sorted «self».«hours»)
+  «minutes» := (Py.sorted «self».«minutes»)
+  for _ in (← Py.rangeOf 0 Py.«logic».«automation».«_SEARCH_DAYS» 1) do
+    if (← (do if (← (do let __v4 ← (do let __v3 ← Py.ext "datetime.datetime.month" [«day»]; (Py.fromValue __v3 : Py.M Int)); pure ((«self».«months».contains __v4)))) then Py.«logic».«automation».«CronCadence».«_day_matches» «self» «day» else pure false)) then
+      for «hour» in «hours» do
+        for «minute» in «minutes» do
+          «candidate» := (← Py.ext "datetime.datetime.replace" [«day», (Py.Value.dict [(Py.Value.str "hour", (Py.toValue («hour» : Int))), (Py.Value.str "minute", (Py.toValue («minute» : Int)))])])
+          if (← Py.__lt__ «candidate» «start») then
+            continue
+          «stamp» := (← (do let __v5 ← Py.ext "datetime.datetime.timestamp" [«candidate»]; (Py.fromValue __v5 : Py.M Float)))
+          if decide («stamp» > «moment») then
+            return (some «stamp»)
+    «day» := (← (do let __v6 ← Py.ext "datetime.timedelta" [(Py.Value.dict [(Py.Value.str "days", (Py.toValue (1 : Int)))])]; Py.ext "datetime.datetime.__add__" [«day», __v6]))
+  return none
+
 def Py.«logic».«automation».«CronCadence».«describe» («self» : Py.«logic».«automation».«CronCadence») : Py.M String := do
   return ("cron " ++ «self».«expression»)
+
+def Py.«logic».«automation».«CronCadence».«next_after» («self» : Py.«logic».«automation».«CronCadence») («moment» : Float) : Py.M Float := do
+  let mut «found» : (Option Float) := default
+  «found» := (← Py.«logic».«automation».«CronCadence».«_search» «self» «moment»)
+  if «found».isNone then
+    Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] ("'" ++ «self».«expression» ++ "' never matches a real date")
+  return (Py.narrow «found»)
 
 def Py.«logic».«automation».«CronCadence».«spec» («self» : Py.«logic».«automation».«CronCadence») : Py.M String := do
   return «self».«expression»
@@ -306,9 +341,6 @@ def Py.«logic».«automation».«_PROMPT_LIMIT» : Int :=
 
 def Py.«logic».«automation».«_SCHEDULE_FIELDS» : (String × String × String × String × String) :=
   ("name", "prompt", "every", "tier", "enabled")
-
-def Py.«logic».«automation».«_SEARCH_DAYS» : Int :=
-  (366 * 8)
 
 def Py.«logic».«automation».«_WATCHER_FIELDS» : (String × String × String × String × String × String × String) :=
   ("name", "command", "every_minutes", "trigger", "prompt_template", "tier", "enabled")

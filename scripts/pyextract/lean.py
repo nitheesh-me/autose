@@ -1010,6 +1010,43 @@ class FnTranslator:
             "\n".join(self.tr.prog.paths[res.module].read_text().splitlines()[
                 f.line - 1: (f.end_line or f.line)]).encode()).hexdigest()[:16]
 
+    def dispatch(self, info: N.TypeInfo, name: str, recv: Tm, e: N.CallExpr) -> Tm:
+        """`obj.name(args)` where subclasses override `name`: dynamic dispatch on the object's own
+        class (a heap object carries it: Value.typeName), each concrete class calling the method its
+        MRO resolves to. The receiver is evaluated once, then the arguments (in the branch taken)."""
+        resolved: dict[str, list[str]] = {}
+        order: list[str] = []
+        for c in sorted(self.tr.classes.values(), key=lambda c: c.fullname):
+            if info not in c.mro or c.is_abstract or c.is_protocol:
+                continue
+            owner = next((b for b in c.mro if name in b.names), None)
+            if owner is None:
+                continue
+            node = owner.names[name].node
+            fn = node.func if isinstance(node, N.Decorator) else node
+            if not isinstance(fn, N.FuncDef):
+                raise Unsupported("virtual-call-target", f"{c.fullname}.{name}")
+            if fn.fullname not in resolved:
+                resolved[fn.fullname] = []
+                order.append(fn.fullname)
+            resolved[fn.fullname].append(c.fullname)
+        if not order:
+            raise Unsupported("virtual-call-no-class", f"{info.fullname}.{name}")
+        want = self.mtype(e)
+        o = Tm("__o", False, recv.ty)
+        arms = []
+        for full in order:
+            r = self.call_function(full, [o], e.args, e, kinds=e.arg_kinds, names=e.arg_names, bound=True)
+            r = self.coerce(r, want)
+            code = r.code if r.mon else f"pure {par(r.code)}"
+            pats = " | ".join(lean_str(c) for c in resolved[full])
+            arms.append(f"| {pats} => {code}")
+        # Every object of these classes was allocated as one of them; the last arm is never taken.
+        arms.append(f'| _ => Py.builtinRaise "TypeError" {lean_str("no class of " + info.fullname)}')
+        rc = f"(← {recv.code})" if recv.mon else par(recv.code)
+        body = " ".join(arms)
+        return Tm(f"(do let __o := {rc}; match Py.Value.typeName __o with {body})", True, want)
+
     def generator_item(self, t: T.Type, where: str) -> LTy:
         """The item type of a generator function's `Iterator[T]` / `Iterable[T]` / `Generator[T, …]`."""
         p = get_proper_type(t)
@@ -1854,6 +1891,18 @@ class FnTranslator:
         raise Unsupported("str-of", t.ty.lean())
 
     def iterable(self, e: N.Expression, allow_gen: bool = False) -> Tm:
+        if allow_gen and isinstance(e, N.CallExpr) and isinstance(e.callee, N.NameExpr) and \
+                e.callee.fullname == "builtins.range" and 1 <= len(e.args) <= 3 and \
+                all(k == N.ARG_POS for k in e.arg_kinds):
+            # A `for` over range(...): Python's lazy range (Builtins.lean, Py.Range), one value at a
+            # time; nothing is built, so an early exit over a huge range costs one step.
+            ints = [self.expr_as(a, INT) for a in e.args]
+
+            def lazy(cs: list[str]) -> str:
+                start, stop, step = ("0", cs[0], "1") if len(cs) == 1 else \
+                    (cs[0], cs[1], "1") if len(cs) == 2 else cs
+                return f"Py.rangeOf {par(start)} {par(stop)} {par(step)}"
+            return Tm(_flatten_mon(bind(ints, lazy, LTy("gen", (INT,)))), True, LTy("gen", (INT,)))
         if isinstance(e, N.CallExpr) and isinstance(e.callee, N.NameExpr) and e.callee.fullname == "builtins.range" \
                 and len(e.args) == 3 and all(k == N.ARG_POS for k in e.arg_kinds):
             # Iterated directly, a range is the values it takes (its arguments evaluated once).
@@ -2338,8 +2387,30 @@ class FnTranslator:
                     if at.kind == "unit":
                         return "true" if op == "is" else "false"
                     return "false" if op == "is" else "true"
+                neg = op == "is not"
+                if isinstance(bn, N.NameExpr) and bn.fullname in ("builtins.True", "builtins.False"):
+                    # True and False are singletons: `x is True` is x being that bool (1 is not True).
+                    lit = "true" if bn.fullname == "builtins.True" else "false"
+                    if at.kind == "bool":
+                        r = f"({a} == {lit})"
+                    elif at.kind == "opt" and at.args[0].kind == "bool":
+                        r = f"({a} == some {lit})"
+                    elif at.kind in ("any", "ext", "ref"):
+                        r = f"(match {a} with | .bool {lit} => true | _ => false)"
+                    else:
+                        r = "false"  # no other type holds a bool
+                    return f"!{r}" if neg else r
                 if at.kind == "user" and at == bt:
                     return f"({a} == {b})" if op == "is" else f"({a} != {b})"
+                identity = ("any", "ext", "ref", "opt")
+                if at.kind in identity and bt.kind in identity and \
+                        all(t.kind != "opt" or t.args[0].kind in ("any", "ext", "ref", "bool") for t in (at, bt)):
+                    # Objects by identity (a heap object's address, an outside object's handle,
+                    # the singletons); equal numbers or strings are not decided (Builtins.lean).
+                    pa, pb = pc(a, at, ANY), pc(b, bt, ANY)
+                    dyn[0] = True
+                    r = f"(← Py.isIdentical {par(pa)} {par(pb)})"
+                    return f"!{r}" if neg else r
                 raise Unsupported("is-compare", f"{at.lean()} is {bt.lean()}")
             if op in ("in", "not in"):
                 neg = "!" if op == "not in" else ""
@@ -2640,7 +2711,8 @@ class FnTranslator:
             if isinstance(callee.expr, N.NameExpr) and isinstance(callee.expr.node, N.TypeInfo):
                 info = callee.expr.node
                 sym = info.get(callee.name)
-                if sym is not None and isinstance(sym.node, (N.FuncDef, N.Decorator)):
+                if sym is not None and isinstance(sym.node, (N.FuncDef, N.Decorator)) and \
+                        info.fullname in self.tr.classes:
                     f = sym.node.func if isinstance(sym.node, N.Decorator) else sym.node
                     if f.is_static or f.is_class:
                         if f.is_class and self.tr.overridden(info, callee.name):
@@ -2666,7 +2738,9 @@ class FnTranslator:
                 if sym is not None and isinstance(sym.node, (N.FuncDef, N.Decorator)):
                     f = sym.node.func if isinstance(sym.node, N.Decorator) else sym.node
                     if self.tr.overridden(info, callee.name):
-                        raise Unsupported("virtual-call", f"{info.fullname}.{callee.name}")
+                        if f.is_static or f.is_class or f.is_property:
+                            raise Unsupported("virtual-call", f"{info.fullname}.{callee.name}")
+                        return self.dispatch(info, callee.name, recv, e)
                     if f.is_static:
                         return self.call_function(f.fullname, [], e.args, e, kinds=e.arg_kinds, names=e.arg_names)
                     return self.call_function(f.fullname, [recv], e.args, e, kinds=e.arg_kinds,
