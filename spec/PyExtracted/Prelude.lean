@@ -144,6 +144,14 @@ def readGlobal (name : String) : M Value := do
   | some (_, v) => pure v
   | none => throw { cls := "RuntimeError", mro := ["RuntimeError", "Exception", "BaseException"],
                     msg := s!"global {name} not given" }
+/-- A module global changed (`_PROVIDERS[key] = provider`): its new value, for every later read. -/
+def writeGlobal (name : String) (v : Value) : M Unit := do
+  let w ← get
+  let gs := if w.globals.any (·.1 == name) then
+      w.globals.map fun (n, x) => if n == name then (n, v) else (n, x)
+    else w.globals ++ [(name, v)]
+  set { w with globals := gs }
+
 def token : M Nat := do
   let w ← get
   set { w with tokens := w.tokens + 1 }

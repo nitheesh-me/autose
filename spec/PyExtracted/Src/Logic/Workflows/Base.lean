@@ -132,5 +132,14 @@ def Py.«logic».«workflows».«base».«available_tiers»  : Py.M (List String
   pure ()
   return (← (do let __v10 ← (do let __v7 ← (do let __v6 ← (Py.readGlobal "logic.workflows.base._WORKFLOWS"); (Py.fromValue __v6 : Py.M (Py.Dict String Py.Value))); pure (__v7.keys)); Py.sortByKey (fun («tier» : String) => ((do let __v9 ← Py.Dict.getItem Py.«logic».«tiers».«TIER_RANK» «tier»; pure ((Py.toValue (__v9 : Int)))) : Py.M Py.Value)) false __v10))
 
+def Py.«logic».«workflows».«base».«register_workflow» («tier» : String) («factory» : Py.Value) («replace» : Bool) : Py.M Unit := do
+  pure ()
+  if (← (do let __v1 ← Py.«logic».«tiers».«is_tier» «tier»; pure (!__v1))) then
+    (do let __x0 := ("'" ++ «tier» ++ "' is not a known tier; add it to logic.tiers first"); let __m := __x0; Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+  if (← (do let __v4 ← (do let __v3 ← (do let __v2 ← (Py.readGlobal "logic.workflows.base._WORKFLOWS"); (Py.fromValue __v2 : Py.M (Py.Dict String Py.Value))); pure ((__v3.contains «tier»))); pure ((__v4 && !«replace»)))) then
+    (do let __x0 := ("a workflow is already registered for tier '" ++ «tier» ++ "'"); let __m := __x0; Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+  let _ ← (do let __v6 ← (do let __v5 ← (Py.readGlobal "logic.workflows.base._WORKFLOWS"); (Py.fromValue __v5 : Py.M (Py.Dict String Py.Value))); Py.writeGlobal "logic.workflows.base._WORKFLOWS" (Py.toValue ((__v6.set «tier» «factory») : (Py.Dict String Py.Value))))
+  return ()
+
 def Py.«logic».«workflows».«base».«supports_tier» («tier» : String) : Py.M Bool := do
   return (← (do let __v2 ← (do let __v1 ← (Py.readGlobal "logic.workflows.base._WORKFLOWS"); (Py.fromValue __v1 : Py.M (Py.Dict String Py.Value))); pure ((__v2.contains «tier»))))

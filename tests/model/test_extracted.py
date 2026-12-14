@@ -1006,6 +1006,9 @@ def test_extracted_agrees_with_python(full: str, lean: Lean) -> None:
                             type(e).__module__.split(".")[0] in ("_pytest", "pytest", "hypothesis"):
                         raise
                     want = ("raise", type(e).__name__)
+                # Module state the function changed (a registry, a cache), as it is now.
+                globals_after = {g: encode_any(resolve(g)) for f in closure(full)
+                                 for g in FUNCS[f].get("globals_written", [])}
             # The state after: arguments and result, through a fresh registry.
             Heap.current = Heap()
             after_args = [enc_arg(p, a) for p, a in zip(params, args, strict=False)]
@@ -1019,6 +1022,8 @@ def test_extracted_agrees_with_python(full: str, lean: Lean) -> None:
         reply = lean(full, before, world.answers, before_heap, globs)
         assert "error" not in reply, reply
         got = ("ok", reply["ok"]) if "ok" in reply else ("raise", reply.get("raise"))
+        for g, want_g in globals_after.items():
+            assert reply.get("globals", {}).get(g) == want_g, ("module state differs after the call", full, g)
         # Lean casts an `Any` to the type mypy expects at once; Python does not check, so a stand-in
         # answer of the wrong shape only fails on the Lean side. Such examples prove nothing.
         assume(not reply.get("cast_failed"))

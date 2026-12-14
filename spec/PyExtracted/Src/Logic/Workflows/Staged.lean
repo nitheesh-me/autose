@@ -228,6 +228,12 @@ def Py.«logic».«workflows».«staged».«_StageStop».«__slots__» : (String
 def Py.«logic».«workflows».«staged».«_StageStop».«cause» [Py.Funcs] («self» : Py.Value) : Py.M String := do
   return (← (do let __v3 ← (do if (← Py.«logic».«workflows».«staged».«_StageStop».«requested» «self») then (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_fired"; (Py.fromValue __v1 : Py.M String)); pure ((← Py.__eq__ __v2 "time_budget"))) else pure false); pure ((if __v3 then "time_budget" else ""))))
 
+
+def Py.«logic».«workflows».«staged».«_StageStop».«clear» («self» : Py.Value) : Py.M Unit := do
+  let _ ← (do let __o := (← Py.getAttr «self» "_parent"); match Py.Value.typeName __o with | "logic.common.cancel.CancelToken" => Py.«logic».«common».«cancel».«CancelToken».«clear» __o | "logic.workflows.staged._StageStop" => Py.«logic».«workflows».«staged».«_StageStop».«clear» __o | _ => Py.builtinRaise "TypeError" "no class of logic.common.cancel.CancelToken")
+  return ()
+partial_fixpoint
+
 def Py.«logic».«workflows».«staged».«_StageStop».«reason» [Py.Funcs] («self» : Py.Value) : Py.M String := do
   if (← (do let __v1 ← Py.«logic».«workflows».«staged».«_StageStop».«requested» «self»; pure (!__v1))) then
     return ""

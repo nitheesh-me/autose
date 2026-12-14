@@ -466,9 +466,10 @@ def emit_harness(items: dict[str, FnResult], insts: dict[str, Any] | None = None
         '    let trace := ("trace", Json.arr (w.trace.map toJson))',
         '    let heap := ("heap", Json.arr (w.heap.map toJson))',
         '    let cast := ("cast_failed", toJson w.castFailed)',
+        '    let globs := ("globals", Json.mkObj (w.globals.map fun (n, v) => (n, toJson v)))',
         "    match r with",
-        '    | .ok v => Json.mkObj [("ok", toJson v), trace, heap, cast]',
-        '    | .error e => Json.mkObj [("raise", e.cls), ("msg", e.msg), trace, heap, cast]',
+        '    | .ok v => Json.mkObj [("ok", toJson v), trace, heap, cast, globs]',
+        '    | .error e => Json.mkObj [("raise", e.cls), ("msg", e.msg), trace, heap, cast, globs]',
         "",
         "def arg {α} [FromJson α] (args : Array Json) (i : Nat) : Except String α :=",
         "  fromJson? (args.getD i Json.null)",
@@ -584,6 +585,8 @@ def build_manifest(items: dict[str, FnResult], types: dict[str, TypeResult], fil
                 e["ext_globals"] = r.ext_globals
             if r.globals_read:
                 e["globals"] = sorted(r.globals_read)
+            if r.globals_written:
+                e["globals_written"] = sorted(r.globals_written)
             if r.kwonly:
                 e["kwonly"] = r.kwonly
             if r.varargs:

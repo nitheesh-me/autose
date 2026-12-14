@@ -16065,8 +16065,8 @@
    "line": 346,
    "module": "logic.common.memory",
    "ok": false,
-   "reason": "mutates-shared-container: self (line 355)",
-   "reason_key": "mutates-shared-container"
+   "reason": "method:pop: list (line 363)",
+   "reason_key": "method:pop"
   },
   "logic.common.memory.SessionMemory.summary": {
    "end_line": 337,
@@ -19384,12 +19384,13 @@
    "reason_key": "walrus"
   },
   "logic.common.sandbox._probe": {
+   "blocked_by": "logic.common.sandbox._bwrap",
    "end_line": 474,
    "line": 443,
    "module": "logic.common.sandbox",
    "ok": false,
-   "reason": "mutates-shared-container: _probed (line 473)",
-   "reason_key": "mutates-shared-container"
+   "reason": "calls logic.common.sandbox._bwrap (name)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.sandbox._probed": {
    "end_line": 168,
@@ -19963,7 +19964,7 @@
    "line": 477,
    "module": "logic.common.sandbox",
    "ok": false,
-   "reason": "calls logic.common.sandbox._probe (mutates-shared-container)",
+   "reason": "calls logic.common.sandbox._probe (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "logic.common.sandbox.table_for": {
@@ -19980,7 +19981,7 @@
    "line": 488,
    "module": "logic.common.sandbox",
    "ok": false,
-   "reason": "calls logic.common.sandbox._probe (mutates-shared-container)",
+   "reason": "calls logic.common.sandbox._probe (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "logic.common.tool.NothingStarted.__slots__": {
@@ -25401,21 +25402,74 @@
    "source_sha": "e968bcbfc00253c5"
   },
   "logic.common.trace.TraceRecorder._approval_resolved": {
+   "calls": [
+    "logic.common.trace.TraceRecorder._note",
+    "logic.common.trace._Kept.append",
+    "logic.common.trace._MESSAGE_CHARS",
+    "logic.common.trace._text"
+   ],
    "end_line": 578,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtrace\u00bb.\u00abTraceRecorder\u00bb.\u00ab_approval_resolved\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Trace.lean",
    "line": 559,
+   "method_of": "logic.common.trace.TraceRecorder",
    "module": "logic.common.trace",
-   "ok": false,
-   "reason": "method:append: ref (line 567)",
-   "reason_key": "method:append"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.common.trace.TraceRecorder"
+     }
+    ],
+    [
+     "event",
+     {
+      "kind": "user",
+      "name": "logic.common.events.Event"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "728ecbfdf1022891"
   },
   "logic.common.trace.TraceRecorder._cancelled": {
-   "blocked_by": "logic.common.trace.TraceRecorder._note",
+   "calls": [
+    "logic.common.trace.TraceRecorder._note",
+    "logic.common.trace._text"
+   ],
    "end_line": 601,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtrace\u00bb.\u00abTraceRecorder\u00bb.\u00ab_cancelled\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Trace.lean",
    "line": 599,
+   "method_of": "logic.common.trace.TraceRecorder",
    "module": "logic.common.trace",
-   "ok": false,
-   "reason": "calls logic.common.trace.TraceRecorder._note (method:append)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.common.trace.TraceRecorder"
+     }
+    ],
+    [
+     "event",
+     {
+      "kind": "user",
+      "name": "logic.common.events.Event"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "ce4344e643409964"
   },
   "logic.common.trace.TraceRecorder._drain": {
    "blocked_by": "logic.common.trace.TraceRecorder._record",
@@ -25435,21 +25489,90 @@
    "reason_key": "mutates-shared-container"
   },
   "logic.common.trace.TraceRecorder._loopback": {
-   "blocked_by": "logic.common.trace.TraceRecorder._note",
+   "calls": [
+    "logic.common.trace.TraceRecorder._note",
+    "logic.common.trace._compact"
+   ],
    "end_line": 597,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtrace\u00bb.\u00abTraceRecorder\u00bb.\u00ab_loopback\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Trace.lean",
    "line": 596,
+   "method_of": "logic.common.trace.TraceRecorder",
    "module": "logic.common.trace",
-   "ok": false,
-   "reason": "calls logic.common.trace.TraceRecorder._note (method:append)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.common.trace.TraceRecorder"
+     }
+    ],
+    [
+     "event",
+     {
+      "kind": "user",
+      "name": "logic.common.events.Event"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "4a7e2c3ff540920a"
   },
   "logic.common.trace.TraceRecorder._note": {
+   "calls": [
+    "logic.common.trace._Kept.append",
+    "logic.common.trace._MESSAGE_CHARS",
+    "logic.common.trace._NOTE_FIELDS",
+    "logic.common.trace._compact",
+    "logic.common.trace._text"
+   ],
    "end_line": 448,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtrace\u00bb.\u00abTraceRecorder\u00bb.\u00ab_note\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Trace.lean",
    "line": 436,
+   "method_of": "logic.common.trace.TraceRecorder",
    "module": "logic.common.trace",
-   "ok": false,
-   "reason": "method:append: ref (line 448)",
-   "reason_key": "method:append"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.common.trace.TraceRecorder"
+     }
+    ],
+    [
+     "event",
+     {
+      "kind": "user",
+      "name": "logic.common.events.Event"
+     }
+    ],
+    [
+     "extra",
+     {
+      "args": [
+       {
+        "kind": "str"
+       },
+       {
+        "kind": "any"
+       }
+      ],
+      "kind": "dict"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "f8988dda96aebc63",
+   "varkw": "extra"
   },
   "logic.common.trace.TraceRecorder._process_started": {
    "end_line": 531,
@@ -25500,12 +25623,13 @@
    "source_sha": "5c9e42e5f640b26e"
   },
   "logic.common.trace.TraceRecorder._round_usage": {
+   "blocked_by": "logic.common.trace._int",
    "end_line": 590,
    "line": 580,
    "module": "logic.common.trace",
    "ok": false,
-   "reason": "method:append: ref (line 582)",
-   "reason_key": "method:append"
+   "reason": "calls logic.common.trace._int (builtin:int)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.trace.TraceRecorder._stage_finished": {
    "end_line": 493,
@@ -25524,12 +25648,40 @@
    "reason_key": "mutates-shared-container"
   },
   "logic.common.trace.TraceRecorder._tool_called": {
+   "calls": [
+    "logic.common.trace._Kept.append",
+    "logic.common.trace._compact",
+    "logic.common.trace._mapping",
+    "logic.common.trace._text"
+   ],
    "end_line": 508,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtrace\u00bb.\u00abTraceRecorder\u00bb.\u00ab_tool_called\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Trace.lean",
    "line": 495,
+   "method_of": "logic.common.trace.TraceRecorder",
    "module": "logic.common.trace",
-   "ok": false,
-   "reason": "method:append: ref (line 499)",
-   "reason_key": "method:append"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.common.trace.TraceRecorder"
+     }
+    ],
+    [
+     "event",
+     {
+      "kind": "user",
+      "name": "logic.common.events.Event"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "b47475517ec7ab61"
   },
   "logic.common.trace.TraceRecorder._tool_completed": {
    "end_line": 551,
@@ -25540,13 +25692,37 @@
    "reason_key": "mutates-shared-container"
   },
   "logic.common.trace.TraceRecorder._verdict": {
-   "blocked_by": "logic.common.trace.TraceRecorder._note",
+   "calls": [
+    "logic.common.trace.TraceRecorder._note"
+   ],
    "end_line": 594,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtrace\u00bb.\u00abTraceRecorder\u00bb.\u00ab_verdict\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Trace.lean",
    "line": 592,
+   "method_of": "logic.common.trace.TraceRecorder",
    "module": "logic.common.trace",
-   "ok": false,
-   "reason": "calls logic.common.trace.TraceRecorder._note (method:append)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.common.trace.TraceRecorder"
+     }
+    ],
+    [
+     "event",
+     {
+      "kind": "user",
+      "name": "logic.common.events.Event"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "b7a921c0b1dfb4ad"
   },
   "logic.common.trace.TraceRecorder._workflow_started": {
    "calls": [
@@ -32341,12 +32517,13 @@
    "source_sha": "3da1cd6778708f41"
   },
   "logic.inference.ollama_cloud.OllamaCloudCatalog._show": {
+   "blocked_by": "logic.inference.catalog.fetch_json",
    "end_line": 128,
    "line": 114,
    "module": "logic.inference.ollama_cloud",
    "ok": false,
-   "reason": "mutates-shared-container: _shown (line 127)",
-   "reason_key": "mutates-shared-container"
+   "reason": "calls logic.inference.catalog.fetch_json (with-src-object)",
+   "reason_key": "calls-blocked"
   },
   "logic.inference.ollama_cloud.OllamaCloudCatalog._show_all": {
    "end_line": 112,
@@ -33311,8 +33488,8 @@
    "line": 717,
    "module": "logic.inference.openai_compatible",
    "ok": false,
-   "reason": "mutates-shared-container: tail (line 722)",
-   "reason_key": "mutates-shared-container"
+   "reason": "attr-of: Py.Value.RECENT (line 724)",
+   "reason_key": "attr-of"
   },
   "logic.inference.openai_compatible._RepetitionCheck.repeating": {
    "end_line": 760,
@@ -34030,11 +34207,40 @@
   },
   "logic.inference.registry.register_provider": {
    "end_line": 94,
+   "globals": [
+    "logic.inference.registry._PROVIDERS"
+   ],
+   "globals_written": [
+    "logic.inference.registry._PROVIDERS"
+   ],
+   "kind": "function",
+   "kwonly": [
+    "replace"
+   ],
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abregistry\u00bb.\u00abregister_provider\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Inference/Registry.lean",
    "line": 83,
    "module": "logic.inference.registry",
-   "ok": false,
-   "reason": "mutates-shared-container: _PROVIDERS (line 94)",
-   "reason_key": "mutates-shared-container"
+   "ok": true,
+   "params": [
+    [
+     "provider",
+     {
+      "kind": "user",
+      "name": "logic.inference.registry.Provider"
+     }
+    ],
+    [
+     "replace",
+     {
+      "kind": "bool"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "37abb0b02d5d7d03"
   },
   "logic.inference.settings.DEFAULT_BASE_URL": {
    "end_line": 31,
@@ -38179,20 +38385,40 @@
    "reason_key": "calls-blocked"
   },
   "logic.session.Session.clear_history": {
+   "blocked_by": "logic.session.Session._emit",
    "end_line": 1444,
    "line": 1440,
    "module": "logic.session",
    "ok": false,
-   "reason": "method:clear: ref (line 1442)",
-   "reason_key": "method:clear"
+   "reason": "calls logic.session.Session._emit (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.session.Session.clear_stop": {
+   "calls": [
+    "logic.common.cancel.CancelToken.clear",
+    "logic.workflows.staged._StageStop.clear"
+   ],
    "end_line": 744,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abclear_stop\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Session.lean",
    "line": 735,
+   "method_of": "logic.session.Session",
    "module": "logic.session",
-   "ok": false,
-   "reason": "method:clear: ref (line 744)",
-   "reason_key": "method:clear"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.session.Session"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "1e7e0d026b323e51"
   },
   "logic.session.Session.close": {
    "blocked_by": "logic.common.processes.ProcessManager.stop_all",
@@ -38838,8 +39064,8 @@
    "line": 1638,
    "module": "logic.session",
    "ok": false,
-   "reason": "method:clear: ref (line 1655)",
-   "reason_key": "method:clear"
+   "reason": "inout-arg: NameExpr (line 1691)",
+   "reason_key": "inout-arg"
   },
   "logic.session.Session.tier": {
    "end_line": 720,
@@ -41151,12 +41377,54 @@
    "reason_key": "call-name"
   },
   "logic.workflows.base.register_workflow": {
+   "calls": [
+    "logic.tiers.is_tier"
+   ],
    "end_line": 194,
+   "globals": [
+    "logic.workflows.base._WORKFLOWS"
+   ],
+   "globals_written": [
+    "logic.workflows.base._WORKFLOWS"
+   ],
+   "kind": "function",
+   "kwonly": [
+    "replace"
+   ],
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abbase\u00bb.\u00abregister_workflow\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Workflows/Base.lean",
    "line": 184,
    "module": "logic.workflows.base",
-   "ok": false,
-   "reason": "mutates-shared-container: _WORKFLOWS (line 194)",
-   "reason_key": "mutates-shared-container"
+   "ok": true,
+   "params": [
+    [
+     "tier",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "factory",
+     {
+      "kind": "ext",
+      "name": "callable",
+      "ret": {
+       "kind": "ref",
+       "name": "logic.workflows.base.Workflow"
+      }
+     }
+    ],
+    [
+     "replace",
+     {
+      "kind": "bool"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "56070e096f134ded"
   },
   "logic.workflows.base.supports_tier": {
    "end_line": 216,
@@ -43977,12 +44245,31 @@
    "source_sha": "c627b488c619766d"
   },
   "logic.workflows.staged._StageStop.clear": {
+   "calls": [
+    "logic.common.cancel.CancelToken.clear",
+    "logic.workflows.staged._StageStop.clear"
+   ],
    "end_line": 327,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abworkflows\u00bb.\u00abstaged\u00bb.\u00ab_StageStop\u00bb.\u00abclear\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Workflows/Staged.lean",
    "line": 326,
+   "method_of": "logic.workflows.staged._StageStop",
    "module": "logic.workflows.staged",
-   "ok": false,
-   "reason": "method:clear: ref (line 327)",
-   "reason_key": "method:clear"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.workflows.staged._StageStop"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "16dc3c865223bc2a"
   },
   "logic.workflows.staged._StageStop.reason": {
    "calls": [
@@ -49616,7 +49903,7 @@
    "line": 298,
    "module": "tui.commands",
    "ok": false,
-   "reason": "calls logic.session.Session.clear_history (method:clear)",
+   "reason": "calls logic.session.Session.clear_history (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "tui.commands._config": {

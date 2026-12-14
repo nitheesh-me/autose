@@ -26,6 +26,7 @@ import PyExtracted.Src.Logic.Saved_allowances
 import PyExtracted.Src.Logic.Tuning
 import PyExtracted.Src.Logic.Workflows.Base
 import PyExtracted.Src.Logic.Workflows.Review
+import PyExtracted.Src.Logic.Workflows.Staged
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -133,6 +134,10 @@ def Py.«logic».«session».«Session».«approval_policy» («self» : Py.Valu
 
 def Py.«logic».«session».«Session».«cancel_token» («self» : Py.Value) : Py.M Py.Value := do
   return (← Py.getAttr «self» "_cancel")
+
+def Py.«logic».«session».«Session».«clear_stop» («self» : Py.Value) : Py.M Unit := do
+  let _ ← (do let __o := (← Py.getAttr «self» "_cancel"); match Py.Value.typeName __o with | "logic.common.cancel.CancelToken" => Py.«logic».«common».«cancel».«CancelToken».«clear» __o | "logic.workflows.staged._StageStop" => Py.«logic».«workflows».«staged».«_StageStop».«clear» __o | _ => Py.builtinRaise "TypeError" "no class of logic.common.cancel.CancelToken")
+  return ()
 
 def Py.«logic».«session».«Session».«context_floor» («self» : Py.Value) : Py.M Int := do
   return (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_tuning"; (Py.fromValue __v1 : Py.M Py.«logic».«tuning».«Tuning»)); pure (__v2.«context»)); Py.«logic».«tuning».«ContextTuning».«usable_floor» __v3))

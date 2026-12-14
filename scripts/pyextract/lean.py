@@ -265,6 +265,8 @@ class FnResult:
     ext_globals: dict[str, str] = field(default_factory=dict)
     #: Module constants computed at import by outside calls, read from the world.
     globals_read: set[str] = field(default_factory=set)
+    #: Module globals this function changes (a registry, a cache): compared after the call.
+    globals_written: set[str] = field(default_factory=set)
 
 
 @dataclass
@@ -2000,6 +2002,21 @@ class FnTranslator:
             new = bind([cur, k, v], lambda cs: f"({par(cs[0])}.set {par(cs[1])} {par(cs[2])})", cur.ty)
             return self.set_attr(lv.base.expr, lv.base.name, new, ind)
         if isinstance(lv, N.IndexExpr) and isinstance(lv.base, N.NameExpr) and \
+                isinstance(lv.base.node, N.Var) and lv.base.node.fullname in self.tr.env_consts:
+            # `REGISTRY[key] = value` on a module's own dict: module state, written back. Python
+            # evaluates the value, then the subscript, then stores.
+            g = lv.base.node
+            gt = self.tr.ty(g.type, g.fullname)
+            if gt.kind != "dict" or isinstance(lv.index, N.SliceExpr):
+                raise Unsupported("global-setitem", gt.lean())
+            v = self.expr_as(rv, gt.args[1])
+            k = self.coerce(self.expr(lv.index), gt.args[0])
+            cur = self.const_ref(g)
+            w = bind([v, k, cur], lambda cs: f"Py.writeGlobal {lean_str(g.fullname)} "
+                     f"(Py.toValue (({par(cs[2])}.set {par(cs[1])} {par(cs[0])}) : {gt.lean()}))", UNIT)
+            self.res.globals_written.add(g.fullname)
+            return [ind + (f"let _ ← {_flatten_mon(w)}" if w.mon else w.code)]
+        if isinstance(lv, N.IndexExpr) and isinstance(lv.base, N.NameExpr) and \
                 self.locals.get(lv.base.name, ANY).kind == "cref":
             t = self.locals[lv.base.name].args[0]
             if isinstance(lv.index, N.SliceExpr):
@@ -2086,10 +2103,11 @@ class FnTranslator:
         raise Unsupported("cref-method:" + m, t.lean())
 
     def outside_receiver(self, e: N.Expression) -> bool:
-        """`e` is an object from outside src/ (rich's `Text`, a `deque`): its `append`, `add` and
-        the like are its own methods, outside calls, not changes to a container of the model."""
+        """`e` is an object, not a container: one from outside src/ (rich's `Text`, a `deque`) or a
+        src/ object (`self.clear()`). Its `append`, `clear` and the like are its own methods —
+        outside calls or src/ methods — not changes to a container of the model."""
         try:
-            return self.mtype(e).kind == "ext"
+            return self.mtype(e).kind in ("ext", "ref", "user", "exc")
         except Unsupported:
             return False
 

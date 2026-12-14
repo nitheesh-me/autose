@@ -112,6 +112,62 @@ def Py.«logic».«common».«trace».«TraceRecorder».«_approval_requested» 
   let _ ← (do let __v8 ← (do let __v7 ← (do let __v6 ← (do let __v4 ← (do let __v1 ← Py.«logic».«common».«trace».«_text» («event».«data».getD "tool" Py.Value.none) 80; pure ((Py.toValue (__v1 : String)))); let __v5 ← (do let __v3 ← (do let __v2 ← Py.«logic».«common».«trace».«_mapping» («event».«data».getD "arguments" Py.Value.none); pure ((Py.toValue (__v2 : (Py.Dict String Py.Value))))); Py.«logic».«common».«trace».«_compact» __v3 0); pure ((Py.Dict.ofList [("tool", __v4), ("args", __v5)]))); pure ((some __v6))); pure ((Py.toValue (__v7 : (Option (Py.Dict String Py.Value)))))); Py.setAttr «self» "_asked" __v8)
   return ()
 
+def Py.«logic».«common».«trace».«_Kept».«append» («self» : Py.Value) («item» : (Py.Dict String Py.Value)) : Py.M Unit := do
+  let mut «self» := «self»
+  if (← (do let __v4 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "head"; (Py.fromValue __v1 : Py.M (List (Py.Dict String Py.Value)))); Py.len __v2); let __v5 ← (do let __v3 ← Py.getAttr «self» "_head_cap"; (Py.fromValue __v3 : Py.M Int)); pure (decide (__v4 < __v5)))) then
+    let _ ← (do let __v9 ← (do let __v8 ← (do let __v7 ← (do let __v6 ← Py.getAttr «self» "head"; (Py.fromValue __v6 : Py.M (List (Py.Dict String Py.Value)))); pure ((__v7 ++ [«item»]))); pure ((Py.toValue (__v8 : (List (Py.Dict String Py.Value)))))); Py.setAttr «self» "head" __v9)
+    return ()
+  if (← (do let __v14 ← (do let __v11 ← (do let __v10 ← Py.getAttr «self» "tail"; Py.ext "collections.deque.__len__" [__v10]); (Py.fromValue __v11 : Py.M Int)); let __v15 ← (do let __v13 ← (do let __v12 ← Py.getAttr «self» "tail"; Py.ext "collections.deque.maxlen" [__v12]); (Py.fromValue __v13 : Py.M (Option Int))); pure ((← Py.__eq__ (some __v14) __v15)))) then
+    let _ ← (do let __v19 ← (do let __v18 ← (do let __v17 ← (do let __v16 ← Py.getAttr «self» "dropped"; (Py.fromValue __v16 : Py.M Int)); pure ((__v17 + 1))); pure ((Py.toValue (__v18 : Int)))); Py.setAttr «self» "dropped" __v19)
+  if (← (do let __v22 ← (do let __v21 ← (do let __v20 ← Py.getAttr «self» "tail"; Py.ext "collections.deque.maxlen" [__v20]); (Py.fromValue __v21 : Py.M (Option Int))); Py.__bool__ __v22)) then
+    let _ ← (do let __v24 ← (do let __v23 ← Py.getAttr «self» "tail"; Py.ext "collections.deque.append" [__v23, (Py.toValue («item» : (Py.Dict String Py.Value)))]); (Py.fromValue __v24 : Py.M Unit))
+  return ()
+
+def Py.«logic».«common».«trace».«_MESSAGE_CHARS» : Int :=
+  400
+
+def Py.«logic».«common».«trace».«_NOTE_FIELDS» : (Py.Dict String (List String)) :=
+  (Py.Dict.ofList [("classification_finished", ["tier", "effective_tier", "ratcheted"]), ("stage_retry", ["attempt"]), ("stage_finished", []), ("validation_verdict", ["passed", "overridden", "target", "unmet"]), ("loopback", ["target", "iteration"]), ("approval_resolved", ["tool", "approved", "reason"]), ("agent_nudged", ["attempt"]), ("tool_call_repeated", ["tool", "count"]), ("tool_call_malformed", ["attempt", "reason"]), ("agent_stalled", []), ("agent_context_thrashing", []), ("agent_round_cap_reached", []), ("stop_requested", []), ("stream_resent", []), ("agent_cancelled", ["rounds", "kept", "reason", "cause"]), ("context_truncated_by_runtime", [])])
+
+def Py.«logic».«common».«trace».«TraceRecorder».«_note» («self» : Py.Value) («event» : Py.«logic».«common».«events».«Event») («extra» : (Py.Dict String Py.Value)) : Py.M Unit := do
+  let mut «data» : (Py.Dict String Py.Value) := default
+  let mut «note» : (Py.Dict String Py.Value) := default
+  «data» := «event».«data»
+  «note» := (← (do let __v4 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_stage"; (Py.fromValue __v1 : Py.M String)); pure ((Py.toValue (__v2 : String)))); let __v5 ← (do let __v3 ← Py.«logic».«common».«trace».«_text» (Py.toValue («event».«message» : String)) Py.«logic».«common».«trace».«_MESSAGE_CHARS»; pure ((Py.toValue (__v3 : String)))); pure ((Py.Dict.ofList [("type", (Py.toValue ("note" : String))), ("kind", (Py.toValue («event».«type» : String))), ("stage", __v4), ("message", __v5)]))))
+  for «key» in (Py.«logic».«common».«trace».«_NOTE_FIELDS».getD «event».«type» []) do
+    if («data».contains «key») then
+      «note» := (← (do let __v7 ← (do let __v6 ← Py.Dict.getItem «data» «key»; Py.«logic».«common».«trace».«_compact» __v6 0); pure («note».set «key» __v7)))
+  «note» := «note».update «extra»
+  let _ ← (do let __v8 ← Py.getAttr «self» "_steps"; Py.«logic».«common».«trace».«_Kept».«append» __v8 «note»)
+  return ()
+
+def Py.«logic».«common».«trace».«TraceRecorder».«_approval_resolved» («self» : Py.Value) («event» : Py.«logic».«common».«events».«Event») : Py.M Unit := do
+  let mut «self» := «self»
+  let mut «data» : (Py.Dict String Py.Value) := default
+  let mut «_ds_3» : (Option (Py.Dict String Py.Value)) := default
+  let mut «_ds_4» : Unit := default
+  let mut «asked» : (Option (Py.Dict String Py.Value)) := default
+  let mut «tool» : String := default
+  «data» := «event».«data»
+  «_ds_3» := (← (do let __v1 ← Py.getAttr «self» "_asked"; (Py.fromValue __v1 : Py.M (Option (Py.Dict String Py.Value)))))
+  «_ds_4» := ()
+  «asked» := «_ds_3»
+  Py.setAttr «self» "_asked" (Py.toValue (none : (Option (Py.Dict String Py.Value))))
+  if !(Py.truthy («data».getD "approved" Py.Value.none)) then
+    «tool» := (← Py.«logic».«common».«trace».«_text» («data».getD "tool" Py.Value.none) 80)
+    let _ ← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_calls"; (Py.fromValue __v2 : Py.M Int)); pure ((__v3 + 1))); pure ((Py.toValue (__v4 : Int)))); Py.setAttr «self» "_calls" __v5)
+    let _ ← (do let __v20 ← Py.getAttr «self» "_steps"; let __v21 ← (do let __v16 ← (do let __v9 ← (do let __v8 ← (do let __v7 ← (do let __v6 ← Py.getAttr «self» "_calls"; (Py.fromValue __v6 : Py.M Int)); pure (Py.PyStr.str __v7)); pure (("refused-" ++ __v8))); pure ((Py.toValue (__v9 : String)))); let __v17 ← (do let __v11 ← (do let __v10 ← Py.getAttr «self» "_stage"; (Py.fromValue __v10 : Py.M String)); pure ((Py.toValue (__v11 : String)))); let __v18 ← (do if (← (do let __v14 ← (do if (← Py.__bool__ «asked») then (do let __v13 ← (do let __v12 ← Py.Dict.getItem (Py.narrow «asked») "tool"; pure ((__v12 == (Py.toValue «tool»)))); pure ((Py.toValue (__v13 : Bool)))) else pure (Py.toValue («asked» : (Option (Py.Dict String Py.Value))))); Py.__bool__ __v14)) then Py.Dict.getItem (Py.narrow «asked») "args" else pure (Py.toValue ((Py.Dict.ofList []) : (Py.Dict Py.Value Py.Value)))); let __v19 ← (do let __v15 ← Py.«logic».«common».«trace».«_text» («data».getD "reason" Py.Value.none) Py.«logic».«common».«trace».«_MESSAGE_CHARS»; pure ((Py.toValue (__v15 : String)))); pure ((Py.Dict.ofList [("type", (Py.toValue ("tool" : String))), ("id", __v16), ("tool", (Py.toValue («tool» : String))), ("stage", __v17), ("args", __v18), ("status", (Py.toValue ("refused" : String))), ("reason", __v19)]))); Py.«logic».«common».«trace».«_Kept».«append» __v20 __v21)
+  let _ ← Py.«logic».«common».«trace».«TraceRecorder».«_note» «self» «event» (Py.Dict.ofList [])
+  return ()
+
+def Py.«logic».«common».«trace».«TraceRecorder».«_cancelled» («self» : Py.Value) («event» : Py.«logic».«common».«events».«Event») : Py.M Unit := do
+  let _ ← (do let __c1 ← Py.«logic».«common».«trace».«_text» («event».«data».getD "stage" Py.Value.none) 80; Py.«logic».«common».«trace».«TraceRecorder».«_note» «self» «event» (Py.Dict.ofList [("agent", (Py.toValue (__c1 : String)))]) : Py.M Unit)
+  return ()
+
+def Py.«logic».«common».«trace».«TraceRecorder».«_loopback» («self» : Py.Value) («event» : Py.«logic».«common».«events».«Event») : Py.M Unit := do
+  let _ ← (do let __c4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_unmet"; (Py.fromValue __v1 : Py.M (List String))); pure ((Py.toValue (__v2 : (List String))))); Py.«logic».«common».«trace».«_compact» __v3 0); Py.«logic».«common».«trace».«TraceRecorder».«_note» «self» «event» (Py.Dict.ofList [("unmet", __c4)]) : Py.M Unit)
+  return ()
+
 def Py.«logic».«common».«trace».«_Kept».«__init__» («self» : Py.Value) («cap» : Int) : Py.M Unit := do
   let mut «self» := «self»
   let _ ← (do let __v2 ← (do let __v1 ← Py.floordiv (max 0 «cap») 2; pure ((Py.toValue (__v1 : Int)))); Py.setAttr «self» "_head_cap" __v2)
@@ -134,6 +190,21 @@ def Py.«logic».«common».«trace».«TraceRecorder».«_reset» («self» : P
   Py.setAttr «self» "_unmet" (Py.toValue ([] : (List String)))
   return ()
 
+def Py.«logic».«common».«trace».«TraceRecorder».«_tool_called» («self» : Py.Value) («event» : Py.«logic».«common».«events».«Event») : Py.M Unit := do
+  let mut «self» := «self»
+  let mut «data» : (Py.Dict String Py.Value) := default
+  «data» := «event».«data»
+  let _ ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_calls"; (Py.fromValue __v1 : Py.M Int)); pure ((__v2 + 1))); pure ((Py.toValue (__v3 : Int)))); Py.setAttr «self» "_calls" __v4)
+  Py.setAttr «self» "_asked" (Py.toValue (none : (Option (Py.Dict String Py.Value))))
+  let _ ← (do let __v19 ← Py.getAttr «self» "_steps"; let __v20 ← (do let __v15 ← (do let __v9 ← (do let __b8 ← Py.«logic».«common».«trace».«_text» («data».getD "call_id" Py.Value.none) 80; (do if (← Py.__bool__ __b8) then pure __b8 else (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "_calls"; (Py.fromValue __v5 : Py.M Int)); pure (Py.PyStr.str __v6)); pure (("call-" ++ __v7))))); pure ((Py.toValue (__v9 : String)))); let __v16 ← (do let __v10 ← Py.«logic».«common».«trace».«_text» («data».getD "tool" Py.Value.none) 80; pure ((Py.toValue (__v10 : String)))); let __v17 ← (do let __v12 ← (do let __v11 ← Py.getAttr «self» "_stage"; (Py.fromValue __v11 : Py.M String)); pure ((Py.toValue (__v12 : String)))); let __v18 ← (do let __v14 ← (do let __v13 ← Py.«logic».«common».«trace».«_mapping» («data».getD "arguments" Py.Value.none); pure ((Py.toValue (__v13 : (Py.Dict String Py.Value))))); Py.«logic».«common».«trace».«_compact» __v14 0); pure ((Py.Dict.ofList [("type", (Py.toValue ("tool" : String))), ("id", __v15), ("tool", __v16), ("stage", __v17), ("args", __v18), ("status", (Py.toValue ("running" : String)))]))); Py.«logic».«common».«trace».«_Kept».«append» __v19 __v20)
+  return ()
+
+def Py.«logic».«common».«trace».«TraceRecorder».«_verdict» («self» : Py.Value) («event» : Py.«logic».«common».«events».«Event») : Py.M Unit := do
+  let mut «self» := «self»
+  let _ ← (do let __v3 ← (do let __v2 ← (List.flatten <$> ((← (do let __v1 ← (do if (← Py.__bool__ («event».«data».getD "unmet" Py.Value.none)) then pure («event».«data».getD "unmet" Py.Value.none) else pure (Py.Value.tuple (([] : (List Unit)).map Py.toValue))); Py.Value.iter __v1))).mapM (fun «item» => ((fun __x => [__x]) <$> Py.Value.strM «item»))); pure ((Py.toValue (__v2 : (List String))))); Py.setAttr «self» "_unmet" __v3)
+  let _ ← Py.«logic».«common».«trace».«TraceRecorder».«_note» «self» «event» (Py.Dict.ofList [])
+  return ()
+
 def Py.«logic».«common».«trace».«TraceRecorder».«_workflow_started» («self» : Py.Value) («event» : Py.«logic».«common».«events».«Event») : Py.M Unit := do
   let mut «self» := «self»
   let _ ← (do let __v5 ← (do let __v4 ← (List.flatten <$> ((← (do let __v2 ← (do let __v1 ← (do if (← Py.__bool__ («event».«data».getD "stages" Py.Value.none)) then pure («event».«data».getD "stages" Py.Value.none) else pure (Py.Value.tuple (([] : (List Unit)).map Py.toValue))); Py.Value.iter __v1); pure ((Py.List.slice __v2 none (some Py.«logic».«common».«trace».«MAX_TRACE_STAGES»)))))).mapM (fun «name» => ((fun __x => [__x]) <$> (do let __v3 ← Py.Value.strM «name»; pure ((Py.Dict.ofList [("stage", __v3), ("title", "")])))))); pure ((Py.toValue (__v4 : (List (Py.Dict String String)))))); Py.setAttr «self» "_stages" __v5)
@@ -143,25 +214,8 @@ def Py.«logic».«common».«trace».«_FLAG_KEYS» : (List String) :=
   (Py.dedup (Py.dedup ["preview_trimmed", "truncated", "passed", "overridden", "ratcheted", "approved", "kept"]))
 
 
-def Py.«logic».«common».«trace».«_Kept».«append» («self» : Py.Value) («item» : (Py.Dict String Py.Value)) : Py.M Unit := do
-  let mut «self» := «self»
-  if (← (do let __v4 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "head"; (Py.fromValue __v1 : Py.M (List (Py.Dict String Py.Value)))); Py.len __v2); let __v5 ← (do let __v3 ← Py.getAttr «self» "_head_cap"; (Py.fromValue __v3 : Py.M Int)); pure (decide (__v4 < __v5)))) then
-    let _ ← (do let __v9 ← (do let __v8 ← (do let __v7 ← (do let __v6 ← Py.getAttr «self» "head"; (Py.fromValue __v6 : Py.M (List (Py.Dict String Py.Value)))); pure ((__v7 ++ [«item»]))); pure ((Py.toValue (__v8 : (List (Py.Dict String Py.Value)))))); Py.setAttr «self» "head" __v9)
-    return ()
-  if (← (do let __v14 ← (do let __v11 ← (do let __v10 ← Py.getAttr «self» "tail"; Py.ext "collections.deque.__len__" [__v10]); (Py.fromValue __v11 : Py.M Int)); let __v15 ← (do let __v13 ← (do let __v12 ← Py.getAttr «self» "tail"; Py.ext "collections.deque.maxlen" [__v12]); (Py.fromValue __v13 : Py.M (Option Int))); pure ((← Py.__eq__ (some __v14) __v15)))) then
-    let _ ← (do let __v19 ← (do let __v18 ← (do let __v17 ← (do let __v16 ← Py.getAttr «self» "dropped"; (Py.fromValue __v16 : Py.M Int)); pure ((__v17 + 1))); pure ((Py.toValue (__v18 : Int)))); Py.setAttr «self» "dropped" __v19)
-  if (← (do let __v22 ← (do let __v21 ← (do let __v20 ← Py.getAttr «self» "tail"; Py.ext "collections.deque.maxlen" [__v20]); (Py.fromValue __v21 : Py.M (Option Int))); Py.__bool__ __v22)) then
-    let _ ← (do let __v24 ← (do let __v23 ← Py.getAttr «self» "tail"; Py.ext "collections.deque.append" [__v23, (Py.toValue («item» : (Py.Dict String Py.Value)))]); (Py.fromValue __v24 : Py.M Unit))
-  return ()
-
 def Py.«logic».«common».«trace».«_Kept».«items» («self» : Py.Value) : Py.M (List (Py.Dict String Py.Value)) := do
   return (← (do let __v5 ← (do let __v2 ← Py.getAttr «self» "head"; (Py.fromValue __v2 : Py.M (List (Py.Dict String Py.Value)))); let __v6 ← (do let __h := (← Py.getAttr «self» "tail"); let __xs ← (do let __v4 ← Py.ext "collections.deque.__iter__" [__h]; (Py.fromValue __v4 : Py.M (List (Py.Dict String Py.Value)))); let _ ← (do let __v3 ← Py.ext "collections.deque.__len__" [__h]; (Py.fromValue __v3 : Py.M Int)); pure __xs); pure ((__v5 ++ __v6))))
-
-def Py.«logic».«common».«trace».«_MESSAGE_CHARS» : Int :=
-  400
-
-def Py.«logic».«common».«trace».«_NOTE_FIELDS» : (Py.Dict String (List String)) :=
-  (Py.Dict.ofList [("classification_finished", ["tier", "effective_tier", "ratcheted"]), ("stage_retry", ["attempt"]), ("stage_finished", []), ("validation_verdict", ["passed", "overridden", "target", "unmet"]), ("loopback", ["target", "iteration"]), ("approval_resolved", ["tool", "approved", "reason"]), ("agent_nudged", ["attempt"]), ("tool_call_repeated", ["tool", "count"]), ("tool_call_malformed", ["attempt", "reason"]), ("agent_stalled", []), ("agent_context_thrashing", []), ("agent_round_cap_reached", []), ("stop_requested", []), ("stream_resent", []), ("agent_cancelled", ["rounds", "kept", "reason", "cause"]), ("context_truncated_by_runtime", [])])
 
 def Py.«logic».«common».«trace».«_NOTE_KEYS» : (List String) :=
   (Py.dedup (Py.dedup (Py.dedup ["type", "kind", "stage", "message", "title", "iteration", "count", "unmet", "agent"] ++ (Py.dedup ((Py.«logic».«common».«trace».«_NOTE_FIELDS».values).flatMap (fun «keys» => («keys».flatMap (fun «key» => [«key»]))))))))
