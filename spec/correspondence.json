@@ -1,5 +1,5 @@
 {
- "commit": "949d25def269798005d4027272c1b28b49b3dacd",
+ "commit": "65afa1218a7256978cf5fab189e026519f1bb881",
  "part1": {
   "drs": [
    {
@@ -10356,9 +10356,9 @@
  "strict": {
   "ok": false,
   "modules": [],
-  "functions": {"complete": 930, "unmirrored": 330, "untested": 111, "paths": 86, "out-of-scope": 71},
-  "complete_by_extraction": 776,
-  "totals": {"lean->python": {"total": 71, "lean-only-field": 59, "untested-mirror": 10, "mirror-of-out-of-scope": 1, "orphan-test-marker": 1}, "python->lean": {"total": 528, "unmirrored": 330, "untested": 111, "paths": 86, "out-of-scope-but-mirrored": 1}, "state": {"total": 351, "unmapped-field": 351}},
+  "functions": {"complete": 936, "unmirrored": 326, "untested": 109, "paths": 86, "out-of-scope": 71},
+  "complete_by_extraction": 789,
+  "totals": {"lean->python": {"total": 71, "lean-only-field": 59, "untested-mirror": 10, "mirror-of-out-of-scope": 1, "orphan-test-marker": 1}, "python->lean": {"total": 522, "unmirrored": 326, "untested": 109, "paths": 86, "out-of-scope-but-mirrored": 1}, "state": {"total": 351, "unmapped-field": 351}},
   "out_of_scope": {"total": 71, "by_kind": {"third-party-adapter": 3, "io-glue": 46, "ui-layout": 22}, "modules": []},
   "gaps": {
    "gui.automation": {
@@ -10405,7 +10405,6 @@
     "SessionBridge._add_schedule L2366": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "SessionBridge._add_watcher L2384": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "SessionBridge._add_workspace_allowance L1778": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "SessionBridge._adopt_key L2069": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
     "SessionBridge._ask L2750": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
     "SessionBridge._automation_store L2310": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "SessionBridge._broadcast_state L2873": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
@@ -10701,7 +10700,7 @@
     "ContextBudget.prepare L354": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
     "ContextBudget.tool_result_char_allowance L313": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}]
    },
-   "logic.common.events": {"CallbackEventSink.emit L95": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}], "CompositeEventSink.emit L108": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}]},
+   "logic.common.events": {"CompositeEventSink.emit L108": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}]},
    "logic.common.execution": {
     "ToolExecutor L83 (class)": [
      {"direction": "state", "kind": "unmapped-field", "field": "_approval_gate", "detail": "maps to no Lean field and is not declared abstracted"},
@@ -10846,8 +10845,6 @@
     "_TextExtractor.__init__ L72": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "_is_public L108": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "_parse_results L405": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "_refused_connection L276": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "_through_proxy L222": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "fetch_url L282": [{"direction": "python->lean", "kind": "paths", "branches": ["L338->L339"], "excepts": ["(TypeError, ValueError) L295", "BlockedRedirectError L312", "LookupError L336"], "lines": [294, 295, 312, 335, 336, 339, 340, 341]}],
     "web_search L353": [{"direction": "python->lean", "kind": "paths", "branches": ["L397->L398", "L397->L399", "L400->L401", "L400->L402"], "excepts": ["(TypeError, ValueError) L366", "BlockedRedirectError L381", "urllib.error.HTTPError L386"], "lines": [365, 366, 379, 381, 386, 396, 397, 398, 399, 400, 401, 402]}]
    },
@@ -11030,14 +11027,12 @@
    },
    "logic.saved_allowances": {
     "AllowanceFile L84 (class)": [{"direction": "state", "kind": "unmapped-field", "field": "_path", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "_workspace", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "problems", "detail": "maps to no Lean field and is not declared abstracted"}],
-    "AllowanceFile._read L247": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
     "AllowanceFile._write L277": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "AllowanceFile.add L151": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "AllowanceFile.remove L173": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "AllowanceFile.restore L212": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
     "AllowanceFile.rules L136": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
     "AllowanceFile.seal L190": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "_is_hex L294": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "_mac L289": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
     "_recheck_all L70": [{"direction": "python->lean", "kind": "paths", "branches": ["L74->L75", "L74->L81"], "excepts": ["ValueError L78"], "lines": [72, 73, 74, 75, 76, 77, 78, 79, 80, 81]}]
    },
