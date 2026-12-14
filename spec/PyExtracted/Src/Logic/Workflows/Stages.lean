@@ -56,6 +56,12 @@ instance : Py.FromValue Py.«logic».«workflows».«stages».«StageSpec» wher
   | v => v.castError "expected logic.workflows.stages.StageSpec, got"
 
 
+def Py.«logic».«workflows».«stages».«StageAgent».«keeps_a_stopped_reply» : Bool :=
+  false
+
+def Py.«logic».«workflows».«stages».«StageSpec».«can_write» («self» : Py.«logic».«workflows».«stages».«StageSpec») : Py.M Bool := do
+  return (← (do let __v3 ← (do ((Py.setInter (fun x y => Py.Value.pyEq x y) ((Py.dedup ["write_file", "edit_file"]).map (fun (x : String) => Py.toValue x)) (Py.dedup («self».«tool_names».map (fun (x : String) => Py.toValue x))))).mapM (fun __x2 => (Py.fromValue __x2 : Py.M String))); pure (Py.truthy __v3)))
+
 def Py.«logic».«workflows».«stages».«StageSpec».«owns_ledger» («self» : Py.«logic».«workflows».«stages».«StageSpec») : Py.M Bool := do
   return (Py.truthy «self».«allowed_statuses»)
 

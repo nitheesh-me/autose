@@ -42,20 +42,50 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "src"
 OUT = ROOT / "build" / "desugared" / "src"
 
 
+class _NoTemp(Exception):
+    """A rewrite asked for a temporary where one would be observable."""
+
+
 class Desugar(ast.NodeTransformer):
     def __init__(self) -> None:
         self.n = 0
         self.changed = False
+        self.fn_depth = 0
 
     def tmp(self) -> str:
+        """A fresh temporary — only inside a function, where it is a local: in a class body it would
+        be a class attribute, at module level a global, both observable."""
+        if self.fn_depth == 0:
+            raise _NoTemp
         self.n += 1
         return f"_ds_{self.n}"
+
+    def visit_FunctionDef(self, node: ast.FunctionDef) -> ast.AST:
+        self.fn_depth += 1
+        try:
+            return self.generic_visit(node)
+        finally:
+            self.fn_depth -= 1
+
+    visit_AsyncFunctionDef = visit_FunctionDef  # type: ignore[assignment]
+
+    def visit(self, node: ast.AST) -> Any:
+        """A rewrite that would need a temporary outside a function leaves the statement as it is."""
+        changed = self.changed
+        try:
+            return super().visit(node)
+        except _NoTemp:
+            if self.fn_depth:
+                raise
+            self.changed = changed
+            return node
 
     # -------------------------------------------------- displays with starred items (6.2.5)
     def _pieces(self, elts: list[ast.expr]) -> ast.expr:

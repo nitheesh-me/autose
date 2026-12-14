@@ -54,6 +54,9 @@ def Py.«logic».«common».«execution».«ToolResult».«__init__» («self» 
   Py.setAttr «self» "artifact" (Py.toValue («artifact» : (Option String)))
   return ()
 
+def Py.«logic».«common».«execution».«ToolResult».«__slots__» : (String × String × String × String × String × String) :=
+  ("tool_name", "content", "approved", "executed", "started", "artifact")
+
 def Py.«logic».«common».«execution».«_RESERVED_ARGUMENT_NAMES» : (List String) :=
   (Py.dedup (Py.dedup ["workspace", "processes"]))
 

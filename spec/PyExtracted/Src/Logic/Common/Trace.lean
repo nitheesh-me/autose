@@ -142,6 +142,7 @@ def Py.«logic».«common».«trace».«TraceRecorder».«_workflow_started» (�
 def Py.«logic».«common».«trace».«_FLAG_KEYS» : (List String) :=
   (Py.dedup (Py.dedup ["preview_trimmed", "truncated", "passed", "overridden", "ratcheted", "approved", "kept"]))
 
+
 def Py.«logic».«common».«trace».«_Kept».«append» («self» : Py.Value) («item» : (Py.Dict String Py.Value)) : Py.M Unit := do
   let mut «self» := «self»
   if (← (do let __v4 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "head"; (Py.fromValue __v1 : Py.M (List (Py.Dict String Py.Value)))); Py.len __v2); let __v5 ← (do let __v3 ← Py.getAttr «self» "_head_cap"; (Py.fromValue __v3 : Py.M Int)); pure (decide (__v4 < __v5)))) then

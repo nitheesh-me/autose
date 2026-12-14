@@ -82,6 +82,31 @@ def Py.«logic».«common».«tool_output».«FileToolOutputStore».«_ensure_ig
       throw __e3
   return ()
 
+def Py.«logic».«common».«tool_output».«FileToolOutputStore».«_write_new» («artifact» : Py.Value) («result» : String) : Py.M Unit := do
+  let mut «descriptor» : Int := default
+  let mut «handle» : Py.Value := default
+  try
+    «descriptor» := (← (do let __v11 ← (do let __v10 ← (do let __v9 ← (do let __v7 ← (do let __v4 ← (do let __v2 ← (Py.readGlobal "os.O_WRONLY"); (Py.fromValue __v2 : Py.M Int)); let __v5 ← (do let __v3 ← (Py.readGlobal "os.O_CREAT"); (Py.fromValue __v3 : Py.M Int)); pure ((Py.ior __v4 __v5))); let __v8 ← (do let __v6 ← (Py.readGlobal "os.O_EXCL"); (Py.fromValue __v6 : Py.M Int)); pure ((Py.ior __v7 __v8))); pure ((Py.toValue (__v9 : Int)))); Py.ext "os.open" [«artifact», __v10, (Py.toValue (384 : Int))]); (Py.fromValue __v11 : Py.M Int)))
+  catch __e1 =>
+    if __e1.isa "FileExistsError" then
+      return ()
+    else
+      throw __e1
+  let __cm12 ← Py.ext "os.fdopen" [(Py.toValue («descriptor» : Int)), (Py.toValue ("w" : String)), (Py.Value.dict [(Py.Value.str "encoding", (Py.toValue ("utf-8" : String)))])]
+  «handle» := (← Py.ext "_io.TextIOWrapper.__enter__" [__cm12])
+  let __tok12 ← Py.token
+  try
+    let _ ← (do let __v13 ← Py.ext "_io.TextIOWrapper.write" [«handle», (Py.toValue («result» : String))]; (Py.fromValue __v13 : Py.M Int))
+    pure ()
+  catch __e12 =>
+    Py.markExited __tok12
+    if !(Py.truthy (← Py.ext "_io.TextIOWrapper.__exit__" [__cm12, (Py.Value.str __e12.cls)])) then
+      throw __e12
+  finally
+    if !(← Py.exitedQ __tok12) then
+      let _ ← Py.ext "_io.TextIOWrapper.__exit__" [__cm12, Py.Value.none]
+  return ()
+
 def Py.«logic».«common».«tool_output».«NullToolOutputStore».«save» («self» : Py.Value) («tool_name» : String) («arguments» : (Py.Dict String Py.Value)) («result» : String) : Py.M (Option String) := do
   return none
 

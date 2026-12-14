@@ -45,9 +45,30 @@ def Py.«logic».«common».«tools».«web».«_REQUEST_TIMEOUT» : Int :=
 
 
 
+def Py.«logic».«common».«tools».«web».«_TextExtractor».«_BREAK_TAGS» : (List String) :=
+  (Py.dedup (Py.dedup ["p", "br", "div", "li", "tr", "h1", "h2", "h3", "h4"]))
+
+def Py.«logic».«common».«tools».«web».«_TextExtractor».«_SKIP_TAGS» : (List String) :=
+  (Py.dedup (Py.dedup ["script", "style", "noscript", "template"]))
+
 def Py.«logic».«common».«tools».«web».«_TextExtractor».«handle_data» («self» : Py.Value) («data» : String) : Py.M Unit := do
   if (← (do let __v4 ← (do let __b3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_skip_depth"; (Py.fromValue __v1 : Py.M Int)); pure ((← Py.__eq__ __v2 0))); pure (if __b3 then (Py.toValue ((Py.Str.strip «data») : String)) else (Py.toValue (__b3 : Bool)))); Py.__bool__ __v4)) then
     let _ ← (do let __v8 ← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "chunks"; (Py.fromValue __v5 : Py.M (List String))); pure ((__v6 ++ [(Py.Str.strip «data»)]))); pure ((Py.toValue (__v7 : (List String))))); Py.setAttr «self» "chunks" __v8)
+  return ()
+
+def Py.«logic».«common».«tools».«web».«_TextExtractor».«handle_endtag» («self» : Py.Value) («tag» : String) : Py.M Unit := do
+  let mut «self» := «self»
+  if (← (do if (Py.«logic».«common».«tools».«web».«_TextExtractor».«_SKIP_TAGS».contains «tag») then (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_skip_depth"; (Py.fromValue __v1 : Py.M Int)); pure (decide (__v2 > 0))) else pure false)) then
+    let _ ← (do let __v6 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_skip_depth"; (Py.fromValue __v3 : Py.M Int)); pure ((__v4 - 1))); pure ((Py.toValue (__v5 : Int)))); Py.setAttr «self» "_skip_depth" __v6)
+  return ()
+
+def Py.«logic».«common».«tools».«web».«_TextExtractor».«handle_starttag» («self» : Py.Value) («tag» : String) («attrs» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  if (Py.«logic».«common».«tools».«web».«_TextExtractor».«_SKIP_TAGS».contains «tag») then
+    let _ ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_skip_depth"; (Py.fromValue __v1 : Py.M Int)); pure ((__v2 + 1))); pure ((Py.toValue (__v3 : Int)))); Py.setAttr «self» "_skip_depth" __v4)
+  else
+    if (Py.«logic».«common».«tools».«web».«_TextExtractor».«_BREAK_TAGS».contains «tag») then
+      let _ ← (do let __v8 ← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "chunks"; (Py.fromValue __v5 : Py.M (List String))); pure ((__v6 ++ ["\n"]))); pure ((Py.toValue (__v7 : (List String))))); Py.setAttr «self» "chunks" __v8)
   return ()
 
 def Py.«logic».«common».«tools».«web».«_TextExtractor».«text» («self» : Py.Value) : Py.M String := do

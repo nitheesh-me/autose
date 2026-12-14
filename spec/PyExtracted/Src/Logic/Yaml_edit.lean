@@ -18,6 +18,9 @@ def Py.«logic».«yaml_edit».«_Line».«__init__» («self» : Py.Value) («b
   Py.setAttr «self» "end" (Py.toValue («end» : String))
   return ()
 
+def Py.«logic».«yaml_edit».«_Line».«__slots__» : (String × String) :=
+  ("body", "end")
+
 def Py.«logic».«yaml_edit».«_Line».«indent» («self» : Py.Value) : Py.M Int := do
   return (← (do let __v6 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "body"; (Py.fromValue __v1 : Py.M String)); Py.len __v2); let __v7 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "body"; (Py.fromValue __v3 : Py.M String)); pure ((Py.Str.lstripChars __v4 " "))); Py.len __v5); pure ((__v6 - __v7))))
 

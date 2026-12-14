@@ -193,6 +193,9 @@ def Py.«logic».«workflows».«staged».«_StageStop».«__init__» («self» 
   Py.setAttr «self» "_fired" (Py.toValue ("" : String))
   return ()
 
+def Py.«logic».«workflows».«staged».«_StageStop».«__slots__» : (String × String × String) :=
+  ("_parent", "_expired", "_fired")
+
 def Py.«logic».«workflows».«staged».«_StageStop».«cause» [Py.Funcs] («self» : Py.Value) : Py.M String := do
   return (← (do let __v3 ← (do if (← Py.«logic».«workflows».«staged».«_StageStop».«requested» «self») then (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_fired"; (Py.fromValue __v1 : Py.M String)); pure ((← Py.__eq__ __v2 "time_budget"))) else pure false); pure ((if __v3 then "time_budget" else ""))))
 

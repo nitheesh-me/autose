@@ -61,6 +61,9 @@ def Py.«logic».«common».«approval».«ApprovalPolicy».«default»  : Py.M 
 def Py.«logic».«common».«approval».«EDIT_APPROVAL_TOOLS» : (List String) :=
   (Py.dedup (Py.dedup ["write_file", "edit_file"]))
 
+def Py.«logic».«common».«approval».«ApprovalPolicy».«gates_edits» («self» : Py.«logic».«common».«approval».«ApprovalPolicy») : Py.M Bool := do
+  return (Py.truthy (Py.setInter (fun x y => x == y) Py.«logic».«common».«approval».«EDIT_APPROVAL_TOOLS» «self».«tools»))
+
 def Py.«logic».«common».«approval».«ApprovalPolicy».«including_edits»  : Py.M Py.«logic».«common».«approval».«ApprovalPolicy» := do
   return ({ «tools» := (Py.dedup (Py.«logic».«common».«approval».«APPROVAL_REQUIRED_TOOLS» ++ Py.«logic».«common».«approval».«EDIT_APPROVAL_TOOLS»)) } : Py.«logic».«common».«approval».«ApprovalPolicy»)
 
@@ -126,6 +129,12 @@ def Py.«logic».«common».«approval».«AutoApproveGate».«authorized_by» (
 def Py.«logic».«common».«approval».«AutoApproveGate».«request» («self» : Py.Value) («request» : Py.«logic».«common».«approval».«ApprovalRequest») : Py.M Py.«logic».«common».«approval».«ApprovalDecision» := do
   return (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_authorized_by"; (Py.fromValue __v1 : Py.M String)); pure (("auto-approved for this run by " ++ __v2))); Py.«logic».«common».«approval».«ApprovalDecision».«allow» __v3))
 
+
+def Py.«logic».«common».«approval».«DenyingApprovalGate».«_REASON» : String :=
+  "no approval interface is attached to this run; approval-required tools are refused by default"
+
+def Py.«logic».«common».«approval».«DenyingApprovalGate».«request» («self» : Py.Value) («request» : Py.«logic».«common».«approval».«ApprovalRequest») : Py.M Py.«logic».«common».«approval».«ApprovalDecision» := do
+  return (← Py.«logic».«common».«approval».«ApprovalDecision».«deny» Py.«logic».«common».«approval».«DenyingApprovalGate».«_REASON»)
 
 def Py.«logic».«common».«approval».«__all__» : (List String) :=
   ["APPROVAL_REQUIRED_TOOLS", "EDIT_APPROVAL_TOOLS", "ApprovalPolicy", "requires_approval", "ApprovalRequest", "ApprovalDecision", "ApprovalGate", "DenyingApprovalGate", "AutoApproveGate", "CallbackApprovalGate", "denial_result"]

@@ -5,6 +5,7 @@ import PyExtracted.Builtins
 import PyExtracted.Src.Logic.Common.Sandbox
 import PyExtracted.Src.Logic.Inference.Registry
 import PyExtracted.Src.Logic.Inference.Settings
+import PyExtracted.Src.Logic.Prompt_overrides
 import PyExtracted.Src.Logic.Tuning
 import PyExtracted.Src.Logic.User_config
 
@@ -149,6 +150,13 @@ def Py.«logic».«config».«_mapping» («value» : Py.Value) («label» : Str
     Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] (← (do let __v1 ← Py.__repr__ «value»; pure ((«label» ++ " must be a mapping, got " ++ __v1))))
   return (← (do let __v3 ← (do let __v2 ← (Py.fromValue «value» : Py.M (Py.Dict Py.Value Py.Value)); (Py.fromValue (Py.toValue (__v2 : (Py.Dict Py.Value Py.Value))) : Py.M (Py.Dict String Py.Value))); pure ((Py.Dict.ofList ((__v3.entries))))))
 
+def Py.«logic».«config».«_prompt_override_warnings» («overrides» : (Py.Dict String String)) : Py.M (List String) := do
+  let mut «unknown» : (List String) := default
+  «unknown» := (← (do let __v3 ← (do ((Py.setDiff (fun x y => Py.Value.pyEq x y) ((Py.dedup «overrides».keys).map (fun (x : String) => Py.toValue x)) (Py.dedup (Py.«logic».«prompt_overrides».«KNOWN_PROMPT_NAMES».map (fun (x : String) => Py.toValue x))))).mapM (fun __x2 => (Py.fromValue __x2 : Py.M String))); pure ((Py.sorted __v3))))
+  if !(Py.truthy «unknown») then
+    return []
+  return («unknown».map (fun «name» => ("config key 'prompts." ++ «name» ++ "' is not a known prompt name and will be ignored — check for a typo")))
+
 def Py.«logic».«config».«_prompt_overrides» («section» : Py.Value) : Py.M (Py.Dict String String) := do
   if «section».isNone then
     return (Py.Dict.ofList [])
@@ -163,6 +171,32 @@ def Py.«logic».«config».«_same_target» («inference» : Py.«logic».«inf
   «provider» := __t1.1
   «base_url» := __t1.2
   return (← (do if (← Py.__eq__ (Py.Str.lower (Py.Str.strip «inference».«provider»)) (Py.Str.lower (Py.Str.strip «provider»))) then Py.«logic».«inference».«settings».«same_address» «inference».«base_url» «base_url» else pure false))
+
+def Py.«logic».«config».«_sandbox_settings» («section» : Py.Value) : Py.M Py.«logic».«common».«sandbox».«SandboxSettings» := do
+  let mut «values» : (Py.Dict String Py.Value) := default
+  let mut «unknown» : (List String) := default
+  let mut «mode» : Py.Value := default
+  let mut «network» : Bool := default
+  let mut «lists» : (Py.Dict String (List String)) := default
+  let mut «given» : Py.Value := default
+  «values» := (← Py.«logic».«config».«_mapping» «section» "config section 'sandbox'")
+  «unknown» := (← (do ((Py.setDiff (fun x y => Py.Value.pyEq x y) ((Py.dedup «values».keys).map (fun (x : String) => Py.toValue x)) (Py.dedup [(Py.toValue ("mode" : String)), (Py.toValue ("network" : String)), (Py.toValue ("expose" : String)), (Py.toValue ("hide" : String))]))).mapM (fun __x1 => (Py.fromValue __x1 : Py.M String))))
+  if Py.truthy «unknown» then
+    Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] ("unknown key(s) in 'sandbox': " ++ (Py.Str.join ", " (Py.sorted «unknown»)) ++ ". Valid keys: expose, hide, mode, network.")
+  «mode» := («values».getD "mode" (Py.toValue ("auto" : String)))
+  «mode» := (← (do let __v5 ← (do if (match «mode» with | .bool false => true | _ => false) then pure "off" else (do let __v4 ← (do let __v3 ← (do let __v2 ← (do if (← Py.__bool__ «mode») then pure «mode» else pure (Py.toValue ("auto" : String))); Py.Value.strM __v2); pure ((Py.Str.strip __v3))); pure ((Py.Str.lower __v4)))); pure ((Py.toValue (__v5 : String)))))
+  «mode» := (← (do let __v10 ← (do let __b9 ← (do let __v8 ← (do let __v7 ← (do let __v6 ← Py.ext "os._Environ.get" [(Py.Value.handle "os._Environ" 685895984), (Py.toValue (Py.«logic».«config».«_ENV_SANDBOX» : String)), (Py.toValue ("" : String))]; (Py.fromValue __v6 : Py.M String)); pure ((Py.Str.strip __v7))); pure ((Py.Str.lower __v8))); (do if (← Py.__bool__ __b9) then pure __b9 else (Py.fromValue «mode» : Py.M String))); pure ((Py.toValue (__v10 : String)))))
+  if (← (do let __v11 ← (Py.fromValue «mode» : Py.M String); pure (!([Py.«logic».«common».«sandbox».«MODES».1, Py.«logic».«common».«sandbox».«MODES».2.1, Py.«logic».«common».«sandbox».«MODES».2.2].contains __v11)))) then
+    Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] (← (do let __v13 ← (do let __v12 ← (Py.fromValue «mode» : Py.M String); Py.__repr__ __v12); pure (("sandbox.mode must be one of " ++ (Py.Str.join ", " [Py.«logic».«common».«sandbox».«MODES».1, Py.«logic».«common».«sandbox».«MODES».2.1, Py.«logic».«common».«sandbox».«MODES».2.2]) ++ ", got " ++ __v13))))
+  «network» := (← Py.«logic».«config».«_bool» («values».getD "network" Py.Value.none) true "sandbox.network")
+  «network» := (← (do let __c15 ← (do let __v14 ← Py.ext "os._Environ.get" [(Py.Value.handle "os._Environ" 685895984), (Py.toValue (Py.«logic».«config».«_ENV_SANDBOX_NETWORK» : String))]; (Py.fromValue __v14 : Py.M (Option String))); Py.«logic».«config».«_bool» (Py.toValue (__c15 : (Option String))) «network» Py.«logic».«config».«_ENV_SANDBOX_NETWORK» : Py.M Bool))
+  «lists» := (Py.Dict.ofList [])
+  for «key» in [("expose", "hide").1, ("expose", "hide").2] do
+    «given» := (← (do if (← Py.__bool__ («values».getD «key» Py.Value.none)) then pure («values».getD «key» Py.Value.none) else pure (Py.toValue ([] : (List Py.Value)))))
+    if (← (do if !(Py.Value.isa «given» "list") then pure true else (do let __v16 ← (do Py.allM (← (Py.fromValue «given» : Py.M (List Py.Value))) (fun «item» => pure (Py.Value.isa «item» "str"))); pure (!__v16)))) then
+      Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] (← (do let __v17 ← Py.__repr__ «given»; pure (("sandbox." ++ «key» ++ " must be a list of paths, got " ++ __v17))))
+    «lists» := (← (do let __v19 ← (do ((← (Py.fromValue «given» : Py.M (List Py.Value)))).mapM (fun __x18 => (Py.fromValue __x18 : Py.M String))); pure («lists».set «key» __v19)))
+  return (← (do let __o := (← (do let __v20 ← (Py.fromValue «mode» : Py.M String); let __v21 ← Py.Dict.getItem «lists» "expose"; let __v22 ← Py.Dict.getItem «lists» "hide"; pure (({ «mode» := __v20, «network» := «network», «expose» := __v21, «hide» := __v22 } : Py.«logic».«common».«sandbox».«SandboxSettings»)))); let _ ← Py.«logic».«common».«sandbox».«SandboxSettings».«__post_init__» __o; pure __o))
 
 def Py.«logic».«config».«_section» («document» : (Py.Dict String Py.Value)) («name» : String) : Py.M (Py.Dict String Py.Value) := do
   let mut «value» : Py.Value := default

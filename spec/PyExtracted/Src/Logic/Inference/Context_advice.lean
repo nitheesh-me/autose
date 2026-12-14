@@ -86,6 +86,7 @@ def Py.«logic».«inference».«context_advice».«WindowChoice».«to_dict» (
 def Py.«logic».«inference».«context_advice».«_FULLY_ON_GPU» : Float :=
   (Float.ofScientific 99899999999999999911182158029987476766109466552734375 true 53)
 
+
 def Py.«logic».«inference».«context_advice».«_REMEDIES» : (Py.Dict String String) :=
   (Py.Dict.ofList [("ollama", "OLLAMA_CONTEXT_LENGTH={window} ollama serve"), ("vllm", "vllm serve <model> --max-model-len {window}"), ("llama-cpp", "llama-server -m <model.gguf> -c {window}"), ("lm-studio", "set Context Length to {window} in the model's load settings")])
 

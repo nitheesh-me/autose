@@ -393,6 +393,32 @@ def Py.«gui».«bridge».«_Live».«__init__» («self» : Py.Value) («sessio
   Py.setAttr «self» "notice" (Py.toValue ("" : String))
   return ()
 
+def Py.«gui».«bridge».«_Live».«_note_strip» («self» : Py.Value) («kind» : Py.Value) («data» : (Py.Dict String Py.Value)) : Py.M Unit := do
+  let mut «self» := «self»
+  let mut «name» : String := default
+  let mut «index» : Int := default
+  let mut «statuses» : (List String) := default
+  let mut «limit» : Py.Value := default
+  let mut «used» : Py.Value := default
+  if («kind» == (Py.toValue "workflow_started")) then
+    let _ ← (do let __v3 ← (do let __v2 ← (List.flatten <$> ((← (do let __v1 ← (do if (← Py.__bool__ («data».getD "stages" Py.Value.none)) then pure («data».getD "stages" Py.Value.none) else pure (Py.Value.tuple (([] : (List Unit)).map Py.toValue))); Py.Value.iter __v1))).mapM (fun «name» => ((fun __x => [__x]) <$> Py.Value.strM «name»))); pure ((Py.toValue (__v2 : (List String))))); Py.setAttr «self» "stage_names" __v3)
+  else
+    if («kind» == (Py.toValue "stage_started")) then
+      «name» := (← (do let __v4 ← (do if (← Py.__bool__ («data».getD "stage" Py.Value.none)) then pure («data».getD "stage" Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v4))
+      «index» := (← (do if (← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "stage_names"; (Py.fromValue __v5 : Py.M (List String))); pure ((__v6.contains «name»)))) then (do let __v8 ← (do let __v7 ← Py.getAttr «self» "stage_names"; (Py.fromValue __v7 : Py.M (List String))); Py.List.index __v8 «name») else pure (-1)))
+      let _ ← (do let __v14 ← (do let __v13 ← (do let __v12 ← (do let __v11 ← (do let __v10 ← (do let __v9 ← (do if (← Py.__bool__ («data».getD "title" Py.Value.none)) then pure («data».getD "title" Py.Value.none) else pure (Py.toValue («name» : String))); Py.Value.strM __v9); pure ((Py.toValue (__v10 : String)))); pure ((Py.Dict.ofList [("name", (Py.toValue («name» : String))), ("title", __v11), ("number", (Py.toValue ((if decide («index» ≥ 0) then (some ((«index» + 1) * 10)) else none) : (Option Int))))]))); pure ((some __v12))); pure ((Py.toValue (__v13 : (Option (Py.Dict String Py.Value)))))); Py.setAttr «self» "stage" __v14)
+    else
+      if (← Py.__bool__ (if («kind» == (Py.toValue "stage_finished")) then («data».getD "requirements" Py.Value.none) else (Py.toValue ((«kind» == (Py.toValue "stage_finished")) : Bool)))) then
+        «statuses» := (← (List.flatten <$> ((← (do let __v15 ← Py.Dict.getItem «data» "requirements"; Py.Value.iter __v15))).mapM (fun «item» => ((fun __x => [__x]) <$> (do let __v16 ← Py.Value.get «item» (Py.toValue ("status" : String)) (Py.toValue ("" : String)); Py.Value.strM __v16)))))
+        let _ ← (do let __v20 ← (do let __v19 ← (do let __v18 ← (do let __v17 ← Py.len «statuses»; pure ((Py.Dict.ofList [("total", __v17), ("verified", ((«statuses».filter (· == "Verified")).length : Int)), ("failed", ((«statuses».filter (· == "Failed")).length : Int)), ("implemented", ((«statuses».filter (· == "Implemented")).length : Int)), ("blocked", ((«statuses».filter (· == "Blocked")).length : Int))]))); pure ((some __v18))); pure ((Py.toValue (__v19 : (Option (Py.Dict String Int)))))); Py.setAttr «self» "requirement_counts" __v20)
+      else
+        if («kind» == (Py.toValue "round_usage")) then
+          «limit» := («data».getD "context_limit" Py.Value.none)
+          «used» := (← (do if (← Py.__bool__ («data».getD "prompt_tokens" Py.Value.none)) then pure («data».getD "prompt_tokens" Py.Value.none) else (do if (← Py.__bool__ («data».getD "estimated_input_tokens" Py.Value.none)) then pure («data».getD "estimated_input_tokens" Py.Value.none) else pure (Py.toValue (0 : Int)))))
+          if (← (do let __v23 ← (do if (Py.Value.isa «limit» "int") then (do let __b22 ← (do let __v21 ← (Py.fromValue «limit» : Py.M Int); pure (decide (__v21 > 0))); pure (if __b22 then «used» else (Py.toValue (__b22 : Bool)))) else pure (Py.toValue ((Py.Value.isa «limit» "int") : Bool))); Py.__bool__ __v23)) then
+            let _ ← (do let __v33 ← (do let __v32 ← (do let __v31 ← (do let __v30 ← (do let __v29 ← (do let __v27 ← (do let __v25 ← (do let __v24 ← Py.Value.arith "*" (Py.toValue (100 : Int)) «used»; (Py.fromValue __v24 : Py.M Int)); pure ((Float.ofInt __v25))); let __v28 ← (do let __v26 ← (Py.fromValue «limit» : Py.M Int); pure ((Float.ofInt __v26))); Py.fdiv __v27 __v28); Py.roundHalfEven __v29); pure ((min 100 __v30))); pure ((some __v31))); pure ((Py.toValue (__v32 : (Option Int))))); Py.setAttr «self» "context_pct" __v33)
+  return ()
+
 def Py.«gui».«bridge».«_Live».«queue_payload» («self» : Py.Value) : Py.M (Py.Dict String Py.Value) := do
   return (← (do let __v10 ← (do let __v4 ← (List.flatten <$> ((← (do let __v1 ← Py.getAttr «self» "queue"; (Py.fromValue __v1 : Py.M (List (Py.Dict String Py.Value)))))).mapM (fun «item» => ((fun __x => [__x]) <$> (do let __v3 ← (do let __v2 ← (Py.fromValue (Py.toValue («item» : (Py.Dict String Py.Value))) : Py.M (Py.Dict Py.Value Py.Value)); pure ((Py.Dict.ofList ((__v2.entries))))); pure ((Py.toValue (__v3 : (Py.Dict Py.Value Py.Value)))))))); pure ((Py.toValue (__v4 : (List Py.Value))))); let __v11 ← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "queue_held"; (Py.fromValue __v5 : Py.M Bool)); pure ((Py.toValue (__v6 : Bool)))); let __v12 ← (do let __v9 ← (do if (← (do let __v7 ← Py.getAttr «self» "queue_held"; (Py.fromValue __v7 : Py.M Bool))) then (do let __v8 ← Py.getAttr «self» "queue_reopened"; (Py.fromValue __v8 : Py.M Bool)) else pure false); pure ((Py.toValue (__v9 : Bool)))); pure ((Py.Dict.ofList [("queue", __v10), ("held", __v11), ("reopened", __v12)]))))
 

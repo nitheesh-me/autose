@@ -305,6 +305,16 @@ class Translator:
                     if isinstance(lv, N.NameExpr) and isinstance(lv.node, N.Var):
                         self.consts[lv.node.fullname] = (d, lv.node)
                         self.func_module[lv.node.fullname] = mod
+            elif isinstance(d, N.AssignmentStmt) and cls is not None and not d.is_alias_def:
+                # A class attribute (`_SKIP_TAGS = frozenset(...)`): a constant of the class. In a
+                # dataclass an annotated one is a field, unless it is a ClassVar.
+                record = "dataclass" in cls.metadata or cls.is_named_tuple or cls.tuple_type is not None
+                for lv in d.lvalues:
+                    if isinstance(lv, N.NameExpr) and isinstance(lv.node, N.Var) and d.rvalue is not None \
+                            and not isinstance(d.rvalue, N.TempNode) and \
+                            (not record or lv.node.is_classvar or d.type is None or not d.unanalyzed_type):
+                        self.consts[lv.node.fullname] = (d, lv.node)
+                        self.func_module[lv.node.fullname] = mod
             elif isinstance(d, (N.IfStmt,)) and cls is None:
                 # TYPE_CHECKING blocks and platform switches: skip; their defs stay unknown.
                 pass
@@ -2672,7 +2682,23 @@ class FnTranslator:
         if sym is not None and isinstance(sym.node, N.Decorator) and sym.node.func.is_property:
             return self.call_function(sym.node.func.fullname, [base], [], e, bound=True)
         if sym is not None and isinstance(sym.node, N.Var) and sym.node.fullname in self.tr.consts:
-            return self.const_ref(sym.node)
+            if not self.tr.overridden(info, e.name):
+                return self.const_ref(sym.node)
+            # A class attribute a subclass redefines: the object's own class decides.
+            want = self.mtype(e)
+            arms = []
+            for c in sorted(self.tr.classes.values(), key=lambda c: c.fullname):
+                if info not in c.mro or c.is_abstract or c.is_protocol:
+                    continue
+                owner = next((b for b in c.mro if e.name in b.names), None)
+                node = owner.names[e.name].node if owner else None
+                if not isinstance(node, N.Var) or node.fullname not in self.tr.consts:
+                    raise Unsupported("attr", f"{c.fullname}.{e.name}")
+                v = self.coerce(self.const_ref(node), want)
+                arms.append(f"| {lean_str(c.fullname)} => {v.code if v.mon else 'pure ' + par(v.code)}")
+            arms.append(f'| _ => Py.builtinRaise "AttributeError" {lean_str(e.name)}')
+            rc = f"(← {base.code})" if base.mon else par(base.code)
+            return Tm(f"(do let __o := {rc}; match Py.Value.typeName __o with {' '.join(arms)})", True, want)
         raise Unsupported("attr", f"{cls}.{e.name}")
 
     def set_attr(self, obj: N.Expression, attr: str, value: Tm, ind: str) -> list[str]:
@@ -2955,6 +2981,42 @@ class FnTranslator:
             return bind([a, b], lambda cs: f"(Py.dedup ({cs[0]} ++ {cs[1]}))", a.ty)
         if op == "|" and k == ("dict", "dict"):
             return bind([a, b], lambda cs: f"({par(cs[0])}.update {par(cs[1])})", a.ty)
+        if k in (("int", "int"), ("int", "bool"), ("bool", "int"), ("bool", "bool")) and \
+                op in ("|", "&", "^", "<<", ">>", "**"):
+            # Integers, two's complement as CPython has them (Builtins.lean).
+            ia, ib = self.coerce(a, INT), self.coerce(b, INT)
+            fn = {"|": "Py.ior", "&": "Py.iand", "^": "Py.ixor"}.get(op)
+            if fn:
+                return bind([ia, ib], lambda cs: f"({fn} {par(cs[0])} {par(cs[1])})", INT)
+            fn = {"<<": "Py.ishl", ">>": "Py.ishr", "**": "Py.ipow"}[op]
+            return Tm(_flatten_mon(bind([ia, ib], lambda cs: f"{fn} {par(cs[0])} {par(cs[1])}", INT)), True, INT)
+        if k == ("list", "tuple") and op == "+" and len(set(b.ty.args)) == 1:
+            # list + tuple: Python has tuple + tuple here (a list-typed tuple); the items in order.
+            return self.binop(op, a, self.coerce(b, LTy("list", (b.ty.args[0],), name=a.ty.name)), want)
+        if k == ("list", "list") and (a.ty.name == "set" or b.ty.name == "set") and op in ("-", "&", "^", "|"):
+            # Set difference, intersection, symmetric difference, union (the left's order kept;
+            # sets compare unordered). Items of two different types compare as values.
+            if a.ty.args[0] != b.ty.args[0]:
+                def as_values(t: Tm) -> Tm:
+                    if t.ty.args[0].kind in ("any", "ext", "ref"):
+                        return Tm(t.code, t.mon, lst(ANY))
+                    return bind([t], lambda cs, el=t.ty.args[0]: f"({par(cs[0])}.map (fun (x : {el.lean()}) => "
+                                f"Py.toValue x))", lst(ANY))
+                a, b = as_values(a), as_values(b)
+                eq = "(fun x y => Py.Value.pyEq x y)"
+                ty = LTy("list", (ANY,), name="set")
+            else:
+                eq = "(fun x y => x == y)"
+                ty = LTy("list", a.ty.args, name="set")
+            build = {"-": "Py.setDiff", "&": "Py.setInter", "^": "Py.setSymDiff", "|": "Py.setUnion"}[op]
+            return self.coerce(bind([a, b], lambda cs: f"({build} {eq} {par(cs[0])} {par(cs[1])})", ty), want)
+        if op in ("+", "-", "*") and "any" in k and all(x in ("any", "int", "float", "bool", "str", "list")
+                                                        for x in k):
+            # A dynamic operand: CPython's arithmetic on what it turns out to be (Value.arith).
+            va, vb = self.coerce(a, ANY), self.coerce(b, ANY)
+            r = Tm(_flatten_mon(bind([va, vb], lambda cs: f"Py.Value.arith {lean_str(op)} {par(cs[0])} {par(cs[1])}",
+                                     ANY)), True, ANY)
+            return self.coerce(r, want) if want.kind != "unit" else r
         raise Unsupported("binop", f"{a.ty.lean()} {op} {b.ty.lean()}")
 
     # ---------------------------------------------------------------- coercions
@@ -3743,7 +3805,14 @@ class FnTranslator:
             return Tm("[]", False, want_())
         if name in ("set", "frozenset") and len(args) == 1:
             it = self.iterable(e.args[0])
-            return bind([it], lambda cs: f"(Py.dedup {par(cs[0])})", want_())
+            w = want_()
+            src_el = it.ty.args[0]
+            if w.kind == "list" and w.args and w.args[0].kind in ("any", "ext", "ref") and \
+                    src_el.kind not in ("any", "ext", "ref"):
+                # Items of a known type into a set of values: each as a value.
+                return bind([it], lambda cs: f"(Py.dedup ({par(cs[0])}.map (fun (x : {src_el.lean()}) => "
+                            f"Py.toValue x)))", w)
+            return bind([it], lambda cs: f"(Py.dedup {par(cs[0])})", w)
         if name in ("set", "frozenset") and not args:
             return Tm("[]", False, want_())
         if name == "dict" and not args:

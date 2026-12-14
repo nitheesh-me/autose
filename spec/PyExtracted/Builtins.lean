@@ -259,6 +259,77 @@ partial_fixpoint
 instance : ForIn M Range Int where
   forIn r b f := rangeLoop r r.start f b
 
+/-! ## Integer operators, two's complement as CPython has them (`¬x = -x-1`) -/
+
+def iand : Int → Int → Int
+  | .ofNat m, .ofNat n => .ofNat (m &&& n)
+  | .ofNat m, .negSucc n => .ofNat (m ^^^ (m &&& n))      -- m & ~n
+  | .negSucc m, .ofNat n => .ofNat (n ^^^ (n &&& m))
+  | .negSucc m, .negSucc n => .negSucc (m ||| n)          -- ~m & ~n = ~(m | n)
+
+def ior : Int → Int → Int
+  | .ofNat m, .ofNat n => .ofNat (m ||| n)
+  | .ofNat m, .negSucc n => .negSucc (n ^^^ (n &&& m))    -- m | ~n = ~(n & ~m)
+  | .negSucc m, .ofNat n => .negSucc (m ^^^ (m &&& n))
+  | .negSucc m, .negSucc n => .negSucc (m &&& n)          -- ~m | ~n = ~(m & n)
+
+def ixor : Int → Int → Int
+  | .ofNat m, .ofNat n => .ofNat (m ^^^ n)
+  | .ofNat m, .negSucc n => .negSucc (m ^^^ n)            -- m ^ ~n = ~(m ^ n)
+  | .negSucc m, .ofNat n => .negSucc (m ^^^ n)
+  | .negSucc m, .negSucc n => .ofNat (m ^^^ n)
+
+/-- `a << k`; a negative count is CPython's ValueError. -/
+def ishl (a k : Int) : M Int :=
+  if k < 0 then builtinRaise "ValueError" "negative shift count" else pure (a * 2 ^ k.toNat)
+
+/-- `a >> k`, rounding toward negative infinity; a negative count is CPython's ValueError. -/
+def ishr (a k : Int) : M Int :=
+  if k < 0 then builtinRaise "ValueError" "negative shift count" else pure (Int.fdiv a (2 ^ k.toNat))
+
+/-- `a ** b` for ints: exact for b ≥ 0; a negative exponent gives a float in CPython, which an int
+result cannot hold (flagged as the model's cast, not guessed). -/
+def ipow (a b : Int) : M Int :=
+  if b < 0 then Value.castError "int ** negative int is a float" (.int b) else pure (a ^ b.toNat)
+
+/-- A number as CPython's arithmetic reads it (a bool is an int). -/
+private def numOf : Value → Option (Int ⊕ Float)
+  | .int i => some (.inl i) | .bool b => some (.inl (if b then 1 else 0)) | .float f => some (.inr f)
+  | _ => Option.none
+
+private def asFloat : Int ⊕ Float → Float
+  | .inl i => Float.ofInt i | .inr f => f
+
+/-- `a op b` (`+`, `-`, `*`) on dynamic values, as CPython's numbers, strings, lists and tuples do it;
+CPython's TypeError for anything else. -/
+def Value.arith (op : String) (a b : Value) : M Value :=
+  match numOf a, numOf b with
+  | some (.inl x), some (.inl y) =>
+    if op == "+" then pure (.int (x + y)) else if op == "-" then pure (.int (x - y))
+    else if op == "*" then pure (.int (x * y)) else bad
+  | some x, some y =>
+    let (fx, fy) := (asFloat x, asFloat y)
+    if op == "+" then pure (.float (fx + fy)) else if op == "-" then pure (.float (fx - fy))
+    else if op == "*" then pure (.float (fx * fy)) else bad
+  | _, _ =>
+    match op, a, b with
+    | "+", .str x, .str y => pure (.str (x ++ y))
+    | "+", .list x, .list y => pure (.list (x ++ y))
+    | "+", .tuple x, .tuple y => pure (.tuple (x ++ y))
+    | "*", .str x, .int n | "*", .int n, .str x => pure (.str (Str.mul x n))
+    | "*", .list x, .int n | "*", .int n, .list x => pure (.list (List.flatten (List.replicate n.toNat x)))
+    | _, _, _ => bad
+where
+  bad : M Value := builtinRaise "TypeError"
+    s!"unsupported operand type(s) for {op}: '{a.typeName}' and '{b.typeName}'"
+
+/-! ## Sets (lists without repeats; compared unordered) -/
+
+def setDiff {α : Type} (eq : α → α → Bool) (a b : List α) : List α := a.filter fun x => !b.any (eq x)
+def setInter {α : Type} (eq : α → α → Bool) (a b : List α) : List α := a.filter fun x => b.any (eq x)
+def setUnion {α : Type} (eq : α → α → Bool) (a b : List α) : List α := a ++ setDiff eq b a
+def setSymDiff {α : Type} (eq : α → α → Bool) (a b : List α) : List α := setDiff eq a b ++ setDiff eq b a
+
 /-! ## Functions as values
 
 A function or class named as a value is CPython's object for it, identified as CPython does by

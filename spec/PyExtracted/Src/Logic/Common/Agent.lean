@@ -110,6 +110,12 @@ def Py.«logic».«common».«agent».«BaseAgent».«cancel_token» («self» :
 def Py.«logic».«common».«agent».«BaseAgent».«executor» («self» : Py.Value) : Py.M Py.Value := do
   return (← Py.getAttr «self» "_executor")
 
+def Py.«logic».«common».«agent».«_NUDGE_AFTER_TOOLS» : String :=
+  "You stopped without producing an answer. You have already gathered what you need — do not call any more tools. Write your complete final response now, following the required format exactly."
+
+def Py.«logic».«common».«agent».«BaseAgent».«forced_answer_notice» : String :=
+  Py.«logic».«common».«agent».«_NUDGE_AFTER_TOOLS»
+
 def Py.«logic».«common».«agent».«BaseAgent».«has_tool» («self» : Py.Value) («name» : String) : Py.M Bool := do
   return (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_tools"; (Py.fromValue __v1 : Py.M (Py.Dict String Py.Value))); pure ((__v2.contains «name»))))
 
@@ -121,8 +127,17 @@ def Py.«logic».«common».«agent».«BaseAgent».«instrument» [Py.Funcs] (�
   let _ ← (do let __v4 ← (do let __v3 ← Py.getAttr «tool» "fn"; Py.callValue «wrap» [__v3]); Py.setAttr «tool» "fn" __v4)
   return ()
 
+def Py.«logic».«common».«agent».«BaseAgent».«keeps_a_stopped_reply» : Bool :=
+  true
+
 def Py.«logic».«common».«agent».«BaseAgent».«max_tool_rounds» («self» : Py.Value) : Py.M (Option Int) := do
   return (← (do let __v1 ← Py.getAttr «self» "_max_tool_rounds"; (Py.fromValue __v1 : Py.M (Option Int))))
+
+def Py.«logic».«common».«agent».«BaseAgent».«name» : String :=
+  "agent"
+
+def Py.«logic».«common».«agent».«BaseAgent».«requires_changes» : Bool :=
+  false
 
 def Py.«logic».«common».«agent».«BaseAgent».«stage_rules» («self» : Py.Value) : Py.M String := do
   return ""
@@ -174,9 +189,6 @@ def Py.«logic».«common».«agent».«_MAX_STALLED_ROUNDS» : Int :=
 
 def Py.«logic».«common».«agent».«_MIN_COPIED_CONTENT_BYTES» : Int :=
   64
-
-def Py.«logic».«common».«agent».«_NUDGE_AFTER_TOOLS» : String :=
-  "You stopped without producing an answer. You have already gathered what you need — do not call any more tools. Write your complete final response now, following the required format exactly."
 
 def Py.«logic».«common».«agent».«_NUDGE_BEFORE_TOOLS» : String :=
   "You produced no response. Start now: use your tools to read whatever you need from the workspace, then write your complete final response in the required format."

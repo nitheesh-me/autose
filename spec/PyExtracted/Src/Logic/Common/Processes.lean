@@ -323,6 +323,9 @@ def Py.«logic».«common».«processes».«_READ_CHUNK» : Int :=
 def Py.«logic».«common».«processes».«__all__» : (List String) :=
   ["BackgroundProcess", "OutputSlice", "ProcessError", "ProcessManager", "UnknownProcessError", "background_form", "stop_every_process", "stop_managers", "exit_cleanly_on_termination", "MAX_OUTPUT_LINES", "MAX_RUNNING_PER_SESSION", "STOP_GRACE_SECONDS", "RUNNING", "EXITED", "STOPPED", "SUPPORTED"]
 
+def Py.«logic».«common».«processes».«_exit_on_signal» («signum» : Py.Value) («frame» : Py.Value) : Py.M Unit := do
+  Py.raise "SystemExit" ["SystemExit", "BaseException"] (← (do let __v1 ← Py.Value.arith "+" (Py.toValue (128 : Int)) «signum»; Py.Value.strM __v1))
+
 
 
 def Py.«logic».«common».«processes».«_unbuffered_environment»  : Py.M (Py.Dict String String) := do

@@ -66,6 +66,12 @@ def Py.«logic».«inference».«openai_compatible».«_CONTEXT_ERROR_HINTS» : 
 
 
 
+def Py.«logic».«inference».«openai_compatible».«_CallSlot».«__slots__» : (String × String × String × String) :=
+  ("id", "name", "arguments", "tail")
+
+
+def Py.«logic».«inference».«openai_compatible».«_ControlTokenFilter».«_MAX_HELD» : Int :=
+  64
 
 def Py.«logic».«inference».«openai_compatible».«_ControlTokenFilter».«__init__» («self» : Py.Value) : Py.M Unit := do
   let mut «self» := «self»
@@ -116,6 +122,9 @@ def Py.«logic».«inference».«openai_compatible».«_TRANSIENT_HTTP_CODES» :
 
 def Py.«logic».«inference».«openai_compatible».«_TRANSIENT_RETRY_DELAYS» : (Int × Int × Int × Int × Int × Int × Int × Int × Int × Int × Int × Int × Int) :=
   (5, 10, 20, 40, 60, 60, 60, 60, 120, 120, 120, 120, 120)
+
+def Py.«logic».«inference».«openai_compatible».«_Tail».«__slots__» : (String × String × String × String) :=
+  ("length", "text", "order", "state")
 
 def Py.«logic».«inference».«openai_compatible».«_Tail».«add» («self» : Py.Value) («piece» : String) : Py.M Unit := do
   let mut «self» := «self»

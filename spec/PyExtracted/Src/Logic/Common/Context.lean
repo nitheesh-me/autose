@@ -77,13 +77,24 @@ def Py.«logic».«common».«context».«ContextBudget».«_message_budget» (�
     Py.raise "ContextBudgetError" ["ContextBudgetError", "AutoSEError", "Exception", "BaseException"] (← (do let __v23 ← (do let __v22 ← (do let __v21 ← (do let __v20 ← Py.getAttr «self» "context_limit"; (Py.fromValue __v20 : Py.M (Option Int))); pure ((Py.narrow __v21))); pure (Py.PyStr.str __v22)); pure (("Tool schemas, the safety margin, and reserved output together consume the configured context window (" ++ __v23 ++ " tokens): " ++ Py.PyStr.str «tool_tokens» ++ " estimated tool-schema tokens leave no room for messages."))))
   return «message_budget»
 
-def Py.«logic».«common».«context».«ContextBudget».«from_tuning» («tuning» : Py.«logic».«tuning».«ContextTuning») («context_limit» : (Option Int)) («estimator» : Py.Value) : Py.M Py.Value := do
-  return (← (do let __o ← Py.alloc "logic.common.context.ContextBudget"; let _ ← (do let __c1 ← Py.«logic».«common».«context».«reserved_output_for» «context_limit» «tuning».«reserved_output_fraction» «tuning».«reserved_output_min» «tuning».«reserved_output_max»; Py.«logic».«common».«context».«ContextBudget».«__init__» __o «context_limit» (some __c1) «tuning».«safety_factor» «estimator» (some «tuning».«max_history_rounds») : Py.M Unit); pure __o))
+def Py.«logic».«common».«context».«HeuristicTokenEstimator».«CHARS_PER_TOKEN» : Int :=
+  3
 
-def Py.«logic».«common».«context».«ContextBudget».«max_output_tokens» («self» : Py.Value) : Py.M (Option Int) := do
-  if (← (do if (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "context_limit"; (Py.fromValue __v1 : Py.M (Option Int))); pure (__v2.isNone))) then pure true else (do let __v4 ← (do let __v3 ← Py.getAttr «self» "reserved_output_tokens"; (Py.fromValue __v3 : Py.M Int)); pure (decide (__v4 ≤ 0))))) then
-    return none
-  return (← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "reserved_output_tokens"; (Py.fromValue __v5 : Py.M Int)); pure ((some __v6))))
+def Py.«logic».«common».«context».«HeuristicTokenEstimator».«estimate» («self» : Py.Value) («value» : Py.Value) : Py.M Int := do
+  let mut «serialised» : String := default
+  try
+    «serialised» := (← (do let __v2 ← Py.ext "json.dumps" [«value», (Py.Value.dict [(Py.Value.str "ensure_ascii", (Py.toValue (false : Bool))), (Py.Value.str "default", (Py.Value.record "builtins.type" [("__qualname__", Py.Value.str "builtins.str")]))])]; (Py.fromValue __v2 : Py.M String)))
+  catch __e1 =>
+    if __e1.isa "TypeError" || __e1.isa "ValueError" then
+      «serialised» := (← Py.Value.strM «value»)
+    else
+      throw __e1
+  return (← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.len «serialised»; pure ((__v3 + 2))); Py.floordiv __v4 Py.«logic».«common».«context».«HeuristicTokenEstimator».«CHARS_PER_TOKEN»); pure ((max 1 __v5))))
+
+
+def Py.«logic».«common».«context».«ContextBudget».«estimate» («self» : Py.Value) («value» : Py.Value) : Py.M Int := do
+  return (← (do let __o := (← Py.getAttr «self» "estimator"); match Py.Value.typeName __o with | "logic.common.context.ContextBudget" => Py.«logic».«common».«context».«ContextBudget».«estimate» __o «value» | "logic.common.context.HeuristicTokenEstimator" => Py.«logic».«common».«context».«HeuristicTokenEstimator».«estimate» __o «value» | _ => (do let __v1 ← Py.ext "logic.common.context.TokenEstimator.estimate" [__o, «value»]; (Py.fromValue __v1 : Py.M Int))))
+partial_fixpoint
 
 structure Py.«logic».«common».«context».«ContextMetrics» where
   «estimated_input_tokens» : Int
@@ -107,6 +118,19 @@ instance : Py.FromValue Py.«logic».«common».«context».«ContextMetrics» w
   fromValue
   | .record _ fs => do pure { «estimated_input_tokens» := (← Py.fieldOf "logic.common.context.ContextMetrics" fs "estimated_input_tokens"), «safety_adjusted_input_tokens» := (← Py.fieldOf "logic.common.context.ContextMetrics" fs "safety_adjusted_input_tokens"), «context_safety_factor» := (← Py.fieldOf "logic.common.context.ContextMetrics" fs "context_safety_factor"), «context_limit» := (← Py.fieldOf "logic.common.context.ContextMetrics" fs "context_limit"), «input_token_budget» := (← Py.fieldOf "logic.common.context.ContextMetrics" fs "input_token_budget"), «message_budget» := (← Py.fieldOf "logic.common.context.ContextMetrics" fs "message_budget"), «reserved_output_tokens» := (← Py.fieldOf "logic.common.context.ContextMetrics" fs "reserved_output_tokens"), «estimated_tool_schema_tokens» := (← Py.fieldOf "logic.common.context.ContextMetrics" fs "estimated_tool_schema_tokens"), «original_message_count» := (← Py.fieldOf "logic.common.context.ContextMetrics" fs "original_message_count"), «sent_message_count» := (← Py.fieldOf "logic.common.context.ContextMetrics" fs "sent_message_count") }
   | v => v.castError "expected logic.common.context.ContextMetrics, got"
+
+def Py.«logic».«common».«context».«ContextBudget».«_metrics» («self» : Py.Value) («messages» : (List (Py.Dict Py.Value Py.Value))) («original_count» : Int) («tool_tokens» : Int) («message_budget» : (Option Int)) : Py.M Py.«logic».«common».«context».«ContextMetrics» := do
+  let mut «estimated» : Int := default
+  «estimated» := (← (do let __v1 ← Py.«logic».«common».«context».«ContextBudget».«estimate» «self» (Py.toValue («messages» : (List (Py.Dict Py.Value Py.Value)))); pure ((__v1 + «tool_tokens»))))
+  return (← (do let __v18 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "safety_factor"; (Py.fromValue __v2 : Py.M Float)); pure (((Float.ofInt «estimated») * __v3))); pure ((Py.toValue (__v4 : Float)))); Py.ext "math.ceil" [__v5]); (Py.fromValue __v6 : Py.M Int)); let __v19 ← (do let __v7 ← Py.getAttr «self» "safety_factor"; (Py.fromValue __v7 : Py.M Float)); let __v20 ← (do let __v8 ← Py.getAttr «self» "context_limit"; (Py.fromValue __v8 : Py.M (Option Int))); let __v21 ← (do if (← (do let __v10 ← (do let __v9 ← Py.getAttr «self» "context_limit"; (Py.fromValue __v9 : Py.M (Option Int))); pure (__v10.isSome))) then (do let __v16 ← (do let __v14 ← (do let __v12 ← (do let __v11 ← Py.getAttr «self» "context_limit"; (Py.fromValue __v11 : Py.M (Option Int))); pure ((Py.narrow __v12))); let __v15 ← (do let __v13 ← Py.getAttr «self» "reserved_output_tokens"; (Py.fromValue __v13 : Py.M Int)); pure ((__v14 - __v15))); pure ((some __v16))) else pure none); let __v22 ← (do let __v17 ← Py.getAttr «self» "reserved_output_tokens"; (Py.fromValue __v17 : Py.M Int)); let __v23 ← Py.len «messages»; pure (({ «estimated_input_tokens» := «estimated», «safety_adjusted_input_tokens» := __v18, «context_safety_factor» := __v19, «context_limit» := __v20, «input_token_budget» := __v21, «message_budget» := «message_budget», «reserved_output_tokens» := __v22, «estimated_tool_schema_tokens» := «tool_tokens», «original_message_count» := «original_count», «sent_message_count» := __v23 } : Py.«logic».«common».«context».«ContextMetrics»))))
+
+def Py.«logic».«common».«context».«ContextBudget».«from_tuning» («tuning» : Py.«logic».«tuning».«ContextTuning») («context_limit» : (Option Int)) («estimator» : Py.Value) : Py.M Py.Value := do
+  return (← (do let __o ← Py.alloc "logic.common.context.ContextBudget"; let _ ← (do let __c1 ← Py.«logic».«common».«context».«reserved_output_for» «context_limit» «tuning».«reserved_output_fraction» «tuning».«reserved_output_min» «tuning».«reserved_output_max»; Py.«logic».«common».«context».«ContextBudget».«__init__» __o «context_limit» (some __c1) «tuning».«safety_factor» «estimator» (some «tuning».«max_history_rounds») : Py.M Unit); pure __o))
+
+def Py.«logic».«common».«context».«ContextBudget».«max_output_tokens» («self» : Py.Value) : Py.M (Option Int) := do
+  if (← (do if (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "context_limit"; (Py.fromValue __v1 : Py.M (Option Int))); pure (__v2.isNone))) then pure true else (do let __v4 ← (do let __v3 ← Py.getAttr «self» "reserved_output_tokens"; (Py.fromValue __v3 : Py.M Int)); pure (decide (__v4 ≤ 0))))) then
+    return none
+  return (← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "reserved_output_tokens"; (Py.fromValue __v5 : Py.M Int)); pure ((some __v6))))
 
 instance : Py.PyObject Py.«logic».«common».«context».«ContextMetrics» where
   typeName := "ContextMetrics"

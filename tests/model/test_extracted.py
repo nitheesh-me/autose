@@ -861,7 +861,12 @@ def test_extracted_agrees_with_python(full: str, lean: Lean) -> None:
                     # step asking the clock): with drawn answers it runs to its bound, thousands
                     # of drawn calls a run. Not testable this way; said so, not hidden.
                     pytest.skip(f"{full}: over {World.BUDGET} outside calls on a drawn example")
-                except Exception as e:
+                except BaseException as e:
+                    # Any exception the code raises is an outcome (SystemExit too); the test
+                    # machinery's own (pytest's, Hypothesis's, an interrupt) are not.
+                    if isinstance(e, (KeyboardInterrupt, GeneratorExit)) or \
+                            type(e).__module__.split(".")[0] in ("_pytest", "pytest", "hypothesis"):
+                        raise
                     want = ("raise", type(e).__name__)
             # The state after: arguments and result, through a fresh registry.
             Heap.current = Heap()

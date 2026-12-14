@@ -71,3 +71,29 @@ def Py.«gui».«service».«install_service» [Py.Funcs] («workspace» : Py.Va
   let _ ← (do let __v35 ← Py.callValue «out» [(Py.toValue ("  systemctl --user enable --now autose-dashboard" : String))]; (Py.fromValue __v35 : Py.M Unit))
   let _ ← (do let __v36 ← Py.callValue «out» [(Py.toValue ("Its address (with the token) is in: journalctl --user -u autose-dashboard" : String))]; (Py.fromValue __v36 : Py.M Unit))
   return 0
+
+def Py.«gui».«service».«stable_token» («directory» : Py.Value) : Py.M String := do
+  let mut «path» : Py.Value := default
+  let mut «existing» : String := default
+  let mut «token» : String := default
+  «path» := (← (do let __v1 ← (do if (← Py.__bool__ «directory») then pure «directory» else Py.«logic».«user_config».«user_config_dir»); Py.ext "pathlib.Path.__truediv__" [__v1, (Py.toValue (Py.«gui».«service».«TOKEN_FILENAME» : String))]))
+  try
+    «existing» := (← (do let __v4 ← (do let __v3 ← Py.ext "pathlib.Path.read_text" [«path», (Py.Value.dict [(Py.Value.str "encoding", (Py.toValue ("utf-8" : String)))])]; (Py.fromValue __v3 : Py.M String)); pure ((Py.Str.strip __v4))))
+  catch __e2 =>
+    if __e2.isa "OSError" then
+      «existing» := ""
+    else
+      throw __e2
+  if (← (do let __v6 ← (do let __v5 ← Py.len «existing»; pure (decide (__v5 ≥ Py.«gui».«service».«_MIN_TOKEN_LENGTH»))); pure ((__v6 && ((Py.Str.isprintable «existing») && !(Py.Str.contains «existing» " ")))))) then
+    try
+      if (← (do let __v14 ← (do let __v13 ← (do let __v12 ← (do let __v11 ← (do let __v10 ← (do let __v9 ← (do let __v8 ← Py.ext "pathlib.Path.stat" [«path»]; Py.ext "os.stat_result.st_mode" [__v8]); (Py.fromValue __v9 : Py.M Int)); pure ((Py.toValue (__v10 : Int)))); Py.ext "stat.S_IMODE" [__v11]); (Py.fromValue __v12 : Py.M Int)); pure ((Py.iand __v13 63))); Py.__bool__ __v14)) then
+        let _ ← (do let __v15 ← Py.ext "pathlib.Path.chmod" [«path», (Py.toValue (384 : Int))]; (Py.fromValue __v15 : Py.M Unit))
+    catch __e7 =>
+      if __e7.isa "OSError" then
+        pure ()
+      else
+        throw __e7
+    return «existing»
+  «token» := (← (do let __v16 ← Py.ext "secrets.token_urlsafe" [(Py.toValue (24 : Int))]; (Py.fromValue __v16 : Py.M String)))
+  let _ ← Py.«logic».«user_config».«atomic_write_text» «path» («token» ++ "\n") 384
+  return «token»

@@ -113,6 +113,25 @@ def Py.«logic».«requirements».«keep_planned_text» («planned» : (List Py.
     «kept» := «kept» ++ [{ «item» with «description» := (Py.narrow «text») }]
   return («kept», «changed»)
 
+def Py.«logic».«requirements».«require_same_ids» («expected» : (List Py.«logic».«requirements».«Requirement»)) («actual» : (List Py.«logic».«requirements».«Requirement»)) : Py.M Unit := do
+  let mut «expected_ids» : (List String) := default
+  let mut «actual_ids» : (List String) := default
+  let mut «problems» : (List String) := default
+  let mut «missing» : (List String) := default
+  let mut «added» : (List String) := default
+  «expected_ids» := (Py.dedup («expected».map (fun «item» => «item».«id»)))
+  «actual_ids» := (Py.dedup («actual».map (fun «item» => «item».«id»)))
+  if («expected_ids» == «actual_ids») then
+    return ()
+  «problems» := []
+  «missing» := (Py.sorted (Py.setDiff (fun x y => x == y) «expected_ids» «actual_ids»))
+  «added» := (Py.sorted (Py.setDiff (fun x y => x == y) «actual_ids» «expected_ids»))
+  if (← Py.__bool__ «missing») then
+    «problems» := «problems» ++ [("dropped " ++ (Py.Str.join ", " «missing»))]
+  if (← Py.__bool__ «added») then
+    «problems» := «problems» ++ [("invented " ++ (Py.Str.join ", " «added»))]
+  Py.raise "RequirementsFormatError" ["RequirementsFormatError", "ValueError", "Exception", "BaseException"] (("The requirement IDs changed: " ++ (Py.Str.join "; " «problems»)) ++ ". Echo back exactly the IDs you were given, updating only status and evidence.")
+
 def Py.«logic».«requirements».«strip_requirements_section» («text» : String) : Py.M String := do
   let mut «headings» : (List Py.Value) := default
   let mut «heading» : Py.Value := default

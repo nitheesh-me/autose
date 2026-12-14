@@ -289,6 +289,7 @@ instance : Py.FromValue Py.«logic».«persistence».«SessionStoreError» where
 def Py.«logic».«persistence».«TurnRecord».«succeeded» («self» : Py.«logic».«persistence».«TurnRecord») : Py.M Bool := do
   return (← Py.__eq__ «self».«stop_reason» "completed")
 
+
 def Py.«logic».«persistence».«_REQUIREMENT_KEYS» : (String × String × String × String) :=
   ("id", "status", "description", "evidence")
 

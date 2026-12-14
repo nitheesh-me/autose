@@ -19,6 +19,15 @@ def Py.«gui».«server».«Dashboard».«__init__» («self» : Py.Value) («ad
   let _ ← (do let __v1 ← Py.ext "http.server.ThreadingHTTPServer.__init__" [«self», (Py.toValue («address» : (String × Int))), (Py.Value.record "builtins.type" [("__qualname__", Py.Value.str "gui.server.DashboardHandler")])]; (Py.fromValue __v1 : Py.M Unit))
   return ()
 
+def Py.«gui».«server».«Dashboard».«allow_reuse_address» : Bool :=
+  true
+
+def Py.«gui».«server».«Dashboard».«block_on_close» : Bool :=
+  false
+
+def Py.«gui».«server».«Dashboard».«daemon_threads» : Bool :=
+  true
+
 def Py.«gui».«server».«Dashboard».«url» («self» : Py.Value) : Py.M String := do
   let mut «bound» : Py.Value := default
   let mut «_ds_1» : String := default
@@ -47,6 +56,15 @@ def Py.«gui».«server».«DashboardHandler».«_plan» («self» : Py.Value) (
     (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := "which plan? an id is required"; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 400; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
   return (← (do let __c3 ← (do let __v2 ← (do if (← Py.__bool__ («body».getD "action" Py.Value.none)) then pure («body».getD "action" Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v2); let __c5 ← (do let __v4 ← (do if (← Py.__bool__ («body».getD "feedback" Py.Value.none)) then pure («body».getD "feedback" Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v4); let __c7 ← (do let __v6 ← (do if (← Py.__bool__ («body».getD "plan" Py.Value.none)) then pure («body».getD "plan" Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v6); (do let __v8 ← Py.«gui».«server».«DashboardHandler».«_bridge» «self»; Py.«gui».«bridge».«SessionBridge».«resolve_plan» __v8 «identifier» __c3 __c5 __c7) : Py.M (Py.Dict String Py.Value)))
 
+def Py.«gui».«server».«DashboardHandler».«protocol_version» : String :=
+  "HTTP/1.1"
+
+def Py.«gui».«server».«DashboardHandler».«server_version» : String :=
+  "AutoSE-Dashboard"
+
+def Py.«gui».«server».«DashboardHandler».«sys_version» : String :=
+  ""
+
 
 def Py.«gui».«server».«_ASSETS» : (Py.Dict String (String × String)) :=
   (Py.Dict.ofList [("/", ("index.html", "text/html; charset=utf-8")), ("/index.html", ("index.html", "text/html; charset=utf-8")), ("/app.css", ("app.css", "text/css; charset=utf-8")), ("/app.js", ("app.js", "text/javascript; charset=utf-8")), ("/inspector.js", ("inspector.js", "text/javascript; charset=utf-8")), ("/settings.js", ("settings.js", "text/javascript; charset=utf-8")), ("/notify.js", ("notify.js", "text/javascript; charset=utf-8")), ("/route.js", ("route.js", "text/javascript; charset=utf-8")), ("/life.js", ("life.js", "text/javascript; charset=utf-8")), ("/diff.js", ("diff.js", "text/javascript; charset=utf-8")), ("/files.js", ("files.js", "text/javascript; charset=utf-8")), ("/palette.js", ("palette.js", "text/javascript; charset=utf-8")), ("/automation.js", ("automation.js", "text/javascript; charset=utf-8")), ("/steps.js", ("steps.js", "text/javascript; charset=utf-8")), ("/terminals.js", ("terminals.js", "text/javascript; charset=utf-8")), ("/favicon.svg", ("favicon.svg", "image/svg+xml")), ("/fonts/space-grotesk-latin-wght-normal.woff2", ("fonts/space-grotesk-latin-wght-normal.woff2", "font/woff2")), ("/fonts/ibm-plex-mono-latin-400-normal.woff2", ("fonts/ibm-plex-mono-latin-400-normal.woff2", "font/woff2")), ("/fonts/allerta-stencil-latin-400-normal.woff2", ("fonts/allerta-stencil-latin-400-normal.woff2", "font/woff2")), ("/fonts/atkinson-hyperlegible-latin-400-normal.woff2", ("fonts/atkinson-hyperlegible-latin-400-normal.woff2", "font/woff2")), ("/fonts/atkinson-hyperlegible-latin-700-normal.woff2", ("fonts/atkinson-hyperlegible-latin-700-normal.woff2", "font/woff2")), ("/fonts/architects-daughter-latin-400-normal.woff2", ("fonts/architects-daughter-latin-400-normal.woff2", "font/woff2"))])
@@ -56,6 +74,7 @@ def Py.«gui».«server».«_DEFAULT_PORTS» : (Py.Dict String String) :=
 
 def Py.«gui».«server».«_LOOPBACK_NAMES» : (List String) :=
   (Py.dedup (Py.dedup ["localhost", "127.0.0.1", "::1", "[::1]"]))
+
 
 def Py.«gui».«server».«_STREAM_PING_SECONDS» : Float :=
   (15.0 : Float)

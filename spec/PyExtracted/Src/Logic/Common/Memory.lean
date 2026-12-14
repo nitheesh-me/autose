@@ -2,6 +2,7 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
+import PyExtracted.Src.Logic.Limits
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -16,6 +17,9 @@ def Py.«logic».«common».«memory».«AgentMemory».«__init__» («self» : 
   Py.setAttr «self» "last_content" (Py.toValue ("" : String))
   Py.setAttr «self» "request_index" (Py.toValue (none : (Option Int)))
   return ()
+
+def Py.«logic».«common».«memory».«AgentMemory».«__slots__» : (String × String × String × String × String) :=
+  ("messages", "round_count", "tool_call_count", "last_content", "request_index")
 
 def Py.«logic».«common».«memory».«AgentMemory».«add_assistant» («self» : Py.Value) («message» : (Py.Dict Py.Value Py.Value)) : Py.M Unit := do
   let mut «self» := «self»
@@ -186,6 +190,28 @@ def Py.«logic».«common».«memory».«RequestMemory».«retry_digest» («sel
   «lines» := (← (do let __v1 ← (List.flatten <$> («attempts»).mapM (fun «item» => ((fun __x => [__x]) <$> Py.«logic».«common».«memory».«Attempt».«render» «item»))); pure ((Py.Str.join "\n" __v1))))
   return ("You have already attempted this stage. Do not repeat these approaches:\n" ++ «lines»)
 
+
+def Py.«logic».«common».«memory».«SessionMemory».«MAX_EXCHANGE_CHARS» : Int :=
+  100000
+
+def Py.«logic».«common».«memory».«SessionMemory».«MAX_SUMMARY_CHARS» : Int :=
+  2000
+
+def Py.«logic».«common».«memory».«SessionMemory».«MAX_VERBATIM_EXCHANGES» : Int :=
+  4
+
+def Py.«logic».«common».«memory».«SessionMemory».«__init__» («self» : Py.Value) («max_verbatim» : (Option Int)) («max_summary_chars» : (Option Int)) («compress» : Py.Value) («max_exchange_chars» : (Option Int)) : Py.M Unit := do
+  let mut «self» := «self»
+  let _ ← (do let __v2 ← (do let __v1 ← (do if «max_verbatim».isNone then pure (some Py.«logic».«common».«memory».«SessionMemory».«MAX_VERBATIM_EXCHANGES») else Py.«logic».«limits».«count_limit» (some (Py.narrow «max_verbatim»)) 0); pure ((Py.toValue (__v1 : (Option Int))))); Py.setAttr «self» "_max_verbatim" __v2)
+  let _ ← (do let __v4 ← (do let __v3 ← (do if «max_summary_chars».isNone then pure (some Py.«logic».«common».«memory».«SessionMemory».«MAX_SUMMARY_CHARS») else Py.«logic».«limits».«count_limit» (some (Py.narrow «max_summary_chars»)) 0); pure ((Py.toValue (__v3 : (Option Int))))); Py.setAttr «self» "_max_summary_chars" __v4)
+  let _ ← (do let __v6 ← (do let __v5 ← (do if «max_exchange_chars».isNone then pure (some Py.«logic».«common».«memory».«SessionMemory».«MAX_EXCHANGE_CHARS») else Py.«logic».«limits».«count_limit» (some (Py.narrow «max_exchange_chars»)) 1); pure ((Py.toValue (__v5 : (Option Int))))); Py.setAttr «self» "_max_exchange_chars" __v6)
+  Py.setAttr «self» "_compress" «compress»
+  Py.setAttr «self» "_exchanges" (Py.toValue ([] : (List Py.«logic».«common».«memory».«Exchange»)))
+  Py.setAttr «self» "_summary" (Py.toValue ("" : String))
+  Py.setAttr «self» "dropped" (Py.toValue (0 : Int))
+  Py.setAttr «self» "compression_failures" (Py.toValue (0 : Int))
+  Py.setAttr «self» "last_compression_error" (Py.toValue ("" : String))
+  return ()
 
 def Py.«logic».«common».«memory».«SessionMemory».«_over_verbatim» («self» : Py.Value) : Py.M Bool := do
   return (← (do if (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_max_verbatim"; (Py.fromValue __v1 : Py.M (Option Int))); pure (__v2.isSome))) then (do let __v7 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_exchanges"; (Py.fromValue __v3 : Py.M (List Py.«logic».«common».«memory».«Exchange»))); Py.len __v4); let __v8 ← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "_max_verbatim"; (Py.fromValue __v5 : Py.M (Option Int))); pure ((Py.narrow __v6))); pure (decide (__v7 > __v8))) else pure false))

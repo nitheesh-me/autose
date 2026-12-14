@@ -7,6 +7,7 @@ import PyExtracted.Src.Logic.Common.Context
 import PyExtracted.Src.Logic.Common.Events
 import PyExtracted.Src.Logic.Common.Execution
 import PyExtracted.Src.Logic.Common.Tool
+import PyExtracted.Src.Logic.Common.Tools
 import PyExtracted.Src.Logic.Common.Workspace
 import PyExtracted.Src.Logic.Inference.Base
 import PyExtracted.Src.Logic.Tiers
@@ -28,6 +29,12 @@ def Py.«logic».«workflows».«spark».«OneFileEdits».«__init__» («self»
 def Py.«logic».«workflows».«spark».«SPARK_MAX_FILES» : Int :=
   1
 
+def Py.«logic».«workflows».«spark».«SPARK_TOOL_NAMES» : (List String) :=
+  ((Py.«logic».«common».«tools».«READ_ONLY_TOOL_NAMES» ++ [("run_command", "edit_file").1, ("run_command", "edit_file").2]) ++ Py.«logic».«common».«tools».«BACKGROUND_TOOL_NAMES»)
+
+
+def Py.«logic».«workflows».«spark».«SparkAgent».«name» : String :=
+  Py.«logic».«tiers».«SPARK»
 
 
 def Py.«logic».«workflows».«spark».«SparkWorkflow».«tier» («self» : Py.Value) : Py.M String := do

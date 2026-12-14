@@ -35,6 +35,9 @@ def Py.«logic».«common».«cancel».«CancelToken».«__repr__» («self» : 
   «state» := (← (do if (← Py.«logic».«common».«cancel».«CancelToken».«requested» «self») then (do let __v2 ← (do let __v1 ← Py.«logic».«common».«cancel».«CancelToken».«reason» «self»; Py.__repr__ __v1); pure (("requested " ++ __v2))) else pure "armed"))
   return ("<CancelToken " ++ «state» ++ ">")
 
+def Py.«logic».«common».«cancel».«CancelToken».«__slots__» : (String × String) :=
+  ("_event", "_lock")
+
 def Py.«logic».«common».«cancel».«CancelToken».«cause» («self» : Py.Value) : Py.M String := do
   return ""
 

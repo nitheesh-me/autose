@@ -12,3 +12,17 @@ def Py.«tui».«interrupt».«STUCK_AFTER_SECONDS» : Float :=
 
 def Py.«tui».«interrupt».«__all__» : (List String) :=
   ["release_input_on_termination", "stop_on_interrupt"]
+
+def Py.«tui».«interrupt».«_hung_up» («stream» : Py.Value) : Py.M Bool := do
+  let mut «poller» : Py.Value := default
+  let mut «events» : (List (Int × Int)) := default
+  try
+    «poller» := (← Py.ext "select.poll" [])
+    let _ ← (do let __v8 ← (do let __v6 ← (do let __v4 ← (do let __v2 ← Py.ext "typing.TextIO.fileno" [«stream»]; (Py.fromValue __v2 : Py.M Int)); pure ((Py.toValue (__v4 : Int)))); let __v7 ← (do let __v5 ← (do let __v3 ← (Py.readGlobal "select.POLLIN"); (Py.fromValue __v3 : Py.M Int)); pure ((Py.toValue (__v5 : Int)))); Py.ext "select.poll.register" [«poller», __v6, __v7]); (Py.fromValue __v8 : Py.M Unit))
+    «events» := (← (do let __v9 ← Py.ext "select.poll.poll" [«poller», (Py.toValue (0 : Int))]; (Py.fromValue __v9 : Py.M (List (Int × Int)))))
+  catch __e1 =>
+    if __e1.isa "OSError" || __e1.isa "ValueError" || __e1.isa "AttributeError" then
+      return false
+    else
+      throw __e1
+  return (← (Py.anyM «events» (fun (_, «mask») => (do let __v21 ← (do let __v20 ← (do let __v18 ← (do let __v16 ← (Py.readGlobal "select.POLLHUP"); (Py.fromValue __v16 : Py.M Int)); let __v19 ← (do let __v17 ← (Py.readGlobal "select.POLLERR"); (Py.fromValue __v17 : Py.M Int)); pure ((Py.ior __v18 __v19))); pure ((Py.iand «mask» __v20))); Py.__bool__ __v21))))
