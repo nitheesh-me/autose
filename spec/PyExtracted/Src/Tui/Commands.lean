@@ -7,6 +7,9 @@ import PyExtracted.Src.Logic.Common.Approval
 import PyExtracted.Src.Logic.Common.Changes
 import PyExtracted.Src.Logic.Common.Workspace
 import PyExtracted.Src.Logic.Config
+import PyExtracted.Src.Logic.Inference.Catalog
+import PyExtracted.Src.Logic.Inference.Discovery
+import PyExtracted.Src.Logic.Inference.Settings
 import PyExtracted.Src.Logic.Tiers
 import PyExtracted.Src.Tui.App
 import PyExtracted.Src.Tui.Approval
@@ -87,9 +90,6 @@ def Py.«tui».«commands».«_help» («app» : Py.Value) («argument» : Strin
     let _ ← (do let __v7 ← (do let __v5 ← Py.getAttr «app» "console"; let __v6 ← Py.ext "rich.text.Text" [(Py.toValue (("  " ++ Py.«tui».«theme».«THEME».«bullet» ++ " " ++ «tip») : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]; Py.ext "rich.console.Console.print" [__v5, __v6]); (Py.fromValue __v7 : Py.M Unit))
   return true
 
-def Py.«tui».«commands».«_quit» («app» : Py.Value) («argument» : String) : Py.M Bool := do
-  return false
-
 def Py.«tui».«commands».«_resolve_model» («argument» : String) («names» : (List String)) : Py.M (Option String) := do
   let mut «index» : Int := default
   let mut «matches» : (List String) := default
@@ -100,6 +100,38 @@ def Py.«tui».«commands».«_resolve_model» («argument» : String) («names�
     return (some «argument»)
   «matches» := ((«names».filter (fun «name» => (Py.Str.startswith «name» «argument»))).map (fun «name» => «name»))
   return (← (do if (← (do let __v3 ← Py.len «matches»; pure ((← Py.__eq__ __v3 1)))) then (do let __v4 ← Py.List.getItem «matches» 0; pure ((some __v4))) else pure none))
+
+def Py.«tui».«commands».«_models» [Py.Funcs] («app» : Py.Value) («argument» : String) : Py.M Bool := do
+  let mut «models» : (List Py.«logic».«inference».«catalog».«ModelInfo») := default
+  let mut «chosen» : (Option String) := default
+  let mut «info» : (Option Py.«logic».«inference».«catalog».«ModelInfo») := default
+  «models» := (← (do let __v1 ← Py.getAttr «app» "session"; Py.«logic».«session».«Session».«available_models» __v1))
+  if !(Py.truthy «models») then
+    let _ ← (do let __v4 ← (do let __v2 ← Py.getAttr «app» "console"; let __v3 ← Py.«tui».«render».«warning_text» "could not list models — is the runtime still reachable?"; Py.ext "rich.console.Console.print" [__v2, __v3]); (Py.fromValue __v4 : Py.M Unit))
+    return true
+  if !(Py.truthy «argument») then
+    let _ ← (do let __v10 ← (do let __v8 ← Py.getAttr «app» "console"; let __v9 ← (do let __c7 ← (do let __v6 ← (do let __v5 ← Py.getAttr «app» "session"; Py.«logic».«session».«Session».«inference» __v5); pure (__v6.«model»)); Py.«tui».«render».«model_table» «models» __c7 : Py.M Py.Value); Py.ext "rich.console.Console.print" [__v8, __v9]); (Py.fromValue __v10 : Py.M Unit))
+    let _ ← (do let __v13 ← (do let __v11 ← Py.getAttr «app» "console"; let __v12 ← Py.ext "rich.text.Text" [(Py.toValue ("  /model <number|name> to switch" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]; Py.ext "rich.console.Console.print" [__v11, __v12]); (Py.fromValue __v13 : Py.M Unit))
+    return true
+  «chosen» := (← Py.«tui».«commands».«_resolve_model» «argument» («models».map (fun «model» => «model».«name»)))
+  if «chosen».isNone then
+    let _ ← (do let __v16 ← (do let __v14 ← Py.getAttr «app» "console"; let __v15 ← Py.«tui».«render».«warning_text» ("no model matching '" ++ «argument» ++ "'"); Py.ext "rich.console.Console.print" [__v14, __v15]); (Py.fromValue __v16 : Py.M Unit))
+    return true
+  let _ ← (do let __v17 ← Py.getAttr «app» "session"; Py.«logic».«session».«Session».«select_model» __v17 (Py.narrow «chosen») none none)
+  let _ ← (do let __v18 ← Py.getAttr «app» "approval_gate"; Py.«tui».«approval».«TerminalApprovalGate».«reset» __v18)
+  «info» := (← (do let __v19 ← Py.getAttr «app» "session"; Py.«logic».«session».«Session».«model_info» __v19))
+  let _ ← (do let __v22 ← (do let __v20 ← Py.getAttr «app» "console"; let __v21 ← Py.ext "rich.text.Text" [(Py.toValue (("  " ++ Py.«tui».«theme».«THEME».«ok_glyph» ++ " now using " ++ (Py.narrow «chosen»)) : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«success» : String)))])]; Py.ext "rich.console.Console.print" [__v20, __v21]); (Py.fromValue __v22 : Py.M Unit))
+  if («info».isSome && ((Py.narrow «info»).«supports_tools» == some false)) then
+    let _ ← (do let __v25 ← (do let __v23 ← Py.getAttr «app» "console"; let __v24 ← Py.«tui».«render».«warning_text» ("'" ++ (Py.narrow «chosen») ++ "' reports no tool-calling support"); Py.ext "rich.console.Console.print" [__v23, __v24]); (Py.fromValue __v25 : Py.M Unit))
+  return true
+
+def Py.«tui».«commands».«_quit» («app» : Py.Value) («argument» : String) : Py.M Bool := do
+  return false
+
+def Py.«tui».«commands».«_runtimes» [Py.Funcs] («app» : Py.Value) («argument» : String) : Py.M Bool := do
+  pure ()
+  let _ ← (do let __v4 ← (do let __v2 ← Py.getAttr «app» "console"; let __v3 ← (do let __v1 ← Py.«logic».«inference».«discovery».«discover_local_runtimes» (Float.ofScientific 15 true 1) true; Py.«tui».«render».«runtime_table» __v1); Py.ext "rich.console.Console.print" [__v2, __v3]); (Py.fromValue __v4 : Py.M Unit))
+  return true
 
 def Py.«tui».«commands».«_session_changes» («app» : Py.Value) : Py.M (List Py.Value) := do
   let mut «seen» : Py.Value := default

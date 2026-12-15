@@ -975,4 +975,28 @@ def Bytes.contains (b a : Bytes) : Bool :=
     | l@(_ :: rest) => a.data.isPrefixOf l || go rest
   go b.data
 
+
+/-- `s.find(p, start)`: the first index at or after `start` (negative from the end, clamped as a
+slice bound is) where `p` starts; -1 when none, or when `start` is past the end. -/
+def Str.findFrom (s p : String) (start : Int) : Int :=
+  let n : Int := s.length
+  let a := if start < 0 then max 0 (start + n) else start
+  if a > n then -1 else
+  let r := Str.find (String.ofList (s.toList.drop a.toNat)) p
+  if r < 0 then -1 else r + a
+
+
+/-- `type(cm).__enter__(cm)` for a dynamic value: an outside object's own; anything else is not
+modelled here (a src/ class's context manager is translated where its type is known). -/
+def withEnter (cm : Value) : M Value :=
+  match cm with
+  | .handle cls _ => ext (cls ++ ".__enter__") [cm]
+  | v => Value.castError "a context manager, dynamically" v
+
+/-- `type(cm).__exit__(cm, exc_type, …)`: its truthy answer suppresses the exception. -/
+def withExit (cm : Value) (exc : Value) : M Value :=
+  match cm with
+  | .handle cls _ => ext (cls ++ ".__exit__") [cm, exc]
+  | v => Value.castError "a context manager, dynamically" v
+
 end Py

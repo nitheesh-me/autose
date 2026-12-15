@@ -165,6 +165,7 @@ def Py.«logic».«inference».«openai_compatible».«_ControlTokenFilter».«f
   Py.setAttr «self» "_held" (Py.toValue («_ds_2» : String))
   return «held»
 
+
 def Py.«logic».«inference».«openai_compatible».«_REASONING_FIELDS» : (String × String × String) :=
   ("reasoning", "reasoning_content", "thinking")
 

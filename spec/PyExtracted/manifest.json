@@ -162,21 +162,21 @@
    "reason_key": "calls-blocked"
   },
   "gui.automation.AutomationRunner._start_schedule": {
-   "blocked_by": "logic.automation.AutomationStore.record_schedule_run",
+   "blocked_by": "gui.bridge.SessionBridge.start_unattended",
    "end_line": 206,
    "line": 182,
    "module": "gui.automation",
    "ok": false,
-   "reason": "calls logic.automation.AutomationStore.record_schedule_run (replace-of)",
+   "reason": "calls gui.bridge.SessionBridge.start_unattended (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "gui.automation.AutomationRunner._start_watcher": {
-   "blocked_by": "logic.automation.AutomationStore.record_watcher_skipped",
+   "blocked_by": "gui.bridge.SessionBridge.start_unattended",
    "end_line": 230,
    "line": 208,
    "module": "gui.automation",
    "ok": false,
-   "reason": "calls logic.automation.AutomationStore.record_watcher_skipped (replace-of)",
+   "reason": "calls gui.bridge.SessionBridge.start_unattended (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "gui.automation.AutomationRunner.alive": {
@@ -213,21 +213,21 @@
    "source_sha": "c6a1a0a6dca04521"
   },
   "gui.automation.AutomationRunner.check_watcher_now": {
-   "blocked_by": "gui.automation.AutomationRunner._start_watcher",
+   "blocked_by": "logic.automation.AutomationStore.check_watcher",
    "end_line": 180,
    "line": 162,
    "module": "gui.automation",
    "ok": false,
-   "reason": "calls gui.automation.AutomationRunner._start_watcher (calls-blocked)",
+   "reason": "calls logic.automation.AutomationStore.check_watcher (call-name)",
    "reason_key": "calls-blocked"
   },
   "gui.automation.AutomationRunner.run_schedule_now": {
-   "blocked_by": "gui.automation.AutomationRunner._start_schedule",
+   "blocked_by": "logic.automation.Schedule.to_dict",
    "end_line": 160,
    "line": 149,
    "module": "gui.automation",
    "ok": false,
-   "reason": "calls gui.automation.AutomationRunner._start_schedule (calls-blocked)",
+   "reason": "calls logic.automation.Schedule.to_dict (isinstance-class)",
    "reason_key": "calls-blocked"
   },
   "gui.automation.AutomationRunner.start": {
@@ -359,12 +359,12 @@
    "source_sha": "a49f38f355d48805"
   },
   "gui.automation.AutomationRunner.tick": {
-   "blocked_by": "gui.automation.AutomationRunner._start_schedule",
+   "blocked_by": "logic.automation.AutomationStore.check_watcher",
    "end_line": 147,
    "line": 122,
    "module": "gui.automation",
    "ok": false,
-   "reason": "calls gui.automation.AutomationRunner._start_schedule (calls-blocked)",
+   "reason": "calls logic.automation.AutomationStore.check_watcher (call-name)",
    "reason_key": "calls-blocked"
   },
   "gui.automation.Desk.is_running": {
@@ -739,12 +739,12 @@
    "reason_key": "closure-late-binding"
   },
   "gui.bridge.SessionBridge._add_schedule": {
-   "blocked_by": "logic.automation.AutomationStore.add_schedule",
+   "blocked_by": "logic.automation.Schedule.to_dict",
    "end_line": 2368,
    "line": 2366,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "calls logic.automation.AutomationStore.add_schedule (replace-of)",
+   "reason": "calls logic.automation.Schedule.to_dict (isinstance-class)",
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._add_watcher": {
@@ -753,7 +753,7 @@
    "line": 2384,
    "module": "gui.bridge",
    "ok": false,
-   "reason": "calls logic.automation.AutomationStore.add_watcher (replace-of)",
+   "reason": "calls logic.automation.AutomationStore.add_watcher (calls-blocked)",
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._add_workspace_allowance": {
@@ -1447,13 +1447,45 @@
    "reason_key": "calls-blocked"
   },
   "gui.bridge.SessionBridge._return_to_record": {
-   "blocked_by": "logic.session.Session.return_to_recorded_model",
+   "calls": [
+    "logic.session.Session.inference",
+    "logic.session.Session.return_to_recorded_model"
+   ],
    "end_line": 730,
+   "kind": "method",
+   "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_return_to_record\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 708,
+   "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
-   "ok": false,
-   "reason": "calls logic.session.Session.return_to_recorded_model (calls-blocked)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "gui.bridge.SessionBridge"
+     }
+    ],
+    [
+     "live",
+     {
+      "kind": "ref",
+      "name": "gui.bridge._Live"
+     }
+    ],
+    [
+     "record",
+     {
+      "kind": "user",
+      "name": "logic.persistence.SessionRecord"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "183780e0856c56de"
   },
   "gui.bridge.SessionBridge._review_plan": {
    "calls": [
@@ -2075,13 +2107,72 @@
    "reason_key": "sum-of"
   },
   "gui.bridge.SessionBridge.providers": {
-   "blocked_by": "logic.connections.list_connections",
+   "calls": [
+    "gui.bridge.SessionBridge._default_payload",
+    "gui.bridge.SessionBridge._pick_up_keys",
+    "gui.payloads.connection_payload",
+    "logic.config.AutoSEConfig.keyless_addresses",
+    "logic.config.key_from_elsewhere",
+    "logic.connections.list_connections",
+    "logic.credentials.CredentialStore.path",
+    "logic.session.Session.inference",
+    "logic.session.Session.keyless_addresses"
+   ],
    "end_line": 1940,
+   "ext": {
+    "_thread.RLock.__enter__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": []
+    },
+    "_thread.RLock.__exit__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": []
+    },
+    "pathlib.Path.__str__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "str"
+     },
+     "targets": []
+    }
+   },
+   "kind": "method",
+   "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abproviders\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 1893,
+   "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
-   "ok": false,
-   "reason": "calls logic.connections.list_connections (calls-blocked)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "gui.bridge.SessionBridge"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "str"
+     },
+     {
+      "kind": "any"
+     }
+    ],
+    "kind": "dict"
+   },
+   "source_sha": "a433b3d36f0ed5a7"
   },
   "gui.bridge.SessionBridge.publish_automation": {
    "blocked_by": "gui.bridge.SessionBridge._broadcast_state",
@@ -6923,28 +7014,30 @@
    "source_sha": "ea422f970452ca7c"
   },
   "logic.automation.AutomationStore.add_schedule": {
+   "blocked_by": "logic.automation._schedule_values",
    "end_line": 810,
    "line": 803,
    "module": "logic.automation",
    "ok": false,
-   "reason": "replace-of: Py.Value (line 810)",
-   "reason_key": "replace-of"
+   "reason": "calls logic.automation._schedule_values (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.automation.AutomationStore.add_watcher": {
+   "blocked_by": "logic.automation._watcher_values",
    "end_line": 871,
    "line": 864,
    "module": "logic.automation",
    "ok": false,
-   "reason": "replace-of: Py.Value (line 871)",
-   "reason_key": "replace-of"
+   "reason": "calls logic.automation._watcher_values (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.automation.AutomationStore.check_watcher": {
    "end_line": 962,
    "line": 907,
    "module": "logic.automation",
    "ok": false,
-   "reason": "replace-of: Py.Value (line 921)",
-   "reason_key": "replace-of"
+   "reason": "call-name: runner (line 930)",
+   "reason_key": "call-name"
   },
   "logic.automation.AutomationStore.delete_schedule": {
    "blocked_by": "logic.automation.AutomationStore._fresh",
@@ -6969,8 +7062,8 @@
    "line": 778,
    "module": "logic.automation",
    "ok": false,
-   "reason": "replace-of: Py.Value (line 781)",
-   "reason_key": "replace-of"
+   "reason": "walrus (line 791)",
+   "reason_key": "walrus"
   },
   "logic.automation.AutomationStore.path": {
    "end_line": 721,
@@ -7006,52 +7099,58 @@
    "reason_key": "calls-blocked"
   },
   "logic.automation.AutomationStore.record_schedule_run": {
+   "blocked_by": "logic.automation.Schedule.refresh",
    "end_line": 852,
    "line": 838,
    "module": "logic.automation",
    "ok": false,
-   "reason": "replace-of: Py.Value (line 852)",
-   "reason_key": "replace-of"
+   "reason": "calls logic.automation.Schedule.refresh (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.automation.AutomationStore.record_schedule_skipped": {
+   "blocked_by": "logic.automation.AutomationStore._fresh",
    "end_line": 860,
    "line": 854,
    "module": "logic.automation",
    "ok": false,
-   "reason": "replace-of: Py.Value (line 860)",
-   "reason_key": "replace-of"
+   "reason": "calls logic.automation.AutomationStore._fresh (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.automation.AutomationStore.record_watcher_skipped": {
+   "blocked_by": "logic.automation.AutomationStore._fresh",
    "end_line": 980,
    "line": 974,
    "module": "logic.automation",
    "ok": false,
-   "reason": "replace-of: Py.Value (line 980)",
-   "reason_key": "replace-of"
+   "reason": "calls logic.automation.AutomationStore._fresh (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.automation.AutomationStore.record_watcher_started": {
+   "blocked_by": "logic.automation.AutomationStore._fresh",
    "end_line": 972,
    "line": 964,
    "module": "logic.automation",
    "ok": false,
-   "reason": "replace-of: Py.Value (line 972)",
-   "reason_key": "replace-of"
+   "reason": "calls logic.automation.AutomationStore._fresh (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.automation.AutomationStore.schedule": {
+   "blocked_by": "logic.automation.AutomationStore._fresh",
    "end_line": 739,
    "line": 737,
    "module": "logic.automation",
    "ok": false,
-   "reason": "replace-of: Py.Value (line 739)",
-   "reason_key": "replace-of"
+   "reason": "calls logic.automation.AutomationStore._fresh (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.automation.AutomationStore.schedules": {
+   "blocked_by": "logic.automation.AutomationStore._fresh",
    "end_line": 731,
    "line": 729,
    "module": "logic.automation",
    "ok": false,
-   "reason": "replace-of: Py.Value (line 731)",
-   "reason_key": "replace-of"
+   "reason": "calls logic.automation.AutomationStore._fresh (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.automation.AutomationStore.summary": {
    "end_line": 776,
@@ -7122,20 +7221,22 @@
    "reason_key": "builtin:setattr"
   },
   "logic.automation.AutomationStore.watcher": {
+   "blocked_by": "logic.automation.AutomationStore._fresh",
    "end_line": 743,
    "line": 741,
    "module": "logic.automation",
    "ok": false,
-   "reason": "replace-of: Py.Value (line 743)",
-   "reason_key": "replace-of"
+   "reason": "calls logic.automation.AutomationStore._fresh (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.automation.AutomationStore.watchers": {
+   "blocked_by": "logic.automation.AutomationStore._fresh",
    "end_line": 735,
    "line": 733,
    "module": "logic.automation",
    "ok": false,
-   "reason": "replace-of: Py.Value (line 735)",
-   "reason_key": "replace-of"
+   "reason": "calls logic.automation.AutomationStore._fresh (calls-blocked)",
+   "reason_key": "calls-blocked"
   },
   "logic.automation.AutomationStore.workspace_root": {
    "end_line": 725,
@@ -14927,8 +15028,8 @@
    "line": 613,
    "module": "logic.common.changes",
    "ok": false,
-   "reason": "method:any.has_tool (line 634)",
-   "reason_key": "method:any.has_tool"
+   "reason": "nested-def: default (line 637)",
+   "reason_key": "nested-def"
   },
   "logic.common.context.ContextBudget.__init__": {
    "calls": [
@@ -20281,8 +20382,8 @@
    "line": 1061,
    "module": "logic.common.processes",
    "ok": false,
-   "reason": "name: signal (line 1077)",
-   "reason_key": "name"
+   "reason": "iterate: (Py.Value \u00d7 Py.Value) (line 1077)",
+   "reason_key": "iterate"
   },
   "logic.common.processes.stop_every_process": {
    "blocked_by": "logic.common.processes.stop_managers",
@@ -22377,8 +22478,8 @@
    "line": 79,
    "module": "logic.common.tool",
    "ok": false,
-   "reason": "replace-of: Py.Value (line 90)",
-   "reason_key": "replace-of"
+   "reason": "builtin:type (line 99)",
+   "reason_key": "builtin:type"
   },
   "logic.common.tool.Tool.to_openai_schema": {
    "end_line": 117,
@@ -22468,16 +22569,45 @@
    "line": 120,
    "module": "logic.common.tool",
    "ok": false,
-   "reason": "calls logic.common.tool.Tool.clone (replace-of)",
+   "reason": "calls logic.common.tool.Tool.clone (builtin:type)",
    "reason_key": "calls-blocked"
   },
   "logic.common.tool.tools_schema": {
+   "calls": [
+    "logic.common.tool.Tool.to_openai_schema"
+   ],
    "end_line": 139,
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtool\u00bb.\u00abtools_schema\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Tool.lean",
    "line": 136,
    "module": "logic.common.tool",
-   "ok": false,
-   "reason": "method:any.to_openai_schema (line 139)",
-   "reason_key": "method:any.to_openai_schema"
+   "ok": true,
+   "params": [
+    [
+     "tools",
+     {
+      "kind": "any"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "args": [
+       {
+        "kind": "any"
+       },
+       {
+        "kind": "any"
+       }
+      ],
+      "kind": "dict"
+     }
+    ],
+    "kind": "list"
+   },
+   "source_sha": "bc96c7472217ca92"
   },
   "logic.common.tool_output.BoundedToolOutput.__init__": {
    "calls": [
@@ -24585,12 +24715,13 @@
    "source_sha": "641912ccddf00566"
   },
   "logic.common.tools.editing._plan_replacement": {
+   "blocked_by": "logic.common.tools.editing._NO_OP",
    "end_line": 297,
    "line": 259,
    "module": "logic.common.tools.editing",
    "ok": false,
-   "reason": "method:str.find (line 286)",
-   "reason_key": "method:str.find"
+   "reason": "calls logic.common.tools.editing._NO_OP (builtin:object)",
+   "reason_key": "calls-blocked"
   },
   "logic.common.tools.editing._text_of": {
    "end_line": 148,
@@ -24900,8 +25031,8 @@
    "line": 698,
    "module": "logic.common.tools.filesystem",
    "ok": false,
-   "reason": "name: fcntl (line 703)",
-   "reason_key": "name"
+   "reason": "builtin:bytes (line 705)",
+   "reason_key": "builtin:bytes"
   },
   "logic.common.tools.filesystem._folder_inside": {
    "calls": [
@@ -24966,11 +25097,22 @@
   },
   "logic.common.tools.filesystem._interpreter": {
    "end_line": 531,
+   "globals": [
+    "os.name",
+    "sys._base_executable",
+    "sys.executable"
+   ],
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abfilesystem\u00bb.\u00ab_interpreter\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Tools/Filesystem.lean",
    "line": 521,
    "module": "logic.common.tools.filesystem",
-   "ok": false,
-   "reason": "name: sys (line 530)",
-   "reason_key": "name"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "91e565c128f51f21"
   },
   "logic.common.tools.filesystem._is_skipped": {
    "calls": [
@@ -25282,8 +25424,8 @@
    "line": 652,
    "module": "logic.common.tools.filesystem",
    "ok": false,
-   "reason": "name: os (line 670)",
-   "reason_key": "name"
+   "reason": "binop: Int | Py.Value (line 670)",
+   "reason_key": "binop"
   },
   "logic.common.tools.filesystem.search_files": {
    "blocked_by": "logic.common.tools.filesystem._match_in_child",
@@ -26568,11 +26710,43 @@
   },
   "logic.common.tools.shell._delimiter": {
    "end_line": 898,
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtools\u00bb.\u00abshell\u00bb.\u00ab_delimiter\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Tools/Shell.lean",
    "line": 875,
    "module": "logic.common.tools.shell",
-   "ok": false,
-   "reason": "method:str.find (line 889)",
-   "reason_key": "method:str.find"
+   "ok": true,
+   "params": [
+    [
+     "command",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "index",
+     {
+      "kind": "int"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "args": [
+       {
+        "kind": "str"
+       }
+      ],
+      "kind": "opt"
+     },
+     {
+      "kind": "int"
+     }
+    ],
+    "kind": "tuple"
+   },
+   "source_sha": "6017895412091248"
   },
   "logic.common.tools.shell._git_runs_a_shell": {
    "end_line": 667,
@@ -27328,8 +27502,8 @@
    "line": 762,
    "module": "logic.common.tools.shell",
    "ok": false,
-   "reason": "method:str.find (line 805)",
-   "reason_key": "method:str.find"
+   "reason": "method:str.startswith (line 810)",
+   "reason_key": "method:str.startswith"
   },
   "logic.common.tools.shell._strip_heredocs": {
    "blocked_by": "logic.common.tools.shell._split_heredocs",
@@ -27337,7 +27511,7 @@
    "line": 901,
    "module": "logic.common.tools.shell",
    "ok": false,
-   "reason": "calls logic.common.tools.shell._split_heredocs (method:str.find)",
+   "reason": "calls logic.common.tools.shell._split_heredocs (method:str.startswith)",
    "reason_key": "calls-blocked"
   },
   "logic.common.tools.shell._tool_typed_as_command": {
@@ -28152,16 +28326,16 @@
    "line": 282,
    "module": "logic.common.tools.web",
    "ok": false,
-   "reason": "with-src-object: Py.Value (line 308)",
-   "reason_key": "with-src-object"
+   "reason": "attr-of: Py.Value.headers (line 309)",
+   "reason_key": "attr-of"
   },
   "logic.common.tools.web.web_search": {
    "end_line": 402,
    "line": 353,
    "module": "logic.common.tools.web",
    "ok": false,
-   "reason": "with-src-object: Py.Value (line 378)",
-   "reason_key": "with-src-object"
+   "reason": "method-kwargs:any.decode (line 379)",
+   "reason_key": "method-kwargs:any.decode"
   },
   "logic.common.trace.MAX_TRACE_ROUNDS": {
    "end_line": 55,
@@ -32372,13 +32546,91 @@
    "source_sha": ""
   },
   "logic.connections._connection": {
-   "blocked_by": "logic.inference.discovery.probe_runtime",
+   "calls": [
+    "logic.connections.allowed_key",
+    "logic.credentials.CredentialStore.usable",
+    "logic.credentials.CredentialStore.view",
+    "logic.inference.discovery.probe_runtime"
+   ],
    "end_line": 159,
+   "kind": "function",
+   "kwonly": [
+    "store",
+    "base_url",
+    "configured_key",
+    "configured_source",
+    "timeout",
+    "keyless"
+   ],
+   "lean": "Py.\u00ablogic\u00bb.\u00abconnections\u00bb.\u00ab_connection\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Connections.lean",
    "line": 121,
    "module": "logic.connections",
-   "ok": false,
-   "reason": "calls logic.inference.discovery.probe_runtime (calls-blocked)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "provider",
+     {
+      "kind": "user",
+      "name": "logic.inference.registry.Provider"
+     }
+    ],
+    [
+     "store",
+     {
+      "kind": "ref",
+      "name": "logic.credentials.CredentialStore"
+     }
+    ],
+    [
+     "base_url",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "configured_key",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "configured_source",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "timeout",
+     {
+      "kind": "float"
+     }
+    ],
+    [
+     "keyless",
+     {
+      "args": [
+       {
+        "args": [
+         {
+          "kind": "str"
+         },
+         {
+          "kind": "str"
+         }
+        ],
+        "kind": "dict"
+       }
+      ],
+      "kind": "opt"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "user",
+    "name": "logic.connections.Connection"
+   },
+   "source_sha": "a276e642c5e71fda"
   },
   "logic.connections.allowed_key": {
    "end_line": 62,
@@ -32426,13 +32678,176 @@
    "source_sha": "f7617b9e6387b7ab"
   },
   "logic.connections.list_connections": {
-   "blocked_by": "logic.connections._connection",
+   "calls": [
+    "logic.connections._connection",
+    "logic.credentials.CredentialStore.__init__",
+    "logic.inference.registry.available_providers"
+   ],
    "end_line": 118,
+   "ext": {
+    "concurrent.futures.thread.ThreadPoolExecutor": {
+     "kind": "new",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "concurrent.futures.thread.ThreadPoolExecutor"
+     },
+     "targets": [
+      {
+       "global": "ThreadPoolExecutor",
+       "module": "logic.connections",
+       "path": []
+      }
+     ]
+    },
+    "concurrent.futures.thread.ThreadPoolExecutor.__enter__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "concurrent.futures.thread.ThreadPoolExecutor"
+     },
+     "targets": []
+    },
+    "concurrent.futures.thread.ThreadPoolExecutor.__exit__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": []
+    },
+    "concurrent.futures.thread.ThreadPoolExecutor.map": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "args": [
+       {
+        "kind": "user",
+        "name": "logic.connections.Connection"
+       }
+      ],
+      "kind": "list"
+     },
+     "targets": []
+    }
+   },
+   "kind": "function",
+   "kwonly": [
+    "credentials",
+    "base_urls",
+    "configured_keys",
+    "configured_sources",
+    "timeout",
+    "keyless"
+   ],
+   "lean": "Py.\u00ablogic\u00bb.\u00abconnections\u00bb.\u00ablist_connections\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Connections.lean",
    "line": 65,
    "module": "logic.connections",
-   "ok": false,
-   "reason": "calls logic.connections._connection (calls-blocked)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "credentials",
+     {
+      "kind": "ref",
+      "name": "logic.credentials.CredentialStore"
+     }
+    ],
+    [
+     "base_urls",
+     {
+      "args": [
+       {
+        "args": [
+         {
+          "kind": "str"
+         },
+         {
+          "kind": "str"
+         }
+        ],
+        "kind": "dict"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "configured_keys",
+     {
+      "args": [
+       {
+        "args": [
+         {
+          "kind": "str"
+         },
+         {
+          "kind": "str"
+         }
+        ],
+        "kind": "dict"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "configured_sources",
+     {
+      "args": [
+       {
+        "args": [
+         {
+          "kind": "str"
+         },
+         {
+          "kind": "str"
+         }
+        ],
+        "kind": "dict"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "timeout",
+     {
+      "kind": "float"
+     }
+    ],
+    [
+     "keyless",
+     {
+      "args": [
+       {
+        "args": [
+         {
+          "kind": "str"
+         },
+         {
+          "kind": "str"
+         }
+        ],
+        "kind": "dict"
+       }
+      ],
+      "kind": "opt"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "user",
+      "name": "logic.connections.Connection"
+     }
+    ],
+    "kind": "list",
+    "tuple": true
+   },
+   "source_sha": "9739a6b3dc0f2db2"
   },
   "logic.connections.missing_key_message": {
    "end_line": 169,
@@ -33638,13 +34053,64 @@
    "reason_key": "for-over-lazy-generator"
   },
   "logic.diagnostics._probe_configured": {
-   "blocked_by": "logic.inference.catalog.OpenAICompatibleCatalog.list_models",
+   "calls": [
+    "logic.inference.catalog.OpenAICompatibleCatalog.list_models",
+    "logic.inference.ollama.OllamaCatalog.list_models",
+    "logic.inference.ollama_cloud.OllamaCloudCatalog.list_models",
+    "logic.inference.registry.create_model_catalog",
+    "logic.inference.settings.InferenceSettings.is_ready"
+   ],
    "end_line": 125,
+   "ext": {
+    "logic.inference.catalog.ModelCatalog.list_models": {
+     "kind": "method",
+     "raises": [
+      [
+       "builtins.Exception",
+       [
+        "Exception",
+        "BaseException"
+       ]
+      ]
+     ],
+     "ret": {
+      "args": [
+       {
+        "kind": "user",
+        "name": "logic.inference.catalog.ModelInfo"
+       }
+      ],
+      "kind": "list",
+      "tuple": true
+     },
+     "targets": []
+    }
+   },
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abdiagnostics\u00bb.\u00ab_probe_configured\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Diagnostics.lean",
    "line": 105,
    "module": "logic.diagnostics",
-   "ok": false,
-   "reason": "calls logic.inference.catalog.OpenAICompatibleCatalog.list_models (calls-blocked)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "config",
+     {
+      "kind": "user",
+      "name": "logic.config.AutoSEConfig"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "user",
+      "name": "logic.inference.discovery.DetectedRuntime"
+     }
+    ],
+    "kind": "opt"
+   },
+   "source_sha": "e905685e8b30e24f"
   },
   "logic.diagnostics._same_url": {
    "end_line": 102,
@@ -34112,12 +34578,67 @@
    "reason_key": "calls-blocked"
   },
   "logic.followups._after_an_answer": {
+   "calls": [
+    "logic.followups._mentioned_paths",
+    "logic.followups._name",
+    "logic.followups._proposes_a_change",
+    "logic.session.Turn.succeeded"
+   ],
    "end_line": 272,
+   "ext": {
+    "re.Pattern.findall": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "args": [
+       {
+        "kind": "any"
+       }
+      ],
+      "kind": "list"
+     },
+     "targets": []
+    },
+    "re.Pattern.search": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "re.Match"
+     },
+     "targets": []
+    }
+   },
+   "ext_globals": {
+    "logic.followups:_MENTIONED_FUNCTION": "re.Pattern",
+    "logic.followups:_RECORD_NUMBER": "re.Pattern"
+   },
+   "generator": true,
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abfollowups\u00bb.\u00ab_after_an_answer\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 236,
    "module": "logic.followups",
-   "ok": false,
-   "reason": "method:any.rsplit (line 1)",
-   "reason_key": "method:any.rsplit"
+   "ok": true,
+   "params": [
+    [
+     "turn",
+     {
+      "kind": "user",
+      "name": "logic.session.Turn"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "user",
+      "name": "logic.followups.FollowUp"
+     }
+    ],
+    "kind": "list"
+   },
+   "source_sha": ""
   },
   "logic.followups._after_changes": {
    "end_line": 233,
@@ -34501,12 +35022,12 @@
    "source_sha": "4bc75bc2cba9b6a7"
   },
   "logic.followups.suggest_follow_ups": {
-   "blocked_by": "logic.followups._after_an_answer",
+   "blocked_by": "logic.followups._after_changes",
    "end_line": 144,
    "line": 129,
    "module": "logic.followups",
    "ok": false,
-   "reason": "calls logic.followups._after_an_answer (method:any.rsplit)",
+   "reason": "calls logic.followups._after_changes (next-lazy-generator)",
    "reason_key": "calls-blocked"
   },
   "logic.inference.__all__": {
@@ -34933,13 +35454,38 @@
    "source_sha": "329fbf1a3511c9ec"
   },
   "logic.inference.catalog.OpenAICompatibleCatalog.list_models": {
-   "blocked_by": "logic.inference.catalog.fetch_json",
+   "calls": [
+    "logic.inference.catalog._openai_model",
+    "logic.inference.catalog.fetch_json"
+   ],
    "end_line": 185,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abcatalog\u00bb.\u00abOpenAICompatibleCatalog\u00bb.\u00ablist_models\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Inference/Catalog.lean",
    "line": 168,
+   "method_of": "logic.inference.catalog.OpenAICompatibleCatalog",
    "module": "logic.inference.catalog",
-   "ok": false,
-   "reason": "calls logic.inference.catalog.fetch_json (with-src-object)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.inference.catalog.OpenAICompatibleCatalog"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "user",
+      "name": "logic.inference.catalog.ModelInfo"
+     }
+    ],
+    "kind": "list",
+    "tuple": true
+   },
+   "source_sha": "1e0d29fc046ee383"
   },
   "logic.inference.catalog.__all__": {
    "end_line": 32,
@@ -34991,12 +35537,207 @@
    "source_sha": "22039421f544334f"
   },
   "logic.inference.catalog.fetch_json": {
+   "calls": [
+    "tui.keys.KeyReader.read"
+   ],
    "end_line": 226,
+   "ext": {
+    "json.loads": {
+     "kind": "call",
+     "raises": [
+      [
+       "urllib.error.URLError",
+       [
+        "URLError",
+        "OSError",
+        "Exception",
+        "BaseException"
+       ]
+      ],
+      [
+       "builtins.TimeoutError",
+       [
+        "TimeoutError",
+        "OSError",
+        "Exception",
+        "BaseException"
+       ]
+      ],
+      [
+       "builtins.OSError",
+       [
+        "OSError",
+        "Exception",
+        "BaseException"
+       ]
+      ],
+      [
+       "json.decoder.JSONDecodeError",
+       [
+        "JSONDecodeError",
+        "ValueError",
+        "Exception",
+        "BaseException"
+       ]
+      ]
+     ],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": [
+      {
+       "global": "json",
+       "module": "logic.inference.catalog",
+       "path": [
+        "loads"
+       ]
+      }
+     ]
+    },
+    "urllib.request.Request": {
+     "kind": "new",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "urllib.request.Request"
+     },
+     "targets": [
+      {
+       "global": "urllib",
+       "module": "logic.inference.catalog",
+       "path": [
+        "request",
+        "Request"
+       ]
+      }
+     ]
+    },
+    "urllib.request.urlopen": {
+     "kind": "call",
+     "raises": [
+      [
+       "urllib.error.URLError",
+       [
+        "URLError",
+        "OSError",
+        "Exception",
+        "BaseException"
+       ]
+      ],
+      [
+       "builtins.TimeoutError",
+       [
+        "TimeoutError",
+        "OSError",
+        "Exception",
+        "BaseException"
+       ]
+      ],
+      [
+       "builtins.OSError",
+       [
+        "OSError",
+        "Exception",
+        "BaseException"
+       ]
+      ],
+      [
+       "json.decoder.JSONDecodeError",
+       [
+        "JSONDecodeError",
+        "ValueError",
+        "Exception",
+        "BaseException"
+       ]
+      ]
+     ],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": [
+      {
+       "global": "urllib",
+       "module": "logic.inference.catalog",
+       "path": [
+        "request",
+        "urlopen"
+       ]
+      }
+     ]
+    }
+   },
+   "kind": "function",
+   "kwonly": [
+    "headers",
+    "data",
+    "timeout"
+   ],
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abcatalog\u00bb.\u00abfetch_json\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Inference/Catalog.lean",
    "line": 197,
    "module": "logic.inference.catalog",
-   "ok": false,
-   "reason": "with-src-object: Py.Value (line 220)",
-   "reason_key": "with-src-object"
+   "ok": true,
+   "params": [
+    [
+     "url",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "headers",
+     {
+      "args": [
+       {
+        "args": [
+         {
+          "kind": "str"
+         },
+         {
+          "kind": "str"
+         }
+        ],
+        "kind": "dict"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "data",
+     {
+      "args": [
+       {
+        "kind": "bytes"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "timeout",
+     {
+      "args": [
+       {
+        "kind": "float"
+       }
+      ],
+      "kind": "opt"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "any"
+     },
+     {
+      "kind": "any"
+     }
+    ],
+    "kind": "dict"
+   },
+   "source_sha": "3edc8153adbec2f7"
   },
   "logic.inference.context_advice.COMFORTABLE_CONTEXT_TOKENS": {
    "end_line": 33,
@@ -35451,22 +36192,182 @@
    "source_sha": ""
   },
   "logic.inference.discovery.discover_local_runtimes": {
-   "blocked_by": "logic.inference.discovery.probe_runtime",
+   "calls": [
+    "logic.inference.discovery.DetectedRuntime.usable",
+    "logic.inference.discovery.probe_runtime",
+    "logic.inference.registry.discoverable_providers"
+   ],
    "end_line": 158,
+   "ext": {
+    "concurrent.futures.thread.ThreadPoolExecutor": {
+     "kind": "new",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "concurrent.futures.thread.ThreadPoolExecutor"
+     },
+     "targets": [
+      {
+       "global": "ThreadPoolExecutor",
+       "module": "logic.inference.discovery",
+       "path": []
+      }
+     ]
+    },
+    "concurrent.futures.thread.ThreadPoolExecutor.__enter__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "concurrent.futures.thread.ThreadPoolExecutor"
+     },
+     "targets": []
+    },
+    "concurrent.futures.thread.ThreadPoolExecutor.__exit__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": []
+    },
+    "concurrent.futures.thread.ThreadPoolExecutor.map": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "args": [
+       {
+        "kind": "user",
+        "name": "logic.inference.discovery.DetectedRuntime"
+       }
+      ],
+      "kind": "list"
+     },
+     "targets": []
+    }
+   },
+   "kind": "function",
+   "kwonly": [
+    "timeout",
+    "include_unreachable"
+   ],
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abdiscovery\u00bb.\u00abdiscover_local_runtimes\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Inference/Discovery.lean",
    "line": 134,
    "module": "logic.inference.discovery",
-   "ok": false,
-   "reason": "calls logic.inference.discovery.probe_runtime (calls-blocked)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "timeout",
+     {
+      "kind": "float"
+     }
+    ],
+    [
+     "include_unreachable",
+     {
+      "kind": "bool"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "user",
+      "name": "logic.inference.discovery.DetectedRuntime"
+     }
+    ],
+    "kind": "list",
+    "tuple": true
+   },
+   "source_sha": "82e5e7296ec8b5ab"
   },
   "logic.inference.discovery.probe_runtime": {
-   "blocked_by": "logic.inference.catalog.OpenAICompatibleCatalog.list_models",
+   "calls": [
+    "logic.inference.catalog.OpenAICompatibleCatalog.list_models",
+    "logic.inference.ollama.OllamaCatalog.list_models",
+    "logic.inference.ollama_cloud.OllamaCloudCatalog.list_models",
+    "logic.inference.registry.create_model_catalog",
+    "logic.inference.settings.DEFAULT_REQUEST_TIMEOUT",
+    "logic.inference.settings.InferenceSettings.__post_init__"
+   ],
    "end_line": 131,
+   "ext": {
+    "logic.inference.catalog.ModelCatalog.list_models": {
+     "kind": "method",
+     "raises": [
+      [
+       "logic.errors.AutoSEError",
+       [
+        "AutoSEError",
+        "Exception",
+        "BaseException"
+       ]
+      ],
+      [
+       "builtins.Exception",
+       [
+        "Exception",
+        "BaseException"
+       ]
+      ]
+     ],
+     "ret": {
+      "args": [
+       {
+        "kind": "user",
+        "name": "logic.inference.catalog.ModelInfo"
+       }
+      ],
+      "kind": "list",
+      "tuple": true
+     },
+     "targets": []
+    }
+   },
+   "kind": "function",
+   "kwonly": [
+    "base_url",
+    "timeout",
+    "api_key"
+   ],
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abdiscovery\u00bb.\u00abprobe_runtime\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Inference/Discovery.lean",
    "line": 80,
    "module": "logic.inference.discovery",
-   "ok": false,
-   "reason": "calls logic.inference.catalog.OpenAICompatibleCatalog.list_models (calls-blocked)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "provider",
+     {
+      "kind": "user",
+      "name": "logic.inference.registry.Provider"
+     }
+    ],
+    [
+     "base_url",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "timeout",
+     {
+      "kind": "float"
+     }
+    ],
+    [
+     "api_key",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "user",
+    "name": "logic.inference.discovery.DetectedRuntime"
+   },
+   "source_sha": "6835b58714383919"
   },
   "logic.inference.ollama.OLLAMA_CONTEXT_ENV": {
    "end_line": 52,
@@ -35541,13 +36442,41 @@
    "source_sha": "329fbf1a3511c9ec"
   },
   "logic.inference.ollama.OllamaCatalog._loaded": {
-   "blocked_by": "logic.inference.catalog.fetch_json",
+   "calls": [
+    "logic.inference.catalog.fetch_json",
+    "logic.inference.ollama.OllamaCatalog.root",
+    "logic.inference.ollama._positive_int"
+   ],
    "end_line": 134,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abollama\u00bb.\u00abOllamaCatalog\u00bb.\u00ab_loaded\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Inference/Ollama.lean",
    "line": 108,
+   "method_of": "logic.inference.ollama.OllamaCatalog",
    "module": "logic.inference.ollama",
-   "ok": false,
-   "reason": "calls logic.inference.catalog.fetch_json (with-src-object)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.inference.ollama.OllamaCatalog"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "str"
+     },
+     {
+      "kind": "user",
+      "name": "logic.inference.ollama._Loaded"
+     }
+    ],
+    "kind": "dict"
+   },
+   "source_sha": "a0b7e2b3cb2da568"
   },
   "logic.inference.ollama.OllamaCatalog._to_model_info": {
    "calls": [
@@ -35610,22 +36539,78 @@
    "source_sha": "42bb44f5a7d23317"
   },
   "logic.inference.ollama.OllamaCatalog.list_models": {
-   "blocked_by": "logic.inference.catalog.fetch_json",
+   "calls": [
+    "logic.inference.catalog.fetch_json",
+    "logic.inference.ollama.OllamaCatalog._loaded",
+    "logic.inference.ollama.OllamaCatalog._to_model_info",
+    "logic.inference.ollama.OllamaCatalog.root"
+   ],
    "end_line": 154,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abollama\u00bb.\u00abOllamaCatalog\u00bb.\u00ablist_models\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Inference/Ollama.lean",
    "line": 136,
+   "method_of": "logic.inference.ollama.OllamaCatalog",
    "module": "logic.inference.ollama",
-   "ok": false,
-   "reason": "calls logic.inference.catalog.fetch_json (with-src-object)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.inference.ollama.OllamaCatalog"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "user",
+      "name": "logic.inference.catalog.ModelInfo"
+     }
+    ],
+    "kind": "list",
+    "tuple": true
+   },
+   "source_sha": "9e48612a4393b93e"
   },
   "logic.inference.ollama.OllamaCatalog.loaded_window": {
-   "blocked_by": "logic.inference.ollama.OllamaCatalog._loaded",
+   "calls": [
+    "logic.inference.ollama.OllamaCatalog._loaded"
+   ],
    "end_line": 106,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abollama\u00bb.\u00abOllamaCatalog\u00bb.\u00abloaded_window\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Inference/Ollama.lean",
    "line": 92,
+   "method_of": "logic.inference.ollama.OllamaCatalog",
    "module": "logic.inference.ollama",
-   "ok": false,
-   "reason": "calls logic.inference.ollama.OllamaCatalog._loaded (calls-blocked)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.inference.ollama.OllamaCatalog"
+     }
+    ],
+    [
+     "name",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "user",
+      "name": "logic.inference.catalog.LoadedWindow"
+     }
+    ],
+    "kind": "opt"
+   },
+   "source_sha": "bde7e6018c2229ab"
   },
   "logic.inference.ollama.OllamaCatalog.root": {
    "calls": [
@@ -35654,22 +36639,65 @@
    "source_sha": "3696d57db8ab2053"
   },
   "logic.inference.ollama.OllamaCatalog.served_context_lengths": {
-   "blocked_by": "logic.inference.ollama.OllamaCatalog._loaded",
+   "calls": [
+    "logic.inference.ollama.OllamaCatalog._loaded"
+   ],
    "end_line": 90,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abollama\u00bb.\u00abOllamaCatalog\u00bb.\u00abserved_context_lengths\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Inference/Ollama.lean",
    "line": 83,
+   "method_of": "logic.inference.ollama.OllamaCatalog",
    "module": "logic.inference.ollama",
-   "ok": false,
-   "reason": "calls logic.inference.ollama.OllamaCatalog._loaded (calls-blocked)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.inference.ollama.OllamaCatalog"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "str"
+     },
+     {
+      "kind": "int"
+     }
+    ],
+    "kind": "dict"
+   },
+   "source_sha": "43403aae47bfe802"
   },
   "logic.inference.ollama.OllamaCatalog.version": {
-   "blocked_by": "logic.inference.catalog.fetch_json",
+   "calls": [
+    "logic.inference.catalog.fetch_json",
+    "logic.inference.ollama.OllamaCatalog.root"
+   ],
    "end_line": 81,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abollama\u00bb.\u00abOllamaCatalog\u00bb.\u00abversion\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Inference/Ollama.lean",
    "line": 76,
+   "method_of": "logic.inference.ollama.OllamaCatalog",
    "module": "logic.inference.ollama",
-   "ok": false,
-   "reason": "calls logic.inference.catalog.fetch_json (with-src-object)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.inference.ollama.OllamaCatalog"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "a5cbe83e47c3da38"
   },
   "logic.inference.ollama._TOOLS_CAPABILITY": {
    "end_line": 36,
@@ -36049,7 +37077,7 @@
    "line": 278,
    "module": "logic.inference.ollama_chat",
    "ok": false,
-   "reason": "calls logic.inference.openai_compatible._ControlTokenFilter.feed (method:str.find)",
+   "reason": "calls logic.inference.openai_compatible._ControlTokenFilter.feed (inout-arg)",
    "reason_key": "calls-blocked"
   },
   "logic.inference.ollama_chat._NativeAccumulator.finish": {
@@ -36502,13 +37530,114 @@
    "source_sha": "3da1cd6778708f41"
   },
   "logic.inference.ollama_cloud.OllamaCloudCatalog._show": {
-   "blocked_by": "logic.inference.catalog.fetch_json",
+   "calls": [
+    "logic.inference.catalog.fetch_json",
+    "logic.inference.ollama_cloud.OllamaCloudCatalog._headers",
+    "logic.inference.ollama_cloud.OllamaCloudCatalog.root",
+    "logic.inference.ollama_cloud._published_context",
+    "logic.inference.ollama_cloud._tool_support"
+   ],
    "end_line": 128,
+   "ext": {
+    "_thread.LockType.__enter__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": []
+    },
+    "_thread.LockType.__exit__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": []
+    },
+    "json.dumps": {
+     "kind": "call",
+     "raises": [
+      [
+       "builtins.Exception",
+       [
+        "Exception",
+        "BaseException"
+       ]
+      ]
+     ],
+     "ret": {
+      "kind": "str"
+     },
+     "targets": [
+      {
+       "global": "json",
+       "module": "logic.inference.ollama_cloud",
+       "path": [
+        "dumps"
+       ]
+      }
+     ]
+    }
+   },
+   "ext_globals": {
+    "logic.inference.ollama_cloud:_shown_lock": "_thread.LockType"
+   },
+   "globals": [
+    "logic.inference.ollama_cloud._shown"
+   ],
+   "globals_written": [
+    "logic.inference.ollama_cloud._shown"
+   ],
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abollama_cloud\u00bb.\u00abOllamaCloudCatalog\u00bb.\u00ab_show\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Inference/Ollama_cloud.lean",
    "line": 114,
+   "method_of": "logic.inference.ollama_cloud.OllamaCloudCatalog",
    "module": "logic.inference.ollama_cloud",
-   "ok": false,
-   "reason": "calls logic.inference.catalog.fetch_json (with-src-object)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.inference.ollama_cloud.OllamaCloudCatalog"
+     }
+    ],
+    [
+     "name",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "args": [
+       {
+        "args": [
+         {
+          "kind": "int"
+         }
+        ],
+        "kind": "opt"
+       },
+       {
+        "args": [
+         {
+          "kind": "bool"
+         }
+        ],
+        "kind": "opt"
+       }
+      ],
+      "kind": "tuple"
+     }
+    ],
+    "kind": "opt"
+   },
+   "source_sha": "7fac883e30bbe628"
   },
   "logic.inference.ollama_cloud.OllamaCloudCatalog._show_all": {
    "calls": [
@@ -36667,13 +37796,41 @@
    "source_sha": "f1babd82406b9f91"
   },
   "logic.inference.ollama_cloud.OllamaCloudCatalog.list_models": {
-   "blocked_by": "logic.inference.catalog.fetch_json",
+   "calls": [
+    "logic.inference.catalog.fetch_json",
+    "logic.inference.ollama_cloud.OllamaCloudCatalog._headers",
+    "logic.inference.ollama_cloud.OllamaCloudCatalog._show_all",
+    "logic.inference.ollama_cloud.OllamaCloudCatalog.root",
+    "logic.inference.ollama_cloud._to_model_info"
+   ],
    "end_line": 99,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abollama_cloud\u00bb.\u00abOllamaCloudCatalog\u00bb.\u00ablist_models\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Inference/Ollama_cloud.lean",
    "line": 79,
+   "method_of": "logic.inference.ollama_cloud.OllamaCloudCatalog",
    "module": "logic.inference.ollama_cloud",
-   "ok": false,
-   "reason": "calls logic.inference.catalog.fetch_json (with-src-object)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.inference.ollama_cloud.OllamaCloudCatalog"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "user",
+      "name": "logic.inference.catalog.ModelInfo"
+     }
+    ],
+    "kind": "list",
+    "tuple": true
+   },
+   "source_sha": "f69f017e034390c0"
   },
   "logic.inference.ollama_cloud.OllamaCloudCatalog.root": {
    "calls": [
@@ -37171,7 +38328,7 @@
    "line": 509,
    "module": "logic.inference.openai_compatible",
    "ok": false,
-   "reason": "calls logic.inference.openai_compatible.OpenAICompatibleChatModel._post_once (with-src-object)",
+   "reason": "calls logic.inference.openai_compatible.OpenAICompatibleChatModel._post_once (type-name-of)",
    "reason_key": "calls-blocked"
   },
   "logic.inference.openai_compatible.OpenAICompatibleChatModel._post_once": {
@@ -37179,8 +38336,8 @@
    "line": 524,
    "module": "logic.inference.openai_compatible",
    "ok": false,
-   "reason": "with-src-object: Py.Value (line 527)",
-   "reason_key": "with-src-object"
+   "reason": "type-name-of: Py.Value (line 536)",
+   "reason_key": "type-name-of"
   },
   "logic.inference.openai_compatible.OpenAICompatibleChatModel._raise_for_http_error": {
    "calls": [
@@ -37431,8 +38588,8 @@
    "line": 330,
    "module": "logic.inference.openai_compatible",
    "ok": false,
-   "reason": "with-src-object: Py.Value (line 368)",
-   "reason_key": "with-src-object"
+   "reason": "virtual-call: logic.inference.openai_compatible.OpenAICompatibleChatModel._raise_for_http_error (line 391)",
+   "reason_key": "virtual-call"
   },
   "logic.inference.openai_compatible._CONTEXT_ERROR_CODES": {
    "end_line": 44,
@@ -37609,8 +38766,8 @@
    "line": 70,
    "module": "logic.inference.openai_compatible",
    "ok": false,
-   "reason": "method:str.find (line 81)",
-   "reason_key": "method:str.find"
+   "reason": "inout-arg: NameExpr (line 96)",
+   "reason_key": "inout-arg"
   },
   "logic.inference.openai_compatible._ControlTokenFilter.flush": {
    "end_line": 127,
@@ -37637,11 +38794,27 @@
   },
   "logic.inference.openai_compatible._NETWORK_CHANGED_ERRNOS": {
    "end_line": 218,
+   "globals": [
+    "errno.EADDRNOTAVAIL",
+    "errno.EHOSTDOWN",
+    "errno.ENETDOWN",
+    "errno.ENETRESET"
+   ],
+   "kind": "global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abinference\u00bb.\u00abopenai_compatible\u00bb.\u00ab_NETWORK_CHANGED_ERRNOS\u00bb",
    "line": 209,
    "module": "logic.inference.openai_compatible",
-   "ok": false,
-   "reason": "name: errno",
-   "reason_key": "name"
+   "ok": true,
+   "params": [],
+   "ret": {
+    "args": [
+     {
+      "kind": "any"
+     }
+    ],
+    "kind": "set"
+   },
+   "source_sha": ""
   },
   "logic.inference.openai_compatible._RATE_LIMIT_CODE": {
    "end_line": 137,
@@ -37840,7 +39013,7 @@
    "line": 811,
    "module": "logic.inference.openai_compatible",
    "ok": false,
-   "reason": "calls logic.inference.openai_compatible._ControlTokenFilter.feed (method:str.find)",
+   "reason": "calls logic.inference.openai_compatible._ControlTokenFilter.feed (inout-arg)",
    "reason_key": "calls-blocked"
   },
   "logic.inference.openai_compatible._StreamAccumulator.finish": {
@@ -38145,12 +39318,12 @@
    "reason_key": "calls-blocked"
   },
   "logic.inference.openai_compatible._is_network_change": {
-   "blocked_by": "logic.inference.openai_compatible._NETWORK_CHANGED_ERRNOS",
+   "blocked_by": "logic.inference.openai_compatible._unwrap",
    "end_line": 281,
    "line": 278,
    "module": "logic.inference.openai_compatible",
    "ok": false,
-   "reason": "calls logic.inference.openai_compatible._NETWORK_CHANGED_ERRNOS (name)",
+   "reason": "calls logic.inference.openai_compatible._unwrap (coerce)",
    "reason_key": "calls-blocked"
   },
   "logic.inference.openai_compatible._last_chars": {
@@ -38281,7 +39454,7 @@
    "line": 130,
    "module": "logic.inference.openai_compatible",
    "ok": false,
-   "reason": "calls logic.inference.openai_compatible._ControlTokenFilter.feed (method:str.find)",
+   "reason": "calls logic.inference.openai_compatible._ControlTokenFilter.feed (inout-arg)",
    "reason_key": "calls-blocked"
   },
   "logic.inference.openai_compatible._unwrap": {
@@ -43480,13 +44653,65 @@
    "source_sha": "5d475a0c811313d2"
   },
   "logic.session.Session.available_models": {
-   "blocked_by": "logic.inference.catalog.OpenAICompatibleCatalog.list_models",
+   "calls": [
+    "logic.inference.catalog.OpenAICompatibleCatalog.list_models",
+    "logic.inference.ollama.OllamaCatalog.list_models",
+    "logic.inference.ollama_cloud.OllamaCloudCatalog.list_models",
+    "logic.inference.registry.create_model_catalog"
+   ],
    "end_line": 1010,
+   "ext": {
+    "logic.inference.catalog.ModelCatalog.list_models": {
+     "kind": "method",
+     "raises": [
+      [
+       "builtins.Exception",
+       [
+        "Exception",
+        "BaseException"
+       ]
+      ]
+     ],
+     "ret": {
+      "args": [
+       {
+        "kind": "user",
+        "name": "logic.inference.catalog.ModelInfo"
+       }
+      ],
+      "kind": "list",
+      "tuple": true
+     },
+     "targets": []
+    }
+   },
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abavailable_models\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 1005,
+   "method_of": "logic.session.Session",
    "module": "logic.session",
-   "ok": false,
-   "reason": "calls logic.inference.catalog.OpenAICompatibleCatalog.list_models (calls-blocked)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.session.Session"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "user",
+      "name": "logic.inference.catalog.ModelInfo"
+     }
+    ],
+    "kind": "list",
+    "tuple": true
+   },
+   "source_sha": "5257518f0fa8fd9b"
   },
   "logic.session.Session.cancel_token": {
    "end_line": 729,
@@ -44015,13 +45240,30 @@
    "source_sha": "21f6c8d620e19155"
   },
   "logic.session.Session.refresh_model_info": {
-   "blocked_by": "logic.session.Session.available_models",
+   "calls": [
+    "logic.session.Session.available_models"
+   ],
    "end_line": 1412,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abrefresh_model_info\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 1396,
+   "method_of": "logic.session.Session",
    "module": "logic.session",
-   "ok": false,
-   "reason": "calls logic.session.Session.available_models (calls-blocked)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.session.Session"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "43eea79dd30705c3"
   },
   "logic.session.Session.rename": {
    "blocked_by": "logic.session.Session.persist",
@@ -44108,13 +45350,78 @@
    "reason_key": "unpack-target"
   },
   "logic.session.Session.return_to_recorded_model": {
-   "blocked_by": "logic.inference.catalog.OpenAICompatibleCatalog.list_models",
+   "calls": [
+    "logic.connections.provider_settings",
+    "logic.credentials.CredentialStore.usable",
+    "logic.inference.catalog.OpenAICompatibleCatalog.list_models",
+    "logic.inference.ollama.OllamaCatalog.list_models",
+    "logic.inference.ollama_cloud.OllamaCloudCatalog.list_models",
+    "logic.inference.registry.create_model_catalog",
+    "logic.session.Session._stay",
+    "logic.session.Session.select_model",
+    "logic.session.Session.use_provider",
+    "logic.session._recorded_address",
+    "logic.session._unusable_reason"
+   ],
    "end_line": 1185,
+   "ext": {
+    "logic.inference.catalog.ModelCatalog.list_models": {
+     "kind": "method",
+     "raises": [
+      [
+       "builtins.Exception",
+       [
+        "Exception",
+        "BaseException"
+       ]
+      ]
+     ],
+     "ret": {
+      "args": [
+       {
+        "kind": "user",
+        "name": "logic.inference.catalog.ModelInfo"
+       }
+      ],
+      "kind": "list",
+      "tuple": true
+     },
+     "targets": []
+    }
+   },
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abreturn_to_recorded_model\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 1133,
+   "method_of": "logic.session.Session",
    "module": "logic.session",
-   "ok": false,
-   "reason": "calls logic.inference.catalog.OpenAICompatibleCatalog.list_models (calls-blocked)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.session.Session"
+     }
+    ],
+    [
+     "record",
+     {
+      "kind": "user",
+      "name": "logic.persistence.SessionRecord"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "user",
+      "name": "logic.session.RecordedModel"
+     }
+    ],
+    "kind": "opt"
+   },
+   "source_sha": "f2829ccd529fc131"
   },
   "logic.session.Session.review_changes_with": {
    "end_line": 1390,
@@ -44207,13 +45514,69 @@
    "reason_key": "iterate"
   },
   "logic.session.Session.select_model": {
-   "blocked_by": "logic.session.Session.available_models",
+   "calls": [
+    "logic.inference.settings.InferenceSettings.require_model",
+    "logic.inference.settings.InferenceSettings.with_model",
+    "logic.session.Session._emit",
+    "logic.session.Session._explicit_window",
+    "logic.session.Session._rebuild_model",
+    "logic.session.Session.available_models",
+    "logic.session.Session.use_provider",
+    "logic.session.adopt_context_window"
+   ],
    "end_line": 1051,
+   "kind": "method",
+   "kwonly": [
+    "provider",
+    "base_url"
+   ],
+   "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abselect_model\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 1014,
+   "method_of": "logic.session.Session",
    "module": "logic.session",
-   "ok": false,
-   "reason": "calls logic.session.Session.available_models (calls-blocked)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.session.Session"
+     }
+    ],
+    [
+     "name",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "provider",
+     {
+      "args": [
+       {
+        "kind": "str"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "base_url",
+     {
+      "args": [
+       {
+        "kind": "str"
+       }
+      ],
+      "kind": "opt"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "118f3bfc77bad5f1"
   },
   "logic.session.Session.session_id": {
    "end_line": 780,
@@ -44387,13 +45750,119 @@
    "source_sha": "ebe594298b608e32"
   },
   "logic.session.Session.use_provider": {
-   "blocked_by": "logic.inference.catalog.OpenAICompatibleCatalog.list_models",
+   "calls": [
+    "logic.connections.allowed_key",
+    "logic.connections.provider_settings",
+    "logic.credentials.ProviderKey.__init__",
+    "logic.inference.catalog.OpenAICompatibleCatalog.list_models",
+    "logic.inference.ollama.OllamaCatalog.list_models",
+    "logic.inference.ollama_cloud.OllamaCloudCatalog.list_models",
+    "logic.inference.registry.create_model_catalog",
+    "logic.inference.settings.InferenceSettings.require_model",
+    "logic.inference.settings.same_address",
+    "logic.session.Session._emit",
+    "logic.session.Session._explicit_window",
+    "logic.session.Session._rebuild_model",
+    "logic.session._usual_address",
+    "logic.session.adopt_context_window"
+   ],
    "end_line": 1131,
+   "ext": {
+    "logic.inference.catalog.ModelCatalog.list_models": {
+     "kind": "method",
+     "raises": [
+      [
+       "builtins.Exception",
+       [
+        "Exception",
+        "BaseException"
+       ]
+      ]
+     ],
+     "ret": {
+      "args": [
+       {
+        "kind": "user",
+        "name": "logic.inference.catalog.ModelInfo"
+       }
+      ],
+      "kind": "list",
+      "tuple": true
+     },
+     "targets": []
+    }
+   },
+   "kind": "method",
+   "kwonly": [
+    "base_url",
+    "listed",
+    "recorded"
+   ],
+   "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abuse_provider\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 1053,
+   "method_of": "logic.session.Session",
    "module": "logic.session",
-   "ok": false,
-   "reason": "calls logic.inference.catalog.OpenAICompatibleCatalog.list_models (calls-blocked)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.session.Session"
+     }
+    ],
+    [
+     "provider",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "model",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "base_url",
+     {
+      "args": [
+       {
+        "kind": "str"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "listed",
+     {
+      "args": [
+       {
+        "args": [
+         {
+          "kind": "user",
+          "name": "logic.inference.catalog.ModelInfo"
+         }
+        ],
+        "kind": "list"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "recorded",
+     {
+      "kind": "bool"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "c9b39c0a5499d5ae"
   },
   "logic.session.Session.window_matched": {
    "end_line": 1306,
@@ -44835,13 +46304,63 @@
    "source_sha": "cb0b72887f29cb14"
   },
   "logic.session._enumerate": {
-   "blocked_by": "logic.inference.catalog.OpenAICompatibleCatalog.list_models",
+   "calls": [
+    "logic.inference.catalog.OpenAICompatibleCatalog.list_models",
+    "logic.inference.ollama.OllamaCatalog.list_models",
+    "logic.inference.ollama_cloud.OllamaCloudCatalog.list_models",
+    "logic.inference.registry.create_model_catalog"
+   ],
    "end_line": 1990,
+   "ext": {
+    "logic.inference.catalog.ModelCatalog.list_models": {
+     "kind": "method",
+     "raises": [
+      [
+       "builtins.Exception",
+       [
+        "Exception",
+        "BaseException"
+       ]
+      ]
+     ],
+     "ret": {
+      "args": [
+       {
+        "kind": "user",
+        "name": "logic.inference.catalog.ModelInfo"
+       }
+      ],
+      "kind": "list",
+      "tuple": true
+     },
+     "targets": []
+    }
+   },
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00ab_enumerate\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 1979,
    "module": "logic.session",
-   "ok": false,
-   "reason": "calls logic.inference.catalog.OpenAICompatibleCatalog.list_models (calls-blocked)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "settings",
+     {
+      "kind": "user",
+      "name": "logic.inference.settings.InferenceSettings"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "user",
+      "name": "logic.inference.discovery.DetectedRuntime"
+     }
+    ],
+    "kind": "opt"
+   },
+   "source_sha": "c78eeebf91ae4791"
   },
   "logic.session._missing_key_warning": {
    "calls": [
@@ -45053,13 +46572,42 @@
    "source_sha": "bd4be3e42607da6b"
   },
   "logic.session._setup_on_named_endpoint": {
-   "blocked_by": "logic.session._enumerate",
+   "calls": [
+    "logic.inference.discovery.DetectedRuntime.model",
+    "logic.inference.settings.InferenceSettings.with_model",
+    "logic.session._capability_warnings",
+    "logic.session._enumerate",
+    "logic.session.adopt_context_window",
+    "logic.tuning.ContextTuning.usable_floor"
+   ],
    "end_line": 440,
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00ab_setup_on_named_endpoint\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 411,
    "module": "logic.session",
-   "ok": false,
-   "reason": "calls logic.session._enumerate (calls-blocked)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "config",
+     {
+      "kind": "user",
+      "name": "logic.config.AutoSEConfig"
+     }
+    ],
+    [
+     "configured",
+     {
+      "kind": "user",
+      "name": "logic.inference.settings.InferenceSettings"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "user",
+    "name": "logic.session.SessionSetup"
+   },
+   "source_sha": "d85785aed64d2c30"
   },
   "logic.session._shared_offer_message": {
    "end_line": 2081,
@@ -45289,22 +46837,122 @@
    "source_sha": "50fb94b853756e99"
   },
   "logic.session.setup_for_provider": {
-   "blocked_by": "logic.session._enumerate",
+   "calls": [
+    "logic.config.AutoSEConfig.keyless_addresses",
+    "logic.connections.provider_settings",
+    "logic.inference.discovery.DetectedRuntime.model",
+    "logic.session._capability_warnings",
+    "logic.session._enumerate",
+    "logic.session.adopt_context_window",
+    "logic.tuning.ContextTuning.usable_floor"
+   ],
    "end_line": 487,
+   "kind": "function",
+   "kwonly": [
+    "base_url",
+    "credentials"
+   ],
+   "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00absetup_for_provider\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 443,
    "module": "logic.session",
-   "ok": false,
-   "reason": "calls logic.session._enumerate (calls-blocked)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "config",
+     {
+      "kind": "user",
+      "name": "logic.config.AutoSEConfig"
+     }
+    ],
+    [
+     "provider",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "model",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "base_url",
+     {
+      "args": [
+       {
+        "kind": "str"
+       }
+      ],
+      "kind": "opt"
+     }
+    ],
+    [
+     "credentials",
+     {
+      "kind": "ref",
+      "name": "logic.credentials.CredentialStore"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "user",
+    "name": "logic.session.SessionSetup"
+   },
+   "source_sha": "9061f7bf5a59a755"
   },
   "logic.session.setup_from_config": {
-   "blocked_by": "logic.session._enumerate",
+   "calls": [
+    "logic.inference.discovery.DetectedRuntime.model",
+    "logic.inference.discovery.DetectedRuntime.settings",
+    "logic.inference.discovery.DetectedRuntime.usable",
+    "logic.inference.discovery.discover_local_runtimes",
+    "logic.inference.registry.get_provider",
+    "logic.inference.settings.InferenceSettings.__post_init__",
+    "logic.inference.settings.InferenceSettings.is_ready",
+    "logic.inference.settings.InferenceSettings.with_model",
+    "logic.session._capability_warnings",
+    "logic.session._enumerate",
+    "logic.session._missing_key_warning",
+    "logic.session._names_an_endpoint",
+    "logic.session._no_runtime_message",
+    "logic.session._setup_on_named_endpoint",
+    "logic.session._shared_offer_message",
+    "logic.session.adopt_context_window",
+    "logic.session.shared_offer",
+    "logic.tuning.ContextTuning.usable_floor"
+   ],
    "end_line": 399,
+   "kind": "function",
+   "kwonly": [
+    "discover"
+   ],
+   "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00absetup_from_config\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 307,
    "module": "logic.session",
-   "ok": false,
-   "reason": "calls logic.session._enumerate (calls-blocked)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "config",
+     {
+      "kind": "user",
+      "name": "logic.config.AutoSEConfig"
+     }
+    ],
+    [
+     "discover",
+     {
+      "kind": "bool"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "user",
+    "name": "logic.session.SessionSetup"
+   },
+   "source_sha": "f4998411050a00fd"
   },
   "logic.session.shared_offer": {
    "calls": [
@@ -48071,7 +49719,7 @@
    "line": 175,
    "module": "logic.workflows.spark",
    "ok": false,
-   "reason": "calls logic.common.changes.track_changes (method:any.has_tool)",
+   "reason": "calls logic.common.changes.track_changes (nested-def)",
    "reason_key": "calls-blocked"
   },
   "logic.workflows.spark.SparkWorkflow._outcome": {
@@ -51584,7 +53232,7 @@
    "line": 1537,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "calls logic.common.changes.track_changes (method:any.has_tool)",
+   "reason": "calls logic.common.changes.track_changes (nested-def)",
    "reason_key": "calls-blocked"
   },
   "logic.workflows.staged._track_commands": {
@@ -51815,8 +53463,8 @@
    "line": 1503,
    "module": "logic.workflows.staged",
    "ok": false,
-   "reason": "method:any.unlink (line 1512)",
-   "reason_key": "method:any.unlink"
+   "reason": "binop: Int | Py.Value (line 1515)",
+   "reason_key": "binop"
   },
   "logic.workflows.staged.asks_for_no_changes": {
    "calls": [
@@ -53565,13 +55213,71 @@
    "source_sha": ""
   },
   "tui.activity.ActivityIndicator.__init__": {
-   "blocked_by": "tui.activity._is_tty",
+   "calls": [
+    "tui.activity._is_tty",
+    "tui.keys.KeyReader.__init__",
+    "tui.theme.THEME"
+   ],
    "end_line": 188,
+   "ext": {
+    "rich.console.Console.is_terminal": {
+     "kind": "attr",
+     "raises": [],
+     "ret": {
+      "kind": "bool"
+     },
+     "targets": []
+    },
+    "rich.spinner.Spinner": {
+     "kind": "new",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "rich.spinner.Spinner"
+     },
+     "targets": [
+      {
+       "global": "Spinner",
+       "module": "tui.activity",
+       "path": []
+      }
+     ]
+    }
+   },
+   "kind": "method",
+   "lean": "Py.\u00abtui\u00bb.\u00abactivity\u00bb.\u00abActivityIndicator\u00bb.\u00ab__init__\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 147,
+   "method_of": "tui.activity.ActivityIndicator",
    "module": "tui.activity",
-   "ok": false,
-   "reason": "calls tui.activity._is_tty (method:any.isatty)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "tui.activity.ActivityIndicator"
+     }
+    ],
+    [
+     "console",
+     {
+      "kind": "ext",
+      "name": "rich.console.Console"
+     }
+    ],
+    [
+     "keys",
+     {
+      "kind": "ref",
+      "name": "tui.keys.KeyReader"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "a5ffc8adcfdd06e9"
   },
   "tui.activity.ActivityIndicator._append_thought": {
    "calls": [
@@ -54082,22 +55788,83 @@
    "source_sha": "9bc838b8a52c39d7"
   },
   "tui.activity.ActivityIndicator._on_approval_requested": {
-   "blocked_by": "tui.activity.ActivityIndicator.stop",
+   "calls": [
+    "tui.activity.ActivityIndicator._flush_thought",
+    "tui.activity.ActivityIndicator.close_row",
+    "tui.activity.ActivityIndicator.stop"
+   ],
    "end_line": 403,
+   "kind": "method",
+   "lean": "Py.\u00abtui\u00bb.\u00abactivity\u00bb.\u00abActivityIndicator\u00bb.\u00ab_on_approval_requested\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 396,
+   "method_of": "tui.activity.ActivityIndicator",
    "module": "tui.activity",
-   "ok": false,
-   "reason": "calls tui.activity.ActivityIndicator.stop (calls-blocked)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "tui.activity.ActivityIndicator"
+     }
+    ],
+    [
+     "event",
+     {
+      "kind": "user",
+      "name": "logic.common.events.Event"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "5ce2b8b4773e29a9"
   },
   "tui.activity.ActivityIndicator._on_approval_resolved": {
-   "blocked_by": "tui.activity.ActivityIndicator._resume",
+   "calls": [
+    "tui.activity.ActivityIndicator._resume",
+    "tui.render.denied_line"
+   ],
    "end_line": 408,
+   "ext": {
+    "rich.console.Console.print": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "unit"
+     },
+     "targets": []
+    }
+   },
+   "kind": "method",
+   "lean": "Py.\u00abtui\u00bb.\u00abactivity\u00bb.\u00abActivityIndicator\u00bb.\u00ab_on_approval_resolved\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 405,
+   "method_of": "tui.activity.ActivityIndicator",
    "module": "tui.activity",
-   "ok": false,
-   "reason": "calls tui.activity.ActivityIndicator._resume (calls-blocked)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "tui.activity.ActivityIndicator"
+     }
+    ],
+    [
+     "event",
+     {
+      "kind": "user",
+      "name": "logic.common.events.Event"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "5e954e4de9f44652"
   },
   "tui.activity.ActivityIndicator._on_classification_finished": {
    "calls": [
@@ -54134,13 +55901,38 @@
    "source_sha": "679c82b6b7d8def6"
   },
   "tui.activity.ActivityIndicator._on_classification_started": {
-   "blocked_by": "tui.activity.ActivityIndicator._show",
+   "calls": [
+    "tui.activity.ActivityIndicator._refresh",
+    "tui.activity.ActivityIndicator._show"
+   ],
    "end_line": 299,
+   "kind": "method",
+   "lean": "Py.\u00abtui\u00bb.\u00abactivity\u00bb.\u00abActivityIndicator\u00bb.\u00ab_on_classification_started\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 296,
+   "method_of": "tui.activity.ActivityIndicator",
    "module": "tui.activity",
-   "ok": false,
-   "reason": "calls tui.activity.ActivityIndicator._show (calls-blocked)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "tui.activity.ActivityIndicator"
+     }
+    ],
+    [
+     "event",
+     {
+      "kind": "user",
+      "name": "logic.common.events.Event"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "436141f9072b5bb7"
   },
   "tui.activity.ActivityIndicator._on_context_window_changed": {
    "calls": [
@@ -54542,22 +56334,121 @@
    "source_sha": "f543c81b67c551aa"
   },
   "tui.activity.ActivityIndicator._on_stream_resent": {
-   "blocked_by": "tui.activity.ActivityIndicator._show",
+   "calls": [
+    "tui.activity.ActivityIndicator._flush_thought",
+    "tui.activity.ActivityIndicator._print_above",
+    "tui.activity.ActivityIndicator._show",
+    "tui.theme.THEME"
+   ],
    "end_line": 467,
+   "ext": {
+    "rich.text.Text": {
+     "kind": "new",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "rich.text.Text"
+     },
+     "targets": [
+      {
+       "global": "Text",
+       "module": "tui.activity",
+       "path": []
+      }
+     ]
+    }
+   },
+   "kind": "method",
+   "lean": "Py.\u00abtui\u00bb.\u00abactivity\u00bb.\u00abActivityIndicator\u00bb.\u00ab_on_stream_resent\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 450,
+   "method_of": "tui.activity.ActivityIndicator",
    "module": "tui.activity",
-   "ok": false,
-   "reason": "calls tui.activity.ActivityIndicator._show (calls-blocked)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "tui.activity.ActivityIndicator"
+     }
+    ],
+    [
+     "event",
+     {
+      "kind": "user",
+      "name": "logic.common.events.Event"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "fdaaebb0cf58aaa8"
   },
   "tui.activity.ActivityIndicator._on_tool_call_malformed": {
-   "blocked_by": "tui.activity._clip_at_word",
+   "calls": [
+    "tui.activity.ActivityIndicator._flush_thought",
+    "tui.activity.ActivityIndicator._print_above",
+    "tui.activity.ActivityIndicator._show",
+    "tui.activity._MALFORMED_RETRIES",
+    "tui.activity._REASON_ROW_MAX",
+    "tui.activity._clip_at_word",
+    "tui.theme.THEME"
+   ],
    "end_line": 515,
+   "ext": {
+    "rich.console.Console.width": {
+     "kind": "attr",
+     "raises": [],
+     "ret": {
+      "kind": "int"
+     },
+     "targets": []
+    },
+    "rich.text.Text": {
+     "kind": "new",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "rich.text.Text"
+     },
+     "targets": [
+      {
+       "global": "Text",
+       "module": "tui.activity",
+       "path": []
+      }
+     ]
+    }
+   },
+   "kind": "method",
+   "lean": "Py.\u00abtui\u00bb.\u00abactivity\u00bb.\u00abActivityIndicator\u00bb.\u00ab_on_tool_call_malformed\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 469,
+   "method_of": "tui.activity.ActivityIndicator",
    "module": "tui.activity",
-   "ok": false,
-   "reason": "calls tui.activity._clip_at_word (method:str.find)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "tui.activity.ActivityIndicator"
+     }
+    ],
+    [
+     "event",
+     {
+      "kind": "user",
+      "name": "logic.common.events.Event"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "e3450f036becf7b6"
   },
   "tui.activity.ActivityIndicator._on_tool_call_repeated": {
    "calls": [
@@ -54866,22 +56757,103 @@
    "source_sha": "ca809a3aaac52987"
   },
   "tui.activity.ActivityIndicator._resume": {
-   "blocked_by": "tui.activity.ActivityIndicator._show",
+   "calls": [
+    "tui.activity.ActivityIndicator._show"
+   ],
    "end_line": 790,
+   "kind": "method",
+   "lean": "Py.\u00abtui\u00bb.\u00abactivity\u00bb.\u00abActivityIndicator\u00bb.\u00ab_resume\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 787,
+   "method_of": "tui.activity.ActivityIndicator",
    "module": "tui.activity",
-   "ok": false,
-   "reason": "calls tui.activity.ActivityIndicator._show (calls-blocked)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "tui.activity.ActivityIndicator"
+     }
+    ],
+    [
+     "label",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "a11a179ebe2d46dd"
   },
   "tui.activity.ActivityIndicator._show": {
-   "blocked_by": "tui.keys.KeyReader.start",
+   "calls": [
+    "tui.activity.ActivityIndicator._frame",
+    "tui.activity._TickingStatus.__init__",
+    "tui.keys.KeyReader.start"
+   ],
    "end_line": 285,
+   "ext": {
+    "rich.live.Live": {
+     "kind": "new",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "rich.live.Live"
+     },
+     "targets": [
+      {
+       "global": "Live",
+       "module": "tui.activity",
+       "path": []
+      }
+     ]
+    },
+    "rich.live.Live.start": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "unit"
+     },
+     "targets": []
+    },
+    "rich.spinner.Spinner.update": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "unit"
+     },
+     "targets": []
+    }
+   },
+   "kind": "method",
+   "lean": "Py.\u00abtui\u00bb.\u00abactivity\u00bb.\u00abActivityIndicator\u00bb.\u00ab_show\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 273,
+   "method_of": "tui.activity.ActivityIndicator",
    "module": "tui.activity",
-   "ok": false,
-   "reason": "calls tui.keys.KeyReader.start (calls-blocked)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "tui.activity.ActivityIndicator"
+     }
+    ],
+    [
+     "label",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "14e5b2f80a288c5a"
   },
   "tui.activity.ActivityIndicator._thought_block": {
    "calls": [
@@ -54927,13 +56899,31 @@
    "source_sha": "d153d86f5665d284"
   },
   "tui.activity.ActivityIndicator.begin_answer": {
-   "blocked_by": "tui.activity.ActivityIndicator.stop",
+   "calls": [
+    "tui.activity.ActivityIndicator._flush_thought",
+    "tui.activity.ActivityIndicator.stop"
+   ],
    "end_line": 221,
+   "kind": "method",
+   "lean": "Py.\u00abtui\u00bb.\u00abactivity\u00bb.\u00abActivityIndicator\u00bb.\u00abbegin_answer\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 216,
+   "method_of": "tui.activity.ActivityIndicator",
    "module": "tui.activity",
-   "ok": false,
-   "reason": "calls tui.activity.ActivityIndicator.stop (calls-blocked)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "tui.activity.ActivityIndicator"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "5db47eb2e7e18afa"
   },
   "tui.activity.ActivityIndicator.close_row": {
    "calls": [
@@ -55267,40 +57257,152 @@
    "source_sha": "9a10ac942644ad40"
   },
   "tui.activity.ActivityIndicator.pump_keys": {
-   "blocked_by": "tui.keys.KeyReader.read",
+   "calls": [
+    "tui.activity.ActivityIndicator.cycle_thinking",
+    "tui.activity._MAX_TYPED",
+    "tui.keys.CTRL_O",
+    "tui.keys.KeyReader.read",
+    "tui.keys.strip_escapes"
+   ],
    "end_line": 636,
+   "kind": "method",
+   "lean": "Py.\u00abtui\u00bb.\u00abactivity\u00bb.\u00abActivityIndicator\u00bb.\u00abpump_keys\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 615,
+   "method_of": "tui.activity.ActivityIndicator",
    "module": "tui.activity",
-   "ok": false,
-   "reason": "calls tui.keys.KeyReader.read (calls-blocked)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "tui.activity.ActivityIndicator"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "5209a15fdc9944f6"
   },
   "tui.activity.ActivityIndicator.start": {
-   "blocked_by": "tui.activity.ActivityIndicator._show",
+   "calls": [
+    "tui.activity.ActivityIndicator._show"
+   ],
    "end_line": 206,
+   "ext": {
+    "time.monotonic": {
+     "kind": "call",
+     "raises": [],
+     "ret": {
+      "kind": "float"
+     },
+     "targets": [
+      {
+       "global": "time",
+       "module": "tui.activity",
+       "path": [
+        "monotonic"
+       ]
+      }
+     ]
+    }
+   },
+   "kind": "method",
+   "lean": "Py.\u00abtui\u00bb.\u00abactivity\u00bb.\u00abActivityIndicator\u00bb.\u00abstart\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 192,
+   "method_of": "tui.activity.ActivityIndicator",
    "module": "tui.activity",
-   "ok": false,
-   "reason": "calls tui.activity.ActivityIndicator._show (calls-blocked)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "tui.activity.ActivityIndicator"
+     }
+    ],
+    [
+     "label",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "2e2de299af9337f5"
   },
   "tui.activity.ActivityIndicator.stop": {
-   "blocked_by": "tui.keys.KeyReader.stop",
+   "calls": [
+    "tui.keys.KeyReader.stop"
+   ],
    "end_line": 214,
+   "ext": {
+    "rich.live.Live.stop": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "unit"
+     },
+     "targets": []
+    }
+   },
+   "kind": "method",
+   "lean": "Py.\u00abtui\u00bb.\u00abactivity\u00bb.\u00abActivityIndicator\u00bb.\u00abstop\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 208,
+   "method_of": "tui.activity.ActivityIndicator",
    "module": "tui.activity",
-   "ok": false,
-   "reason": "calls tui.keys.KeyReader.stop (calls-blocked)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "tui.activity.ActivityIndicator"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "48e31973b6fa1edd"
   },
   "tui.activity.ActivityIndicator.streamed": {
-   "blocked_by": "tui.activity.ActivityIndicator.begin_answer",
+   "calls": [
+    "tui.activity.ActivityIndicator.begin_answer"
+   ],
    "end_line": 238,
+   "kind": "method",
+   "lean": "Py.\u00abtui\u00bb.\u00abactivity\u00bb.\u00abActivityIndicator\u00bb.\u00abstreamed\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 223,
+   "method_of": "tui.activity.ActivityIndicator",
    "module": "tui.activity",
-   "ok": false,
-   "reason": "calls tui.activity.ActivityIndicator.begin_answer (calls-blocked)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "tui.activity.ActivityIndicator"
+     }
+    ],
+    [
+     "text",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "714d671fcc768000"
   },
   "tui.activity.ActivityIndicator.take_typed": {
    "end_line": 651,
@@ -55534,11 +57636,46 @@
   },
   "tui.activity._clip_at_word": {
    "end_line": 91,
+   "ext": {
+    "rich.cells.cell_len": {
+     "kind": "call",
+     "raises": [],
+     "ret": {
+      "kind": "int"
+     },
+     "targets": [
+      {
+       "global": "cell_len",
+       "module": "tui.activity",
+       "path": []
+      }
+     ]
+    }
+   },
+   "kind": "function",
+   "lean": "Py.\u00abtui\u00bb.\u00abactivity\u00bb.\u00ab_clip_at_word\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 67,
    "module": "tui.activity",
-   "ok": false,
-   "reason": "method:str.find (line 87)",
-   "reason_key": "method:str.find"
+   "ok": true,
+   "params": [
+    [
+     "text",
+     {
+      "kind": "str"
+     }
+    ],
+    [
+     "width",
+     {
+      "kind": "int"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "bde883f042499c20"
   },
   "tui.activity._describe_arguments": {
    "calls": [
@@ -55566,11 +57703,44 @@
   },
   "tui.activity._is_tty": {
    "end_line": 800,
+   "ext": {
+    "rich.console.Console.file": {
+     "kind": "attr",
+     "raises": [
+      [
+       "AttributeError",
+       [
+        "AttributeError",
+        "Exception",
+        "BaseException"
+       ]
+      ]
+     ],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": []
+    }
+   },
+   "kind": "function",
+   "lean": "Py.\u00abtui\u00bb.\u00abactivity\u00bb.\u00ab_is_tty\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 793,
    "module": "tui.activity",
-   "ok": false,
-   "reason": "method:any.isatty (line 797)",
-   "reason_key": "method:any.isatty"
+   "ok": true,
+   "params": [
+    [
+     "console",
+     {
+      "kind": "ext",
+      "name": "rich.console.Console"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "188f45af09e8268f"
   },
   "tui.app.App.__init__": {
    "end_line": 102,
@@ -55661,21 +57831,40 @@
    "source_sha": "b8f32179e61c739f"
   },
   "tui.app.App._end_activity": {
-   "blocked_by": "tui.activity.ActivityIndicator.stop",
+   "calls": [
+    "tui.activity.ActivityIndicator.finish_turn",
+    "tui.activity.ActivityIndicator.stop",
+    "tui.activity.ActivityIndicator.take_typed"
+   ],
    "end_line": 281,
+   "kind": "method",
+   "lean": "Py.\u00abtui\u00bb.\u00abapp\u00bb.\u00abApp\u00bb.\u00ab_end_activity\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Tui/App.lean",
    "line": 277,
+   "method_of": "tui.app.App",
    "module": "tui.app",
-   "ok": false,
-   "reason": "calls tui.activity.ActivityIndicator.stop (calls-blocked)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "tui.app.App"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "78f8852224906bf2"
   },
   "tui.app.App._input": {
    "end_line": 186,
    "line": 167,
    "module": "tui.app",
    "ok": false,
-   "reason": "name: readline (line 175)",
-   "reason_key": "name"
+   "reason": "untyped: expr line 178 (line 178)",
+   "reason_key": "untyped"
   },
   "tui.app.App._read": {
    "blocked_by": "tui.app.App._input",
@@ -55683,7 +57872,7 @@
    "line": 134,
    "module": "tui.app",
    "ok": false,
-   "reason": "calls tui.app.App._input (name)",
+   "reason": "calls tui.app.App._input (untyped)",
    "reason_key": "calls-blocked"
   },
   "tui.app.App._render_answer": {
@@ -56024,13 +58213,107 @@
    "source_sha": "289fe1f454b2cb33"
   },
   "tui.app._resolve": {
-   "blocked_by": "logic.session.setup_from_config",
+   "calls": [
+    "logic.session.SessionSetup.is_ready",
+    "logic.session.SessionSetup.runtime_for",
+    "logic.session.setup_from_config",
+    "tui.render.error_panel",
+    "tui.render.runtime_table",
+    "tui.render.warning_text",
+    "tui.theme.THEME"
+   ],
    "end_line": 595,
+   "ext": {
+    "rich.console.Console.print": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "unit"
+     },
+     "targets": []
+    },
+    "rich.console.Console.status": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "rich.status.Status"
+     },
+     "targets": []
+    },
+    "rich.status.Status.__enter__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": []
+    },
+    "rich.status.Status.__exit__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": []
+    },
+    "rich.text.Text": {
+     "kind": "new",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "rich.text.Text"
+     },
+     "targets": [
+      {
+       "global": "Text",
+       "module": "tui.app",
+       "path": []
+      }
+     ]
+    },
+    "rich.text.Text.append": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "rich.text.Text"
+     },
+     "targets": []
+    }
+   },
+   "kind": "function",
+   "lean": "Py.\u00abtui\u00bb.\u00abapp\u00bb.\u00ab_resolve\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Tui/App.lean",
    "line": 564,
    "module": "tui.app",
-   "ok": false,
-   "reason": "calls logic.session.setup_from_config (calls-blocked)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "console",
+     {
+      "kind": "ext",
+      "name": "rich.console.Console"
+     }
+    ],
+    [
+     "config",
+     {
+      "kind": "user",
+      "name": "logic.config.AutoSEConfig"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "user",
+      "name": "logic.session.SessionSetup"
+     }
+    ],
+    "kind": "opt"
+   },
+   "source_sha": "abc8a7e53052c223"
   },
   "tui.app._resolve_resume": {
    "blocked_by": "logic.persistence.FileSessionStore.list",
@@ -56120,7 +58403,7 @@
    "line": 396,
    "module": "tui.app",
    "ok": false,
-   "reason": "calls logic.common.processes.exit_cleanly_on_termination (name)",
+   "reason": "calls logic.common.processes.exit_cleanly_on_termination (iterate)",
    "reason_key": "calls-blocked"
   },
   "tui.approval.TerminalApprovalGate.__init__": {
@@ -57214,13 +59497,68 @@
    "reason_key": "calls-blocked"
   },
   "tui.commands._models": {
-   "blocked_by": "logic.session.Session.available_models",
+   "calls": [
+    "logic.session.Session.available_models",
+    "logic.session.Session.inference",
+    "logic.session.Session.model_info",
+    "logic.session.Session.select_model",
+    "tui.approval.TerminalApprovalGate.reset",
+    "tui.commands._resolve_model",
+    "tui.render.model_table",
+    "tui.render.warning_text",
+    "tui.theme.THEME"
+   ],
    "end_line": 180,
+   "ext": {
+    "rich.console.Console.print": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "unit"
+     },
+     "targets": []
+    },
+    "rich.text.Text": {
+     "kind": "new",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "rich.text.Text"
+     },
+     "targets": [
+      {
+       "global": "Text",
+       "module": "tui.commands",
+       "path": []
+      }
+     ]
+    }
+   },
+   "kind": "function",
+   "lean": "Py.\u00abtui\u00bb.\u00abcommands\u00bb.\u00ab_models\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Tui/Commands.lean",
    "line": 149,
    "module": "tui.commands",
-   "ok": false,
-   "reason": "calls logic.session.Session.available_models (calls-blocked)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "app",
+     {
+      "kind": "ref",
+      "name": "tui.app.App"
+     }
+    ],
+    [
+     "argument",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "5fa3a0f39c34c189"
   },
   "tui.commands._next": {
    "blocked_by": "tui.app.App.follow_ups",
@@ -57297,13 +59635,46 @@
    "source_sha": "6921da12c82554b2"
   },
   "tui.commands._runtimes": {
-   "blocked_by": "logic.inference.discovery.discover_local_runtimes",
+   "calls": [
+    "logic.inference.discovery.discover_local_runtimes",
+    "tui.render.runtime_table"
+   ],
    "end_line": 295,
+   "ext": {
+    "rich.console.Console.print": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "unit"
+     },
+     "targets": []
+    }
+   },
+   "kind": "function",
+   "lean": "Py.\u00abtui\u00bb.\u00abcommands\u00bb.\u00ab_runtimes\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Tui/Commands.lean",
    "line": 291,
    "module": "tui.commands",
-   "ok": false,
-   "reason": "calls logic.inference.discovery.discover_local_runtimes (calls-blocked)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "app",
+     {
+      "kind": "ref",
+      "name": "tui.app.App"
+     }
+    ],
+    [
+     "argument",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "ce4d539f39048b7b"
   },
   "tui.commands._session_changes": {
    "calls": [
@@ -57967,7 +60338,7 @@
    "line": 54,
    "module": "tui.headless",
    "ok": false,
-   "reason": "calls logic.common.processes.exit_cleanly_on_termination (name)",
+   "reason": "calls logic.common.processes.exit_cleanly_on_termination (iterate)",
    "reason_key": "calls-blocked"
   },
   "tui.interrupt.STUCK_AFTER_SECONDS": {
@@ -58420,8 +60791,8 @@
    "line": 82,
    "module": "tui.interrupt",
    "ok": false,
-   "reason": "name: signal (line 111)",
-   "reason_key": "name"
+   "reason": "iterate: (Py.Value \u00d7 Py.Value) (line 111)",
+   "reason_key": "iterate"
   },
   "tui.interrupt.stop_on_interrupt": {
    "end_line": 79,
@@ -58501,11 +60872,31 @@
   },
   "tui.keys.KeyReader._fd": {
    "end_line": 129,
+   "kind": "method",
+   "lean": "Py.\u00abtui\u00bb.\u00abkeys\u00bb.\u00abKeyReader\u00bb.\u00ab_fd\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Tui/Keys.lean",
    "line": 125,
+   "method_of": "tui.keys.KeyReader",
    "module": "tui.keys",
-   "ok": false,
-   "reason": "method:any.fileno (line 127)",
-   "reason_key": "method:any.fileno"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "tui.keys.KeyReader"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "kind": "int"
+     }
+    ],
+    "kind": "opt"
+   },
+   "source_sha": "0e1630ea8ccafbad"
   },
   "tui.keys.KeyReader.active": {
    "end_line": 80,
@@ -58532,38 +60923,275 @@
   },
   "tui.keys.KeyReader.available": {
    "end_line": 75,
+   "globals": [
+    "tui.keys.termios"
+   ],
+   "kind": "property",
+   "lean": "Py.\u00abtui\u00bb.\u00abkeys\u00bb.\u00abKeyReader\u00bb.\u00abavailable\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Tui/Keys.lean",
    "line": 67,
+   "method_of": "tui.keys.KeyReader",
    "module": "tui.keys",
-   "ok": false,
-   "reason": "name: termios (line 70)",
-   "reason_key": "name"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "tui.keys.KeyReader"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "1fa22bf5c8e0518e"
   },
   "tui.keys.KeyReader.read": {
-   "blocked_by": "tui.keys.KeyReader._fd",
+   "calls": [
+    "tui.keys.KeyReader._fd",
+    "tui.keys.KeyReader.active"
+   ],
    "end_line": 123,
+   "ext": {
+    "os.read": {
+     "kind": "call",
+     "raises": [
+      [
+       "builtins.OSError",
+       [
+        "OSError",
+        "Exception",
+        "BaseException"
+       ]
+      ]
+     ],
+     "ret": {
+      "kind": "bytes"
+     },
+     "targets": [
+      {
+       "global": "os",
+       "module": "tui.keys",
+       "path": [
+        "read"
+       ]
+      }
+     ]
+    },
+    "select.select": {
+     "kind": "call",
+     "raises": [
+      [
+       "builtins.OSError",
+       [
+        "OSError",
+        "Exception",
+        "BaseException"
+       ]
+      ]
+     ],
+     "ret": {
+      "args": [
+       {
+        "args": [
+         {
+          "kind": "int"
+         }
+        ],
+        "kind": "list"
+       },
+       {
+        "args": [
+         {
+          "kind": "unit"
+         }
+        ],
+        "kind": "list"
+       },
+       {
+        "args": [
+         {
+          "kind": "unit"
+         }
+        ],
+        "kind": "list"
+       }
+      ],
+      "kind": "tuple"
+     },
+     "targets": [
+      {
+       "global": "select",
+       "module": "tui.keys",
+       "path": [
+        "select"
+       ]
+      }
+     ]
+    }
+   },
+   "kind": "method",
+   "lean": "Py.\u00abtui\u00bb.\u00abkeys\u00bb.\u00abKeyReader\u00bb.\u00abread\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Tui/Keys.lean",
    "line": 107,
+   "method_of": "tui.keys.KeyReader",
    "module": "tui.keys",
-   "ok": false,
-   "reason": "calls tui.keys.KeyReader._fd (method:any.fileno)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "tui.keys.KeyReader"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": "112880053bef9a6b"
   },
   "tui.keys.KeyReader.start": {
-   "blocked_by": "tui.keys.KeyReader._fd",
+   "calls": [
+    "tui.keys.KeyReader._fd",
+    "tui.keys.KeyReader.active",
+    "tui.keys.KeyReader.available"
+   ],
    "end_line": 93,
+   "ext": {
+    "termios.tcgetattr": {
+     "kind": "call",
+     "raises": [
+      [
+       "termios.error",
+       [
+        "error",
+        "Exception",
+        "BaseException"
+       ]
+      ]
+     ],
+     "ret": {
+      "args": [
+       {
+        "kind": "any"
+       }
+      ],
+      "kind": "list"
+     },
+     "targets": [
+      {
+       "global": "termios",
+       "module": "tui.keys",
+       "path": [
+        "tcgetattr"
+       ]
+      }
+     ]
+    },
+    "tty.setcbreak": {
+     "kind": "call",
+     "raises": [
+      [
+       "termios.error",
+       [
+        "error",
+        "Exception",
+        "BaseException"
+       ]
+      ]
+     ],
+     "ret": {
+      "kind": "unit"
+     },
+     "targets": [
+      {
+       "global": "tty",
+       "module": "tui.keys",
+       "path": [
+        "setcbreak"
+       ]
+      }
+     ]
+    }
+   },
+   "kind": "method",
+   "lean": "Py.\u00abtui\u00bb.\u00abkeys\u00bb.\u00abKeyReader\u00bb.\u00abstart\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Tui/Keys.lean",
    "line": 82,
+   "method_of": "tui.keys.KeyReader",
    "module": "tui.keys",
-   "ok": false,
-   "reason": "calls tui.keys.KeyReader._fd (method:any.fileno)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "tui.keys.KeyReader"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "43499a15e395bda4"
   },
   "tui.keys.KeyReader.stop": {
-   "blocked_by": "tui.keys.KeyReader._fd",
+   "calls": [
+    "tui.keys.KeyReader._fd"
+   ],
    "end_line": 105,
+   "ext": {
+    "termios.tcsetattr": {
+     "kind": "call",
+     "raises": [
+      [
+       "termios.error",
+       [
+        "error",
+        "Exception",
+        "BaseException"
+       ]
+      ]
+     ],
+     "ret": {
+      "kind": "unit"
+     },
+     "targets": [
+      {
+       "global": "termios",
+       "module": "tui.keys",
+       "path": [
+        "tcsetattr"
+       ]
+      }
+     ]
+    }
+   },
+   "globals": [
+    "termios.TCSADRAIN"
+   ],
+   "kind": "method",
+   "lean": "Py.\u00abtui\u00bb.\u00abkeys\u00bb.\u00abKeyReader\u00bb.\u00abstop\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Tui/Keys.lean",
    "line": 95,
+   "method_of": "tui.keys.KeyReader",
    "module": "tui.keys",
-   "ok": false,
-   "reason": "calls tui.keys.KeyReader._fd (method:any.fileno)",
-   "reason_key": "calls-blocked"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "tui.keys.KeyReader"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "36b9aaa60b24bad7"
   },
   "tui.keys._ESCAPE_SEQUENCE": {
    "end_line": 49,

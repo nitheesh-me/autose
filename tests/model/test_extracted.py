@@ -24,6 +24,7 @@ import os
 import struct
 import subprocess
 import sys
+import types
 import zlib
 from pathlib import Path
 from typing import Any
@@ -79,6 +80,18 @@ def lean():
 
 
 # --------------------------------------------------------------------------- Python objects
+
+_ABSENT = object()
+
+
+def _resolve_or(fullname: str, default: Any) -> Any:
+    """``resolve``, or ``default`` when the running interpreter has no such attribute
+    (``getattr(os, "O_NOFOLLOW", 0)`` on a platform without it)."""
+    try:
+        return resolve(fullname)
+    except (ImportError, AttributeError, KeyError):
+        return default
+
 
 def resolve(fullname: str) -> Any:
     """Import ``a.b.C.f`` by finding the longest importable module prefix."""
@@ -454,6 +467,9 @@ def encode_any(v: Any) -> Any:
         return Heap.current.ref(v, full)
     if info is not None and info.get("fields") is not None:
         return {"record": [full, [[f, encode_any(getattr(v, f))] for f, _ in info["fields"]]]}
+    if isinstance(v, types.ModuleType):
+        # A module as a value (an optional import): which module it is.
+        return {"record": ["builtins.module", [["__name__", v.__name__]]]}
     if inspect.ismethod(v) and not isinstance(v.__self__, type):
         fn = v.__func__
         if fn.__module__.split(".")[0] in ("gui", "logic", "tui") and "<" not in fn.__qualname__:
@@ -464,6 +480,11 @@ def encode_any(v: Any) -> Any:
                 ["__func__", {"record": ["builtins.function",
                                          [["__qualname__", f"{fn.__module__}.{fn.__qualname__}"]]]}]]]}
     named = getattr(v, "__module__", None), getattr(v, "__qualname__", None)
+    if inspect.isfunction(v) and named[0] and named[0].split(".")[0] in ("gui", "logic", "tui") and \
+            named[1] and "<" in named[1]:
+        # A lambda or nested function of src/ as a value: which function it is, as Lean's lifted
+        # closure names it.
+        return {"record": ["builtins.function", [["__qualname__", f"{named[0]}.{named[1]}"]]]}
     if named[0] and named[1] and "<" not in named[1] and not inspect.ismethod(v) and \
             not named[0].startswith("tests") and (isinstance(v, type) or inspect.isroutine(v)):
         # A function or class as a value: CPython's object for it, by module.qualname (as Lean names it).
@@ -596,6 +617,11 @@ def canonical(roots: list[Any], heap: list[list]) -> tuple[list[Any], list[list]
                     attrs = sorted(heap[a][1], key=lambda p: p[0])
                     out[order[a]][1] = [[k, walk(v)] for k, v in attrs]
                 return {"ref": [cls, order[a]]}
+            if set(j) == {"record"} and j["record"][0] == "builtins.function":
+                # A function object is which function it is (Lean's lifted closure also carries
+                # its Lean name and captured values, which Python's object keeps out of sight).
+                return {"record": ["builtins.function",
+                                   [walk(p) for p in j["record"][1] if p[0] not in ("__lean__", "__captured__")]]}
             return {k: walk(v) for k, v in j.items()}
         if isinstance(j, list):
             return [walk(x) for x in j]
@@ -890,6 +916,10 @@ def renumber_new(j: Any, n_before: int) -> Any:
             if addr >= n_before:
                 addr = n_before + seen.setdefault(addr, len(seen))
             return {"ref": [cls, addr]}
+        if isinstance(x, dict) and set(x) == {"record"} and x["record"][0] == "builtins.function":
+            # which function (Lean's lifted closure also carries its Lean name and captures)
+            return {"record": ["builtins.function",
+                               [walk(p) for p in x["record"][1] if p[0] not in ("__lean__", "__captured__")]]}
         if isinstance(x, dict):
             return {a: walk(b) for a, b in x.items()}
         if isinstance(x, list):
@@ -1060,8 +1090,9 @@ def test_extracted_agrees_with_python(full: str, lean: Lean) -> None:
             after_heap = Heap.current.objs
         finally:
             World.current = None
-        globs = [[g, state_enc[g] if g in state_enc else encode_any(resolve(g))]
-                 for f in closure(full) for g in FUNCS[f].get("globals", [])]
+        globs = [[g, state_enc[g] if g in state_enc else encode_any(got)]
+                 for f in closure(full) for g in FUNCS[f].get("globals", [])
+                 if g in state_enc or (got := _resolve_or(g, _ABSENT)) is not _ABSENT]  # absent: none given
         reply = lean(full, before, world.answers, before_heap, globs)
         assert "error" not in reply, reply
         got = ("ok", reply["ok"]) if "ok" in reply else ("raise", reply.get("raise"))

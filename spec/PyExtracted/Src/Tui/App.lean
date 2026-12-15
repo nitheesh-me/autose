@@ -4,6 +4,10 @@ import PyExtracted.Object
 import PyExtracted.Builtins
 import PyExtracted.Src.Gui.Bridge
 import PyExtracted.Src.Logic.Common.Allowances
+import PyExtracted.Src.Logic.Config
+import PyExtracted.Src.Logic.Inference.Catalog
+import PyExtracted.Src.Logic.Inference.Discovery
+import PyExtracted.Src.Logic.Inference.Settings
 import PyExtracted.Src.Tui.Approval
 import PyExtracted.Src.Tui.Theme
 
@@ -26,6 +30,13 @@ def Py.«tui».«app».«App».«_announce_stop» («self» : Py.Value) («first
   if !«first» then
     return ()
   let _ ← (do let __v1 ← Py.getAttr «self» "activity"; Py.«tui».«activity».«ActivityIndicator».«note» __v1 "stopping after the current step — ctrl-c again to abort now" none)
+  return ()
+
+def Py.«tui».«app».«App».«_end_activity» («self» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  let _ ← (do let __v1 ← Py.getAttr «self» "activity"; Py.«tui».«activity».«ActivityIndicator».«finish_turn» __v1)
+  let _ ← (do let __v2 ← Py.getAttr «self» "activity"; Py.«tui».«activity».«ActivityIndicator».«stop» __v2)
+  let _ ← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "activity"; Py.«tui».«activity».«ActivityIndicator».«take_typed» __v3); pure ((Py.toValue (__v4 : String)))); Py.setAttr «self» "_carried" __v5)
   return ()
 
 def Py.«tui».«app».«App».«_render_answer» («self» : Py.Value) («turn» : Py.Value) («collected» : (List String)) : Py.M Unit := do
@@ -83,6 +94,46 @@ def Py.«tui».«app».«_report_restored_rules» («console» : Py.Value) («se
   for «note» in (← Py.«logic».«session».«Session».«dropped_allowances» «session») do
     let _ ← (do let __v6 ← (do let __v5 ← Py.«tui».«render».«warning_text» ("will ask again: " ++ «note»); Py.ext "rich.console.Console.print" [«console», __v5]); (Py.fromValue __v6 : Py.M Unit))
   return ()
+
+def Py.«tui».«app».«_resolve» [Py.Funcs] («console» : Py.Value) («config» : Py.«logic».«config».«AutoSEConfig») : Py.M (Option Py.«logic».«session».«SessionSetup») := do
+  let mut «setup» : Py.«logic».«session».«SessionSetup» := default
+  let mut «inference» : (Option Py.«logic».«inference».«settings».«InferenceSettings») := default
+  let mut «runtime» : (Option Py.«logic».«inference».«discovery».«DetectedRuntime») := default
+  let mut «detail» : Py.Value := default
+  let __cm2 ← (do let __v1 ← Py.ext "rich.text.Text" [(Py.toValue ("looking for a local model runtime…" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]; Py.ext "rich.console.Console.status" [«console», __v1, (Py.Value.dict [(Py.Value.str "spinner", (Py.toValue ("dots" : String)))])])
+  let _ ← Py.ext "rich.status.Status.__enter__" [__cm2]
+  let __tok2 ← Py.token
+  try
+    «setup» := (← Py.«logic».«session».«setup_from_config» «config» true)
+    pure ()
+  catch __e2 =>
+    Py.markExited __tok2
+    if !(Py.truthy (← Py.ext "rich.status.Status.__exit__" [__cm2, (Py.Value.str __e2.cls)])) then
+      throw __e2
+  finally
+    if !(← Py.exitedQ __tok2) then
+      let _ ← Py.ext "rich.status.Status.__exit__" [__cm2, Py.Value.none]
+  if (← (do let __v3 ← Py.«logic».«session».«SessionSetup».«is_ready» «setup»; pure (!__v3))) then
+    for «message» in «setup».«warnings» do
+      let _ ← (do let __v5 ← (do let __v4 ← Py.«tui».«render».«error_panel» «message» "No model available"; Py.ext "rich.console.Console.print" [«console», __v4]); (Py.fromValue __v5 : Py.M Unit))
+    if (← Py.__bool__ «setup».«runtimes») then
+      let _ ← (do let __v7 ← (do let __v6 ← Py.«tui».«render».«runtime_table» «setup».«runtimes»; Py.ext "rich.console.Console.print" [«console», __v6]); (Py.fromValue __v7 : Py.M Unit))
+    return none
+  «inference» := «setup».«inference»
+  if !«inference».isSome then
+    Py.builtinRaise "AssertionError" ""
+  «runtime» := (← Py.«logic».«session».«SessionSetup».«runtime_for» «setup» ((Py.narrow «inference»).«base_url»))
+  «detail» := (← Py.ext "rich.text.Text" [])
+  let _ ← Py.ext "rich.text.Text.append" [«detail», (Py.toValue (("  " ++ Py.«tui».«theme».«THEME».«ok_glyph» ++ " ") : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«success» : String)))])]
+  let _ ← Py.ext "rich.text.Text.append" [«detail», (Py.toValue ((Py.narrow «inference»).«provider» : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«accent» : String)))])]
+  let _ ← Py.ext "rich.text.Text.append" [«detail», (Py.toValue ((" at " ++ (Py.narrow «inference»).«base_url») : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]
+  if (← (do if «runtime».isSome then (do let __v8 ← Py.len ((Py.narrow «runtime»).«models»); pure (decide (__v8 > 1))) else pure false)) then
+    let _ ← (do let __v12 ← (do let __v11 ← (do let __v10 ← (do let __v9 ← Py.len ((Py.narrow «runtime»).«models»); pure (Py.PyStr.str __v9)); pure (("  (" ++ __v10 ++ " models — /model to switch)"))); pure ((Py.toValue (__v11 : String)))); Py.ext "rich.text.Text.append" [«detail», __v12, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])])
+  let _ ← (do let __v13 ← Py.ext "rich.console.Console.print" [«console», «detail»]; (Py.fromValue __v13 : Py.M Unit))
+  for «message» in «setup».«warnings» do
+    let _ ← (do let __v15 ← (do let __v14 ← Py.«tui».«render».«warning_text» «message»; Py.ext "rich.console.Console.print" [«console», __v14]); (Py.fromValue __v15 : Py.M Unit))
+  let _ ← (do let __v16 ← Py.ext "rich.console.Console.print" [«console»]; (Py.fromValue __v16 : Py.M Unit))
+  return (some «setup»)
 
 def Py.«tui».«app».«_store_for» («workspace_root» : Py.Value) : Py.M Py.Value := do
   return (← (do let __o ← Py.alloc "logic.persistence.FileSessionStore"; let _ ← (do let __v1 ← Py.ext "pathlib.Path.__truediv__" [«workspace_root», (Py.Value.handle "pathlib.Path" 3205743740)]; Py.«logic».«persistence».«FileSessionStore».«__init__» __o __v1 Py.«logic».«persistence».«DEFAULT_MAX_SESSIONS» Py.«logic».«persistence».«DEFAULT_MAX_STORED_CHANGE_BYTES» Py.«logic».«persistence».«DEFAULT_MAX_STORED_SESSION_BYTES»); pure __o))

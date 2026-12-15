@@ -62,6 +62,11 @@ def Py.«logic».«common».«tools».«filesystem».«_folder_inside» («path�
     let _ ← (do let __v3 ← (do let __v2 ← Py.«logic».«common».«workspace».«Workspace».«contains» «workspace» «folder»; pure ((Py.toValue (__v2 : Bool)))); Py.cSetItem «seen» «folder» __v3)
   return (← (do let __v4 ← (do let __v ← Py.deref «seen»; (Py.fromValue __v : Py.M (Py.Dict Py.Value Bool))); Py.Dict.getItem __v4 «folder»))
 
+def Py.«logic».«common».«tools».«filesystem».«_interpreter»  : Py.M String := do
+  if (← (do let __v2 ← (do let __v1 ← (Py.readGlobal "os.name"); (Py.fromValue __v1 : Py.M String)); pure ((← Py.__eq__ __v2 "nt")))) then
+    return (← (do let __v6 ← (do let __b5 ← Py.readGlobalOr "sys._base_executable" (Py.toValue ("" : String)); (do if (← Py.__bool__ __b5) then pure __b5 else (do let __v4 ← (do let __v3 ← (Py.readGlobal "sys.executable"); (Py.fromValue __v3 : Py.M String)); pure ((Py.toValue (__v4 : String)))))); (Py.fromValue __v6 : Py.M String)))
+  return (← (do let __v7 ← (Py.readGlobal "sys.executable"); (Py.fromValue __v7 : Py.M String)))
+
 def Py.«logic».«common».«tools».«filesystem».«_is_skipped» («path» : Py.Value) («root» : Py.Value) : Py.M Bool := do
   let mut «parts» : (List String) := default
   try

@@ -16,3 +16,8 @@ def Py.«logic».«common».«tool».«Tool».«to_openai_schema» («self» : P
 
 def Py.«logic».«common».«tool».«__all__» : (List String) :=
   ["NothingStarted", "Tool", "ToolHandler", "ToolPrecheck", "clone_tools", "tools_schema"]
+
+def Py.«logic».«common».«tool».«tools_schema» («tools» : Py.Value) : Py.M (List (Py.Dict Py.Value Py.Value)) := do
+  let mut «values» : Py.Value := default
+  «values» := (← (do if (Py.Value.isa «tools» "dict") then (do let __v1 ← Py.Value.values «tools»; pure ((Py.toValue (__v1 : (List Py.Value))))) else (do let __v2 ← (Py.fromValue «tools» : Py.M (List Py.Value)); pure ((Py.toValue (__v2 : (List Py.Value)))))))
+  return (← (List.flatten <$> ((← Py.Value.iter «values»)).mapM (fun «tool» => ((fun __x => [__x]) <$> (do let __v4 ← (do let __o := «tool»; match __o with | .ref "logic.common.tool.Tool" _ => (do (do let __v3 ← Py.«logic».«common».«tool».«Tool».«to_openai_schema» __o; pure ((Py.toValue (__v3 : (Py.Dict Py.Value Py.Value)))))) | .handle __c _ => (do Py.ext (__c ++ ".to_openai_schema") [__o]) | __v => Py.Value.castError "the method to_openai_schema of a value, dynamically" __v); (Py.fromValue __v4 : Py.M (Py.Dict Py.Value Py.Value)))))))

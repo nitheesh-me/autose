@@ -5,6 +5,10 @@ import PyExtracted.Builtins
 import PyExtracted.Src.Logic.Config
 import PyExtracted.Src.Logic.Inference.Catalog
 import PyExtracted.Src.Logic.Inference.Discovery
+import PyExtracted.Src.Logic.Inference.Ollama
+import PyExtracted.Src.Logic.Inference.Ollama_cloud
+import PyExtracted.Src.Logic.Inference.Registry
+import PyExtracted.Src.Logic.Inference.Settings
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -43,6 +47,22 @@ def Py.«logic».«diagnostics».«__all__» : (List String) :=
 
 def Py.«logic».«diagnostics».«_any_tool_capable» («runtimes» : (List Py.«logic».«inference».«discovery».«DetectedRuntime»)) : Py.M Bool := do
   return (← (Py.anyM «runtimes» (fun «runtime» => (Py.anyM «runtime».«models» (fun «model» => Py.«logic».«inference».«catalog».«ModelInfo».«is_tool_capable» «model»)))))
+
+def Py.«logic».«diagnostics».«_probe_configured» [Py.Funcs] («config» : Py.«logic».«config».«AutoSEConfig») : Py.M (Option Py.«logic».«inference».«discovery».«DetectedRuntime») := do
+  let mut «settings» : Py.«logic».«inference».«settings».«InferenceSettings» := default
+  let mut «models» : (List Py.«logic».«inference».«catalog».«ModelInfo») := default
+  «settings» := «config».«inference»
+  if (← (do let __v2 ← (do let __v1 ← Py.«logic».«inference».«settings».«InferenceSettings».«is_ready» «settings»; pure (!__v1)); pure ((__v2 || !(Py.truthy «settings».«base_url»))))) then
+    return none
+  try
+    «models» := (← (do let __o := (← Py.«logic».«inference».«registry».«create_model_catalog» «settings»); match Py.Value.typeName __o with | "logic.inference.catalog.OpenAICompatibleCatalog" => Py.«logic».«inference».«catalog».«OpenAICompatibleCatalog».«list_models» __o | "logic.inference.ollama.OllamaCatalog" => Py.«logic».«inference».«ollama».«OllamaCatalog».«list_models» __o | "logic.inference.ollama_cloud.OllamaCloudCatalog" => Py.«logic».«inference».«ollama_cloud».«OllamaCloudCatalog».«list_models» __o | _ => (do let __v4 ← Py.ext "logic.inference.catalog.ModelCatalog.list_models" [__o]; (Py.fromValue __v4 : Py.M (List Py.«logic».«inference».«catalog».«ModelInfo»)))))
+  catch __e3 =>
+    if __e3.isa "Exception" then
+      let «exc» := __e3
+      return (some ({ «provider» := «settings».«provider», «base_url» := «settings».«base_url», «reachable» := false, «models» := [], «error» := ("could not reach " ++ «settings».«base_url» ++ ": " ++ «exc».msg), «description» := "" } : Py.«logic».«inference».«discovery».«DetectedRuntime»))
+    else
+      throw __e3
+  return (some ({ «provider» := «settings».«provider», «base_url» := «settings».«base_url», «reachable» := true, «models» := «models», «error» := "", «description» := "" } : Py.«logic».«inference».«discovery».«DetectedRuntime»))
 
 def Py.«logic».«diagnostics».«_same_url» («left» : String) («right» : String) : Py.M Bool := do
   return (← Py.__eq__ (Py.Str.lower (Py.Str.rstripChars «left» "/")) (Py.Str.lower (Py.Str.rstripChars «right» "/")))

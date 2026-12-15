@@ -150,6 +150,32 @@ def Py.«logic».«common».«tools».«shell».«_cd_target» («rest» : (List
   «target» := (← (do if (← (do let __v4 ← Py.len «rest»; pure (decide («index» < __v4)))) then Py.List.getItem «rest» «index» else pure ""))
   return (if (Py.«logic».«common».«tools».«shell».«_OPERATORS».contains «target») then "" else «target»)
 
+def Py.«logic».«common».«tools».«shell».«_delimiter» («command» : String) («index» : Int) : Py.M ((Option String) × Int) := do
+  let mut «index» := «index»
+  let mut «parts» : (List String) := default
+  let mut «length» : Int := default
+  let mut «char» : String := default
+  let mut «end» : Int := default
+  let mut «delimiter» : String := default
+  «parts» := []
+  «length» := (← Py.len «command»)
+  for _ in Py.forever do
+    if !(← (do if decide («index» < «length») then (do let __v1 ← Py.Str.getItem «command» «index»; pure (!(Py.Str.contains " \t\n;&|<>()" __v1))) else pure false)) then break
+    «char» := (← Py.Str.getItem «command» «index»)
+    if (Py.Str.contains "\\$`" «char») then
+      return (let __t2 := ((), «index»); (none, __t2.2))
+    if (Py.Str.contains "'\"" «char») then
+      «end» := (Py.Str.findFrom «command» «char» («index» + 1))
+      if (← (do if decide («end» < 0) then pure true else (do let __v3 ← Py.__eq__ «char» "\""; pure ((__v3 && ((("\\$`".toList.map String.singleton).map (fun «c» => (Py.toValue ((Py.Str.contains (Py.Str.slice «command» (some («index» + 1)) (some «end»)) «c») : Bool)))).any Py.truthy)))))) then
+        return (let __t4 := ((), «index»); (none, __t4.2))
+      «parts» := «parts» ++ [(Py.Str.slice «command» (some («index» + 1)) (some «end»))]
+      «index» := («end» + 1)
+    else
+      «parts» := «parts» ++ [«char»]
+      «index» := («index» + 1)
+  «delimiter» := (Py.Str.join "" «parts»)
+  return (← (do let __v5 ← (do if (← Py.__bool__ «delimiter») then pure (some «delimiter») else pure none); pure ((__v5, «index»))))
+
 def Py.«logic».«common».«tools».«shell».«_git_runs_a_shell» («words» : (List String)) : Py.M Bool := do
   return (← (Py.anyM «words» (fun «word» => (do let __v3 ← Py.__eq__ «word» "git"; pure ((__v3 || ((Py.Str.endswith «word» "/git") || (Py.Str.startswith «word» "GIT_"))))))))
 

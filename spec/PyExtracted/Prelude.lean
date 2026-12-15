@@ -144,6 +144,12 @@ def readGlobal (name : String) : M Value := do
   | some (_, v) => pure v
   | none => throw { cls := "RuntimeError", mro := ["RuntimeError", "Exception", "BaseException"],
                     msg := s!"global {name} not given" }
+/-- `getattr(module, name, default)`: the global as given, or the default when the running
+interpreter's module has no such attribute (the tests then give none). -/
+def readGlobalOr (name : String) (d : Value) : M Value := do
+  match (← get).globals.find? (·.1 == name) with
+  | some (_, v) => pure v
+  | none => pure d
 /-- A module global changed (`_PROVIDERS[key] = provider`): its new value, for every later read. -/
 def writeGlobal (name : String) (v : Value) : M Unit := do
   let w ← get

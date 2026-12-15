@@ -3,6 +3,7 @@ import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
 import PyExtracted.Src.Logic.Inference.Settings
+import PyExtracted.Src.Tui.Keys
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -105,12 +106,57 @@ def Py.«logic».«inference».«catalog».«OpenAICompatibleCatalog».«__init_
   Py.setAttr «self» "_settings" (Py.toValue («settings» : Py.«logic».«inference».«settings».«InferenceSettings»))
   return ()
 
-def Py.«logic».«inference».«catalog».«__all__» : (List String) :=
-  ["ModelInfo", "ModelCatalog", "LoadedWindow", "LoadedWindowReader", "OpenAICompatibleCatalog", "fetch_json"]
-
 def Py.«logic».«inference».«catalog».«_openai_model» («entry» : (Py.Dict Py.Value Py.Value)) : Py.M Py.«logic».«inference».«catalog».«ModelInfo» := do
   let mut «served» : Py.Value := default
   «served» := («entry».getD (Py.toValue ("max_model_len" : String)) Py.Value.none)
   if (← (do if (Py.Value.isa «served» "int") then (do if !(Py.Value.isa «served» "bool") then (do let __v1 ← (Py.fromValue «served» : Py.M Int); pure (decide (__v1 > 0))) else pure false) else pure false)) then
     return (← (do let __v4 ← (do let __v2 ← Py.Dict.getItem «entry» (Py.toValue ("id" : String)); Py.Value.strM __v2); let __v5 ← (do let __v3 ← (Py.fromValue «served» : Py.M Int); pure ((some __v3))); pure (({ «name» := __v4, «context_length» := __v5, «context_length_measured» := true, «max_context_length» := none, «supports_tools» := none, «parameter_size» := "", «quantization» := "", «size_bytes» := none, «family» := "", «gpu_fraction» := none } : Py.«logic».«inference».«catalog».«ModelInfo»))))
   return (← (do let __v7 ← (do let __v6 ← Py.Dict.getItem «entry» (Py.toValue ("id" : String)); Py.Value.strM __v6); pure (({ «name» := __v7, «context_length» := none, «context_length_measured» := false, «max_context_length» := none, «supports_tools» := none, «parameter_size» := "", «quantization» := "", «size_bytes» := none, «family» := "", «gpu_fraction» := none } : Py.«logic».«inference».«catalog».«ModelInfo»))))
+
+def Py.«logic».«inference».«catalog».«fetch_json» («url» : String) («headers» : (Option (Py.Dict String String))) («data» : (Option Py.Bytes)) («timeout» : (Option Float)) : Py.M (Py.Dict Py.Value Py.Value) := do
+  let mut «request» : Py.Value := default
+  let mut «response» : Py.Value := default
+  let mut «payload» : Py.Value := default
+  «request» := (← (do let __v2 ← (do let __v1 ← (do if (← Py.__bool__ «headers») then pure (Py.narrow «headers») else pure (Py.Dict.ofList [("Accept", "application/json")])); pure ((Py.toValue (__v1 : (Py.Dict String String))))); Py.ext "urllib.request.Request" [(Py.toValue («url» : String)), (Py.Value.dict [(Py.Value.str "data", (Py.toValue («data» : (Option Py.Bytes)))), (Py.Value.str "headers", __v2), (Py.Value.str "method", (Py.toValue ((if «data».isSome then "POST" else "GET") : String)))])]))
+  try
+    let __cm4 ← Py.ext "urllib.request.urlopen" [«request», (Py.Value.dict [(Py.Value.str "timeout", (Py.toValue («timeout» : (Option Float))))])]
+    «response» := (← Py.withEnter __cm4)
+    let __tok4 ← Py.token
+    try
+      «payload» := (← (do let __v6 ← (do let __o := (← (do let __o := «response»; match __o with | .ref "tui.keys.KeyReader" _ => (do (do let __v5 ← Py.«tui».«keys».«KeyReader».«read» __o; pure ((Py.toValue (__v5 : String))))) | .handle __c _ => (do Py.ext (__c ++ ".read") [__o]) | __v => Py.Value.castError "the method read of a value, dynamically" __v)); match __o with | .handle __c _ => (do let __a0 := (Py.toValue ("utf-8" : String)); Py.ext (__c ++ ".decode") [__o, __a0]) | __v => Py.Value.castError "the method decode of a value, dynamically" __v); Py.ext "json.loads" [__v6]))
+      pure ()
+    catch __e4 =>
+      Py.markExited __tok4
+      if !(Py.truthy (← Py.withExit __cm4 (Py.Value.str __e4.cls))) then
+        throw __e4
+    finally
+      if !(← Py.exitedQ __tok4) then
+        let _ ← Py.withExit __cm4 Py.Value.none
+  catch __e3 =>
+    if __e3.isa "URLError" || __e3.isa "TimeoutError" || __e3.isa "OSError" then
+      let «exc» := __e3
+      (do let __x0 := ("could not reach " ++ «url» ++ ": " ++ «exc».msg); let __m := __x0; Py.raise "InferenceTimeoutError" ["InferenceTimeoutError", "InferenceError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+    else if __e3.isa "JSONDecodeError" then
+      let «exc» := __e3
+      (do let __x0 := («url» ++ " returned a non-JSON response: " ++ «exc».msg); let __m := __x0; Py.raise "InferenceTimeoutError" ["InferenceTimeoutError", "InferenceError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+    else
+      throw __e3
+  return (← (do if (Py.Value.isa «payload» "dict") then (Py.fromValue «payload» : Py.M (Py.Dict Py.Value Py.Value)) else pure (Py.Dict.ofList [])))
+
+def Py.«logic».«inference».«catalog».«OpenAICompatibleCatalog».«list_models» («self» : Py.Value) : Py.M (List Py.«logic».«inference».«catalog».«ModelInfo») := do
+  let mut «headers» : (Py.Dict String String) := default
+  let mut «payload» : (Py.Dict Py.Value Py.Value) := default
+  let mut «entries» : Py.Value := default
+  let mut «models» : (List Py.«logic».«inference».«catalog».«ModelInfo») := default
+  «headers» := (Py.Dict.ofList [("Accept", "application/json")])
+  if (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_settings"; (Py.fromValue __v1 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v2.«api_key»)); Py.__bool__ __v3)) then
+    «headers» := (← (do let __v7 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← Py.getAttr «self» "_settings"; (Py.fromValue __v4 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v5.«api_key»)); pure (("Bearer " ++ __v6))); pure («headers».set "Authorization" __v7)))
+  «payload» := (← (do let __c11 ← (do let __v10 ← (do let __v9 ← (do let __v8 ← Py.getAttr «self» "_settings"; (Py.fromValue __v8 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v9.«base_url»)); pure ((__v10 ++ "/models"))); let __c14 ← (do let __v13 ← (do let __v12 ← Py.getAttr «self» "_settings"; (Py.fromValue __v12 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v13.«discovery_timeout»)); Py.«logic».«inference».«catalog».«fetch_json» __c11 (some «headers») none (some __c14) : Py.M (Py.Dict Py.Value Py.Value)))
+  «entries» := (if true then («payload».getD (Py.toValue ("data" : String)) Py.Value.none) else (Py.toValue (() : Unit)))
+  if !(Py.Value.isa «entries» "list") then
+    return []
+  «models» := (← (List.flatten <$> ((← (Py.fromValue «entries» : Py.M (List Py.Value)))).mapM (fun «entry» => (do if (← (do let __v16 ← (do if (Py.Value.isa «entry» "dict") then (do let __v15 ← (Py.fromValue «entry» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v15.getD (Py.toValue ("id" : String)) Py.Value.none))) else pure (Py.toValue ((Py.Value.isa «entry» "dict") : Bool))); Py.__bool__ __v16)) then ((fun __x => [__x]) <$> (do let __v17 ← (Py.fromValue «entry» : Py.M (Py.Dict Py.Value Py.Value)); Py.«logic».«inference».«catalog».«_openai_model» __v17)) else pure []))))
+  return (← Py.sortByKey (fun («model» : Py.«logic».«inference».«catalog».«ModelInfo») => (pure (Py.toValue («model».«name» : String)) : Py.M Py.Value)) false «models»)
+
+def Py.«logic».«inference».«catalog».«__all__» : (List String) :=
+  ["ModelInfo", "ModelCatalog", "LoadedWindow", "LoadedWindowReader", "OpenAICompatibleCatalog", "fetch_json"]
