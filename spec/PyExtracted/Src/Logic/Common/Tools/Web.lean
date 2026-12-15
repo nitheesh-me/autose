@@ -51,6 +51,13 @@ def Py.«logic».«common».«tools».«web».«_TextExtractor».«_BREAK_TAGS»
 def Py.«logic».«common».«tools».«web».«_TextExtractor».«_SKIP_TAGS» : (List String) :=
   (Py.dedup (Py.dedup ["script", "style", "noscript", "template"]))
 
+def Py.«logic».«common».«tools».«web».«_TextExtractor».«__init__» («self» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  let _ ← (do let __v1 ← Py.ext "html.parser.HTMLParser.__init__" [«self», (Py.Value.dict [(Py.Value.str "convert_charrefs", (Py.toValue (true : Bool)))])]; (Py.fromValue __v1 : Py.M Unit))
+  Py.setAttr «self» "_skip_depth" (Py.toValue (0 : Int))
+  Py.setAttr «self» "chunks" (Py.toValue ([] : (List String)))
+  return ()
+
 def Py.«logic».«common».«tools».«web».«_TextExtractor».«handle_data» («self» : Py.Value) («data» : String) : Py.M Unit := do
   if (← (do let __v4 ← (do let __b3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_skip_depth"; (Py.fromValue __v1 : Py.M Int)); pure ((← Py.__eq__ __v2 0))); pure (if __b3 then (Py.toValue ((Py.Str.strip «data») : String)) else (Py.toValue (__b3 : Bool)))); Py.__bool__ __v4)) then
     let _ ← (do let __v8 ← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "chunks"; (Py.fromValue __v5 : Py.M (List String))); pure ((__v6 ++ [(Py.Str.strip «data»)]))); pure ((Py.toValue (__v7 : (List String))))); Py.setAttr «self» "chunks" __v8)

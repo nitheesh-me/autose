@@ -573,6 +573,7 @@ def topo_sccs(comps: list[list[str]], edges: dict[str, set[str]]) -> list[list[s
 def build_manifest(items: dict[str, FnResult], types: dict[str, TypeResult], files: dict[str, str],
                    lean_file: dict[str, str] | None = None) -> dict:
     fns = {}
+    table_fns = {f for r in items.values() if r.ok for f in r.fn_values if f in items and items[f].ok}
     for full, r in sorted(items.items()):
         e: dict = {"module": r.module, "line": r.line, "end_line": r.end_line, "ok": r.ok}
         if r.ok:
@@ -593,8 +594,13 @@ def build_manifest(items: dict[str, FnResult], types: dict[str, TypeResult], fil
             if r.is_method_of:
                 e["method_of"] = r.is_method_of
             e["kind"] = r.kind
-            if r.calls:
-                e["calls"] = sorted(r.calls)
+            calls = set(r.calls)
+            if r.needs_funcs:
+                # A call through the table may reach any function named as a value: the tests
+                # give the globals and stand-ins those need too.
+                calls |= table_fns
+            if calls:
+                e["calls"] = sorted(calls)
             if r.ext:
                 e["ext"] = r.ext
             if r.ext_globals:

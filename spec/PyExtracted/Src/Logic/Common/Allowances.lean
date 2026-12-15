@@ -3,6 +3,7 @@ import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
 import PyExtracted.Src.Logic.Common.Approval
+import PyExtracted.Src.Logic.Common.Sandbox
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -251,3 +252,24 @@ def Py.«logic».«common».«allowances».«allowance_for_rule» («tool» : St
   if (Py.«logic».«common».«allowances».«_WHOLE_TOOLS».contains «tool») then
     return ({ «tool» := «tool», «pattern» := "" } : Py.«logic».«common».«allowances».«Allowance»)
   (do let __x0 := («tool» ++ " cannot be allowed by a rule"); let __m := __x0; Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+
+def Py.«logic».«common».«allowances».«commands_confined»  : Py.M Bool := do
+  return (← (do let __v1 ← Py.«logic».«common».«sandbox».«status» none; pure (__v1.«active»)))
+
+def Py.«logic».«common».«allowances».«offer_for» («request» : Py.«logic».«common».«approval».«ApprovalRequest») («confined» : (Option Bool)) : Py.M Py.«logic».«common».«allowances».«AllowanceOffer» := do
+  let mut «confined» := «confined»
+  if (← Py.__eq__ «request».«tool_name» "run_command") then
+    if «confined».isNone then
+      «confined» := (← (do let __v1 ← Py.«logic».«common».«allowances».«commands_confined»; pure ((some __v1))))
+    if !(Py.narrow «confined») then
+      return ({ «allowance» := none, «reason» := Py.«logic».«common».«allowances».«NO_SANDBOX_REASON» } : Py.«logic».«common».«allowances».«AllowanceOffer»)
+  return (← Py.«logic».«common».«allowances».«_offer» «request»)
+
+def Py.«logic».«common».«allowances».«standing_for» («request» : Py.«logic».«common».«approval».«ApprovalRequest») («allowances» : (List Py.«logic».«common».«allowances».«Allowance»)) («confined» : (Option Bool)) : Py.M (Option Py.«logic».«common».«allowances».«Allowance») := do
+  let mut «offered» : (Option Py.«logic».«common».«allowances».«Allowance») := default
+  let mut «have» : (Py.Dict (String × String) Py.«logic».«common».«allowances».«Allowance») := default
+  «offered» := (← (do let __v1 ← Py.«logic».«common».«allowances».«offer_for» «request» «confined»; pure (__v1.«allowance»)))
+  if «offered».isNone then
+    return none
+  «have» := (Py.Dict.ofList («allowances».map (fun «item» => ((«item».«tool», «item».«pattern»), «item»))))
+  return («have».get? ((Py.narrow «offered»).«tool», (Py.narrow «offered»).«pattern»))

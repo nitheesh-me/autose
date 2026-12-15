@@ -13,6 +13,7 @@ import PyExtracted.Src.Logic.Inference.Discovery
 import PyExtracted.Src.Logic.Inference.Settings
 import PyExtracted.Src.Logic.Inference.Types
 import PyExtracted.Src.Logic.Tiers
+import PyExtracted.Src.Logic.Workflows.Spark
 import PyExtracted.Src.Tui.App
 import PyExtracted.Src.Tui.Approval
 import PyExtracted.Src.Tui.Theme
@@ -189,6 +190,41 @@ def Py.«tui».«commands».«_runtimes» [Py.Funcs] («app» : Py.Value) («arg
 
 def Py.«tui».«commands».«_status» («app» : Py.Value) («argument» : String) : Py.M Bool := do
   let _ ← Py.«tui».«app».«App».«print_status» «app»
+  return true
+
+def Py.«tui».«commands».«_terminals» («app» : Py.Value) («argument» : String) : Py.M Bool := do
+  let mut «manager» : Py.Value := default
+  let mut «action» : String := default
+  let mut «_» : Py.Value := default
+  let mut «rest» : String := default
+  let mut «process» : Py.Value := default
+  let mut «listed» : (List Py.Value) := default
+  «manager» := (← (do let __v1 ← Py.getAttr «app» "session"; Py.«logic».«session».«Session».«processes» __v1))
+  let __t2 ← Py.Str.partitionM «argument» " "
+  «action» := __t2.1
+  «rest» := __t2.2.2
+  if (← Py.__eq__ «action» "stop") then
+    «process» := (← Py.«logic».«common».«processes».«ProcessManager».«get» «manager» (Py.Str.strip «rest»))
+    if (← (do let __v3 ← Py.«logic».«common».«processes».«BackgroundProcess».«alive» «process»; pure (!__v3))) then
+      let _ ← (do let __v11 ← (do let __v9 ← Py.getAttr «app» "console"; let __v10 ← (do let __v8 ← (do let __v7 ← (do let __v5 ← (do let __v4 ← Py.getAttr «process» "id"; (Py.fromValue __v4 : Py.M String)); let __v6 ← Py.«logic».«common».«processes».«BackgroundProcess».«describe» «process»; pure (("  " ++ __v5 ++ " has already ended (" ++ __v6 ++ ")"))); pure ((Py.toValue (__v7 : String)))); Py.ext "rich.text.Text" [__v8, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]); Py.ext "rich.console.Console.print" [__v9, __v10]); (Py.fromValue __v11 : Py.M Unit))
+      return true
+    let _ ← (do let __v13 ← (do let __v12 ← Py.getAttr «process» "id"; (Py.fromValue __v12 : Py.M String)); Py.«logic».«common».«processes».«ProcessManager».«stop» «manager» __v13 true)
+    let _ ← (do let __v22 ← (do let __v20 ← Py.getAttr «app» "console"; let __v21 ← (do let __v19 ← (do let __v18 ← (do let __v16 ← (do let __v14 ← Py.getAttr «process» "id"; (Py.fromValue __v14 : Py.M String)); let __v17 ← (do let __v15 ← Py.getAttr «process» "command"; (Py.fromValue __v15 : Py.M String)); pure (("  stopped " ++ __v16 ++ ": " ++ __v17))); pure ((Py.toValue (__v18 : String)))); Py.ext "rich.text.Text" [__v19, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]); Py.ext "rich.console.Console.print" [__v20, __v21]); (Py.fromValue __v22 : Py.M Unit))
+    return true
+  if (← Py.__bool__ «action») then
+    «process» := (← Py.«logic».«common».«processes».«ProcessManager».«get» «manager» «action»)
+    let _ ← (do let __v32 ← (do let __v30 ← Py.getAttr «app» "console"; let __v31 ← (do let __v29 ← (do let __v28 ← (do let __v25 ← (do let __v23 ← Py.getAttr «process» "id"; (Py.fromValue __v23 : Py.M String)); let __v26 ← Py.«logic».«common».«processes».«BackgroundProcess».«describe» «process»; let __v27 ← (do let __v24 ← Py.getAttr «process» "command"; (Py.fromValue __v24 : Py.M String)); pure (("  " ++ __v25 ++ " · " ++ __v26 ++ " · " ++ __v27))); pure ((Py.toValue (__v28 : String)))); Py.ext "rich.text.Text" [__v29, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«accent» : String)))])]); Py.ext "rich.console.Console.print" [__v30, __v31]); (Py.fromValue __v32 : Py.M Unit))
+    for «line» in (← (do let __b33 ← Py.«logic».«common».«processes».«BackgroundProcess».«tail» «process» Py.«tui».«commands».«_TERMINAL_TAIL_LINES»; (do if (← Py.__bool__ __b33) then pure __b33 else pure ["(no output yet)"]))) do
+      let _ ← (do let __v36 ← (do let __v34 ← Py.getAttr «app» "console"; let __v35 ← Py.ext "rich.text.Text" [(Py.toValue (("  " ++ «line») : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]; Py.ext "rich.console.Console.print" [__v34, __v35, (Py.Value.dict [(Py.Value.str "markup", (Py.toValue (false : Bool))), (Py.Value.str "highlight", (Py.toValue (false : Bool)))])]); (Py.fromValue __v36 : Py.M Unit))
+    return true
+  «listed» := (← Py.«logic».«common».«processes».«ProcessManager».«processes» «manager»)
+  if !(Py.truthy «listed») then
+    let _ ← (do let __v39 ← (do let __v37 ← Py.getAttr «app» "console"; let __v38 ← Py.ext "rich.text.Text" [(Py.toValue ("  nothing has been started in the background in this session" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]; Py.ext "rich.console.Console.print" [__v37, __v38]); (Py.fromValue __v39 : Py.M Unit))
+    return true
+  for __it in «listed» do
+    «process» := __it
+    let _ ← (do let __v50 ← (do let __v48 ← Py.getAttr «app» "console"; let __v49 ← (do let __v47 ← (do let __v46 ← (do let __v43 ← (do let __v40 ← Py.getAttr «process» "id"; (Py.fromValue __v40 : Py.M String)); let __v44 ← (do let __v41 ← Py.«logic».«common».«processes».«BackgroundProcess».«describe» «process»; Py.formatStr __v41 "<10"); let __v45 ← (do let __v42 ← Py.getAttr «process» "command"; (Py.fromValue __v42 : Py.M String)); pure (("  " ++ __v43 ++ "  " ++ __v44 ++ "  " ++ __v45))); pure ((Py.toValue (__v46 : String)))); Py.ext "rich.text.Text" [__v47, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]); Py.ext "rich.console.Console.print" [__v48, __v49, (Py.Value.dict [(Py.Value.str "markup", (Py.toValue (false : Bool))), (Py.Value.str "highlight", (Py.toValue (false : Bool)))])]); (Py.fromValue __v50 : Py.M Unit))
+  let _ ← (do let __v53 ← (do let __v51 ← Py.getAttr «app» "console"; let __v52 ← Py.ext "rich.text.Text" [(Py.toValue ("  /terminals <id> shows its output, /terminals stop <id> stops it" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]; Py.ext "rich.console.Console.print" [__v51, __v52]); (Py.fromValue __v53 : Py.M Unit))
   return true
 
 def Py.«tui».«commands».«_tier» [Py.Funcs] («app» : Py.Value) («argument» : String) : Py.M Bool := do

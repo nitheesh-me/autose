@@ -15,8 +15,9 @@ Rewrites so far:
   then the targets in order (so a swap swaps);
 * unpacking with a starred target, or into a single-item tuple (7.2): the items as a list, a
   ``ValueError`` with Python's message when their number does not fit, then indexing and slicing;
-* an assignment expression a condition evaluates first (PEP 572): ``if (x := e) …``, ``elif``,
-  and ``while (x := e) …`` without ``else``, the binding hoisted out ahead of the test;
+* an assignment expression a condition evaluates first (PEP 572): ``if (x := e) …``,
+  ``if f(x := e)``, ``elif``, and ``while (x := e) …`` without ``else``, the binding hoisted out
+  ahead of the test; ``if a and (x := e) …`` without ``else`` as ``if a: if (x := e) …``;
 * ``for``/``while`` with ``else`` (8.2, 8.3): a flag set when the loop runs out, the ``else`` after
   the loop (so a ``break``/``continue`` in it means the outer loop, as in Python);
 * a ``for`` whose body rebinds the loop variable: the loop iterates a fresh name and binds the
@@ -27,7 +28,8 @@ Rewrites so far:
 * ``try``/``else`` (8.4): a flag set at the end of the ``try`` block, the ``else`` block after the
   handlers when it is set, any ``finally`` around both;
 * a comprehension containing an assignment expression (PEP 572, which binds the name in the
-  enclosing function): loops that build the result, as the comprehension's definition gives.
+  enclosing function), or ``tuple``/``list``/``set`` of such a generator expression: loops that
+  build the result, as the comprehension's definition gives.
 
 Simple comprehensions stay as they are: the core has them as map and filter, which is exactly their
 meaning when nothing aliases the iterated list, and keeps proofs about them simple.
@@ -343,6 +345,19 @@ class Desugar(ast.NodeTransformer):
                      ast.If(ast.UnaryOp(ast.Not(), ast.Name(found, ast.Load())),
                             [ast.Raise(ast.Name("StopIteration", ast.Load()), None)], [])]
             return stmts, ast.Name(t, ast.Load())
+        if isinstance(value, ast.Call) and isinstance(value.func, ast.Name) and \
+                value.func.id in ("tuple", "list", "set") and len(value.args) == 1 and not value.keywords and \
+                isinstance(value.args[0], ast.GeneratorExp) and \
+                any(isinstance(n, ast.NamedExpr) for n in ast.walk(value.args[0])):
+            # `tuple(genexp)` consumes the generator at once, in order: the list comprehension's
+            # loops, then the list converted (6.2.8; the builtin itself stays, so a shadowed
+            # `tuple` is still called).
+            g = value.args[0]
+            h = self._hoist_value(ast.ListComp(g.elt, g.generators))
+            if h is None:
+                return None
+            stmts, v = h
+            return stmts, ast.Call(value.func, [v], [])
         if isinstance(value, (ast.ListComp, ast.SetComp, ast.DictComp)) and \
                 any(isinstance(n, ast.NamedExpr) for n in ast.walk(value)):
             t = self.tmp()
@@ -361,6 +376,8 @@ class Desugar(ast.NodeTransformer):
             ren = self._local_names(value.generators)
             loops = self._gen_loops(value.generators, [add])
             loops = [ren.visit(x) for x in loops]
+            # The conditions holding the walrus are now `if` statements: desugared as such.
+            loops = self._block([ast.fix_missing_locations(ast.copy_location(x, value)) for x in loops])
             return [ast.Assign([ast.Name(t, ast.Store())], init), *loops], ast.Name(t, ast.Load())
         return None
 
@@ -404,14 +421,36 @@ class Desugar(ast.NodeTransformer):
                 w = getattr(test, field)
                 setattr(test, field, ast.Name(w.target.id, ast.Load()))
                 return w, test
-        if isinstance(test, ast.BoolOp) and isinstance(test.values[0], ast.NamedExpr):
-            w = test.values[0]
-            test.values[0] = ast.Name(w.target.id, ast.Load())
+        if isinstance(test, ast.Call) and isinstance(test.func, ast.Name) and test.args and \
+                isinstance(test.args[0], ast.NamedExpr):
+            # `f(x := e, …)`: the callee is a name (looked up first, no effect), then `e`.
+            w = test.args[0]
+            test.args[0] = ast.Name(w.target.id, ast.Load())
             return w, test
+        if isinstance(test, ast.BoolOp):
+            # The first operand is evaluated first: a walrus it evaluates first is the test's.
+            inner = Desugar._first_walrus(test.values[0])
+            if inner is not None:
+                w, test.values[0] = inner
+                return w, test
         return None
 
     def visit_If(self, node: ast.If) -> ast.AST | list[ast.stmt]:
         self.generic_visit(node)
+        if not node.orelse and isinstance(node.test, ast.BoolOp) and isinstance(node.test.op, ast.And):
+            vals = node.test.values
+            for i in range(1, len(vals)):
+                if any(isinstance(n, ast.NamedExpr) for n in ast.walk(vals[i])):
+                    # `if a and (x := e) …:` with no else: the test short-circuits, so it is
+                    # `if a: if (x := e) …:`, the inner test then desugared as above.
+                    self.changed = True
+                    head = vals[:i]
+                    rest = vals[i:]
+                    outer_test = head[0] if len(head) == 1 else ast.BoolOp(ast.And(), head)
+                    inner_test = rest[0] if len(rest) == 1 else ast.BoolOp(ast.And(), rest)
+                    inner = ast.copy_location(ast.If(inner_test, node.body, []), node)
+                    outer = ast.copy_location(ast.If(outer_test, self._block([inner]), []), node)
+                    return ast.fix_missing_locations(outer)
         found = self._first_walrus(node.test)
         if found is None:
             return node

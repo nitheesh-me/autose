@@ -134,6 +134,22 @@ def Py.«logic».«common».«repository».«_config_files» («listing» : Stri
   «fields» := (← Py.Str.split «listing» "\x00")
   return (← (List.flatten <$> ((← Py.List.sliceStep «fields» (some 0) none 2)).mapM (fun «origin» => (do if (Py.Str.startswith «origin» "file:") then ((fun __x => [__x]) <$> (do let __v2 ← (do let __v1 ← Py.len "file:"; pure ((some __v1))); pure ((Py.Str.slice «origin» __v2 none)))) else pure []))))
 
+def Py.«logic».«common».«repository».«_filter_names» («listing» : String) : Py.M (List String) := do
+  let mut «names» : (List String) := default
+  let mut «key» : String := default
+  let mut «name» : String := default
+  «names» := []
+  for «entry» in (← (do let __v1 ← Py.Str.split «listing» "\x00"; Py.List.sliceStep __v1 (some 1) none 2)) do
+    «key» := (← (do let __v2 ← Py.Str.splitMax «entry» "\n" 1; Py.List.getItem __v2 0))
+    if ((Py.Str.startswith «key» "filter.") && decide ((Py.Str.count «key» ".") ≥ 2)) then
+      «name» := (← (do let __v5 ← (do let __v3 ← Py.len "filter."; pure ((some __v3))); let __v6 ← (do let __v4 ← Py.Str.rindex «key» "."; pure ((some __v4))); pure ((Py.Str.slice «key» __v5 __v6))))
+      if !(«names».contains «name») then
+        «names» := «names» ++ [«name»]
+  return «names»
+
+def Py.«logic».«common».«repository».«_filter_pins» («listing» : String) : Py.M (List String) := do
+  return (← (List.flatten <$> ((← Py.«logic».«common».«repository».«_filter_names» «listing»)).mapM (fun «name» => pure ([("clean=", "smudge=", "process=", "required=false").1, ("clean=", "smudge=", "process=", "required=false").2.1, ("clean=", "smudge=", "process=", "required=false").2.2.1, ("clean=", "smudge=", "process=", "required=false").2.2.2].flatMap (fun «setting» => ([("-c", ("filter." ++ «name» ++ "." ++ «setting»)).1, ("-c", ("filter." ++ «name» ++ "." ++ «setting»)).2].flatMap (fun «argument» => [«argument»])))))))
+
 def Py.«logic».«common».«repository».«_outside_path» («path» : String) («real_root» : Py.Value) : Py.M (List String) := do
   return (← (List.flatten <$> ((← (do let __v2 ← (do let __v1 ← (Py.readGlobal "os.pathsep"); (Py.fromValue __v1 : Py.M String)); Py.Str.split «path» __v2))).mapM (fun «entry» => (do if (← (do if (← (do let __v3 ← Py.ext "os.path.isabs" [(Py.toValue («entry» : String))]; (Py.fromValue __v3 : Py.M Bool))) then (do let __v8 ← (do let __c7 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← Py.ext "os.path.realpath" [(Py.toValue («entry» : String))]; (Py.fromValue __v4 : Py.M String)); pure ((Py.toValue (__v5 : String)))); Py.ext "pathlib.Path" [__v6]); Py.«logic».«common».«repository».«_inside» __c7 «real_root» : Py.M Bool); pure (!__v8)) else pure false)) then pure [«entry»] else pure []))))
 

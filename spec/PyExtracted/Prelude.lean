@@ -545,6 +545,14 @@ def startswith (s p : String) : Bool := s.toList.take p.length == p.toList
 def endswith (s p : String) : Bool := s.toList.reverse.take p.length == p.toList.reverse
 def startswithAny (s : String) (ps : List String) : Bool := ps.any (startswith s)
 def endswithAny (s : String) (ps : List String) : Bool := ps.any (endswith s)
+/-- `s.startswith(p, start)` / `s.endswith(p, start)`: tested on `s[start:]`, except that a start
+past the end is False even for an empty `p` (CPython's rule). -/
+def fromStart (s : String) (start : Int) : Option String :=
+  let n : Int := s.length
+  let a := if start < 0 then max 0 (start + n) else start
+  if a > n then none else some (String.ofList (s.toList.drop a.toNat))
+def startswithFrom (s p : String) (start : Int) : Bool := ((fromStart s start).map (startswith · p)).getD false
+def endswithFrom (s p : String) (start : Int) : Bool := ((fromStart s start).map (endswith · p)).getD false
 
 def isPrefixOfList : List Char → List Char → Bool
   | [], _ => true
@@ -860,6 +868,13 @@ def castError {α} (what : String) (v : Value) : M α := do
   modify fun w => { w with castFailed := true }
   v.typeError what
 
+/-- A block mypy finds unreachable on the platform the model is of (`if sys.platform == "win32":`):
+its names have no types there, so it is not translated. Reached (another platform's
+`sys.platform` given), the run is outside the model: noted as a failed cast, then an error. -/
+def platformDead {α} : M α := do
+  modify fun w => { w with castFailed := true }
+  builtinRaise "SystemError" "a block unreachable on this platform"
+
 def getItem (v k : Value) : M Value :=
   match v, k with
   | dict es, _ => match es.find? (fun (k', _) => pyEq k k') with
@@ -868,6 +883,8 @@ def getItem (v k : Value) : M Value :=
   | list xs, int i | tuple xs, int i => List.getItem xs i
   | list xs, bool b | tuple xs, bool b => List.getItem xs (if b then 1 else 0)
   | str s, int i => do pure (str (← Str.getItem s i))
+  -- An object's own `__getitem__` (an outside mapping, a NamedTuple): not modelled here.
+  | handle _ _, _ | ref _ _, _ | record _ _, _ => castError "indexing this object is not modelled" v
   | _, _ => typeError "object is not subscriptable" v
 
 /-- `d.get(k, default)`: dicts only. -/

@@ -2,6 +2,7 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
+import PyExtracted.Src.Logic.Common.Environment
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -178,6 +179,11 @@ def Py.«logic».«common».«sandbox».«_account_home»  : Py.M String := do
       throw __e1
   Py.builtinRaise "RuntimeError" "fell off the end"
 
+def Py.«logic».«common».«sandbox».«_bwrap»  : Py.M (Option String) := do
+  if (← (do let __v3 ← (do let __v2 ← (do let __v1 ← (Py.readGlobal "sys.platform"); (Py.fromValue __v1 : Py.M String)); pure ((Py.Str.startswith __v2 "linux"))); pure (!__v3))) then
+    Py.Value.platformDead
+  return (← (do let __v4 ← Py.ext "shutil.which" [(Py.toValue ("bwrap" : String))]; (Py.fromValue __v4 : Py.M (Option String))))
+
 def Py.«logic».«common».«sandbox».«_command_flags» («network» : Bool) («die_with_parent» : Bool) : Py.M (List String) := do
   let mut «flags» : (List String) := default
   «flags» := ["--unshare-pid", "--unshare-ipc", "--unshare-uts", "--unshare-cgroup-try"]
@@ -216,6 +222,65 @@ def Py.«logic».«common».«sandbox».«_flags» («table» : (List Py.«logic
                     «flags» := («flags» ++ ["--ro-bind", "/dev/null", «mount».«path»])
   return «flags»
 
+
+def Py.«logic».«common».«sandbox».«_probe» («network» : Bool) : Py.M ((Option String) × String) := do
+  let mut «bwrap» : (Option String) := default
+  let mut «why» : String := default
+  let mut «result» : ((Option String) × String) := default
+  let mut «argv» : (List String) := default
+  let mut «_ds_7» : Bool := default
+  let mut «done» : Py.Value := default
+  let mut «said» : (List String) := default
+  let __cm1 := (Py.Value.handle "_thread.LockType" 2283052644)
+  let _ ← Py.ext "_thread.LockType.__enter__" [__cm1]
+  let __tok1 ← Py.token
+  try
+    if (← (do let __v3 ← (do let __v2 ← (Py.readGlobal "logic.common.sandbox._probed"); (Py.fromValue __v2 : Py.M (Py.Dict Bool ((Option String) × String)))); pure ((__v3.contains «network»)))) then
+      return (← (do let __v5 ← (do let __v4 ← (Py.readGlobal "logic.common.sandbox._probed"); (Py.fromValue __v4 : Py.M (Py.Dict Bool ((Option String) × String)))); Py.Dict.getItem __v5 «network»))
+    pure ()
+  catch __e1 =>
+    Py.markExited __tok1
+    if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
+      throw __e1
+  finally
+    if !(← Py.exitedQ __tok1) then
+      let _ ← Py.ext "_thread.LockType.__exit__" [__cm1, Py.Value.none]
+  «bwrap» := (← Py.«logic».«common».«sandbox».«_bwrap»)
+  if «bwrap».isNone then
+    «why» := (← (do if (← (do let __v7 ← (do let __v6 ← (Py.readGlobal "sys.platform"); (Py.fromValue __v6 : Py.M String)); pure ((Py.Str.startswith __v7 "linux")))) then pure "bubblewrap (bwrap) is not installed" else (do let __v9 ← (do let __v8 ← (Py.readGlobal "sys.platform"); (Py.fromValue __v8 : Py.M String)); pure (("there is no sandbox backend on " ++ __v9)))))
+    «result» := (let __t10 := ((), «why»); (none, __t10.2))
+  else
+    «argv» := (← (do let __v12 ← (do let __v11 ← Py.«logic».«common».«sandbox».«_command_flags» «network» true; pure (([(Py.narrow «bwrap»), "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc"] ++ __v11))); pure ((__v12 ++ ["--", "/bin/sh", "-c", ":"]))))
+    «_ds_7» := false
+    try
+      «done» := (← (do let __v17 ← (do let __v15 ← (do let __v14 ← (Py.readGlobal "subprocess.DEVNULL"); (Py.fromValue __v14 : Py.M Int)); pure ((Py.toValue (__v15 : Int)))); let __v18 ← (do let __v16 ← Py.«logic».«common».«environment».«child_environment» false; pure ((Py.toValue (__v16 : (Py.Dict String String))))); Py.ext "subprocess.run" [(Py.toValue («argv» : (List String))), (Py.Value.dict [(Py.Value.str "capture_output", (Py.toValue (true : Bool))), (Py.Value.str "text", (Py.toValue (true : Bool))), (Py.Value.str "timeout", (Py.toValue (10 : Int))), (Py.Value.str "stdin", __v17), (Py.Value.str "start_new_session", (Py.toValue (true : Bool))), (Py.Value.str "env", __v18)])]))
+      «_ds_7» := true
+    catch __e13 =>
+      if __e13.isa "OSError" || __e13.isa "SubprocessError" then
+        let «exc» := __e13
+        «result» := (let __t19 := ((), ("bwrap could not start (" ++ «exc».msg ++ ")")); (none, __t19.2))
+      else
+        throw __e13
+    if «_ds_7» then
+      if (← (do let __v21 ← (do let __v20 ← Py.ext "subprocess.CompletedProcess.returncode" [«done»]; (Py.fromValue __v20 : Py.M Int)); pure ((← Py.__eq__ __v21 0)))) then
+        «result» := (let __t22 := ((Py.narrow «bwrap»), ""); ((some __t22.1), __t22.2))
+      else
+        «said» := (← (do let __v26 ← (do let __v25 ← (do let __b24 ← (do let __v23 ← Py.ext "subprocess.CompletedProcess.stderr" [«done»]; (Py.fromValue __v23 : Py.M String)); (do if (← Py.__bool__ __b24) then pure __b24 else pure "")); pure ((Py.Str.strip __v25))); pure ((Py.Str.splitlines __v26))))
+        «result» := (← (do let __t33 ← (do let __v32 ← (do let __v31 ← (do let __v30 ← (do if (← Py.__bool__ «said») then (do let __v27 ← Py.List.getItem «said» (-1); pure ((Py.toValue (__v27 : String)))) else (do let __v29 ← (do let __v28 ← Py.ext "subprocess.CompletedProcess.returncode" [«done»]; (Py.fromValue __v28 : Py.M Int)); pure ((Py.toValue (__v29 : Int))))); Py.Value.strM __v30); pure (("bwrap cannot make a sandbox here (" ++ __v31 ++ ")"))); pure (((), __v32))); pure (none, __t33.2)))
+  let __cm34 := (Py.Value.handle "_thread.LockType" 2283052644)
+  let _ ← Py.ext "_thread.LockType.__enter__" [__cm34]
+  let __tok34 ← Py.token
+  try
+    let _ ← (do let __v36 ← (do let __v35 ← (Py.readGlobal "logic.common.sandbox._probed"); (Py.fromValue __v35 : Py.M (Py.Dict Bool ((Option String) × String)))); Py.writeGlobal "logic.common.sandbox._probed" (Py.toValue ((__v36.set «network» «result») : (Py.Dict Bool ((Option String) × String)))))
+    pure ()
+  catch __e34 =>
+    Py.markExited __tok34
+    if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm34, (Py.Value.str __e34.cls)])) then
+      throw __e34
+  finally
+    if !(← Py.exitedQ __tok34) then
+      let _ ← Py.ext "_thread.LockType.__exit__" [__cm34, Py.Value.none]
+  return «result»
 
 
 def Py.«logic».«common».«sandbox».«_real» («path» : Py.Value) : Py.M String := do
@@ -280,6 +345,27 @@ def Py.«logic».«common».«sandbox».«current_settings»  : Py.M Py.«logic�
       let _ ← Py.ext "_thread.LockType.__exit__" [__cm1, Py.Value.none]
   Py.builtinRaise "RuntimeError" "fell off the end"
 
+def Py.«logic».«common».«sandbox».«status» («settings» : (Option Py.«logic».«common».«sandbox».«SandboxSettings»)) : Py.M Py.«logic».«common».«sandbox».«SandboxStatus» := do
+  let mut «settings» := «settings»
+  let mut «bwrap» : (Option String) := default
+  let mut «why» : String := default
+  «settings» := (← (do let __v1 ← (do if (← Py.__bool__ «settings») then pure (Py.narrow «settings») else Py.«logic».«common».«sandbox».«current_settings»); pure ((some __v1))))
+  if (← Py.__eq__ ((Py.narrow «settings»).«mode») "off") then
+    return ({ «active» := false, «backend» := "", «reason» := "sandbox.mode is off", «settings» := (Py.narrow «settings») } : Py.«logic».«common».«sandbox».«SandboxStatus»)
+  let __t2 ← Py.«logic».«common».«sandbox».«_probe» ((Py.narrow «settings»).«network»)
+  «bwrap» := __t2.1
+  «why» := __t2.2
+  if «bwrap».isNone then
+    return ({ «active» := false, «backend» := "", «reason» := «why», «settings» := (Py.narrow «settings») } : Py.«logic».«common».«sandbox».«SandboxStatus»)
+  return ({ «active» := true, «backend» := "bubblewrap", «reason» := "", «settings» := (Py.narrow «settings») } : Py.«logic».«common».«sandbox».«SandboxStatus»)
+
+def Py.«logic».«common».«sandbox».«auto_approval_notice» («settings» : (Option Py.«logic».«common».«sandbox».«SandboxSettings»)) : Py.M (Option String) := do
+  let mut «found» : Py.«logic».«common».«sandbox».«SandboxStatus» := default
+  «found» := (← Py.«logic».«common».«sandbox».«status» «settings»)
+  if (← (do if «found».«active» then pure true else Py.__eq__ «found».«settings».«mode» "require")) then
+    return none
+  return (some "Auto-approval is on and commands do not run in a sandbox here: a command the shell check does not recognise can reach outside the workspace with nobody reading it first. Turn auto-approval off to be asked, or install bubblewrap.")
+
 def Py.«logic».«common».«sandbox».«mount_table» («root» : String) («homes» : (List String)) («tools» : (List String)) («caches» : (List String)) («run_keep» : (List String)) («shown» : (List String)) («pinned» : (List String)) («protected» : (List String)) («hidden» : (List String)) : Py.M (List Py.«logic».«common».«sandbox».«Mount») := do
   let mut «table» : (List Py.«logic».«common».«sandbox».«Mount») := default
   «table» := [({ «kind» := Py.«logic».«common».«sandbox».«RO», «path» := "/" } : Py.«logic».«common».«sandbox».«Mount»)]
@@ -296,6 +382,28 @@ def Py.«logic».«common».«sandbox».«mount_table» («root» : String) («h
   «table» := («table» ++ («protected».map (fun «path» => ({ «kind» := Py.«logic».«common».«sandbox».«RO», «path» := «path» } : Py.«logic».«common».«sandbox».«Mount»))))
   «table» := («table» ++ («hidden».map (fun «path» => ({ «kind» := Py.«logic».«common».«sandbox».«HIDE», «path» := «path» } : Py.«logic».«common».«sandbox».«Mount»))))
   return «table»
+
+def Py.«logic».«common».«sandbox».«notice» («settings» : (Option Py.«logic».«common».«sandbox».«SandboxSettings»)) : Py.M (Option String) := do
+  let mut «found» : Py.«logic».«common».«sandbox».«SandboxStatus» := default
+  «found» := (← Py.«logic».«common».«sandbox».«status» «settings»)
+  if «found».«active» then
+    return none
+  if (← Py.__eq__ «found».«settings».«mode» "off") then
+    return (some "Commands run without the sandbox (sandbox.mode: off): only the shell check stands between a command and the rest of this machine, so no standing allowance covers a command: each is put to you unless auto-approval is on.")
+  if (← Py.__eq__ «found».«settings».«mode» "require") then
+    return (some ("No sandbox for commands: " ++ «found».«reason» ++ ". sandbox.mode is require, so run_command will refuse every command."))
+  return (some ("No sandbox for commands: " ++ «found».«reason» ++ ". They run under the shell check alone, which cannot recognise every command that reaches outside the workspace, so no standing allowance covers a command: each is put to you unless auto-approval is on. Install bubblewrap, or set sandbox.mode: require to refuse commands instead."))
+
+def Py.«logic».«common».«sandbox».«refusal»  : Py.M (Option String) := do
+  let mut «settings» : Py.«logic».«common».«sandbox».«SandboxSettings» := default
+  let mut «found» : Py.«logic».«common».«sandbox».«SandboxStatus» := default
+  «settings» := (← Py.«logic».«common».«sandbox».«current_settings»)
+  if (← (do pure (!(← Py.__eq__ «settings».«mode» "require")))) then
+    return none
+  «found» := (← Py.«logic».«common».«sandbox».«status» (some «settings»))
+  if «found».«active» then
+    return none
+  return (some ("Error: commands run only inside the sandbox here (sandbox.mode: require), and there is none: " ++ «found».«reason» ++ ". Nothing ran."))
 
 def Py.«logic».«common».«sandbox».«resolve_mount» («table» : (List Py.«logic».«common».«sandbox».«Mount»)) («path» : String) : Py.M (Option Py.«logic».«common».«sandbox».«Mount») := do
   let mut «found» : (Option Py.«logic».«common».«sandbox».«Mount») := default

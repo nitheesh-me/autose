@@ -60,6 +60,7 @@ import PyExtracted.Src.Logic.Workflows.Named_files
 import PyExtracted.Src.Logic.Workflows.Prompts
 import PyExtracted.Src.Logic.Workflows.Review
 import PyExtracted.Src.Logic.Workflows.Run_changes
+import PyExtracted.Src.Logic.Workflows.Spark
 import PyExtracted.Src.Logic.Workflows.Verdict
 import PyExtracted.Src.Logic.Yaml_edit
 import PyExtracted.Src.Tui

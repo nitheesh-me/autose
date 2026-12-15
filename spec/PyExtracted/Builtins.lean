@@ -483,7 +483,10 @@ def callValue [Funcs] (f : Value) (args : List Value) : M Value :=
     let caps := match fs.lookup "__captured__" with | some (.list cs) => cs | _ => []
     match fs.lookup "__lean__", fs.lookup "__qualname__" with
     | some (.str n), _ => Funcs.call n (caps ++ args)
-    | _, some (.str n) => Funcs.call n args
+    | _, some (.str n) =>
+      -- A src/ function through the table; an outside module's (`time.monotonic` passed on) is
+      -- the outside call by that name.
+      if ["gui.", "logic.", "tui."].any (fun (p : String) => n.startsWith p) then Funcs.call n args else ext n args
     | _, _ => ext "callable.__call__" (f :: args)
   -- An outside object: its own `__call__`, answered by the outside world.
   | .handle _ _ => ext "callable.__call__" (f :: args)
@@ -491,6 +494,22 @@ def callValue [Funcs] (f : Value) (args : List Value) : M Value :=
   | v@(.ref _ _) | v@(.record _ _) => Value.castError "calling this object is not modelled" v
   -- Builtin values are not callable: CPython's TypeError.
   | v => builtinRaise "TypeError" s!"'{v.typeName}' object is not callable"
+
+/-- `a, b, … = v` for a dynamic `v`: its `n` items, CPython's ValueError when there are more or
+fewer, its TypeError for a value that is not iterable. Iterating an object (an outside one, or a
+`src/` one with `__iter__`) is not modelled here. -/
+def Value.unpack (v : Value) (n : Nat) : M (List Value) := do
+  let items ← match v with
+    | .str s => pure (s.toList.map fun c => Value.str (String.singleton c))
+    | .bytes bs => pure (bs.map fun b => Value.int b.toNat)
+    | .list xs | .tuple xs => pure xs
+    | .dict es => pure (es.map (·.1))
+    | .handle _ _ | .ref _ _ | .record _ _ => Value.castError "unpacking this object is not modelled" v
+    | _ => builtinRaise "TypeError" s!"cannot unpack non-iterable {v.typeName} object"
+  if items.length > n then builtinRaise "ValueError" s!"too many values to unpack (expected {n})"
+  else if items.length < n then
+    builtinRaise "ValueError" s!"not enough values to unpack (expected {n}, got {items.length})"
+  else pure items
 
 /-! ## Loops through the protocol -/
 
@@ -888,6 +907,16 @@ def Str.rfind (s p : String) : Int :=
   let r := Str.find (String.ofList s.toList.reverse) (String.ofList p.toList.reverse)
   if r < 0 then -1 else (s.length : Int) - p.length - r
 
+/-- `s.index(p)` / `s.rindex(p)`: `find` / `rfind`, with CPython's ValueError when `p` does not
+occur. -/
+def Str.index (s p : String) : M Int :=
+  let r := Str.find s p
+  if r < 0 then builtinRaise "ValueError" "substring not found" else pure r
+
+def Str.rindex (s p : String) : M Int :=
+  let r := Str.rfind s p
+  if r < 0 then builtinRaise "ValueError" "substring not found" else pure r
+
 /-- `s.split(sep, maxsplit)`: at most `maxsplit` splits from the left (a negative one: no limit);
 CPython's ValueError for an empty separator. -/
 def Str.splitMax (s sep : String) (maxsplit : Int) : M (List String) :=
@@ -999,6 +1028,16 @@ def List.setAt {α} (xs : _root_.List α) (i : Int) (v : α) : M (_root_.List α
   | some j => if j < xs.length then pure (xs.set j v) else builtinRaise "IndexError" "list assignment index out of range"
   | none => builtinRaise "IndexError" "list assignment index out of range"
 
+
+/-- `xs[i].m(…)` on an item of a list nothing else holds: the item (CPython's IndexError when
+there is none, before `f` runs, as Python indexes before evaluating the arguments), changed by
+`f`, put back. -/
+def List.updateAt {α} (xs : _root_.List α) (i : Int) (f : α → M α) : M (_root_.List α) :=
+  match normIndex xs.length i with
+  | some j => match xs[j]? with
+    | some x => do pure (xs.set j (← f x))
+    | none => builtinRaise "IndexError" "list index out of range"
+  | none => builtinRaise "IndexError" "list index out of range"
 
 /-- `a in b` for bytes: `a` occurs in `b` as a contiguous run (an empty `a` always does). -/
 def Bytes.contains (b a : Bytes) : Bool :=

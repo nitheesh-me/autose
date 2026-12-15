@@ -467,6 +467,9 @@ def encode_any(v: Any) -> Any:
         return Heap.current.ref(v, full)
     if info is not None and info.get("fields") is not None:
         return {"record": [full, [[f, encode_any(getattr(v, f))] for f, _ in info["fields"]]]}
+    if isinstance(v, FuncProxy):
+        # An outside function's stand-in as a value: the function it stands for, by name.
+        return {"record": ["builtins.function", [["__qualname__", v.name]]]}
     if isinstance(v, types.ModuleType):
         # A module as a value (an optional import): which module it is.
         return {"record": ["builtins.module", [["__name__", v.__name__]]]}
@@ -711,6 +714,12 @@ def _world() -> World:
     return World.current
 
 
+
+@pytest.fixture(autouse=True)
+def commands_run_in_a_sandbox() -> None:
+    """The suite's own fixture (tests/conftest.py) replaces ``allowances.commands_confined`` with
+    ``lambda: True``. Here Python's real function is the one compared with Lean's, so it stays."""
+
 class Handle:
     """A stand-in for an object from outside src/: every use is an outside call."""
 
@@ -744,6 +753,9 @@ class Handle:
 
     def __len__(self) -> int:
         return _world().call(f"{self.cls}.__len__", [self])
+
+    def __getitem__(self, key: Any) -> Any:
+        return _world().call(f"{self.cls}.__getitem__", [self, key])
 
     def __eq__(self, other: object) -> bool:
         return isinstance(other, Handle) and (other.cls, other.id) == (self.cls, self.id)

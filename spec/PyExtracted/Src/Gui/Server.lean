@@ -28,6 +28,16 @@ def Py.«gui».«server».«Dashboard».«block_on_close» : Bool :=
 def Py.«gui».«server».«Dashboard».«daemon_threads» : Bool :=
   true
 
+def Py.«gui».«server».«Dashboard».«stop» («self» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  let mut «closing» : Py.Value := default
+  Py.setAttr «self» "stopping" (Py.toValue (true : Bool))
+  let _ ← (do let __v1 ← Py.getAttr «self» "bridge"; Py.«gui».«bridge».«SessionBridge».«shutdown» __v1)
+  «closing» := (← (do let __v2 ← Py.ext "socketserver.BaseServer.shutdown" [«self»]; Py.ext "threading.Thread" [(Py.Value.dict [(Py.Value.str "target", __v2), (Py.Value.str "daemon", (Py.toValue (true : Bool)))])]))
+  let _ ← (do let __v3 ← Py.ext "threading.Thread.start" [«closing»]; (Py.fromValue __v3 : Py.M Unit))
+  let _ ← (do let __v4 ← Py.ext "threading.Thread.join" [«closing», (Py.Value.dict [(Py.Value.str "timeout", (Py.toValue ((2.0 : Float) : Float)))])]; (Py.fromValue __v4 : Py.M Unit))
+  return ()
+
 def Py.«gui».«server».«Dashboard».«url» («self» : Py.Value) : Py.M String := do
   let mut «bound» : Py.Value := default
   let mut «_ds_1» : String := default
