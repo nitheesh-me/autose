@@ -154,7 +154,8 @@ def _instance(tr: Translator, full: str, t: TypeResult, items: dict[str, FnResul
             lines.append(f"  __repr__ x := {own['__repr__']} x")
         else:
             parts = " ++ \", \" ++ ".join(
-                f"{lean_str(k + '=')} ++ (← Py.__repr__ x.{ident(k)})" for k, _ in fields) or '""'
+                f"{lean_str(k + '=')} ++ (← Py.tupleRepr x.{ident(k)})" if t.kind == "list" and t.name == "tuple"
+                else f"{lean_str(k + '=')} ++ (← Py.__repr__ x.{ident(k)})" for k, t in fields) or '""'
             lines.append(f"  __repr__ x := do return {lean_str(shown + '(')} ++ {parts} ++ \")\"")
         if own["__str__"]:
             lines.append(f"  __str__ x := {own['__str__']} x")

@@ -2,6 +2,7 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
+import PyExtracted.Src.Logic.Requirements
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -23,7 +24,7 @@ structure Py.«logic».«workflows».«verdict».«Verdict» where
 instance : Py.Opaque Py.«logic».«workflows».«verdict».«Verdict» := ⟨⟩
 
 /-- As a dynamic value: field by field. -/
-instance : Py.ToValue Py.«logic».«workflows».«verdict».«Verdict» := ⟨fun x => .record "logic.workflows.verdict.Verdict" [("passed", Py.toValue x.«passed»), ("target", Py.toValue x.«target»), ("feedback", Py.toValue x.«feedback»), ("unmet", Py.toValue x.«unmet»), ("overridden", Py.toValue x.«overridden»), ("unchecked_only", Py.toValue x.«unchecked_only»), ("reason", Py.toValue x.«reason»)]⟩
+instance : Py.ToValue Py.«logic».«workflows».«verdict».«Verdict» := ⟨fun x => .record "logic.workflows.verdict.Verdict" [("passed", Py.toValue x.«passed»), ("target", Py.toValue x.«target»), ("feedback", Py.toValue x.«feedback»), ("unmet", Py.Value.tuple (x.«unmet».map Py.toValue)), ("overridden", Py.toValue x.«overridden»), ("unchecked_only", Py.toValue x.«unchecked_only»), ("reason", Py.toValue x.«reason»)]⟩
 
 instance : Py.FromValue Py.«logic».«workflows».«verdict».«Verdict» where
   fromValue
@@ -33,7 +34,7 @@ instance : Py.FromValue Py.«logic».«workflows».«verdict».«Verdict» where
 instance : Py.PyObject Py.«logic».«workflows».«verdict».«Verdict» where
   typeName := "Verdict"
   mro := ["Verdict", "object"]
-  __repr__ x := do return "Verdict(" ++ "passed=" ++ (← Py.__repr__ x.«passed») ++ ", " ++ "target=" ++ (← Py.__repr__ x.«target») ++ ", " ++ "feedback=" ++ (← Py.__repr__ x.«feedback») ++ ", " ++ "unmet=" ++ (← Py.__repr__ x.«unmet») ++ ", " ++ "overridden=" ++ (← Py.__repr__ x.«overridden») ++ ", " ++ "unchecked_only=" ++ (← Py.__repr__ x.«unchecked_only») ++ ", " ++ "reason=" ++ (← Py.__repr__ x.«reason») ++ ")"
+  __repr__ x := do return "Verdict(" ++ "passed=" ++ (← Py.__repr__ x.«passed») ++ ", " ++ "target=" ++ (← Py.__repr__ x.«target») ++ ", " ++ "feedback=" ++ (← Py.__repr__ x.«feedback») ++ ", " ++ "unmet=" ++ (← Py.tupleRepr x.«unmet») ++ ", " ++ "overridden=" ++ (← Py.__repr__ x.«overridden») ++ ", " ++ "unchecked_only=" ++ (← Py.__repr__ x.«unchecked_only») ++ ", " ++ "reason=" ++ (← Py.__repr__ x.«reason») ++ ")"
   __eq__ a b := do
     if !(← Py.__eq__ a.«passed» b.«passed») then return false
     if !(← Py.__eq__ a.«target» b.«target») then return false
@@ -58,9 +59,54 @@ def Py.«logic».«workflows».«verdict».«Verdict».«describe» («self» : 
 def Py.«logic».«workflows».«verdict».«__all__» : (List String) :=
   ["Verdict", "LOOPBACK_TARGETS", "derive_verdict"]
 
+def Py.«logic».«workflows».«verdict».«_read_verdict_line» («report» : String) : Py.M ((Option Bool) × String × String) := do
+  let mut «matches» : (List Py.Value) := default
+  let mut «match» : Py.Value := default
+  let mut «passed» : Py.Value := default
+  let mut «rest» : Py.Value := default
+  let mut «target_match» : Py.Value := default
+  let mut «target» : Py.Value := default
+  let mut «feedback» : Py.Value := default
+  «matches» := (← (do let __v6 ← (do let __v5 ← (do let __v4 ← (do if (← Py.__bool__ «report») then pure «report» else pure ""); pure ((Py.toValue (__v4 : String)))); Py.ext "re.Pattern.finditer" [(Py.Value.handle "re.Pattern" 3736430881), __v5]); (Py.fromValue __v6 : Py.M (List Py.Value))))
+  if !(Py.truthy «matches») then
+    return (let __t7 := ((), "", ""); (none, __t7.2.1, __t7.2.2))
+  «match» := (← Py.List.getItem «matches» (-1))
+  «passed» := (← (do let __v11 ← (do let __v10 ← (do let __v9 ← (do let __v8 ← Py.ext "re.Match.group" [«match», (Py.toValue ("outcome" : String))]; (Py.fromValue __v8 : Py.M String)); pure ((Py.Str.upper __v9))); pure ((← Py.__eq__ __v10 "PASS"))); pure ((Py.toValue (__v11 : Bool)))))
+  «rest» := (← (do let __v14 ← (do let __v13 ← (do let __v12 ← Py.ext "re.Match.group" [«match», (Py.toValue ("rest" : String))]; (Py.fromValue __v12 : Py.M String)); pure ((Py.Str.strip __v13))); pure ((Py.toValue (__v14 : String)))))
+  «target_match» := (← (do if (← Py.__bool__ «passed») then pure Py.Value.none else Py.ext "re.Pattern.match" [(Py.Value.handle "re.Pattern" 1427907730), «rest»]))
+  «target» := (← (do if (← Py.__bool__ «target_match») then (do let __v17 ← (do let __v16 ← (do let __v15 ← Py.ext "re.Match.group" [«target_match», (Py.toValue (1 : Int))]; (Py.fromValue __v15 : Py.M String)); pure ((Py.Str.lower __v16))); pure ((Py.toValue (__v17 : String)))) else pure (Py.toValue ("" : String))))
+  «feedback» := (← (do if (← Py.__bool__ «target_match») then (do let __v20 ← (do let __v19 ← (do let __v18 ← Py.ext "re.Match.end" [«target_match»]; (Py.fromValue __v18 : Py.M Int)); pure ((some __v19))); Py.Value.slice «rest» __v20 none) else pure «rest»))
+  return (← (do let __t24 ← (do let __v23 ← (do let __v22 ← (do let __v21 ← Py.ext "re.Pattern.sub" [(Py.Value.handle "re.Pattern" 1630156600), (Py.toValue ("" : String)), «feedback»]; (Py.fromValue __v21 : Py.M String)); pure ((Py.Str.strip __v22))); pure ((«passed», «target», __v23))); (do let __v25 ← (Py.fromValue __t24.1 : Py.M (Option Bool)); let __v26 ← (Py.fromValue __t24.2.1 : Py.M String); pure ((__v25, __v26, __t24.2.2)))))
+
 def Py.«logic».«workflows».«verdict».«_resolve_target» («stated» : String) («available» : (List String)) : Py.M String := do
   if (← (do let __v1 ← (do if (← Py.__bool__ «stated») then pure (Py.toValue ((«available».contains «stated») : Bool)) else pure (Py.toValue («stated» : String))); Py.__bool__ __v1)) then
     return «stated»
   if («available».contains "execute") then
     return "execute"
   return (← (do if (← Py.__bool__ «available») then Py.List.getItem «available» 0 else pure "execute"))
+
+def Py.«logic».«workflows».«verdict».«derive_verdict» («report» : String) («requirements» : (List Py.«logic».«requirements».«Requirement»)) («available_targets» : (List String)) : Py.M Py.«logic».«workflows».«verdict».«Verdict» := do
+  let mut «unmet» : (List String) := default
+  let mut «claimed_pass» : (Option Bool) := default
+  let mut «stated_target» : String := default
+  let mut «stated_feedback» : String := default
+  let mut «target» : String := default
+  let mut «feedback» : String := default
+  «unmet» := (← Py.«logic».«requirements».«unverified_ids» «requirements»)
+  let __t1 ← Py.«logic».«workflows».«verdict».«_read_verdict_line» «report»
+  «claimed_pass» := __t1.1
+  «stated_target» := __t1.2.1
+  «stated_feedback» := __t1.2.2
+  «target» := (← Py.«logic».«workflows».«verdict».«_resolve_target» «stated_target» «available_targets»)
+  if (← (do let __v3 ← (do let __v2 ← Py.ext "re.Pattern.search" [(Py.Value.handle "re.Pattern" 163672151), (Py.toValue («stated_feedback» : String))]; pure (Py.truthy __v2)); pure (!__v3))) then
+    «stated_feedback» := ""
+  if (← Py.__bool__ «unmet») then
+    «feedback» := (("These requirements are not verified: " ++ (Py.Str.join ", " «unmet»)) ++ ".")
+    if (← Py.__bool__ «stated_feedback») then
+      «feedback» := («feedback» ++ (" The validator said: " ++ «stated_feedback»))
+    return (← (do let __v7 ← (Py.allM «requirements» (fun «item» => (do if (← (do let __v6 ← Py.«logic».«requirements».«Requirement».«is_verified» «item»; pure (!__v6))) then Py.__eq__ «item».«status» "Unverified" else pure true))); pure (({ «passed» := false, «target» := «target», «feedback» := «feedback», «unmet» := «unmet», «overridden» := («claimed_pass» == some true), «unchecked_only» := __v7, «reason» := (if («claimed_pass» == some false) then «stated_feedback» else "") } : Py.«logic».«workflows».«verdict».«Verdict»))))
+  if («claimed_pass» == some false) then
+    return (← (do let __v8 ← (do if (← Py.__bool__ «stated_feedback») then pure «stated_feedback» else pure "The validator rejected this attempt."); pure (({ «passed» := false, «target» := «target», «feedback» := __v8, «unmet» := [], «overridden» := false, «unchecked_only» := false, «reason» := "" } : Py.«logic».«workflows».«verdict».«Verdict»))))
+  if «claimed_pass».isNone then
+    return ({ «passed» := false, «target» := «target», «feedback» := "The validation report had no readable 'VERDICT: PASS' or 'VERDICT: FAIL <stage>' line. End the report with exactly one.", «unmet» := [], «overridden» := false, «unchecked_only» := false, «reason» := "" } : Py.«logic».«workflows».«verdict».«Verdict»)
+  return ({ «passed» := true, «target» := "execute", «feedback» := "", «unmet» := [], «overridden» := false, «unchecked_only» := false, «reason» := "" } : Py.«logic».«workflows».«verdict».«Verdict»)

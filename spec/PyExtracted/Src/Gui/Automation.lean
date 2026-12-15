@@ -25,6 +25,15 @@ def Py.«gui».«automation».«AutomationRunner».«__init__» («self» : Py.V
 def Py.«gui».«automation».«AutomationRunner».«alive» («self» : Py.Value) : Py.M Bool := do
   return (← (do if (← (do let __v1 ← Py.getAttr «self» "_thread"; pure (!__v1.isNone))) then (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_thread"; Py.ext "threading.Thread.is_alive" [__v2]); (Py.fromValue __v3 : Py.M Bool)) else pure false))
 
+def Py.«gui».«automation».«AutomationRunner».«start» («self» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  if (← Py.«gui».«automation».«AutomationRunner».«alive» «self») then
+    return ()
+  let _ ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_stopping"; Py.ext "threading.Event.clear" [__v1]); (Py.fromValue __v2 : Py.M Unit))
+  let _ ← (do let __v3 ← Py.ext "threading.Thread" [(Py.Value.dict [(Py.Value.str "target", (Py.methodValue «self» "gui.automation.AutomationRunner._loop")), (Py.Value.str "name", (Py.toValue ("autose-automation" : String))), (Py.Value.str "daemon", (Py.toValue (true : Bool)))])]; Py.setAttr «self» "_thread" __v3)
+  let _ ← (do let __v5 ← (do let __v4 ← Py.getAttr «self» "_thread"; Py.ext "threading.Thread.start" [__v4]); (Py.fromValue __v5 : Py.M Unit))
+  return ()
+
 def Py.«gui».«automation».«AutomationRunner».«stop» («self» : Py.Value) («wait» : Float) : Py.M Unit := do
   let mut «thread» : Py.Value := default
   let _ ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_stopping"; Py.ext "threading.Event.set" [__v1]); (Py.fromValue __v2 : Py.M Unit))

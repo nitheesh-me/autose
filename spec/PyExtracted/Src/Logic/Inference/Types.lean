@@ -51,7 +51,7 @@ structure Py.«logic».«inference».«types».«CompletionResult» where
 instance : Py.Opaque Py.«logic».«inference».«types».«CompletionResult» := ⟨⟩
 
 /-- As a dynamic value: field by field. -/
-instance : Py.ToValue Py.«logic».«inference».«types».«CompletionResult» := ⟨fun x => .record "logic.inference.types.CompletionResult" [("content", Py.toValue x.«content»), ("tool_calls", Py.toValue x.«tool_calls»), ("usage", Py.toValue x.«usage»), ("finish_reason", Py.toValue x.«finish_reason»), ("reasoning", Py.toValue x.«reasoning»)]⟩
+instance : Py.ToValue Py.«logic».«inference».«types».«CompletionResult» := ⟨fun x => .record "logic.inference.types.CompletionResult" [("content", Py.toValue x.«content»), ("tool_calls", Py.Value.tuple (x.«tool_calls».map Py.toValue)), ("usage", Py.toValue x.«usage»), ("finish_reason", Py.toValue x.«finish_reason»), ("reasoning", Py.toValue x.«reasoning»)]⟩
 
 instance : Py.FromValue Py.«logic».«inference».«types».«CompletionResult» where
   fromValue
@@ -82,7 +82,7 @@ instance : Py.PyObject Py.«logic».«inference».«types».«Usage» where
 instance : Py.PyObject Py.«logic».«inference».«types».«CompletionResult» where
   typeName := "CompletionResult"
   mro := ["CompletionResult", "object"]
-  __repr__ x := do return "CompletionResult(" ++ "content=" ++ (← Py.__repr__ x.«content») ++ ", " ++ "tool_calls=" ++ (← Py.__repr__ x.«tool_calls») ++ ", " ++ "usage=" ++ (← Py.__repr__ x.«usage») ++ ", " ++ "finish_reason=" ++ (← Py.__repr__ x.«finish_reason») ++ ", " ++ "reasoning=" ++ (← Py.__repr__ x.«reasoning») ++ ")"
+  __repr__ x := do return "CompletionResult(" ++ "content=" ++ (← Py.__repr__ x.«content») ++ ", " ++ "tool_calls=" ++ (← Py.tupleRepr x.«tool_calls») ++ ", " ++ "usage=" ++ (← Py.__repr__ x.«usage») ++ ", " ++ "finish_reason=" ++ (← Py.__repr__ x.«finish_reason») ++ ", " ++ "reasoning=" ++ (← Py.__repr__ x.«reasoning») ++ ")"
   __eq__ a b := do
     if !(← Py.__eq__ a.«content» b.«content») then return false
     if !(← Py.__eq__ a.«tool_calls» b.«tool_calls») then return false
@@ -96,6 +96,17 @@ def Py.«logic».«inference».«types».«CompletionResult».«has_tool_calls»
 
 def Py.«logic».«inference».«types».«CompletionResult».«is_empty» («self» : Py.«logic».«inference».«types».«CompletionResult») : Py.M Bool := do
   return (!(Py.truthy (Py.Str.strip «self».«content»)) && !(Py.truthy «self».«tool_calls»))
+
+def Py.«logic».«inference».«types».«ToolCall».«to_payload» («self» : Py.«logic».«inference».«types».«ToolCall») : Py.M (Py.Dict Py.Value Py.Value) := do
+  return (← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← (do if (← Py.__bool__ «self».«raw_arguments») then pure «self».«raw_arguments» else pure "{}"); pure ((Py.toValue (__v1 : String)))); pure ((Py.Dict.ofList [((Py.toValue ("name" : String)), (Py.toValue («self».«name» : String))), ((Py.toValue ("arguments" : String)), __v2)]))); pure ((Py.toValue (__v3 : (Py.Dict Py.Value Py.Value))))); pure ((Py.Dict.ofList [((Py.toValue ("id" : String)), (Py.toValue («self».«id» : String))), ((Py.toValue ("type" : String)), (Py.toValue ("function" : String))), ((Py.toValue ("function" : String)), __v4)]))))
+
+def Py.«logic».«inference».«types».«CompletionResult».«to_message» («self» : Py.«logic».«inference».«types».«CompletionResult») : Py.M (Py.Dict Py.Value Py.Value) := do
+  let mut «message» : (Py.Dict String Py.Value) := default
+  «message» := (Py.Dict.ofList [("role", (Py.toValue ("assistant" : String)))])
+  «message» := (← (do let __v2 ← (do let __v1 ← (do if (← Py.__bool__ «self».«content») then pure (some «self».«content») else pure none); pure ((Py.toValue (__v1 : (Option String))))); pure («message».set "content" __v2)))
+  if (← Py.__bool__ «self».«tool_calls») then
+    «message» := (← (do let __v5 ← (do let __v4 ← (List.flatten <$> («self».«tool_calls»).mapM (fun «call» => ((fun __x => [__x]) <$> (do let __v3 ← Py.«logic».«inference».«types».«ToolCall».«to_payload» «call»; pure ((Py.toValue (__v3 : (Py.Dict Py.Value Py.Value)))))))); pure ((Py.toValue (__v4 : (List Py.Value))))); pure («message».set "tool_calls" __v5)))
+  return (← (Py.fromValue (Py.toValue («message» : (Py.Dict String Py.Value))) : Py.M (Py.Dict Py.Value Py.Value)))
 
 structure Py.«logic».«inference».«types».«StreamChunk» where
   «content» : String
@@ -156,8 +167,10 @@ def Py.«logic».«inference».«types».«ToolCall».«from_payload» («payloa
     return ({ «id» := «call_id», «name» := «name», «arguments» := Py.Dict.empty, «raw_arguments» := «raw_text», «parse_error» := "tool arguments must be a JSON object" } : Py.«logic».«inference».«types».«ToolCall»)
   return (← (do let __v13 ← (do let __v12 ← (Py.fromValue «parsed» : Py.M (Py.Dict Py.Value Py.Value)); (Py.fromValue (Py.toValue (__v12 : (Py.Dict Py.Value Py.Value))) : Py.M (Py.Dict String Py.Value))); pure (({ «id» := «call_id», «name» := «name», «arguments» := __v13, «raw_arguments» := «raw_text», «parse_error» := "" } : Py.«logic».«inference».«types».«ToolCall»))))
 
-def Py.«logic».«inference».«types».«ToolCall».«to_payload» («self» : Py.«logic».«inference».«types».«ToolCall») : Py.M (Py.Dict Py.Value Py.Value) := do
-  return (← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← (do if (← Py.__bool__ «self».«raw_arguments») then pure «self».«raw_arguments» else pure "{}"); pure ((Py.toValue (__v1 : String)))); pure ((Py.Dict.ofList [((Py.toValue ("name" : String)), (Py.toValue («self».«name» : String))), ((Py.toValue ("arguments" : String)), __v2)]))); pure ((Py.toValue (__v3 : (Py.Dict Py.Value Py.Value))))); pure ((Py.Dict.ofList [((Py.toValue ("id" : String)), (Py.toValue («self».«id» : String))), ((Py.toValue ("type" : String)), (Py.toValue ("function" : String))), ((Py.toValue ("function" : String)), __v4)]))))
+def Py.«logic».«inference».«types».«Usage».«from_payload» («payload» : (Option (Py.Dict Py.Value Py.Value))) : Py.M Py.«logic».«inference».«types».«Usage» := do
+  if !«payload».isSome then
+    return ({ «prompt_tokens» := 0, «completion_tokens» := 0 } : Py.«logic».«inference».«types».«Usage»)
+  return (← (do let __v3 ← (do let __v1 ← (do if (← Py.__bool__ ((Py.narrow «payload»).getD (Py.toValue ("prompt_tokens" : String)) Py.Value.none)) then pure ((Py.narrow «payload»).getD (Py.toValue ("prompt_tokens" : String)) Py.Value.none) else pure (Py.toValue (0 : Int))); Py.Value.toInt __v1); let __v4 ← (do let __v2 ← (do if (← Py.__bool__ ((Py.narrow «payload»).getD (Py.toValue ("completion_tokens" : String)) Py.Value.none)) then pure ((Py.narrow «payload»).getD (Py.toValue ("completion_tokens" : String)) Py.Value.none) else pure (Py.toValue (0 : Int))); Py.Value.toInt __v2); pure (({ «prompt_tokens» := __v3, «completion_tokens» := __v4 } : Py.«logic».«inference».«types».«Usage»))))
 
 def Py.«logic».«inference».«types».«Usage».«total_tokens» («self» : Py.«logic».«inference».«types».«Usage») : Py.M Int := do
   return («self».«prompt_tokens» + «self».«completion_tokens»)

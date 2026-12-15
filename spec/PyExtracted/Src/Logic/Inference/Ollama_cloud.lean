@@ -2,6 +2,7 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
+import PyExtracted.Src.Logic.Inference.Catalog
 import PyExtracted.Src.Logic.Inference.Context_advice
 import PyExtracted.Src.Logic.Inference.Ollama
 import PyExtracted.Src.Logic.Inference.Settings
@@ -38,11 +39,71 @@ def Py.«logic».«inference».«ollama_cloud».«OllamaCloudCatalog».«root» 
 def Py.«logic».«inference».«ollama_cloud».«_SHOW_WORKERS» : Int :=
   8
 
+def Py.«logic».«inference».«ollama_cloud».«OllamaCloudCatalog».«_show_all» («self» : Py.Value) («names» : (List String)) : Py.M (Py.Dict String ((Option Int) × (Option Bool))) := do
+  let mut «known» : (Py.Dict String ((Option Int) × (Option Bool))) := default
+  let mut «missing» : (List String) := default
+  let mut «pool» : Py.Value := default
+  let __cm1 := (Py.Value.handle "_thread.LockType" 3931286591)
+  let _ ← Py.ext "_thread.LockType.__enter__" [__cm1]
+  let __tok1 ← Py.token
+  try
+    «known» := (← (do let __v11 ← (List.flatten <$> («names»).mapM (fun «name» => (do if (← (do let __v4 ← (do let __v2 ← Py.«logic».«inference».«ollama_cloud».«OllamaCloudCatalog».«root» «self»; pure ((__v2, «name»))); let __v5 ← (do let __v3 ← (Py.readGlobal "logic.inference.ollama_cloud._shown"); (Py.fromValue __v3 : Py.M (Py.Dict (String × String) ((Option Int) × (Option Bool))))); pure ((__v5.contains __v4)))) then ((fun __x => [__x]) <$> (do let __v10 ← (do let __v8 ← (do let __v6 ← (Py.readGlobal "logic.inference.ollama_cloud._shown"); (Py.fromValue __v6 : Py.M (Py.Dict (String × String) ((Option Int) × (Option Bool))))); let __v9 ← (do let __v7 ← Py.«logic».«inference».«ollama_cloud».«OllamaCloudCatalog».«root» «self»; pure ((__v7, «name»))); Py.Dict.getItem __v8 __v9); pure ((«name», __v10)))) else pure []))); pure ((Py.Dict.ofList __v11))))
+    pure ()
+  catch __e1 =>
+    Py.markExited __tok1
+    if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
+      throw __e1
+  finally
+    if !(← Py.exitedQ __tok1) then
+      let _ ← Py.ext "_thread.LockType.__exit__" [__cm1, Py.Value.none]
+  «missing» := ((«names».filter (fun «name» => (!(«known».contains «name»)))).map (fun «name» => «name»))
+  if (← Py.__bool__ «missing») then
+    let __cm15 ← (do let __v14 ← (do let __v13 ← (do let __v12 ← Py.len «missing»; pure ((min Py.«logic».«inference».«ollama_cloud».«_SHOW_WORKERS» __v12))); pure ((Py.toValue (__v13 : Int)))); Py.ext "concurrent.futures.thread.ThreadPoolExecutor" [(Py.Value.dict [(Py.Value.str "max_workers", __v14)])])
+    «pool» := (← Py.ext "concurrent.futures.thread.ThreadPoolExecutor.__enter__" [__cm15])
+    let __tok15 ← Py.token
+    try
+      for («name», «facts») in (← (do let __v18 ← (do let __v17 ← Py.ext "concurrent.futures.thread.ThreadPoolExecutor.map" [«pool», (Py.methodValue «self» "logic.inference.ollama_cloud.OllamaCloudCatalog._show"), (Py.toValue («missing» : (List String)))]; (Py.fromValue __v17 : Py.M (List (Option ((Option Int) × (Option Bool)))))); Py.zipStrict «missing» __v18)) do
+        if «facts».isSome then
+          «known» := «known».set «name» (Py.narrow «facts»)
+      pure ()
+    catch __e15 =>
+      Py.markExited __tok15
+      if !(Py.truthy (← Py.ext "concurrent.futures.thread.ThreadPoolExecutor.__exit__" [__cm15, (Py.Value.str __e15.cls)])) then
+        throw __e15
+    finally
+      if !(← Py.exitedQ __tok15) then
+        let _ ← Py.ext "concurrent.futures.thread.ThreadPoolExecutor.__exit__" [__cm15, Py.Value.none]
+  return «known»
+
 def Py.«logic».«inference».«ollama_cloud».«_TOOLS_CAPABILITY» : String :=
   "tools"
 
 def Py.«logic».«inference».«ollama_cloud».«__all__» : (List String) :=
   ["OLLAMA_CLOUD_BASE_URL", "OLLAMA_CLOUD_KEY_ENV", "OLLAMA_CLOUD_ASSUMED_CONTEXT", "OllamaCloudCatalog"]
+
+def Py.«logic».«inference».«ollama_cloud».«_positive_int» («value» : Py.Value) : Py.M (Option Int) := do
+  let mut «number» : Int := default
+  try
+    «number» := (← Py.Value.toInt «value»)
+  catch __e1 =>
+    if __e1.isa "TypeError" || __e1.isa "ValueError" then
+      return none
+    else
+      throw __e1
+  return (if decide («number» > 0) then (some «number») else none)
+
+def Py.«logic».«inference».«ollama_cloud».«_published_context» («payload» : (Py.Dict Py.Value Py.Value)) : Py.M (Option Int) := do
+  let mut «info» : Py.Value := default
+  let mut «number» : (Option Int) := default
+  «info» := («payload».getD (Py.toValue ("model_info" : String)) Py.Value.none)
+  if !(Py.Value.isa «info» "dict") then
+    return none
+  for («key», «value») in (← (do let __v1 ← (Py.fromValue «info» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v1.items)))) do
+    if (← (do let __v2 ← Py.Value.strM «key»; pure ((Py.Str.endswith __v2 ".context_length")))) then
+      «number» := (← Py.«logic».«inference».«ollama_cloud».«_positive_int» «value»)
+      if (← Py.__bool__ «number») then
+        return (some (Py.narrow «number»))
+  return none
 
 
 
@@ -50,3 +111,16 @@ def Py.«logic».«inference».«ollama_cloud».«_tool_support» («capabilitie
   if !(Py.Value.isa «capabilities» "list") then
     return none
   return (← (do let __v2 ← (do let __v1 ← (Py.fromValue «capabilities» : Py.M (List Py.Value)); pure ((__v1.contains (Py.toValue (Py.«logic».«inference».«ollama_cloud».«_TOOLS_CAPABILITY» : String))))); pure ((some __v2))))
+
+def Py.«logic».«inference».«ollama_cloud».«_to_model_info» («entry» : (Py.Dict Py.Value Py.Value)) («name» : String) («shown» : (Option ((Option Int) × (Option Bool)))) : Py.M Py.«logic».«inference».«catalog».«ModelInfo» := do
+  let mut «raw_details» : Py.Value := default
+  let mut «details» : (Py.Dict Py.Value Py.Value) := default
+  let mut «maximum» : (Option Int) := default
+  let mut «supports_tools» : (Option Bool) := default
+  «raw_details» := («entry».getD (Py.toValue ("details" : String)) Py.Value.none)
+  «details» := (← (do if (Py.Value.isa «raw_details» "dict") then (Py.fromValue «raw_details» : Py.M (Py.Dict Py.Value Py.Value)) else pure (Py.Dict.ofList [])))
+  «maximum» := (← (do let __b2 ← (do let __v1 ← Py.__bool__ «shown»; pure ((if __v1 then (Py.narrow «shown»).1 else none))); (do if (← Py.__bool__ __b2) then pure __b2 else Py.«logic».«inference».«ollama_cloud».«_positive_int» («details».getD (Py.toValue ("context_length" : String)) Py.Value.none))))
+  «supports_tools» := (← (do let __v3 ← Py.__bool__ «shown»; pure ((if __v3 then (Py.narrow «shown»).2 else none))))
+  if «supports_tools».isNone then
+    «supports_tools» := (← Py.«logic».«inference».«ollama_cloud».«_tool_support» («entry».getD (Py.toValue ("capabilities" : String)) Py.Value.none))
+  return (← (do let __v8 ← (do let __v4 ← (do if (← Py.__bool__ «maximum») then pure (Py.narrow «maximum») else pure Py.«logic».«inference».«ollama_cloud».«OLLAMA_CLOUD_ASSUMED_CONTEXT»); pure ((some __v4))); let __v9 ← (do let __v5 ← (do if (← Py.__bool__ («details».getD (Py.toValue ("parameter_size" : String)) Py.Value.none)) then pure («details».getD (Py.toValue ("parameter_size" : String)) Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v5); let __v10 ← (do let __v6 ← (do if (← Py.__bool__ («details».getD (Py.toValue ("quantization_level" : String)) Py.Value.none)) then pure («details».getD (Py.toValue ("quantization_level" : String)) Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v6); let __v11 ← Py.«logic».«inference».«ollama_cloud».«_positive_int» («entry».getD (Py.toValue ("size" : String)) Py.Value.none); let __v12 ← (do let __v7 ← (do if (← Py.__bool__ («details».getD (Py.toValue ("family" : String)) Py.Value.none)) then pure («details».getD (Py.toValue ("family" : String)) Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v7); pure (({ «name» := «name», «context_length» := __v8, «context_length_measured» := «maximum».isSome, «max_context_length» := «maximum», «supports_tools» := «supports_tools», «parameter_size» := __v9, «quantization» := __v10, «size_bytes» := __v11, «family» := __v12, «gpu_fraction» := none } : Py.«logic».«inference».«catalog».«ModelInfo»))))

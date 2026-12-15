@@ -2,6 +2,7 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
+import PyExtracted.Src.Logic.Errors
 import PyExtracted.Src.Logic.Inference.Settings
 import PyExtracted.Src.Logic.Inference.Types
 
@@ -137,6 +138,22 @@ def Py.«logic».«inference».«openai_compatible».«_ControlTokenFilter».«_
   Py.setAttr «self» "_held" (Py.toValue ("" : String))
   return ()
 
+def Py.«logic».«inference».«openai_compatible».«_ControlTokenFilter».«_release» («self» : Py.Value) («remainder» : String) («emitted» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  let mut «emitted» := «emitted»
+  let mut «last» : Int := default
+  «last» := (Py.Str.rfind «remainder» "<|")
+  if (← (do if decide («last» > 0) then (do let __v2 ← (do let __v1 ← Py.len «remainder»; pure ((__v1 - «last»))); pure (decide (__v2 ≤ Py.«logic».«inference».«openai_compatible».«_ControlTokenFilter».«_MAX_HELD»))) else pure false)) then
+    let _ ← Py.cAppend «emitted» (Py.toValue ((Py.Str.slice «remainder» none (some «last»)) : String))
+    Py.setAttr «self» "_held" (Py.toValue ((Py.Str.slice «remainder» (some «last») none) : String))
+  else
+    if (Py.Str.endswith «remainder» "<") then
+      let _ ← Py.cAppend «emitted» (Py.toValue ((Py.Str.slice «remainder» none (some (-1))) : String))
+      Py.setAttr «self» "_held" (Py.toValue ("<" : String))
+    else
+      let _ ← Py.cAppend «emitted» (Py.toValue («remainder» : String))
+  return ()
+
 def Py.«logic».«inference».«openai_compatible».«_ControlTokenFilter».«flush» («self» : Py.Value) : Py.M String := do
   let mut «self» := «self»
   let mut «_ds_1» : String := default
@@ -172,6 +189,31 @@ def Py.«logic».«inference».«openai_compatible».«_RepetitionCheck».«__in
   Py.setAttr «self» "_recent_held" (Py.toValue (0 : Int))
   return ()
 
+def Py.«logic».«inference».«openai_compatible».«_last_chars» («tails» : (List Py.Value)) («count» : Int) : Py.M String := do
+  let mut «picked» : (List String) := default
+  let mut «have» : Int := default
+  «picked» := []
+  «have» := 0
+  for «tail» in («tails».reverse) do
+    if decide («have» ≥ «count») then
+      break
+    «picked» := (← (do let __v2 ← (do let __v1 ← Py.getAttr «tail» "text"; (Py.fromValue __v1 : Py.M String)); pure («picked» ++ [__v2])))
+    «have» := (← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.getAttr «tail» "text"; (Py.fromValue __v3 : Py.M String)); Py.len __v4); pure ((«have» + __v5))))
+  return (Py.Str.slice (Py.Str.join "" («picked».reverse)) (some (-«count»)) none)
+
+def Py.«logic».«inference».«openai_compatible».«_RepetitionCheck».«repeating» («self» : Py.Value) : Py.M String := do
+  let mut «self» := «self»
+  let mut «written» : Int := default
+  let mut «recent» : Py.Bytes := default
+  «written» := (← (do let __v1 ← Py.getAttr «self» "_written"; (Py.fromValue __v1 : Py.M Int)))
+  if (← (do if decide («written» < Py.«logic».«inference».«openai_compatible».«_REPEAT_WINDOW») then pure true else (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_checked_at"; (Py.fromValue __v2 : Py.M Int)); pure ((«written» - __v3))); pure (decide (__v4 < Py.«logic».«inference».«openai_compatible».«_REPEAT_CHECK_EVERY»))))) then
+    return ""
+  Py.setAttr «self» "_checked_at" (Py.toValue («written» : Int))
+  «recent» := (← (do let __v7 ← (do let __c6 ← (do let __v5 ← Py.getAttr «self» "_recent"; (Py.fromValue __v5 : Py.M (List Py.Value))); Py.«logic».«inference».«openai_compatible».«_last_chars» __c6 Py.«logic».«inference».«openai_compatible».«_REPEAT_WINDOW» : Py.M String); Py.Str.encode __v7 "utf-8" "replace"))
+  if (← (do let __v12 ← (do let __v9 ← (do let __v8 ← Py.ext "zlib.compress" [(Py.toValue («recent» : Py.Bytes)), (Py.toValue (6 : Int))]; (Py.fromValue __v8 : Py.M Py.Bytes)); Py.len __v9); let __v13 ← (do let __v11 ← (do let __v10 ← Py.len «recent»; pure ((Float.ofInt __v10))); pure ((Py.«logic».«inference».«openai_compatible».«_REPEAT_RATIO» * __v11))); pure (decide ((Float.ofInt __v12) ≥ __v13)))) then
+    return ""
+  return (← (do let __v16 ← (do let __v15 ← Py.Bytes.decode (⟨Py.List.slice («recent»).data (some (-120)) none⟩ : Py.Bytes) "utf-8" "replace"; pure ((Py.Str.splitWs __v15))); pure ((Py.Str.join " " __v16))))
+
 
 def Py.«logic».«inference».«openai_compatible».«_TRANSIENT_HTTP_CODES» : (List Int) :=
   (Py.dedup (Py.dedup [429, 502, 503, 504]))
@@ -203,18 +245,6 @@ def Py.«logic».«inference».«openai_compatible».«_TransientInferenceError�
 def Py.«logic».«inference».«openai_compatible».«__all__» : (List String) :=
   ["OpenAICompatibleChatModel"]
 
-def Py.«logic».«inference».«openai_compatible».«_last_chars» («tails» : (List Py.Value)) («count» : Int) : Py.M String := do
-  let mut «picked» : (List String) := default
-  let mut «have» : Int := default
-  «picked» := []
-  «have» := 0
-  for «tail» in («tails».reverse) do
-    if decide («have» ≥ «count») then
-      break
-    «picked» := (← (do let __v2 ← (do let __v1 ← Py.getAttr «tail» "text"; (Py.fromValue __v1 : Py.M String)); pure («picked» ++ [__v2])))
-    «have» := (← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.getAttr «tail» "text"; (Py.fromValue __v3 : Py.M String)); Py.len __v4); pure ((«have» + __v5))))
-  return (Py.Str.slice (Py.Str.join "" («picked».reverse)) (some (-«count»)) none)
-
 def Py.«logic».«inference».«openai_compatible».«_reasoning_of» («payload» : (Py.Dict Py.Value Py.Value)) : Py.M String := do
   let mut «value» : Py.Value := default
   for «field» in [Py.«logic».«inference».«openai_compatible».«_REASONING_FIELDS».1, Py.«logic».«inference».«openai_compatible».«_REASONING_FIELDS».2.1, Py.«logic».«inference».«openai_compatible».«_REASONING_FIELDS».2.2] do
@@ -222,3 +252,10 @@ def Py.«logic».«inference».«openai_compatible».«_reasoning_of» («payloa
     if (← (do let __v2 ← (do if (Py.Value.isa «value» "str") then (do let __v1 ← (Py.fromValue «value» : Py.M String); pure ((Py.toValue (__v1 : String)))) else pure (Py.toValue ((Py.Value.isa «value» "str") : Bool))); Py.__bool__ __v2)) then
       return (← (Py.fromValue «value» : Py.M String))
   return ""
+
+def Py.«logic».«inference».«openai_compatible».«_stop_if_repeating» («accumulator» : Py.Value) : Py.M Unit := do
+  let mut «loop» : String := default
+  «loop» := (← Py.«logic».«inference».«openai_compatible».«_RepetitionCheck».«repeating» «accumulator»)
+  if (← Py.__bool__ «loop») then
+    (do let __o ← Py.alloc "logic.errors.MalformedToolCallError"; let __a0 := ("the reply was stopped because it kept repeating itself (" ++ «loop» ++ "). Keep commands short: generate many cases with a loop instead of writing each one out"); let __k0 := "it kept repeating itself"; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«logic».«errors».«MalformedToolCallError».«__init__» __o __a0 __k0; Py.raiseObj "MalformedToolCallError" ["MalformedToolCallError", "InferenceError", "AutoSEError", "Exception", "BaseException"] __o)
+  return ()

@@ -74,7 +74,7 @@ structure Py.«logic».«common».«sandbox».«SandboxSettings» where
 instance : Py.Opaque Py.«logic».«common».«sandbox».«SandboxSettings» := ⟨⟩
 
 /-- As a dynamic value: field by field. -/
-instance : Py.ToValue Py.«logic».«common».«sandbox».«SandboxSettings» := ⟨fun x => .record "logic.common.sandbox.SandboxSettings" [("mode", Py.toValue x.«mode»), ("network", Py.toValue x.«network»), ("expose", Py.toValue x.«expose»), ("hide", Py.toValue x.«hide»)]⟩
+instance : Py.ToValue Py.«logic».«common».«sandbox».«SandboxSettings» := ⟨fun x => .record "logic.common.sandbox.SandboxSettings" [("mode", Py.toValue x.«mode»), ("network", Py.toValue x.«network»), ("expose", Py.Value.tuple (x.«expose».map Py.toValue)), ("hide", Py.Value.tuple (x.«hide».map Py.toValue))]⟩
 
 instance : Py.FromValue Py.«logic».«common».«sandbox».«SandboxSettings» where
   fromValue
@@ -89,7 +89,7 @@ def Py.«logic».«common».«sandbox».«SandboxSettings».«__post_init__» (�
 instance : Py.PyObject Py.«logic».«common».«sandbox».«SandboxSettings» where
   typeName := "SandboxSettings"
   mro := ["SandboxSettings", "object"]
-  __repr__ x := do return "SandboxSettings(" ++ "mode=" ++ (← Py.__repr__ x.«mode») ++ ", " ++ "network=" ++ (← Py.__repr__ x.«network») ++ ", " ++ "expose=" ++ (← Py.__repr__ x.«expose») ++ ", " ++ "hide=" ++ (← Py.__repr__ x.«hide») ++ ")"
+  __repr__ x := do return "SandboxSettings(" ++ "mode=" ++ (← Py.__repr__ x.«mode») ++ ", " ++ "network=" ++ (← Py.__repr__ x.«network») ++ ", " ++ "expose=" ++ (← Py.tupleRepr x.«expose») ++ ", " ++ "hide=" ++ (← Py.tupleRepr x.«hide») ++ ")"
   __eq__ a b := do
     if !(← Py.__eq__ a.«mode» b.«mode») then return false
     if !(← Py.__eq__ a.«network» b.«network») then return false

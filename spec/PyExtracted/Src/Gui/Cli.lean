@@ -2,7 +2,10 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
+import PyExtracted.Src.Gui
+import PyExtracted.Src.Logic
 import PyExtracted.Src.Logic.Common.Environment
+import PyExtracted.Src.Logic.Tiers
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -39,3 +42,20 @@ def Py.«gui».«cli».«_open_browser» («url» : String) : Py.M Unit := do
     else
       throw __e1
   return ()
+
+def Py.«gui».«cli».«parse_args» («argv» : (Option (List String))) : Py.M Py.Value := do
+  let mut «parser» : Py.Value := default
+  «parser» := (← Py.ext "argparse.ArgumentParser" [(Py.Value.dict [(Py.Value.str "prog", (Py.toValue ("python -m gui" : String))), (Py.Value.str "description", (Py.toValue ("AutoSE's web dashboard: the same agent as the terminal interface, in a browser. Serves on this machine only unless told otherwise." : String)))])])
+  let _ ← Py.ext "argparse.ArgumentParser.add_argument" [«parser», (Py.toValue ("--host" : String)), (Py.Value.dict [(Py.Value.str "default", (Py.toValue (Py.«gui».«DEFAULT_HOST» : String))), (Py.Value.str "help", (Py.toValue ("address to bind (default: %(default)s). Anything other than loopback exposes an agent that can write to your workspace — the startup token is then the only thing between it and the network." : String)))])]
+  let _ ← Py.ext "argparse.ArgumentParser.add_argument" [«parser», (Py.toValue ("--port" : String)), (Py.Value.dict [(Py.Value.str "type", (Py.Value.record "builtins.type" [("__qualname__", Py.Value.str "builtins.int")])), (Py.Value.str "default", (Py.toValue (Py.«gui».«DEFAULT_PORT» : Int))), (Py.Value.str "help", (Py.toValue ("port to bind, or 0 to let the OS choose (default: %(default)s)" : String)))])]
+  let _ ← Py.ext "argparse.ArgumentParser.add_argument" [«parser», (Py.toValue ("--config" : String)), (Py.Value.dict [(Py.Value.str "type", (Py.Value.record "builtins.type" [("__qualname__", Py.Value.str "pathlib.Path")])), (Py.Value.str "default", (Py.toValue (() : Unit))), (Py.Value.str "help", (Py.toValue ("path to a config file" : String)))])]
+  let _ ← Py.ext "argparse.ArgumentParser.add_argument" [«parser», (Py.toValue ("--workspace" : String)), (Py.Value.dict [(Py.Value.str "type", (Py.Value.record "builtins.type" [("__qualname__", Py.Value.str "pathlib.Path")])), (Py.Value.str "default", (Py.toValue (() : Unit))), (Py.Value.str "help", (Py.toValue ("directory to work in (default: the current directory)" : String)))])]
+  let _ ← Py.ext "argparse.ArgumentParser.add_argument" [«parser», (Py.toValue ("--tier" : String)), (Py.Value.dict [(Py.Value.str "choices", (Py.Value.tuple ((Py.«logic».«tiers».«TIERS» : (List String)).map Py.toValue))), (Py.Value.str "default", (Py.toValue (() : Unit))), (Py.Value.str "help", (Py.toValue ("force a tier instead of classifying each prompt" : String)))])]
+  let _ ← Py.ext "argparse.ArgumentParser.add_argument" [«parser», (Py.toValue ("--yes" : String)), (Py.toValue ("--auto-approve" : String)), (Py.Value.dict [(Py.Value.str "dest", (Py.toValue ("auto_approve" : String))), (Py.Value.str "action", (Py.toValue ("store_true" : String))), (Py.Value.str "help", (Py.toValue ("approve shell and network calls without asking, for this run only. The dashboard then never interrupts, and the run is recorded as auto-approved by you." : String)))])]
+  let _ ← Py.ext "argparse.ArgumentParser.add_argument" [«parser», (Py.toValue ("--resume" : String)), (Py.Value.dict [(Py.Value.str "nargs", (Py.toValue ("?" : String))), (Py.Value.str "const", (Py.toValue ("latest" : String))), (Py.Value.str "default", (Py.toValue (() : Unit))), (Py.Value.str "metavar", (Py.toValue ("ID" : String))), (Py.Value.str "help", (Py.toValue ("open a stored session: the most recent one, or an id prefix" : String)))])]
+  let _ ← Py.ext "argparse.ArgumentParser.add_argument" [«parser», (Py.toValue ("--no-browser" : String)), (Py.Value.dict [(Py.Value.str "dest", (Py.toValue ("open_browser" : String))), (Py.Value.str "action", (Py.toValue ("store_false" : String))), (Py.Value.str "help", (Py.toValue ("print the URL instead of opening a browser" : String)))])]
+  let _ ← Py.ext "argparse.ArgumentParser.add_argument" [«parser», (Py.toValue ("--service" : String)), (Py.Value.dict [(Py.Value.str "action", (Py.toValue ("store_true" : String))), (Py.Value.str "help", (Py.toValue ("run as a long-lived local service: never open a browser, and keep one token across restarts (stored owner-only in your AutoSE config directory) so bookmarks keep working" : String)))])]
+  let _ ← Py.ext "argparse.ArgumentParser.add_argument" [«parser», (Py.toValue ("--install-service" : String)), (Py.Value.dict [(Py.Value.str "dest", (Py.toValue ("install_service" : String))), (Py.Value.str "action", (Py.toValue ("store_true" : String))), (Py.Value.str "help", (Py.toValue ("write a systemd user unit that runs this dashboard as a service for --workspace on --port, print the command to enable it, and exit. Linux only; nothing is started." : String)))])]
+  let _ ← Py.ext "argparse.ArgumentParser.add_argument" [«parser», (Py.toValue ("--verbose" : String)), (Py.Value.dict [(Py.Value.str "action", (Py.toValue ("store_true" : String))), (Py.Value.str "help", (Py.toValue ("log every HTTP request to stderr" : String)))])]
+  let _ ← Py.ext "argparse.ArgumentParser.add_argument" [«parser», (Py.toValue ("--version" : String)), (Py.Value.dict [(Py.Value.str "action", (Py.toValue ("version" : String))), (Py.Value.str "version", (Py.toValue (("autose dashboard " ++ Py.«logic».«__version__») : String)))])]
+  return (← Py.ext "argparse.ArgumentParser.parse_args" [«parser», (Py.toValue («argv» : (Option (List String))))])

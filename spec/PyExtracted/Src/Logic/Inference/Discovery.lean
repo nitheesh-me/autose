@@ -21,7 +21,7 @@ structure Py.«logic».«inference».«discovery».«DetectedRuntime» where
 instance : Py.Opaque Py.«logic».«inference».«discovery».«DetectedRuntime» := ⟨⟩
 
 /-- As a dynamic value: field by field. -/
-instance : Py.ToValue Py.«logic».«inference».«discovery».«DetectedRuntime» := ⟨fun x => .record "logic.inference.discovery.DetectedRuntime" [("provider", Py.toValue x.«provider»), ("base_url", Py.toValue x.«base_url»), ("reachable", Py.toValue x.«reachable»), ("models", Py.toValue x.«models»), ("error", Py.toValue x.«error»), ("description", Py.toValue x.«description»)]⟩
+instance : Py.ToValue Py.«logic».«inference».«discovery».«DetectedRuntime» := ⟨fun x => .record "logic.inference.discovery.DetectedRuntime" [("provider", Py.toValue x.«provider»), ("base_url", Py.toValue x.«base_url»), ("reachable", Py.toValue x.«reachable»), ("models", Py.Value.tuple (x.«models».map Py.toValue)), ("error", Py.toValue x.«error»), ("description", Py.toValue x.«description»)]⟩
 
 instance : Py.FromValue Py.«logic».«inference».«discovery».«DetectedRuntime» where
   fromValue
@@ -31,7 +31,7 @@ instance : Py.FromValue Py.«logic».«inference».«discovery».«DetectedRunti
 instance : Py.PyObject Py.«logic».«inference».«discovery».«DetectedRuntime» where
   typeName := "DetectedRuntime"
   mro := ["DetectedRuntime", "object"]
-  __repr__ x := do return "DetectedRuntime(" ++ "provider=" ++ (← Py.__repr__ x.«provider») ++ ", " ++ "base_url=" ++ (← Py.__repr__ x.«base_url») ++ ", " ++ "reachable=" ++ (← Py.__repr__ x.«reachable») ++ ", " ++ "models=" ++ (← Py.__repr__ x.«models») ++ ", " ++ "error=" ++ (← Py.__repr__ x.«error») ++ ", " ++ "description=" ++ (← Py.__repr__ x.«description») ++ ")"
+  __repr__ x := do return "DetectedRuntime(" ++ "provider=" ++ (← Py.__repr__ x.«provider») ++ ", " ++ "base_url=" ++ (← Py.__repr__ x.«base_url») ++ ", " ++ "reachable=" ++ (← Py.__repr__ x.«reachable») ++ ", " ++ "models=" ++ (← Py.tupleRepr x.«models») ++ ", " ++ "error=" ++ (← Py.__repr__ x.«error») ++ ", " ++ "description=" ++ (← Py.__repr__ x.«description») ++ ")"
   __eq__ a b := do
     if !(← Py.__eq__ a.«provider» b.«provider») then return false
     if !(← Py.__eq__ a.«base_url» b.«base_url») then return false

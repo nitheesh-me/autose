@@ -22,7 +22,7 @@ structure Py.«logic».«diagnostics».«Diagnosis» where
 instance : Py.Opaque Py.«logic».«diagnostics».«Diagnosis» := ⟨⟩
 
 /-- As a dynamic value: field by field. -/
-instance : Py.ToValue Py.«logic».«diagnostics».«Diagnosis» := ⟨fun x => .record "logic.diagnostics.Diagnosis" [("config", Py.toValue x.«config»), ("runtimes", Py.toValue x.«runtimes»), ("implemented_tiers", Py.toValue x.«implemented_tiers»), ("problems", Py.toValue x.«problems»), ("advisories", Py.toValue x.«advisories»), ("configured_url", Py.toValue x.«configured_url»)]⟩
+instance : Py.ToValue Py.«logic».«diagnostics».«Diagnosis» := ⟨fun x => .record "logic.diagnostics.Diagnosis" [("config", Py.toValue x.«config»), ("runtimes", Py.Value.tuple (x.«runtimes».map Py.toValue)), ("implemented_tiers", Py.Value.tuple (x.«implemented_tiers».map Py.toValue)), ("problems", Py.Value.tuple (x.«problems».map Py.toValue)), ("advisories", Py.Value.tuple (x.«advisories».map Py.toValue)), ("configured_url", Py.toValue x.«configured_url»)]⟩
 
 instance : Py.FromValue Py.«logic».«diagnostics».«Diagnosis» where
   fromValue

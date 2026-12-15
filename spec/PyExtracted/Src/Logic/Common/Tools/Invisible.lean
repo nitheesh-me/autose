@@ -9,3 +9,11 @@ set_option maxRecDepth 4096
 -- logic.common.tools.invisible
 def Py.«logic».«common».«tools».«invisible».«__all__» : (List String) :=
   ["invisible_note"]
+
+def Py.«logic».«common».«tools».«invisible».«_escape» («ch» : String) : Py.M String := do
+  return (← (do let __v2 ← (do let __v1 ← Py.ord «ch»; Py.formatInt __v1 "04x"); pure (("\\u" ++ __v2))))
+
+def Py.«logic».«common».«tools».«invisible».«_is_invisible» («ch» : String) : Py.M Bool := do
+  let mut «category» : String := default
+  «category» := (← (do let __v1 ← Py.ext "unicodedata.category" [(Py.toValue («ch» : String))]; (Py.fromValue __v1 : Py.M String)))
+  return (← (do if (← (do if (← Py.__eq__ «category» "Zs") then (do pure (!(← Py.__eq__ «ch» " "))) else pure false)) then pure true else (do if (← (do let __v2 ← Py.ord «ch»; pure (decide (__v2 > 127)))) then Py.__eq__ «category» "Cf" else pure false)))

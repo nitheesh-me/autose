@@ -271,12 +271,26 @@ structure Py.«logic».«automation».«Due» where
 instance : Py.Opaque Py.«logic».«automation».«Due» := ⟨⟩
 
 /-- As a dynamic value: field by field. -/
-instance : Py.ToValue Py.«logic».«automation».«Due» := ⟨fun x => .record "logic.automation.Due" [("schedules", Py.toValue x.«schedules»), ("checks", Py.toValue x.«checks»), ("pending", Py.toValue x.«pending»)]⟩
+instance : Py.ToValue Py.«logic».«automation».«Due» := ⟨fun x => .record "logic.automation.Due" [("schedules", Py.Value.tuple (x.«schedules».map Py.toValue)), ("checks", Py.Value.tuple (x.«checks».map Py.toValue)), ("pending", Py.Value.tuple (x.«pending».map Py.toValue))]⟩
 
 instance : Py.FromValue Py.«logic».«automation».«Due» where
   fromValue
   | .record _ fs => do pure { «schedules» := (← Py.fieldOf "logic.automation.Due" fs "schedules"), «checks» := (← Py.fieldOf "logic.automation.Due" fs "checks"), «pending» := (← Py.fieldOf "logic.automation.Due" fs "pending") }
   | v => v.castError "expected logic.automation.Due, got"
+
+def Py.«logic».«automation».«Due».«__bool__» («self» : Py.«logic».«automation».«Due») : Py.M Bool := do
+  return (← (do let __v3 ← (do if (← Py.__bool__ «self».«schedules») then pure (Py.Value.tuple ((«self».«schedules» : (List Py.Value)).map Py.toValue)) else (do let __v2 ← (do if (← Py.__bool__ «self».«checks») then pure «self».«checks» else pure «self».«pending»); pure ((Py.Value.tuple ((__v2 : (List Py.Value)).map Py.toValue))))); Py.__bool__ __v3))
+
+instance : Py.PyObject Py.«logic».«automation».«Due» where
+  typeName := "Due"
+  mro := ["Due", "object"]
+  __repr__ x := do return "Due(" ++ "schedules=" ++ (← Py.tupleRepr x.«schedules») ++ ", " ++ "checks=" ++ (← Py.tupleRepr x.«checks») ++ ", " ++ "pending=" ++ (← Py.tupleRepr x.«pending») ++ ")"
+  __eq__ a b := do
+    if !(← Py.__eq__ a.«schedules» b.«schedules») then return false
+    if !(← Py.__eq__ a.«checks» b.«checks») then return false
+    if !(← Py.__eq__ a.«pending» b.«pending») then return false
+    return true
+  __bool__ x := Py.«logic».«automation».«Due».«__bool__» x
 
 structure Py.«logic».«automation».«IntervalCadence» where
   «minutes» : Int

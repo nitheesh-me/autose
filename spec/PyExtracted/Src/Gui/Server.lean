@@ -49,6 +49,65 @@ def Py.«gui».«server».«Dashboard».«url» («self» : Py.Value) : Py.M Str
 def Py.«gui».«server».«DashboardHandler».«_bridge» («self» : Py.Value) : Py.M Py.Value := do
   return (← (do let __v1 ← Py.ext "socketserver.BaseRequestHandler.server" [«self»]; Py.ext "socketserver.BaseServer.bridge" [__v1]))
 
+def Py.«gui».«server».«_hostname» («netloc» : String) : Py.M String := do
+  let mut «value» : String := default
+  let mut «end» : Int := default
+  «value» := (Py.Str.lower (Py.Str.strip «netloc»))
+  if (Py.Str.startswith «value» "[") then
+    «end» := (Py.Str.find «value» "]")
+    return (← (do let __v1 ← (do pure (!(← Py.__eq__ «end» (-1)))); pure ((if __v1 then (Py.Str.slice «value» none (some («end» + 1))) else «value»))))
+  return (← (do let __v2 ← Py.Str.splitMax «value» ":" 1; Py.List.getItem __v2 0))
+
+def Py.«gui».«server».«DashboardHandler».«_host_allowed» («self» : Py.Value) : Py.M Bool := do
+  let mut «allowed» : Py.Value := default
+  let mut «name» : String := default
+  «allowed» := (← (do let __v1 ← Py.ext "socketserver.BaseRequestHandler.server" [«self»]; Py.ext "socketserver.BaseServer.allowed_hosts" [__v1]))
+  if (← Py.Value.contains «allowed» (Py.toValue "*")) then
+    return true
+  «name» := (← (do let __v5 ← (do let __b4 ← (do let __v3 ← (do let __v2 ← Py.ext "http.server.BaseHTTPRequestHandler.headers" [«self»]; Py.ext "email.message.Message.get" [__v2, (Py.toValue ("Host" : String))]); (Py.fromValue __v3 : Py.M (Option String))); (do if (← Py.__bool__ __b4) then pure (Py.narrow __b4) else pure "")); Py.«gui».«server».«_hostname» __v5))
+  return (← (do if (← Py.__bool__ «name») then Py.Value.contains «allowed» (Py.toValue «name») else pure false))
+
+def Py.«gui».«server».«_session_of» («body» : (Py.Dict String Py.Value)) : Py.M (Option String) := do
+  let mut «text» : String := default
+  «text» := (← (do let __v2 ← (do let __v1 ← (do if (← Py.__bool__ («body».getD "session" Py.Value.none)) then pure («body».getD "session" Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v1); pure ((Py.Str.strip __v2))))
+  return (← (do if (← Py.__bool__ «text») then pure (some «text») else pure none))
+
+def Py.«gui».«server».«DashboardHandler».«_interrupt» [Py.Funcs] («self» : Py.Value) («body» : (Py.Dict String Py.Value)) : Py.M (Py.Dict String Py.Value) := do
+  return (← (do let __v1 ← Py.«gui».«server».«DashboardHandler».«_bridge» «self»; let __v2 ← Py.«gui».«server».«_session_of» «body»; Py.«gui».«bridge».«SessionBridge».«interrupt» __v1 __v2))
+
+def Py.«gui».«server».«_DEFAULT_PORTS» : (Py.Dict String String) :=
+  (Py.Dict.ofList [("http", "80"), ("https", "443")])
+
+def Py.«gui».«server».«_port» («netloc» : String) («scheme» : String) : Py.M String := do
+  let mut «value» : String := default
+  let mut «rest» : String := default
+  let mut «port» : String := default
+  «value» := (Py.Str.lower (Py.Str.strip «netloc»))
+  «rest» := (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.«gui».«server».«_hostname» «netloc»; Py.len __v1); pure ((some __v2))); pure ((Py.Str.slice «value» __v3 none))))
+  «port» := (if (Py.Str.startswith «rest» ":") then (Py.Str.slice «rest» (some 1) none) else «rest»)
+  return (← (do if (← Py.__bool__ «port») then pure «port» else pure (Py.«gui».«server».«_DEFAULT_PORTS».getD «scheme» "")))
+
+def Py.«gui».«server».«DashboardHandler».«_origin_allowed» («self» : Py.Value) : Py.M Bool := do
+  let mut «origin» : (Option String) := default
+  let mut «allowed» : Py.Value := default
+  let mut «parsed» : Py.Value := default
+  let mut «scheme» : String := default
+  let mut «name» : String := default
+  let mut «host» : String := default
+  «origin» := (← (do let __v2 ← (do let __v1 ← Py.ext "http.server.BaseHTTPRequestHandler.headers" [«self»]; Py.ext "email.message.Message.get" [__v1, (Py.toValue ("Origin" : String))]); (Py.fromValue __v2 : Py.M (Option String))))
+  if !(Py.truthy «origin») then
+    return true
+  «allowed» := (← (do let __v3 ← Py.ext "socketserver.BaseRequestHandler.server" [«self»]; Py.ext "socketserver.BaseServer.allowed_hosts" [__v3]))
+  if (← Py.Value.contains «allowed» (Py.toValue "*")) then
+    return true
+  «parsed» := (← Py.ext "urllib.parse.urlparse" [(Py.toValue ((Py.narrow «origin») : String))])
+  «scheme» := (← (do let __v5 ← (do let __v4 ← Py.ext "urllib.parse.ParseResult.scheme" [«parsed»]; (Py.fromValue __v4 : Py.M String)); pure ((Py.Str.lower __v5))))
+  if !(Py.«gui».«server».«_DEFAULT_PORTS».contains «scheme») then
+    return false
+  «name» := (← (do let __v7 ← (do let __v6 ← Py.ext "urllib.parse.ParseResult.netloc" [«parsed»]; (Py.fromValue __v6 : Py.M String)); Py.«gui».«server».«_hostname» __v7))
+  «host» := (← (do let __b10 ← (do let __v9 ← (do let __v8 ← Py.ext "http.server.BaseHTTPRequestHandler.headers" [«self»]; Py.ext "email.message.Message.get" [__v8, (Py.toValue ("Host" : String))]); (Py.fromValue __v9 : Py.M (Option String))); (do if (← Py.__bool__ __b10) then pure (Py.narrow __b10) else pure "")))
+  return (← (do if (← Py.Value.contains «allowed» (Py.toValue «name»)) then (do if (← (do let __v11 ← Py.«gui».«server».«_hostname» «host»; pure ((← Py.__eq__ «name» __v11)))) then (do let __v14 ← (do let __c13 ← (do let __v12 ← Py.ext "urllib.parse.ParseResult.netloc" [«parsed»]; (Py.fromValue __v12 : Py.M String)); Py.«gui».«server».«_port» __c13 «scheme» : Py.M String); let __v15 ← Py.«gui».«server».«_port» «host» «scheme»; pure ((← Py.__eq__ __v14 __v15))) else pure false) else pure false))
+
 def Py.«gui».«server».«DashboardHandler».«_plan» («self» : Py.Value) («body» : (Py.Dict String Py.Value)) : Py.M (Py.Dict String Py.Value) := do
   let mut «identifier» : String := default
   «identifier» := (← (do let __v1 ← (do if (← Py.__bool__ («body».getD "id" Py.Value.none)) then pure («body».getD "id" Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v1))
@@ -88,9 +147,6 @@ def Py.«gui».«server».«DashboardHandler».«sys_version» : String :=
 def Py.«gui».«server».«_ASSETS» : (Py.Dict String (String × String)) :=
   (Py.Dict.ofList [("/", ("index.html", "text/html; charset=utf-8")), ("/index.html", ("index.html", "text/html; charset=utf-8")), ("/app.css", ("app.css", "text/css; charset=utf-8")), ("/app.js", ("app.js", "text/javascript; charset=utf-8")), ("/inspector.js", ("inspector.js", "text/javascript; charset=utf-8")), ("/settings.js", ("settings.js", "text/javascript; charset=utf-8")), ("/notify.js", ("notify.js", "text/javascript; charset=utf-8")), ("/route.js", ("route.js", "text/javascript; charset=utf-8")), ("/life.js", ("life.js", "text/javascript; charset=utf-8")), ("/diff.js", ("diff.js", "text/javascript; charset=utf-8")), ("/files.js", ("files.js", "text/javascript; charset=utf-8")), ("/palette.js", ("palette.js", "text/javascript; charset=utf-8")), ("/automation.js", ("automation.js", "text/javascript; charset=utf-8")), ("/steps.js", ("steps.js", "text/javascript; charset=utf-8")), ("/terminals.js", ("terminals.js", "text/javascript; charset=utf-8")), ("/favicon.svg", ("favicon.svg", "image/svg+xml")), ("/fonts/space-grotesk-latin-wght-normal.woff2", ("fonts/space-grotesk-latin-wght-normal.woff2", "font/woff2")), ("/fonts/ibm-plex-mono-latin-400-normal.woff2", ("fonts/ibm-plex-mono-latin-400-normal.woff2", "font/woff2")), ("/fonts/allerta-stencil-latin-400-normal.woff2", ("fonts/allerta-stencil-latin-400-normal.woff2", "font/woff2")), ("/fonts/atkinson-hyperlegible-latin-400-normal.woff2", ("fonts/atkinson-hyperlegible-latin-400-normal.woff2", "font/woff2")), ("/fonts/atkinson-hyperlegible-latin-700-normal.woff2", ("fonts/atkinson-hyperlegible-latin-700-normal.woff2", "font/woff2")), ("/fonts/architects-daughter-latin-400-normal.woff2", ("fonts/architects-daughter-latin-400-normal.woff2", "font/woff2"))])
 
-def Py.«gui».«server».«_DEFAULT_PORTS» : (Py.Dict String String) :=
-  (Py.Dict.ofList [("http", "80"), ("https", "443")])
-
 def Py.«gui».«server».«_LOOPBACK_NAMES» : (List String) :=
   (Py.dedup (Py.dedup ["localhost", "127.0.0.1", "::1", "[::1]"]))
 
@@ -103,6 +159,21 @@ def Py.«gui».«server».«__all__» : (List String) :=
 
 def Py.«gui».«server».«_first» («values» : (Option (List String))) : Py.M String := do
   return (← (do if (← Py.__bool__ «values») then Py.List.getItem (Py.narrow «values») 0 else pure ""))
+
+def Py.«gui».«server».«_int_or_zero» («value» : (Option String)) : Py.M Int := do
+  try
+    return (← (do let __v4 ← (do let __b3 ← (do let __v2 ← (do if (← Py.__bool__ «value») then pure (Py.narrow «value») else pure "0"); pure ((Py.Str.strip __v2))); (do if (← Py.__bool__ __b3) then pure (Py.toValue (__b3 : String)) else pure (Py.toValue (0 : Int)))); Py.Value.toInt __v4))
+  catch __e1 =>
+    if __e1.isa "ValueError" then
+      return 0
+    else
+      throw __e1
+  Py.builtinRaise "RuntimeError" "fell off the end"
+
+def Py.«gui».«server».«_optional_str» («value» : Py.Value) : Py.M (Option String) := do
+  let mut «text» : String := default
+  «text» := (← (do let __v3 ← (do let __v2 ← (do let __v1 ← (do if (← Py.__bool__ «value») then pure «value» else pure (Py.toValue ("" : String))); Py.Value.strM __v1); pure ((Py.Str.strip __v2))); pure ((Py.Str.lower __v3))))
+  return (← (do if (← Py.__bool__ «text») then pure (some «text») else pure none))
 
 def Py.«gui».«server».«_optional_url» («value» : Py.Value) : Py.M (Option String) := do
   let mut «text» : String := default

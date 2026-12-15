@@ -2,6 +2,8 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
+import PyExtracted.Src.Logic.Common.Tools.Filesystem
+import PyExtracted.Src.Logic.Common.Workspace
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -48,3 +50,33 @@ def Py.«logic».«common».«browse».«MAX_SHOWN_BYTES» : Int :=
 
 def Py.«logic».«common».«browse».«__all__» : (List String) :=
   ["FileText", "list_workspace", "read_workspace_file", "MAX_LISTED", "MAX_SHOWN_BYTES"]
+
+def Py.«logic».«common».«browse».«read_workspace_file» («workspace» : Py.«logic».«common».«workspace».«Workspace») («path» : String) : Py.M Py.«logic».«common».«browse».«FileText» := do
+  let mut «resolved» : Py.Value := default
+  let mut «relative» : Py.Value := default
+  let mut «size» : Int := default
+  let mut «handle» : Py.Value := default
+  let mut «data» : Py.Bytes := default
+  «resolved» := (← Py.«logic».«common».«workspace».«Workspace».«resolve» «workspace» (Py.toValue («path» : String)))
+  «relative» := (← Py.ext "pathlib.Path.relative_to" [«resolved», «workspace».«root»])
+  if (← (do Py.anyM (← (do let __v4 ← (do let __v3 ← Py.ext "pathlib.Path.parts" [«relative»]; (Py.fromValue __v3 : Py.M (List String))); pure ((Py.List.slice __v4 none (some (-1)))))) (fun «part» => pure (Py.«logic».«common».«tools».«filesystem».«_SKIP_DIRECTORIES».contains «part»)))) then
+    (do let __x0 ← (do let __v6 ← (do let __v5 ← Py.ext "pathlib.Path.as_posix" [«relative»]; (Py.fromValue __v5 : Py.M String)); pure ((__v6 ++ " is inside a folder the Files view does not show"))); let __m := __x0; Py.raise "PermissionError" ["PermissionError", "OSError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+  if (← (do let __v8 ← (do let __v7 ← Py.ext "pathlib.Path.is_file" [«resolved»]; (Py.fromValue __v7 : Py.M Bool)); pure (!__v8))) then
+    (do let __x0 ← (do let __v10 ← (do let __v9 ← Py.ext "pathlib.Path.as_posix" [«relative»]; (Py.fromValue __v9 : Py.M String)); pure ((__v10 ++ " is not a file"))); let __m := __x0; Py.raise "FileNotFoundError" ["FileNotFoundError", "OSError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+  «size» := (← (do let __v12 ← (do let __v11 ← Py.ext "pathlib.Path.stat" [«resolved»]; Py.ext "os.stat_result.st_size" [__v11]); (Py.fromValue __v12 : Py.M Int)))
+  let __cm13 ← Py.ext "pathlib.Path.open" [«resolved», (Py.toValue ("rb" : String))]
+  «handle» := (← Py.ext "_io.BufferedReader.__enter__" [__cm13])
+  let __tok13 ← Py.token
+  try
+    «data» := (← (do let __v14 ← Py.ext "_io.BufferedReader.read" [«handle», (Py.toValue (Py.«logic».«common».«browse».«MAX_SHOWN_BYTES» : Int))]; (Py.fromValue __v14 : Py.M Py.Bytes)))
+    pure ()
+  catch __e13 =>
+    Py.markExited __tok13
+    if !(Py.truthy (← Py.ext "_io.BufferedReader.__exit__" [__cm13, (Py.Value.str __e13.cls)])) then
+      throw __e13
+  finally
+    if !(← Py.exitedQ __tok13) then
+      let _ ← Py.ext "_io.BufferedReader.__exit__" [__cm13, Py.Value.none]
+  if (Py.Bytes.contains (⟨Py.List.slice («data»).data none (some 8192)⟩ : Py.Bytes) (⟨[0]⟩ : Py.Bytes)) then
+    return (← (do let __v16 ← (do let __v15 ← Py.ext "pathlib.Path.as_posix" [«relative»]; (Py.fromValue __v15 : Py.M String)); pure (({ «path» := __v16, «size» := «size», «text» := "", «binary» := true, «truncated» := false } : Py.«logic».«common».«browse».«FileText»))))
+  return (← (do let __v18 ← (do let __v17 ← Py.ext "pathlib.Path.as_posix" [«relative»]; (Py.fromValue __v17 : Py.M String)); let __v19 ← Py.Bytes.decode «data» "utf-8" "replace"; pure (({ «path» := __v18, «size» := «size», «text» := __v19, «binary» := false, «truncated» := decide («size» > Py.«logic».«common».«browse».«MAX_SHOWN_BYTES») } : Py.«logic».«common».«browse».«FileText»))))

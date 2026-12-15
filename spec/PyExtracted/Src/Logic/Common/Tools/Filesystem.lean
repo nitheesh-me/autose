@@ -54,6 +54,14 @@ def Py.«logic».«common».«tools».«filesystem».«_clip_lines» («lines» 
     «used» := («used» + «cost»)
   return «kept»
 
+def Py.«logic».«common».«tools».«filesystem».«_folder_inside» («path» : Py.Value) («workspace» : Py.«logic».«common».«workspace».«Workspace») («seen» : Py.Value) : Py.M Bool := do
+  let mut «seen» := «seen»
+  let mut «folder» : Py.Value := default
+  «folder» := (← Py.ext "pathlib.Path.parent" [«path»])
+  if (← (do let __v1 ← (do let __v ← Py.deref «seen»; (Py.fromValue __v : Py.M (Py.Dict Py.Value Bool))); pure (!(__v1.contains «folder»)))) then
+    let _ ← (do let __v3 ← (do let __v2 ← Py.«logic».«common».«workspace».«Workspace».«contains» «workspace» «folder»; pure ((Py.toValue (__v2 : Bool)))); Py.cSetItem «seen» «folder» __v3)
+  return (← (do let __v4 ← (do let __v ← Py.deref «seen»; (Py.fromValue __v : Py.M (Py.Dict Py.Value Bool))); Py.Dict.getItem __v4 «folder»))
+
 def Py.«logic».«common».«tools».«filesystem».«_is_skipped» («path» : Py.Value) («root» : Py.Value) : Py.M Bool := do
   let mut «parts» : (List String) := default
   try

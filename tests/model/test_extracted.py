@@ -18,6 +18,7 @@ import copy
 import enum
 import functools
 import importlib
+import inspect
 import json
 import os
 import struct
@@ -179,10 +180,11 @@ def strategy(ty: dict, module: str, depth: int = 0) -> st.SearchStrategy:
         return st.none() if inner.is_empty else st.one_of(st.none(), inner)
     if k in ("list", "set"):
         inner = strategy(ty["args"][0], module, depth + 1)
+        made = set if k == "set" else tuple if ty.get("tuple") else list  # `tuple[X, ...]`: a tuple
         if inner.is_empty:
-            return st.just(set() if k == "set" else [])  # nothing to put in it at this depth
+            return st.just(made())  # nothing to put in it at this depth
         xs = st.lists(inner, max_size=4 if depth < 2 else 1)
-        return xs.map(set) if k == "set" else xs
+        return xs if made is list else xs.map(made)
     if k == "tuple":
         return st.tuples(*(strategy(a, module, depth + 1) for a in ty["args"]))
     if k == "dict":
@@ -331,6 +333,21 @@ def outside_view(cls: type) -> type:
     return view
 
 
+def _safe_repr_pprint(obj: Any, p: Any, cycle: bool) -> None:
+    """Hypothesis's report of a drawn object, when the object's own `repr` fails (it was built
+    field by field, never through `__init__`): a plain one, so the failure being reported shows."""
+    try:
+        _hypothesis_pretty_repr(obj, p, cycle)
+    except Exception:
+        p.text(f"<{type(obj).__qualname__} built field by field>")
+
+
+import hypothesis.vendor.pretty as _hypothesis_pretty  # noqa: E402
+
+_hypothesis_pretty_repr = _hypothesis_pretty._repr_pprint
+_hypothesis_pretty._repr_pprint = _safe_repr_pprint
+
+
 class _Shown:
     """A drawn value as Hypothesis reports it. Objects are built field by field, never through
     `__init__`, so their own `repr` may read state they never got (a CancelToken asks its
@@ -437,9 +454,18 @@ def encode_any(v: Any) -> Any:
         return Heap.current.ref(v, full)
     if info is not None and info.get("fields") is not None:
         return {"record": [full, [[f, encode_any(getattr(v, f))] for f, _ in info["fields"]]]}
+    if inspect.ismethod(v) and not isinstance(v.__self__, type):
+        fn = v.__func__
+        if fn.__module__.split(".")[0] in ("gui", "logic", "tui") and "<" not in fn.__qualname__:
+            # A bound method of a src/ object: the object and its class's function, as Lean's
+            # Py.methodValue has it.
+            return {"record": ["builtins.method", [
+                ["__self__", encode_any(v.__self__)],
+                ["__func__", {"record": ["builtins.function",
+                                         [["__qualname__", f"{fn.__module__}.{fn.__qualname__}"]]]}]]]}
     named = getattr(v, "__module__", None), getattr(v, "__qualname__", None)
-    if named[0] and named[1] and "<" not in named[1] and \
-            named[0].split(".")[0] in ("gui", "logic", "tui", "builtins") and (isinstance(v, type) or callable(v)):
+    if named[0] and named[1] and "<" not in named[1] and not inspect.ismethod(v) and \
+            not named[0].startswith("tests") and (isinstance(v, type) or inspect.isroutine(v)):
         # A function or class as a value: CPython's object for it, by module.qualname (as Lean names it).
         kind = "builtins.type" if isinstance(v, type) else "builtins.function"
         return {"record": [kind, [["__qualname__", f"{named[0]}.{named[1]}"]]]}
@@ -763,9 +789,19 @@ class ModuleProxy:
 def outside_world(functions: list[str]) -> Any:
     """Install the stand-ins every function in ``functions`` reaches, in their modules' globals."""
     routes: dict[tuple[str, str], dict[tuple[str, ...], Any]] = {}
+    cells: list[tuple[Any, Any]] = []  # a dataclass's default factory, where its __init__ holds it
     for f in functions:
         for name, site in FUNCS[f].get("ext", {}).items():
             for t in site["targets"]:
+                if "factory" in t:
+                    cls_name, field_name = t["factory"]
+                    cls = resolve(cls_name)
+                    factory = cls.__dataclass_fields__[field_name].default_factory
+                    for cell in cls.__init__.__closure__ or ():
+                        if cell.cell_contents is factory:
+                            cells.append((cell, factory))
+                            cell.cell_contents = FuncProxy(name)
+                    continue
                 routes.setdefault((t["module"], t["global"]), {})[tuple(t["path"])] = FuncProxy(name)
         for key, cls in FUNCS[f].get("ext_globals", {}).items():
             module, _, dotted = key.partition(":")
@@ -805,6 +841,8 @@ def outside_world(functions: list[str]) -> Any:
             setattr(mod, glob, proxy)
         yield
     finally:
+        for cell, factory in reversed(cells):
+            cell.cell_contents = factory
         for base, attr, old_attr in reversed(patched):
             if old_attr is _INHERITED:
                 delattr(base, attr)  # it was inherited: back to that

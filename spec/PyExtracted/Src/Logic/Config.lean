@@ -3,6 +3,7 @@ import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
 import PyExtracted.Src.Logic.Common.Sandbox
+import PyExtracted.Src.Logic.Credentials
 import PyExtracted.Src.Logic.Inference.Registry
 import PyExtracted.Src.Logic.Inference.Settings
 import PyExtracted.Src.Logic.Prompt_overrides
@@ -36,7 +37,7 @@ structure Py.«logic».«config».«AutoSEConfig» where
 instance : Py.Opaque Py.«logic».«config».«AutoSEConfig» := ⟨⟩
 
 /-- As a dynamic value: field by field. -/
-instance : Py.ToValue Py.«logic».«config».«AutoSEConfig» := ⟨fun x => .record "logic.config.AutoSEConfig" [("inference", Py.toValue x.«inference»), ("workspace_root", Py.toValue x.«workspace_root»), ("auto_approve", Py.toValue x.«auto_approve»), ("auto_approve_authorized_by", Py.toValue x.«auto_approve_authorized_by»), ("require_edit_approval", Py.toValue x.«require_edit_approval»), ("tuning", Py.toValue x.«tuning»), ("prompt_overrides", Py.toValue x.«prompt_overrides»), ("source", Py.toValue x.«source»), ("warnings", Py.toValue x.«warnings»), ("key_elsewhere_for", Py.toValue x.«key_elsewhere_for»), ("key_elsewhere_at", Py.toValue x.«key_elsewhere_at»), ("legacy_api_key", Py.toValue x.«legacy_api_key»), ("key_from_environment", Py.toValue x.«key_from_environment»), ("sandbox", Py.toValue x.«sandbox»), ("key_withheld", Py.toValue x.«key_withheld»), ("workspace_address", Py.toValue x.«workspace_address»), ("workspace_key", Py.toValue x.«workspace_key»)]⟩
+instance : Py.ToValue Py.«logic».«config».«AutoSEConfig» := ⟨fun x => .record "logic.config.AutoSEConfig" [("inference", Py.toValue x.«inference»), ("workspace_root", Py.toValue x.«workspace_root»), ("auto_approve", Py.toValue x.«auto_approve»), ("auto_approve_authorized_by", Py.toValue x.«auto_approve_authorized_by»), ("require_edit_approval", Py.toValue x.«require_edit_approval»), ("tuning", Py.toValue x.«tuning»), ("prompt_overrides", Py.toValue x.«prompt_overrides»), ("source", Py.toValue x.«source»), ("warnings", Py.Value.tuple (x.«warnings».map Py.toValue)), ("key_elsewhere_for", Py.toValue x.«key_elsewhere_for»), ("key_elsewhere_at", Py.toValue x.«key_elsewhere_at»), ("legacy_api_key", Py.toValue x.«legacy_api_key»), ("key_from_environment", Py.toValue x.«key_from_environment»), ("sandbox", Py.toValue x.«sandbox»), ("key_withheld", Py.toValue x.«key_withheld»), ("workspace_address", Py.toValue x.«workspace_address»), ("workspace_key", Py.toValue x.«workspace_key»)]⟩
 
 instance : Py.FromValue Py.«logic».«config».«AutoSEConfig» where
   fromValue
@@ -115,6 +116,11 @@ def Py.«logic».«config».«_bool» («value» : Py.Value) («fallback» : Boo
     return false
   (do let __x0 ← (do let __v3 ← Py.__repr__ «value»; pure ((«label» ++ " must be true or false, got " ++ __v3))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
 
+def Py.«logic».«config».«_check_key» («key» : String) («where» : String) : Py.M Unit := do
+  if (← Py.__bool__ «key») then
+    let _ ← Py.«logic».«credentials».«checked_key» «key» «where»
+  return ()
+
 def Py.«logic».«config».«_conventional_base_url» («provider» : String) : Py.M String := do
   let mut «registered» : (Option Py.«logic».«inference».«registry».«Provider») := default
   «registered» := (← (do let __v1 ← Py.«logic».«inference».«registry».«available_providers»; pure ((__v1.get? (Py.Str.lower (Py.Str.strip «provider»))))))
@@ -169,6 +175,20 @@ def Py.«logic».«config».«_optional_float» («value» : Py.Value) («fallba
   if (← Py.__bool__ (if («value» == (Py.toValue "")) then (Py.toValue ((«value» == (Py.toValue "")) : Bool)) else (Py.toValue ((match «value» with | .bool false => true | _ => false) : Bool)))) then
     return none
   return (← (do let __v2 ← (do let __c1 ← (do if (← Py.__bool__ «fallback») then pure (Py.narrow «fallback») else pure (0.0 : Float)); Py.«logic».«config».«_float» «value» __c1 «label» : Py.M Float); pure ((some __v2))))
+
+def Py.«logic».«config».«_optional_int» («value» : Py.Value) («label» : String) : Py.M (Option Int) := do
+  let mut «number» : Int := default
+  if (← Py.__bool__ (if «value».isNone then (Py.toValue («value».isNone : Bool)) else (Py.toValue ((«value» == (Py.toValue "")) : Bool)))) then
+    return none
+  try
+    «number» := (← Py.Value.toInt «value»)
+  catch __e1 =>
+    if __e1.isa "TypeError" || __e1.isa "ValueError" then
+      let «exc» := __e1
+      (do let __x0 ← (do let __v2 ← Py.__repr__ «value»; pure ((«label» ++ " must be an integer, got " ++ __v2))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+    else
+      throw __e1
+  return (if decide («number» > 0) then (some «number») else none)
 
 def Py.«logic».«config».«_prompt_override_warnings» («overrides» : (Py.Dict String String)) : Py.M (List String) := do
   let mut «unknown» : (List String) := default
@@ -253,6 +273,25 @@ def Py.«logic».«config».«_section» («document» : (Py.Dict String Py.Valu
   if !(Py.Value.isa «value» "dict") then
     (do let __x0 := ("config section '" ++ «name» ++ "' must be a mapping"); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   return (← (do let __v1 ← (Py.fromValue «value» : Py.M (Py.Dict Py.Value Py.Value)); (Py.fromValue (Py.toValue (__v1 : (Py.Dict Py.Value Py.Value))) : Py.M (Py.Dict String Py.Value))))
+
+def Py.«logic».«config».«_usable_key» («key» : String) : Py.M Bool := do
+  try
+    let _ ← Py.«logic».«credentials».«validate_api_key» «key»
+  catch __e1 =>
+    if __e1.isa "ConfigurationError" then
+      return false
+    else
+      throw __e1
+  return true
+
+def Py.«logic».«config».«_with_stored_key» («config» : Py.«logic».«config».«AutoSEConfig») («override» : (Option String)) : Py.M Py.«logic».«config».«AutoSEConfig» := do
+  let mut «key» : String := default
+  if (← (do let __v1 ← (do if «override».isNone then Py.«logic».«config».«_api_key_override» else pure (Py.narrow «override»)); Py.__bool__ __v1)) then
+    return «config»
+  «key» := (← (do let __v2 ← (do let __o ← Py.alloc "logic.credentials.CredentialStore"; let _ ← Py.«logic».«credentials».«CredentialStore».«__init__» __o Py.Value.none; pure __o); Py.«logic».«credentials».«CredentialStore».«usable» __v2 «config».«inference».«provider»))
+  if !(Py.truthy «key») then
+    return «config»
+  return (← (do let __v3 ← (do let __o := { «config».«inference» with «api_key» := «key» }; Py.«logic».«inference».«settings».«InferenceSettings».«__post_init__» __o); Py.«logic».«config».«AutoSEConfig».«with_inference» «config» __v3))
 
 def Py.«logic».«config».«config_search_paths»  : Py.M (List Py.Value) := do
   let mut «paths» : (List Py.Value) := default

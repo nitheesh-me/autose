@@ -57,7 +57,7 @@ structure Py.«logic».«workflows».«review».«PlanReview» where
 instance : Py.Opaque Py.«logic».«workflows».«review».«PlanReview» := ⟨⟩
 
 /-- As a dynamic value: field by field. -/
-instance : Py.ToValue Py.«logic».«workflows».«review».«PlanReview» := ⟨fun x => .record "logic.workflows.review.PlanReview" [("plan", Py.toValue x.«plan»), ("requirements", Py.toValue x.«requirements»), ("pass_number", Py.toValue x.«pass_number»), ("problem", Py.toValue x.«problem»), ("files_changed", Py.toValue x.«files_changed»), ("after_execute", Py.toValue x.«after_execute»)]⟩
+instance : Py.ToValue Py.«logic».«workflows».«review».«PlanReview» := ⟨fun x => .record "logic.workflows.review.PlanReview" [("plan", Py.toValue x.«plan»), ("requirements", Py.Value.tuple (x.«requirements».map Py.toValue)), ("pass_number", Py.toValue x.«pass_number»), ("problem", Py.toValue x.«problem»), ("files_changed", Py.Value.tuple (x.«files_changed».map Py.toValue)), ("after_execute", Py.toValue x.«after_execute»)]⟩
 
 instance : Py.FromValue Py.«logic».«workflows».«review».«PlanReview» where
   fromValue
@@ -67,7 +67,7 @@ instance : Py.FromValue Py.«logic».«workflows».«review».«PlanReview» whe
 instance : Py.PyObject Py.«logic».«workflows».«review».«PlanReview» where
   typeName := "PlanReview"
   mro := ["PlanReview", "object"]
-  __repr__ x := do return "PlanReview(" ++ "plan=" ++ (← Py.__repr__ x.«plan») ++ ", " ++ "requirements=" ++ (← Py.__repr__ x.«requirements») ++ ", " ++ "pass_number=" ++ (← Py.__repr__ x.«pass_number») ++ ", " ++ "problem=" ++ (← Py.__repr__ x.«problem») ++ ", " ++ "files_changed=" ++ (← Py.__repr__ x.«files_changed») ++ ", " ++ "after_execute=" ++ (← Py.__repr__ x.«after_execute») ++ ")"
+  __repr__ x := do return "PlanReview(" ++ "plan=" ++ (← Py.__repr__ x.«plan») ++ ", " ++ "requirements=" ++ (← Py.tupleRepr x.«requirements») ++ ", " ++ "pass_number=" ++ (← Py.__repr__ x.«pass_number») ++ ", " ++ "problem=" ++ (← Py.__repr__ x.«problem») ++ ", " ++ "files_changed=" ++ (← Py.tupleRepr x.«files_changed») ++ ", " ++ "after_execute=" ++ (← Py.__repr__ x.«after_execute») ++ ")"
   __eq__ a b := do
     if !(← Py.__eq__ a.«plan» b.«plan») then return false
     if !(← Py.__eq__ a.«requirements» b.«requirements») then return false

@@ -2,12 +2,14 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
+import PyExtracted.Src.Gui.Bridge
+import PyExtracted.Src.Logic.Common.Approval
 import PyExtracted.Src.Logic.Common.Changes
 import PyExtracted.Src.Logic.Common.Workspace
 import PyExtracted.Src.Logic.Config
-import PyExtracted.Src.Logic.Session
+import PyExtracted.Src.Logic.Tiers
 import PyExtracted.Src.Tui.App
-import PyExtracted.Src.Tui.Render
+import PyExtracted.Src.Tui.Approval
 import PyExtracted.Src.Tui.Theme
 
 set_option linter.unusedVariables false
@@ -99,8 +101,51 @@ def Py.«tui».«commands».«_resolve_model» («argument» : String) («names�
   «matches» := ((«names».filter (fun «name» => (Py.Str.startswith «name» «argument»))).map (fun «name» => «name»))
   return (← (do if (← (do let __v3 ← Py.len «matches»; pure ((← Py.__eq__ __v3 1)))) then (do let __v4 ← Py.List.getItem «matches» 0; pure ((some __v4))) else pure none))
 
+def Py.«tui».«commands».«_session_changes» («app» : Py.Value) : Py.M (List Py.Value) := do
+  let mut «seen» : Py.Value := default
+  «seen» := (← Py.box "builtins.dict" (Py.toValue ((Py.Dict.ofList []) : (Py.Dict String Py.Value))))
+  for «turn» in (← (do let __v3 ← (do let __v2 ← Py.getAttr «app» "session"; Py.«logic».«session».«Session».«history» __v2); pure ((__v3.reverse)))) do
+    for «change» in «turn».«changes» do
+      let _ ← (do let __v4 ← Py.cSetDefault «seen» (Py.toValue («change».«path» : String)) (Py.toValue («change» : Py.«logic».«common».«changes».«FileChange»)); Py.deref __v4)
+  return (← (do let __v6 ← (do let __v ← Py.deref «seen»; (Py.fromValue __v : Py.M (Py.Dict String Py.Value))); pure ((__v6.values))))
+
 def Py.«tui».«commands».«_status» («app» : Py.Value) («argument» : String) : Py.M Bool := do
   let _ ← Py.«tui».«app».«App».«print_status» «app»
+  return true
+
+def Py.«tui».«commands».«_tier» [Py.Funcs] («app» : Py.Value) («argument» : String) : Py.M Bool := do
+  let mut «requested» : String := default
+  let mut «previous» : String := default
+  let mut «effective» : String := default
+  if !(Py.truthy «argument») then
+    let _ ← (do let __v4 ← (do let __v2 ← Py.getAttr «app» "console"; let __v3 ← (do let __v1 ← Py.getAttr «app» "session"; Py.«tui».«render».«tier_table» __v1); Py.ext "rich.console.Console.print" [__v2, __v3]); (Py.fromValue __v4 : Py.M Unit))
+    let _ ← (do let __v7 ← (do let __v5 ← Py.getAttr «app» "console"; let __v6 ← Py.ext "rich.text.Text" [(Py.toValue (("  /tier <" ++ (Py.Str.join "|" Py.«logic».«tiers».«TIERS») ++ ">: automatic classification only moves up; a tier you choose here is used as chosen") : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]; Py.ext "rich.console.Console.print" [__v5, __v6]); (Py.fromValue __v7 : Py.M Unit))
+    return true
+  «requested» := (Py.Str.lower (Py.Str.strip «argument»))
+  if (← (do let __v8 ← Py.«logic».«tiers».«is_tier» «requested»; pure (!__v8))) then
+    let _ ← (do let __v11 ← (do let __v9 ← Py.getAttr «app» "console"; let __v10 ← Py.«tui».«render».«warning_text» ("'" ++ «requested» ++ "' is not a tier. Choose from: " ++ (Py.Str.join ", " Py.«logic».«tiers».«TIERS»)); Py.ext "rich.console.Console.print" [__v9, __v10]); (Py.fromValue __v11 : Py.M Unit))
+    return true
+  «previous» := (← (do let __v12 ← Py.getAttr «app» "session"; Py.«logic».«session».«Session».«tier» __v12))
+  «effective» := (← (do let __v13 ← Py.getAttr «app» "session"; Py.«logic».«session».«Session».«choose_tier» __v13 «requested»))
+  if (← (do pure (!(← Py.__eq__ «effective» «previous»)))) then
+    let _ ← (do let __v16 ← (do let __v14 ← Py.getAttr «app» "console"; let __v15 ← Py.ext "rich.text.Text" [(Py.toValue (("  " ++ Py.«tui».«theme».«THEME».«ok_glyph» ++ " tier is now " ++ «effective») : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«success» : String)))])]; Py.ext "rich.console.Console.print" [__v14, __v15]); (Py.fromValue __v16 : Py.M Unit))
+  if (← (do let __v18 ← (do let __v17 ← Py.getAttr «app» "session"; Py.«logic».«session».«Session».«implemented_tiers» __v17); pure (!(__v18.contains «effective»)))) then
+    let _ ← (do let __v21 ← (do let __v19 ← Py.getAttr «app» "console"; let __v20 ← Py.«tui».«render».«warning_text» ("the '" ++ «effective» ++ "' workflow is not implemented yet"); Py.ext "rich.console.Console.print" [__v19, __v20]); (Py.fromValue __v21 : Py.M Unit))
+  return true
+
+def Py.«tui».«commands».«_tools» («app» : Py.Value) («argument» : String) : Py.M Bool := do
+  let mut «allowed» : (List String) := default
+  let mut «everywhere» : (List String) := default
+  pure ()
+  let _ ← (do let __v3 ← (do let __v1 ← Py.getAttr «app» "console"; let __v2 ← Py.«tui».«render».«tool_table» Py.«logic».«workflows».«spark».«SPARK_TOOL_NAMES» Py.«logic».«common».«approval».«APPROVAL_REQUIRED_TOOLS»; Py.ext "rich.console.Console.print" [__v1, __v2]); (Py.fromValue __v3 : Py.M Unit))
+  «allowed» := (← (do let __v4 ← Py.getAttr «app» "approval_gate"; Py.«tui».«approval».«TerminalApprovalGate».«always_allowed» __v4))
+  if (← Py.__bool__ «allowed») then
+    let _ ← (do let __v7 ← (do let __v5 ← Py.getAttr «app» "console"; let __v6 ← Py.ext "rich.text.Text" [(Py.toValue (("  allowed for this session: " ++ (Py.Str.join ", " (Py.sorted «allowed»))) : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]; Py.ext "rich.console.Console.print" [__v5, __v6]); (Py.fromValue __v7 : Py.M Unit))
+  «everywhere» := (← (do let __v8 ← Py.getAttr «app» "approval_gate"; Py.«tui».«approval».«TerminalApprovalGate».«workspace_allowed» __v8))
+  if (← Py.__bool__ «everywhere») then
+    let _ ← (do let __v11 ← (do let __v9 ← Py.getAttr «app» "console"; let __v10 ← Py.ext "rich.text.Text" [(Py.toValue (("  allowed in every session in this workspace: " ++ (Py.Str.join ", " (Py.sorted «everywhere»))) : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]; Py.ext "rich.console.Console.print" [__v9, __v10]); (Py.fromValue __v11 : Py.M Unit))
+  for «note» in (← (do let __v12 ← Py.getAttr «app» "approval_gate"; Py.«tui».«approval».«TerminalApprovalGate».«workspace_dropped» __v12)) do
+    let _ ← (do let __v15 ← (do let __v13 ← Py.getAttr «app» "console"; let __v14 ← Py.«tui».«render».«warning_text» ("will ask again: " ++ «note»); Py.ext "rich.console.Console.print" [__v13, __v14]); (Py.fromValue __v15 : Py.M Unit))
   return true
 
 def Py.«tui».«commands».«dispatch» [Py.Funcs] («app» : Py.Value) («line» : String) : Py.M Bool := do

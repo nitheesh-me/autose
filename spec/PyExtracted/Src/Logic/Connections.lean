@@ -5,6 +5,7 @@ import PyExtracted.Builtins
 import PyExtracted.Src.Logic.Credentials
 import PyExtracted.Src.Logic.Inference.Catalog
 import PyExtracted.Src.Logic.Inference.Registry
+import PyExtracted.Src.Logic.Inference.Settings
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -26,7 +27,7 @@ structure Py.«logic».«connections».«Connection» where
 instance : Py.Opaque Py.«logic».«connections».«Connection» := ⟨⟩
 
 /-- As a dynamic value: field by field. -/
-instance : Py.ToValue Py.«logic».«connections».«Connection» := ⟨fun x => .record "logic.connections.Connection" [("provider", Py.toValue x.«provider»), ("description", Py.toValue x.«description»), ("is_local", Py.toValue x.«is_local»), ("requires_api_key", Py.toValue x.«requires_api_key»), ("key", Py.toValue x.«key»), ("base_url", Py.toValue x.«base_url»), ("reachable", Py.toValue x.«reachable»), ("models", Py.toValue x.«models»), ("error", Py.toValue x.«error»), ("serves_requested_window", Py.toValue x.«serves_requested_window»)]⟩
+instance : Py.ToValue Py.«logic».«connections».«Connection» := ⟨fun x => .record "logic.connections.Connection" [("provider", Py.toValue x.«provider»), ("description", Py.toValue x.«description»), ("is_local", Py.toValue x.«is_local»), ("requires_api_key", Py.toValue x.«requires_api_key»), ("key", Py.toValue x.«key»), ("base_url", Py.toValue x.«base_url»), ("reachable", Py.toValue x.«reachable»), ("models", Py.Value.tuple (x.«models».map Py.toValue)), ("error", Py.toValue x.«error»), ("serves_requested_window", Py.toValue x.«serves_requested_window»)]⟩
 
 instance : Py.FromValue Py.«logic».«connections».«Connection» where
   fromValue
@@ -36,7 +37,7 @@ instance : Py.FromValue Py.«logic».«connections».«Connection» where
 instance : Py.PyObject Py.«logic».«connections».«Connection» where
   typeName := "Connection"
   mro := ["Connection", "object"]
-  __repr__ x := do return "Connection(" ++ "provider=" ++ (← Py.__repr__ x.«provider») ++ ", " ++ "description=" ++ (← Py.__repr__ x.«description») ++ ", " ++ "is_local=" ++ (← Py.__repr__ x.«is_local») ++ ", " ++ "requires_api_key=" ++ (← Py.__repr__ x.«requires_api_key») ++ ", " ++ "key=" ++ (← Py.__repr__ x.«key») ++ ", " ++ "base_url=" ++ (← Py.__repr__ x.«base_url») ++ ", " ++ "reachable=" ++ (← Py.__repr__ x.«reachable») ++ ", " ++ "models=" ++ (← Py.__repr__ x.«models») ++ ", " ++ "error=" ++ (← Py.__repr__ x.«error») ++ ", " ++ "serves_requested_window=" ++ (← Py.__repr__ x.«serves_requested_window») ++ ")"
+  __repr__ x := do return "Connection(" ++ "provider=" ++ (← Py.__repr__ x.«provider») ++ ", " ++ "description=" ++ (← Py.__repr__ x.«description») ++ ", " ++ "is_local=" ++ (← Py.__repr__ x.«is_local») ++ ", " ++ "requires_api_key=" ++ (← Py.__repr__ x.«requires_api_key») ++ ", " ++ "key=" ++ (← Py.__repr__ x.«key») ++ ", " ++ "base_url=" ++ (← Py.__repr__ x.«base_url») ++ ", " ++ "reachable=" ++ (← Py.__repr__ x.«reachable») ++ ", " ++ "models=" ++ (← Py.tupleRepr x.«models») ++ ", " ++ "error=" ++ (← Py.__repr__ x.«error») ++ ", " ++ "serves_requested_window=" ++ (← Py.__repr__ x.«serves_requested_window») ++ ")"
   __eq__ a b := do
     if !(← Py.__eq__ a.«provider» b.«provider») then return false
     if !(← Py.__eq__ a.«description» b.«description») then return false
@@ -63,3 +64,27 @@ def Py.«logic».«connections».«allowed_key» («url» : String) («keyless»
 
 def Py.«logic».«connections».«missing_key_message» («registered» : Py.«logic».«inference».«registry».«Provider») : Py.M String := do
   return (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.__bool__ «registered».«api_key_env»; pure ((if __v1 then (" or set " ++ «registered».«api_key_env») else ""))); pure (((«registered».«name» ++ " needs an API key. Add one in the dashboard's settings") ++ __v2))); pure ((__v3 ++ "."))))
+
+def Py.«logic».«connections».«provider_settings» («base» : Py.«logic».«inference».«settings».«InferenceSettings») («provider» : String) («model» : String) («base_url» : (Option String)) («credentials» : Py.Value) («keyless» : (Option (Py.Dict String String))) : Py.M Py.«logic».«inference».«settings».«InferenceSettings» := do
+  let mut «registered» : Py.«logic».«inference».«registry».«Provider» := default
+  let mut «name» : String := default
+  let mut «same» : Bool := default
+  let mut «url» : String := default
+  let mut «same_server» : Bool := default
+  let mut «only» : (Option String) := default
+  let mut «key» : String := default
+  «registered» := (← Py.«logic».«inference».«registry».«get_provider» «provider»)
+  «name» := «registered».«name»
+  «same» := (← (do let __v3 ← (do let __v2 ← (do let __v1 ← (do if (← Py.__bool__ «base».«provider») then pure «base».«provider» else pure ""); pure ((Py.Str.strip __v1))); pure ((Py.Str.lower __v2))); pure ((← Py.__eq__ «name» __v3))))
+  «url» := (← (do let __b5 ← (do let __v4 ← (do if (← Py.__bool__ «base_url») then pure (Py.narrow «base_url») else pure ""); pure ((Py.Str.strip __v4))); (do if (← Py.__bool__ __b5) then pure __b5 else (do if (← Py.__bool__ (if «same» then «base».«base_url» else "")) then pure (if «same» then «base».«base_url» else "") else pure «registered».«default_base_url»))))
+  if !(Py.truthy «url») then
+    (do let __x0 := («name» ++ " has no conventional address; give a base_url to use it"); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+  «same_server» := (← (do if «same» then Py.«logic».«inference».«settings».«same_address» «url» «base».«base_url» else pure false))
+  «only» := (← Py.«logic».«connections».«allowed_key» «url» «keyless»)
+  if «only».isSome then
+    «key» := (Py.narrow «only»)
+  else
+    «key» := (← (do let __b7 ← (do let __v6 ← (do if (← Py.__bool__ «credentials») then pure «credentials» else (do let __o ← Py.alloc "logic.credentials.CredentialStore"; let _ ← Py.«logic».«credentials».«CredentialStore».«__init__» __o Py.Value.none; pure __o)); Py.«logic».«credentials».«CredentialStore».«usable» __v6 «name»); (do if (← Py.__bool__ __b7) then pure __b7 else pure (if «same_server» then «base».«api_key» else ""))))
+  if («registered».«requires_api_key» && !(Py.truthy «key»)) then
+    (do let __x0 ← Py.«logic».«connections».«missing_key_message» «registered»; let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+  return (← (do let __o := { «base» with «provider» := «name», «base_url» := «url», «api_key» := «key», «model» := «model», «context_limit» := none }; Py.«logic».«inference».«settings».«InferenceSettings».«__post_init__» __o))

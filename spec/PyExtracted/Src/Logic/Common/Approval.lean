@@ -89,6 +89,9 @@ def Py.«logic».«common».«approval».«ApprovalPolicy».«including_edits» 
 def Py.«logic».«common».«approval».«ApprovalPolicy».«requires» («self» : Py.«logic».«common».«approval».«ApprovalPolicy») («tool_name» : String) : Py.M Bool := do
   return («self».«tools».contains «tool_name»)
 
+def Py.«logic».«common».«approval».«ApprovalPolicy».«resolve» («require_edit_approval» : Bool) : Py.M Py.«logic».«common».«approval».«ApprovalPolicy» := do
+  return (← (do if «require_edit_approval» then Py.«logic».«common».«approval».«ApprovalPolicy».«including_edits» else Py.«logic».«common».«approval».«ApprovalPolicy».«default»))
+
 instance : Py.PyObject Py.«logic».«common».«approval».«ApprovalRequest» where
   typeName := "ApprovalRequest"
   mro := ["ApprovalRequest", "object"]
@@ -132,6 +135,12 @@ def Py.«logic».«common».«approval».«AutoApproveGate».«authorized_by» (
 
 def Py.«logic».«common».«approval».«AutoApproveGate».«request» («self» : Py.Value) («request» : Py.«logic».«common».«approval».«ApprovalRequest») : Py.M Py.«logic».«common».«approval».«ApprovalDecision» := do
   return (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_authorized_by"; (Py.fromValue __v1 : Py.M String)); pure (("auto-approved for this run by " ++ __v2))); Py.«logic».«common».«approval».«ApprovalDecision».«allow» __v3))
+
+
+def Py.«logic».«common».«approval».«CallbackApprovalGate».«__init__» («self» : Py.Value) («callback» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  Py.setAttr «self» "_callback" «callback»
+  return ()
 
 
 def Py.«logic».«common».«approval».«DenyingApprovalGate».«_REASON» : String :=

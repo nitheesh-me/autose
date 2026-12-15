@@ -2,6 +2,7 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
+import PyExtracted.Src.Logic.Common.Workspace
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -35,4 +36,24 @@ def Py.«logic».«workflows».«named_files».«path_tokens» («text» : Strin
     «match» := (← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.ext "re.Match.group" [«run»]; (Py.fromValue __v2 : Py.M String)); pure ((Py.toValue (__v3 : String)))); Py.ext "re.Pattern.match" [(Py.Value.handle "re.Pattern" 72993951), __v4]))
     if (← Py.__bool__ «match») then
       «found» := (← (do let __v6 ← (do let __v5 ← Py.ext "re.Match.group" [«match»]; (Py.fromValue __v5 : Py.M String)); pure («found» ++ [__v6])))
+  return «found»
+
+def Py.«logic».«workflows».«named_files».«named_files» («text» : String) («workspace» : Py.«logic».«common».«workspace».«Workspace») : Py.M (List String) := do
+  let mut «found» : (List String) := default
+  let mut «target» : Py.Value := default
+  let mut «shown» : String := default
+  «found» := []
+  for «token» in (← Py.«logic».«workflows».«named_files».«path_tokens» «text») do
+    try
+      «target» := (← Py.«logic».«common».«workspace».«Workspace».«resolve» «workspace» (Py.toValue («token» : String)))
+      if (← (do let __v3 ← (do let __v2 ← Py.ext "pathlib.Path.is_file" [«target»]; (Py.fromValue __v2 : Py.M Bool)); pure (!__v3))) then
+        continue
+    catch __e1 =>
+      if __e1.isa "WorkspaceEscapeError" || __e1.isa "OSError" then
+        continue
+      else
+        throw __e1
+    «shown» := (← Py.«logic».«common».«workspace».«Workspace».«display» «workspace» «target»)
+    if !(«found».contains «shown») then
+      «found» := «found» ++ [«shown»]
   return «found»

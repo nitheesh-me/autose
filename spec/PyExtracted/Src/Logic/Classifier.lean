@@ -4,8 +4,10 @@ import PyExtracted.Object
 import PyExtracted.Builtins
 import PyExtracted.Src.Logic.Common.Context
 import PyExtracted.Src.Logic.Inference.Base
+import PyExtracted.Src.Logic.Limits
 import PyExtracted.Src.Logic.Prompt_overrides
 import PyExtracted.Src.Logic.Tiers
+import PyExtracted.Src.Logic.Tuning
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -41,6 +43,18 @@ def Py.«logic».«classifier».«Classification».«is_confident» («self» : 
   return (← Py.__eq__ «self».«source» "model")
 
 
+def Py.«logic».«classifier».«TaskClassifier».«__init__» («self» : Py.Value) («model» : Py.Value) («context_limit» : (Option Int)) («tuning» : (Option Py.«logic».«tuning».«ClassifierTuning»)) («prompt_overrides» : (Option (Py.Dict String String))) : Py.M Unit := do
+  let mut «self» := «self»
+  let mut «tuning» := «tuning»
+  Py.setAttr «self» "_model" «model»
+  «tuning» := (← (do let __v1 ← (do if (← Py.__bool__ «tuning») then pure (Py.narrow «tuning») else pure ({ «max_output_tokens» := 200, «reasoning_effort» := "none", «max_history_messages» := 4 } : Py.«logic».«tuning».«ClassifierTuning»)); pure ((some __v1))))
+  let _ ← (do let __v3 ← (do let __v2 ← Py.«logic».«limits».«count_limit» (some (Py.narrow «tuning»).«max_output_tokens») 1; pure ((Py.toValue (__v2 : (Option Int))))); Py.setAttr «self» "_max_output_tokens" __v3)
+  let _ ← (do let __v6 ← (do let __o ← Py.alloc "logic.common.context.ContextBudget"; let _ ← (do let __c5 ← (do let __v4 ← Py.getAttr «self» "_max_output_tokens"; (Py.fromValue __v4 : Py.M (Option Int))); Py.«logic».«common».«context».«ContextBudget».«__init__» __o «context_limit» __c5 Py.«logic».«common».«context».«DEFAULT_SAFETY_FACTOR» Py.Value.none (some Py.«logic».«common».«context».«DEFAULT_MAX_HISTORY_ROUNDS») : Py.M Unit); pure __o); Py.setAttr «self» "_budget" __v6)
+  let _ ← (do let __v8 ← (do let __v7 ← (do if (← Py.__bool__ ((Py.narrow «tuning»).«reasoning_effort»)) then pure (some (Py.narrow «tuning»).«reasoning_effort») else pure none); pure ((Py.toValue (__v7 : (Option String))))); Py.setAttr «self» "_reasoning_effort" __v8)
+  let _ ← (do let __v10 ← (do let __v9 ← Py.«logic».«limits».«count_limit» (some (Py.narrow «tuning»).«max_history_messages») 0; pure ((Py.toValue (__v9 : (Option Int))))); Py.setAttr «self» "_max_history_messages" __v10)
+  Py.setAttr «self» "_prompt_overrides" (Py.toValue («prompt_overrides» : (Option (Py.Dict String String))))
+  return ()
+
 def Py.«logic».«classifier».«TaskClassifier».«_scan» («text» : String) : Py.M (Option String) := do
   let mut «lowered» : String := default
   «lowered» := (Py.Str.lower «text»)
@@ -49,15 +63,24 @@ def Py.«logic».«classifier».«TaskClassifier».«_scan» («text» : String)
       return (some «tier»)
   return none
 
+def Py.«logic».«classifier».«_SYSTEM_PROMPT» : String :=
+  "You classify a software engineering request by how much work it needs.\n\nAnswer with JSON and nothing else: {{\"tier\": \"<name>\"}}\n\nTiers, from least to most effort:\n{tiers}\n\nGuidance:\n- Judge the work the request implies, not how politely or briefly it is worded.\n{guidance}\n- A short follow-up inside an ongoing task (\"yes, do that\", \"use the other\n  approach\") is part of that task. Judge it by the work it continues.\n\nAnswer with the JSON object only.\n"
+
+def Py.«logic».«classifier».«TaskClassifier».«_system_prompt» («self» : Py.Value) : Py.M String := do
+  let mut «tiers» : String := default
+  let mut «guidance» : String := default
+  let mut «template» : String := default
+  «tiers» := (← (do let __v5 ← (List.flatten <$> (Py.«logic».«tiers».«TIERS»).mapM (fun «name» => ((fun __x => [__x]) <$> (do let __v4 ← (do let __v3 ← Py.Dict.getItem Py.«logic».«tiers».«TIER_SPECS» «name»; pure (__v3.«classifier_hint»)); pure (("- " ++ «name» ++ ": " ++ __v4)))))); pure ((Py.Str.join "\n" __v5))))
+  «guidance» := (← (do let __v14 ← (List.flatten <$> (Py.«logic».«tiers».«TIERS»).mapM (fun «name» => (do if (← (do let __v11 ← (do let __v10 ← Py.Dict.getItem Py.«logic».«tiers».«TIER_SPECS» «name»; pure (__v10.«classifier_examples»)); Py.__bool__ __v11)) then ((fun __x => [__x]) <$> (do let __v13 ← (do let __v12 ← Py.Dict.getItem Py.«logic».«tiers».«TIER_SPECS» «name»; pure (__v12.«classifier_examples»)); pure (("- " ++ __v13 ++ " -> " ++ «name» ++ ".")))) else pure []))); pure ((Py.Str.join "\n" __v14))))
+  «template» := (← (do let __c16 ← (do let __v15 ← Py.getAttr «self» "_prompt_overrides"; (Py.fromValue __v15 : Py.M (Option (Py.Dict String String)))); Py.«logic».«prompt_overrides».«resolve_prompt» "classifier_system" Py.«logic».«classifier».«_SYSTEM_PROMPT» __c16 : Py.M String))
+  return (← Py.«logic».«prompt_overrides».«format_prompt» «template» (Py.Dict.ofList [("tiers", (Py.toValue («tiers» : String))), ("guidance", (Py.toValue («guidance» : String)))]))
+
 def Py.«logic».«classifier».«_USER_PROMPT» : String :=
   "Classify this request:\n\n<request>\n{prompt}\n</request>\n\nReply with {{\"tier\": \"...\"}} and nothing else.\n"
 
 def Py.«logic».«classifier».«TaskClassifier».«_user_prompt» («self» : Py.Value) : Py.M String := do
   return (← (do let __c2 ← (do let __v1 ← Py.getAttr «self» "_prompt_overrides"; (Py.fromValue __v1 : Py.M (Option (Py.Dict String String)))); Py.«logic».«prompt_overrides».«resolve_prompt» "classifier_user" Py.«logic».«classifier».«_USER_PROMPT» __c2 : Py.M String))
 
-
-def Py.«logic».«classifier».«_SYSTEM_PROMPT» : String :=
-  "You classify a software engineering request by how much work it needs.\n\nAnswer with JSON and nothing else: {{\"tier\": \"<name>\"}}\n\nTiers, from least to most effort:\n{tiers}\n\nGuidance:\n- Judge the work the request implies, not how politely or briefly it is worded.\n{guidance}\n- A short follow-up inside an ongoing task (\"yes, do that\", \"use the other\n  approach\") is part of that task. Judge it by the work it continues.\n\nAnswer with the JSON object only.\n"
 
 
 def Py.«logic».«classifier».«__all__» : (List String) :=

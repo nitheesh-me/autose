@@ -72,6 +72,9 @@ instance : Py.PyObject Py.«logic».«common».«allowances».«AllowanceOffer»
     if !(← Py.__eq__ a.«reason» b.«reason») then return false
     return true
 
+def Py.«logic».«common».«allowances».«AllowanceOffer».«every» («self» : Py.«logic».«common».«allowances».«AllowanceOffer») : Py.M (List Py.«logic».«common».«allowances».«Allowance») := do
+  return (← (Py.fromValue (if «self».«allowance».isNone then (Py.Value.tuple (([] : (List Unit)).map Py.toValue)) else (Py.Value.tuple (([(Py.narrow «self».«allowance»)] : (List Py.«logic».«common».«allowances».«Allowance»)).map Py.toValue))) : Py.M (List Py.«logic».«common».«allowances».«Allowance»)))
+
 def Py.«logic».«common».«allowances».«AllowanceOffer».«label» («self» : Py.«logic».«common».«allowances».«AllowanceOffer») : Py.M String := do
   return (← (do if «self».«allowance».isNone then pure "" else Py.«logic».«common».«allowances».«Allowance».«label» (Py.narrow «self».«allowance»)))
 

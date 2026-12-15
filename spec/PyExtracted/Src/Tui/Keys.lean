@@ -11,6 +11,13 @@ def Py.«tui».«keys».«CTRL_O» : String :=
   "\x0f"
 
 
+def Py.«tui».«keys».«KeyReader».«__init__» («self» : Py.Value) («stream» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  let _ ← (do let __v1 ← (do if !«stream».isNone then pure «stream» else (Py.readGlobal "sys.stdin")); Py.setAttr «self» "_stream" __v1)
+  Py.setAttr «self» "_saved" (Py.toValue (none : (Option (List Py.Value))))
+  let _ ← Py.ext "atexit.register" [(Py.methodValue «self» "tui.keys.KeyReader.stop")]
+  return ()
+
 def Py.«tui».«keys».«KeyReader».«active» («self» : Py.Value) : Py.M Bool := do
   return (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_saved"; (Py.fromValue __v1 : Py.M (Option (List Py.Value)))); pure (__v2.isSome)))
 

@@ -212,6 +212,18 @@ def Value.toFloat : Value → M Float
     builtinRaise "TypeError" s!"float() argument must be a string or a real number, not '{v.typeName}'"
   | v => Value.castError "float() of an object" v
 
+/-- `int(x)` for a dynamic value: an int is itself, a bool 0 or 1, a float truncated toward zero
+(CPython's ValueError for nan, OverflowError for an infinity), a str parsed as `int(s)` does; None
+and containers are CPython's TypeError; an outside object's `__int__` is not modelled. -/
+def Value.toInt : Value → M Int
+  | .int i => pure i
+  | .bool b => pure (if b then 1 else 0)
+  | .float f => floatToInt f
+  | .str s => parseInt s
+  | v@(.none) | v@(.list _) | v@(.tuple _) | v@(.dict _) =>
+    builtinRaise "TypeError" s!"int() argument must be a string, a bytes-like object or a real number, not '{v.typeName}'"
+  | v => Value.castError "int() of an object" v
+
 /-! ## any and all over a generator
 
 `any(e for x in xs if c)` stops at the first true element and `all(…)` at the first false one: the
@@ -417,10 +429,23 @@ exist (`Funcs.lean`); only the functions that call a callable value take it, `[P
 class Funcs where
   call : String → List Value → M Value
 
-/-- `f(args)` for a callable value `f`: a src/ function's object runs it; any other callable is an
-outside call. -/
+/-- A bound method as a value (`getattr(obj, name)`, `obj.method` passed on): the object and the
+function the class gives that name, by qualified name. -/
+def methodValue (self : Value) (qual : String) : Value :=
+  .record "builtins.method" [("__self__", self), ("__func__", .record "builtins.function" [("__qualname__", .str qual)])]
+
+/-- `f(args)` for a callable value `f`: a src/ function's object (or a bound method) runs it
+through the function table; an outside object's is an outside call; a builtin value is not
+callable (TypeError). -/
 def callValue [Funcs] (f : Value) (args : List Value) : M Value :=
   match f with
+  | .record "builtins.method" fs =>
+    -- A bound method: its function, the object first.
+    match fs.lookup "__self__", fs.lookup "__func__" with
+    | some o, some (.record _ gs) => match gs.lookup "__qualname__" with
+      | some (.str n) => Funcs.call n (o :: args)
+      | _ => Value.castError "a method value without its function" f
+    | _, _ => Value.castError "a method value without its function" f
   | .record "builtins.function" fs =>
     -- A lambda or nested def is lifted under its own name, its captured values passed first.
     let caps := match fs.lookup "__captured__" with | some (.list cs) => cs | _ => []
@@ -822,5 +847,132 @@ def List.removeFirst {α} [BEq α] (xs : _root_.List α) (x : α) : M (_root_.Li
   match xs.idxOf? x with
   | some i => pure (xs.eraseIdx i)
   | none => builtinRaise "ValueError" "list.remove(x): x not in list"
+
+
+/-- `s.rfind(p)`: the last index where `p` starts, in code points; -1 when it does not occur (an
+empty `p`: the length). -/
+def Str.rfind (s p : String) : Int :=
+  if p.isEmpty then s.length else
+  let r := Str.find (String.ofList s.toList.reverse) (String.ofList p.toList.reverse)
+  if r < 0 then -1 else (s.length : Int) - p.length - r
+
+/-- `s.split(sep, maxsplit)`: at most `maxsplit` splits from the left (a negative one: no limit);
+CPython's ValueError for an empty separator. -/
+def Str.splitMax (s sep : String) (maxsplit : Int) : M (List String) :=
+  if sep.isEmpty then builtinRaise "ValueError" "empty separator"
+  else if maxsplit < 0 then Str.split s sep
+  else
+    let sp := sep.toList
+    -- `fuel` bounds the steps (each takes a character or a separator, never neither).
+    let rec go (fuel left : Nat) (cur : List Char) : List Char → List (List Char)
+      | [] => [cur.reverse]
+      | l@(c :: rest) =>
+        match fuel, left with
+        | 0, _ | _, 0 => [cur.reverse ++ l]
+        | f + 1, k + 1 =>
+          if Str.isPrefixOfList sp l then cur.reverse :: go f k [] (l.drop sp.length)
+          else go f (k + 1) (c :: cur) rest
+    pure ((go (s.length + 1) maxsplit.toNat [] s.toList).map String.ofList)
+
+
+/-- `v[lo:hi]` on a dynamic value: a str, list, tuple or bytes sliced as its type slices; anything
+else is CPython's TypeError. -/
+def Value.slice (v : Value) (lo hi : Option Int) : M Value :=
+  match v with
+  | .str s => pure (.str (Str.slice s lo hi))
+  | .list xs => pure (.list (List.slice xs lo hi))
+  | .tuple xs => pure (.tuple (List.slice xs lo hi))
+  | .bytes bs => pure (.bytes (List.slice bs lo hi))
+  | v => builtinRaise "TypeError" s!"'{v.typeName}' object is not subscriptable"
+
+
+/-- `ord(c)`: a one-character string's code point; CPython's TypeError for any other length. -/
+def ord (s : String) : M Int :=
+  match s.toList with
+  | [c] => pure c.toNat
+  | cs => builtinRaise "TypeError" s!"ord() expected a character, but string of length {cs.length} found"
+
+/-- `chr(i)`: the character with that code point; CPython's ValueError outside its range (and a
+surrogate, which a Lean string cannot hold, is flagged as not modelled). -/
+def chr (i : Int) : M String :=
+  if i < 0 || i > 0x10FFFF then builtinRaise "ValueError" "chr() arg not in range(0x110000)"
+  else if 0xD800 ≤ i && i ≤ 0xDFFF then Value.castError "a surrogate character" (.int i)
+  else pure (Char.ofNat i.toNat).toString
+
+
+/-- `template.format(*pos, **kw)`, as CPython's `str.format` reads the template: `{{`/`}}` for a
+brace, `{}`/`{0}`/`{name}` fields with a `!r`/`!s` conversion and a `:spec`; CPython's ValueError for
+an unmatched brace or mixed numbering, KeyError for a missing name, IndexError for a missing
+position. A field reaching into its value (`{a.b}`, `{a[0]}`) or a nested spec is not modelled. -/
+def Str.formatWith (t : String) (pos : List Value) (kw : List (String × Value)) : M String := do
+  let field (name conv spec : String) (auto : Option Nat) : M (String × Option Nat) := do
+    if name.any (fun c => c == '.' || c == '[') || spec.any (· == '{') then
+      Value.castError "a format field reaching into its value" (.str name)
+    let (v, auto') ← if name.isEmpty then do
+        match auto with
+        | none => builtinRaise "ValueError" "cannot switch from manual field specification to automatic field numbering"
+        | some n => match pos[n]? with
+          | some v => pure (v, some (n + 1))
+          | none => builtinRaise "IndexError" s!"Replacement index {n} out of range for positional args tuple"
+      else if name.all Char.isDigit then do
+        if auto.getD 0 != 0 then
+          builtinRaise "ValueError" "cannot switch from automatic field numbering to manual field specification"
+        let n := name.toNat!
+        match pos[n]? with
+        | some v => pure (v, none)
+        | none => builtinRaise "IndexError" s!"Replacement index {n} out of range for positional args tuple"
+      else match kw.lookup name with
+        | some v => pure (v, auto)
+        | none => builtinRaise "KeyError" (Str.repr name)
+    let out ← match conv with
+      | "" => if spec.isEmpty then Value.strM v else Value.format v spec
+      | "s" => do formatStr (← Value.strM v) spec
+      | "r" => do
+        let r ← match v with
+          | .handle _ _ => Value.castError "repr of an outside object" v
+          | v => pure (Value.pyRepr v)
+        formatStr r spec
+      | c => builtinRaise "ValueError" s!"Unknown conversion specifier {c}"
+    pure (out, auto')
+  let rec go (fuel : Nat) (cs : List Char) (auto : Option Nat) (acc : String) : M String :=
+    match fuel with
+    | 0 => pure acc
+    | f + 1 =>
+      match cs with
+      | [] => pure acc
+      | '{' :: '{' :: r => go f r auto (acc.push '{')
+      | '}' :: '}' :: r => go f r auto (acc.push '}')
+      | '}' :: _ => builtinRaise "ValueError" "Single '}' encountered in format string"
+      | '{' :: r =>
+        let body := r.takeWhile (· != '}')
+        if body.length == r.length then builtinRaise "ValueError" "Single '{' encountered in format string"
+        else do
+          let rest := r.drop (body.length + 1)
+          let (head, spec) := match body.span (· != ':') with
+            | (h, ':' :: sp) => (h, String.ofList sp)
+            | (h, _) => (h, "")
+          let (name, conv) := match head.span (· != '!') with
+            | (n, '!' :: c) => (String.ofList n, String.ofList c)
+            | (n, _) => (String.ofList n, "")
+          let (s, auto') ← field name conv spec auto
+          go f rest auto' (acc ++ s)
+      | c :: r => go f r auto (acc.push c)
+  go (t.length + 1) t.toList (some 0) ""
+
+
+/-- `xs[i] = v`: the item at `i` (negative from the end) replaced; CPython's IndexError when there
+is none. -/
+def List.setAt {α} (xs : _root_.List α) (i : Int) (v : α) : M (_root_.List α) :=
+  match normIndex xs.length i with
+  | some j => if j < xs.length then pure (xs.set j v) else builtinRaise "IndexError" "list assignment index out of range"
+  | none => builtinRaise "IndexError" "list assignment index out of range"
+
+
+/-- `a in b` for bytes: `a` occurs in `b` as a contiguous run (an empty `a` always does). -/
+def Bytes.contains (b a : Bytes) : Bool :=
+  let rec go : _root_.List UInt8 → Bool
+    | [] => a.data.isEmpty
+    | l@(_ :: rest) => a.data.isPrefixOf l || go rest
+  go b.data
 
 end Py

@@ -2,6 +2,7 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
+import PyExtracted.Src.Logic.Inference.Catalog
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -95,3 +96,52 @@ def Py.«logic».«inference».«context_advice».«_UNKNOWN_MAXIMUM_CAP» : Int
 
 def Py.«logic».«inference».«context_advice».«__all__» : (List String) :=
   ["COMFORTABLE_CONTEXT_TOKENS", "ContextAdvice", "WindowChoice", "advise_context", "context_remedy", "window_choices"]
+
+def Py.«logic».«inference».«context_advice».«context_remedy» («provider» : String) («window» : Int) («adjustable» : Bool) : Py.M String := do
+  let mut «template» : (Option String) := default
+  if «adjustable» then
+    return ("inference:\n  context_limit: " ++ Py.PyStr.str «window»)
+  «template» := (Py.«logic».«inference».«context_advice».«_REMEDIES».get? «provider»)
+  return (← (do if (← Py.__bool__ «template») then Py.Str.formatWith (Py.narrow «template») ([]) ([("window", (Py.toValue («window» : Int)))]) else pure ""))
+
+def Py.«logic».«inference».«context_advice».«advise_context» («info» : Py.«logic».«inference».«catalog».«ModelInfo») («provider» : String) («min_usable» : Int) («comfortable» : Int) («adjustable» : Bool) : Py.M Py.«logic».«inference».«context_advice».«ContextAdvice» := do
+  let mut «served» : (Option Int) := default
+  let mut «maximum» : (Option Int) := default
+  let mut «ceiling» : Int := default
+  let mut «gpu» : (Option Float) := default
+  let mut «on_cpu» : Bool := default
+  let mut «spill» : String := default
+  let mut «assumed» : String := default
+  let mut «target» : Int := default
+  let mut «reachable» : Bool := default
+  let mut «keep» : String := default
+  let mut «budgeted» : String := default
+  let mut «summary» : String := default
+  let mut «larger» : Int := default
+  «served» := «info».«context_length»
+  «maximum» := «info».«max_context_length»
+  if «served».isNone then
+    return ({ «level» := "ok", «served» := none, «maximum» := «maximum», «recommended» := none, «summary» := "The runtime does not report its context window.", «detail» := "AutoSE budgets against the configured context_limit instead.", «remedy» := "", «adjustable» := false } : Py.«logic».«inference».«context_advice».«ContextAdvice»)
+  «ceiling» := (← (do if (← Py.__bool__ «maximum») then pure (Py.narrow «maximum») else pure (max (Py.narrow «served») «comfortable»)))
+  «gpu» := «info».«gpu_fraction»
+  «on_cpu» := («gpu».isSome && decide ((Py.narrow «gpu») < Py.«logic».«inference».«context_advice».«_FULLY_ON_GPU»))
+  «spill» := (← (do if («on_cpu» && «gpu».isSome) then (do let __v2 ← (do let __v1 ← Py.roundHalfEven (((Float.ofInt 1) - (Py.narrow «gpu»)) * (Float.ofInt 100)); pure (Py.PyStr.str __v1)); pure ((" " ++ __v2 ++ "% of the model already runs on the CPU, so a larger window will also be slower."))) else pure ""))
+  «assumed» := (if «info».«context_length_measured» then "" else " (assumed: the model is not loaded, so the runtime has not said)")
+  if decide ((Py.narrow «served») < «min_usable») then
+    «target» := (max «min_usable» (min «comfortable» «ceiling»))
+    «reachable» := (← (do let __v4 ← (do let __v3 ← (do if (← Py.__bool__ «maximum») then pure (Py.toValue (decide ((Py.narrow «maximum») < «min_usable») : Bool)) else pure (Py.toValue («maximum» : (Option Int)))); pure (Py.truthy __v3)); pure (!__v4)))
+    return (← (do let __v9 ← (do let __v5 ← Py.formatInt (Py.narrow «served») ","; let __v6 ← Py.formatInt «min_usable» ","; pure ((__v5 ++ " tokens" ++ «assumed» ++ " is below the " ++ __v6 ++ " AutoSE needs to work."))); let __v10 ← (do let __v8 ← (do if «reachable» then pure "" else (do let __v7 ← Py.Value.format (Py.toValue («maximum» : (Option Int))) ","; pure ((" The model supports at most " ++ __v7 ++ " tokens, so no setting makes it usable: pick a model with a larger window.")))); pure ((("Tool schemas and the stage prompt fill most of the window before the request is counted, so each round would evict the files the previous one read." ++ «spill») ++ __v8))); let __v11 ← (do if «reachable» then Py.«logic».«inference».«context_advice».«context_remedy» «provider» «target» «adjustable» else pure ""); pure (({ «level» := "blocking", «served» := (some (Py.narrow «served»)), «maximum» := «maximum», «recommended» := (if «reachable» then (some «target») else none), «summary» := __v9, «detail» := __v10, «remedy» := __v11, «adjustable» := «adjustable» } : Py.«logic».«inference».«context_advice».«ContextAdvice»))))
+  if (decide ((Py.narrow «served») < «comfortable») && decide ((Py.narrow «served») < «ceiling»)) then
+    «target» := (min «comfortable» «ceiling»)
+    return (← (do let __v15 ← (do let __v12 ← Py.formatInt (Py.narrow «served») ","; pure ((__v12 ++ " tokens" ++ «assumed» ++ " works, but multi-stage runs will keep dropping earlier reads."))); let __v16 ← (do if decide («target» ≥ «comfortable») then (do let __v13 ← Py.formatInt «target» ","; pure ((__v13 ++ " gives every craft and forge stage room to read and still answer." ++ «spill»))) else (do let __v14 ← Py.formatInt «target» ","; pure ((__v14 ++ ", the model's maximum, gives craft and forge stages more room to read and answer." ++ «spill»)))); let __v17 ← Py.«logic».«inference».«context_advice».«context_remedy» «provider» «target» «adjustable»; pure (({ «level» := "warning", «served» := (some (Py.narrow «served»)), «maximum» := «maximum», «recommended» := (some «target»), «summary» := __v15, «detail» := __v16, «remedy» := __v17, «adjustable» := «adjustable» } : Py.«logic».«inference».«context_advice».«ContextAdvice»))))
+  «keep» := (← (do if «adjustable» then Py.«logic».«inference».«context_advice».«context_remedy» «provider» (Py.narrow «served») true else pure ""))
+  «budgeted» := "AutoSE budgets every request to fit the served window, so nothing is silently dropped."
+  if («maximum».isSome && decide ((Py.narrow «served») < (Py.narrow «maximum»))) then
+    «summary» := (← (do let __v18 ← Py.formatInt (Py.narrow «served») ","; let __v19 ← Py.formatInt (Py.narrow «maximum») ","; pure (("Serving " ++ __v18 ++ " of the model's " ++ __v19 ++ " tokens — enough for AutoSE"))))
+    if «on_cpu» then
+      return ({ «level» := "info", «served» := (some (Py.narrow «served»)), «maximum» := (some (Py.narrow «maximum»)), «recommended» := none, «summary» := («summary» ++ ", and the right cap for this machine."), «detail» := («budgeted» ++ «spill» ++ " Keep it."), «remedy» := «keep», «adjustable» := «adjustable» } : Py.«logic».«inference».«context_advice».«ContextAdvice»)
+    if «gpu».isNone then
+      return ({ «level» := "info", «served» := (some (Py.narrow «served»)), «maximum» := (some (Py.narrow «maximum»)), «recommended» := none, «summary» := («summary» ++ "."), «detail» := («budgeted» ++ " How much of the model sits on the GPU at this size is known once a request has loaded it."), «remedy» := «keep», «adjustable» := «adjustable» } : Py.«logic».«inference».«context_advice».«ContextAdvice»)
+    «larger» := (min ((Py.narrow «served») * 2) (Py.narrow «maximum»))
+    return (← (do let __v20 ← (do if (← Py.__bool__ «keep») then pure «keep» else Py.«logic».«inference».«context_advice».«context_remedy» «provider» «larger» false); pure (({ «level» := "info", «served» := (some (Py.narrow «served»)), «maximum» := (some (Py.narrow «maximum»)), «recommended» := (some «larger»), «summary» := («summary» ++ "."), «detail» := («budgeted» ++ " The whole model is on the GPU, so a larger window is an option for longer runs if memory allows."), «remedy» := __v20, «adjustable» := «adjustable» } : Py.«logic».«inference».«context_advice».«ContextAdvice»))))
+  return (← (do let __v22 ← (do let __v21 ← Py.formatInt (Py.narrow «served») ","; pure (("Serving " ++ __v21 ++ " tokens" ++ «assumed» ++ "."))); pure (({ «level» := "ok", «served» := (some (Py.narrow «served»)), «maximum» := «maximum», «recommended» := none, «summary» := __v22, «detail» := "The full window the model supports, or more than AutoSE needs.", «remedy» := «keep», «adjustable» := «adjustable» } : Py.«logic».«inference».«context_advice».«ContextAdvice»))))

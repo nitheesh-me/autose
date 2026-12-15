@@ -2,8 +2,7 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
-import PyExtracted.Src.Logic.Common.Events
-import PyExtracted.Src.Logic.Session
+import PyExtracted.Src.Gui.Bridge
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096

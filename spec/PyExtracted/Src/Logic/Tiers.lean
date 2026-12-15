@@ -37,7 +37,7 @@ structure Py.«logic».«tiers».«TierSpec» where
 instance : Py.Opaque Py.«logic».«tiers».«TierSpec» := ⟨⟩
 
 /-- As a dynamic value: field by field. -/
-instance : Py.ToValue Py.«logic».«tiers».«TierSpec» := ⟨fun x => .record "logic.tiers.TierSpec" [("name", Py.toValue x.«name»), ("summary", Py.toValue x.«summary»), ("stages", Py.toValue x.«stages»), ("classifier_hint", Py.toValue x.«classifier_hint»), ("classifier_examples", Py.toValue x.«classifier_examples»), ("text_hints", Py.toValue x.«text_hints»)]⟩
+instance : Py.ToValue Py.«logic».«tiers».«TierSpec» := ⟨fun x => .record "logic.tiers.TierSpec" [("name", Py.toValue x.«name»), ("summary", Py.toValue x.«summary»), ("stages", Py.Value.tuple (x.«stages».map Py.toValue)), ("classifier_hint", Py.toValue x.«classifier_hint»), ("classifier_examples", Py.toValue x.«classifier_examples»), ("text_hints", Py.Value.tuple (x.«text_hints».map Py.toValue))]⟩
 
 instance : Py.FromValue Py.«logic».«tiers».«TierSpec» where
   fromValue
@@ -50,7 +50,7 @@ def Py.«logic».«tiers».«TIER_SPECS» : (Py.Dict String Py.«logic».«tiers
 instance : Py.PyObject Py.«logic».«tiers».«TierSpec» where
   typeName := "TierSpec"
   mro := ["TierSpec", "object"]
-  __repr__ x := do return "TierSpec(" ++ "name=" ++ (← Py.__repr__ x.«name») ++ ", " ++ "summary=" ++ (← Py.__repr__ x.«summary») ++ ", " ++ "stages=" ++ (← Py.__repr__ x.«stages») ++ ", " ++ "classifier_hint=" ++ (← Py.__repr__ x.«classifier_hint») ++ ", " ++ "classifier_examples=" ++ (← Py.__repr__ x.«classifier_examples») ++ ", " ++ "text_hints=" ++ (← Py.__repr__ x.«text_hints») ++ ")"
+  __repr__ x := do return "TierSpec(" ++ "name=" ++ (← Py.__repr__ x.«name») ++ ", " ++ "summary=" ++ (← Py.__repr__ x.«summary») ++ ", " ++ "stages=" ++ (← Py.tupleRepr x.«stages») ++ ", " ++ "classifier_hint=" ++ (← Py.__repr__ x.«classifier_hint») ++ ", " ++ "classifier_examples=" ++ (← Py.__repr__ x.«classifier_examples») ++ ", " ++ "text_hints=" ++ (← Py.tupleRepr x.«text_hints») ++ ")"
   __eq__ a b := do
     if !(← Py.__eq__ a.«name» b.«name») then return false
     if !(← Py.__eq__ a.«summary» b.«summary») then return false

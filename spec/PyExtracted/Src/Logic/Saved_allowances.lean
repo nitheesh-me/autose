@@ -76,6 +76,72 @@ def Py.«logic».«saved_allowances».«AllowanceFile».«inside_workspace» («
 def Py.«logic».«saved_allowances».«AllowanceFile».«path» («self» : Py.Value) : Py.M Py.Value := do
   return (← Py.getAttr «self» "_path")
 
+def Py.«logic».«saved_allowances».«recheck_rule» («tool» : String) («pattern» : String) : Py.M Py.«logic».«common».«allowances».«Allowance» := do
+  let mut «allowance» : Py.«logic».«common».«allowances».«Allowance» := default
+  «allowance» := (← Py.«logic».«common».«allowances».«allowance_for_rule» «tool» «pattern»)
+  if (← (do pure (!(← Py.__eq__ «allowance».«pattern» «pattern»)))) then
+    (do let __x0 := "it is not written the way AutoSE saves rules"; let __m := __x0; Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+  return «allowance»
+
+def Py.«logic».«saved_allowances».«_recheck_all» («pairs» : (List (String × String))) : Py.M ((List Py.«logic».«common».«allowances».«Allowance») × (List String)) := do
+  let mut «kept» : Py.Value := default
+  let mut «dropped» : (List String) := default
+  let mut «allowance» : Py.«logic».«common».«allowances».«Allowance» := default
+  «kept» := (← Py.box "builtins.dict" (Py.toValue ((Py.Dict.ofList []) : (Py.Dict String Py.«logic».«common».«allowances».«Allowance»))))
+  «dropped» := []
+  for («tool», «pattern») in «pairs» do
+    try
+      «allowance» := (← Py.«logic».«saved_allowances».«recheck_rule» «tool» «pattern»)
+    catch __e1 =>
+      if __e1.isa "ValueError" then
+        let «error» := __e1
+        «dropped» := (← (do let __v3 ← (do let __v2 ← Py.«logic».«common».«allowances».«Allowance».«label» ({ «tool» := «tool», «pattern» := «pattern» } : Py.«logic».«common».«allowances».«Allowance»); pure ((__v2 ++ ": " ++ «error».msg))); pure («dropped» ++ [__v3])))
+        continue
+      else
+        throw __e1
+    let _ ← (do let __v7 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← Py.«logic».«common».«allowances».«Allowance».«key» «allowance»; pure ((Py.toValue (__v4 : String)))); Py.cSetDefault «kept» __v5 (Py.toValue («allowance» : Py.«logic».«common».«allowances».«Allowance»))); Py.deref __v6); (Py.fromValue __v7 : Py.M Py.«logic».«common».«allowances».«Allowance»))
+  return (← (do let __v10 ← (do let __v9 ← (do let __v ← Py.deref «kept»; (Py.fromValue __v : Py.M (Py.Dict String Py.«logic».«common».«allowances».«Allowance»))); pure ((__v9.values))); pure ((__v10, «dropped»))))
+
+def Py.«logic».«saved_allowances».«AllowanceFile».«rules» («self» : Py.Value) : Py.M (List Py.«logic».«common».«allowances».«Allowance») := do
+  let mut «self» := «self»
+  let mut «stored» : Py.Value := default
+  let mut «kept» : (List Py.«logic».«common».«allowances».«Allowance») := default
+  let mut «dropped» : (List String) := default
+  if (← Py.«logic».«saved_allowances».«AllowanceFile».«inside_workspace» «self») then
+    let __cm1 := (Py.Value.handle "_thread.LockType" 1322405055)
+    let _ ← Py.ext "_thread.LockType.__enter__" [__cm1]
+    let __tok1 ← Py.token
+    try
+      «stored» := (← (do let __v5 ← (do let __v2 ← Py.«logic».«saved_allowances».«AllowanceFile».«_read» «self»; Py.Dict.getItem __v2 "workspaces"); let __v6 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_workspace"; (Py.fromValue __v3 : Py.M String)); pure ((Py.toValue (__v4 : String)))); Py.Value.get __v5 __v6 (Py.toValue ([] : (List Unit)))))
+      pure ()
+    catch __e1 =>
+      Py.markExited __tok1
+      if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
+        throw __e1
+    finally
+      if !(← Py.exitedQ __tok1) then
+        let _ ← Py.ext "_thread.LockType.__exit__" [__cm1, Py.Value.none]
+    let _ ← (do let __v9 ← (do let __v8 ← (do if (← Py.__bool__ «stored») then (do let __v7 ← Py.«logic».«saved_allowances».«AllowanceFile».«_inside_message» «self»; pure ([__v7])) else pure []); pure ((Py.toValue (__v8 : (List String))))); Py.setAttr «self» "problems" __v9)
+    return []
+  let __cm10 := (Py.Value.handle "_thread.LockType" 1322405055)
+  let _ ← Py.ext "_thread.LockType.__enter__" [__cm10]
+  let __tok10 ← Py.token
+  try
+    «stored» := (← (do let __v14 ← (do let __v11 ← Py.«logic».«saved_allowances».«AllowanceFile».«_read» «self»; Py.Dict.getItem __v11 "workspaces"); let __v15 ← (do let __v13 ← (do let __v12 ← Py.getAttr «self» "_workspace"; (Py.fromValue __v12 : Py.M String)); pure ((Py.toValue (__v13 : String)))); Py.Value.get __v14 __v15 (Py.toValue ([] : (List Unit)))))
+    pure ()
+  catch __e10 =>
+    Py.markExited __tok10
+    if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm10, (Py.Value.str __e10.cls)])) then
+      throw __e10
+  finally
+    if !(← Py.exitedQ __tok10) then
+      let _ ← Py.ext "_thread.LockType.__exit__" [__cm10, Py.Value.none]
+  let __t17 ← (do let __v16 ← (Py.fromValue «stored» : Py.M (List (String × String))); Py.«logic».«saved_allowances».«_recheck_all» __v16)
+  «kept» := __t17.1
+  «dropped» := __t17.2
+  Py.setAttr «self» "problems" (Py.toValue («dropped» : (List String)))
+  return «kept»
+
 def Py.«logic».«saved_allowances».«MAX_WORKSPACE_RULES» : Int :=
   200
 
@@ -85,10 +151,3 @@ def Py.«logic».«saved_allowances».«_SEAL_VERSION» : String :=
 
 def Py.«logic».«saved_allowances».«__all__» : (List String) :=
   ["ALLOWANCES_FILENAME", "AllowanceFile", "recheck_rule"]
-
-def Py.«logic».«saved_allowances».«recheck_rule» («tool» : String) («pattern» : String) : Py.M Py.«logic».«common».«allowances».«Allowance» := do
-  let mut «allowance» : Py.«logic».«common».«allowances».«Allowance» := default
-  «allowance» := (← Py.«logic».«common».«allowances».«allowance_for_rule» «tool» «pattern»)
-  if (← (do pure (!(← Py.__eq__ «allowance».«pattern» «pattern»)))) then
-    (do let __x0 := "it is not written the way AutoSE saves rules"; let __m := __x0; Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
-  return «allowance»

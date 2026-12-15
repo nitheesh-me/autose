@@ -325,6 +325,38 @@ def Py.«logic».«common».«tools».«shell».«_scripts_run_by_a_shell» («w
     «index» := («end» + 1)
   return «scripts»
 
+def Py.«logic».«common».«tools».«shell».«_segment_refusal» («words» : (List String)) : Py.M (Option String) := do
+  let mut «_ds_5» : String := default
+  let mut «_ds_6» : (List String) := default
+  let mut «name» : String := default
+  let mut «args» : (List String) := default
+  let mut «sub» : String := default
+  let mut «option» : String := default
+  let mut «letters» : String := default
+  «_ds_5» := (← Py.List.getItem «words» 0)
+  «_ds_6» := (Py.List.slice «words» (some 1) none)
+  «name» := «_ds_5»
+  «args» := «_ds_6»
+  if !(Py.«logic».«common».«tools».«shell».«READ_ONLY_PROGRAMS».contains «name») then
+    return (some («name» ++ " is not on the read-only list"))
+  if ([("python", "python3").1, ("python", "python3").2].contains «name») then
+    return (if ([(["--version"], ["-V"]).1, (["--version"], ["-V"]).2].contains «args») then none else (some («name» ++ " may run only as --version")))
+  if (← (do if (← Py.__eq__ «name» "git") then (do if !(Py.truthy «args») then pure true else (do let __v1 ← Py.List.getItem «args» 0; pure (!(Py.«logic».«common».«tools».«shell».«READ_ONLY_GIT».contains __v1)))) else pure false)) then
+    «sub» := (← (do if (← Py.__bool__ «args») then Py.List.getItem «args» 0 else pure ""))
+    return (← (do let __v3 ← (do let __v2 ← Py.__bool__ «sub»; pure ((if __v2 then ("git " ++ «sub» ++ " is not on the read-only list") else "git is not on the read-only list"))); pure ((some __v3))))
+  if (← Py.__eq__ «name» "find") then
+    for «arg» in «args» do
+      if (Py.«logic».«common».«tools».«shell».«_FIND_WRITES».contains «arg») then
+        return (some ("find " ++ «arg»))
+  for «arg» in «args» do
+    «option» := (← (do let __v4 ← Py.Str.splitMax «arg» "=" 1; Py.List.getItem __v4 0))
+    if (← (do if (← (Py.anyM (Py.«logic».«common».«tools».«shell».«_OPTIONS_THAT_WRITE».getD «name» []) (fun «bad» => (do if (Py.Str.startswith «arg» «bad») then pure true else (do let __v9 ← (do let __v8 ← Py.len «option»; pure (decide (__v8 > 2))); pure ((__v9 && (Py.Str.startswith «bad» «option»)))))))) then pure true else (do let __v10 ← Py.__eq__ «name» "git"; pure ((__v10 && (Py.Str.contains «arg» "%")))))) then
+      return (some («name» ++ " " ++ «arg»))
+    «letters» := (Py.«logic».«common».«tools».«shell».«_SHORT_OPTIONS_THAT_WRITE».getD «name» "")
+    if (← (do let __v11 ← (do if (← Py.__bool__ «letters») then pure (Py.toValue (((Py.Str.startswith «arg» "-") && (!(Py.Str.startswith «arg» "--") && (((«letters».toList.map String.singleton).map (fun «letter» => (Py.toValue ((Py.Str.contains (Py.Str.slice «arg» (some 1) none) «letter») : Bool)))).any Py.truthy))) : Bool)) else pure (Py.toValue («letters» : String))); Py.__bool__ __v11)) then
+      return (some («name» ++ " " ++ «arg»))
+  return none
+
 def Py.«logic».«common».«tools».«shell».«_wanted» («flag» : Py.Value) : Py.M Bool := do
   if (Py.Value.isa «flag» "str") then
     return (← (do let __v3 ← (do let __v2 ← (do let __v1 ← (Py.fromValue «flag» : Py.M String); pure ((Py.Str.strip __v1))); pure ((Py.Str.lower __v2))); pure (((Py.dedup ["true", "yes", "1"]).contains __v3))))

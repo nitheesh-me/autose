@@ -159,8 +159,8 @@ def Py.«logic».«common».«memory».«RequestMemory».«commands_since_change
 def Py.«logic».«common».«memory».«RequestMemory».«files_changed» («self» : Py.Value) : Py.M (List String) := do
   return (← (do let __v2 ← Py.getAttr «self» "_files_changed"; (Py.fromValue __v2 : Py.M (List String))))
 
-def Py.«logic».«common».«memory».«RequestMemory».«get» («self» : Py.Value) («name» : String) («default» : String) : Py.M String := do
-  return (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_artifacts"; (Py.fromValue __v1 : Py.M (Py.Dict String String))); pure ((__v2.getD «name» «default»))))
+def Py.«logic».«common».«memory».«RequestMemory».«get» («self» : Py.Value) («name» : String) («default·py» : String) : Py.M String := do
+  return (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_artifacts"; (Py.fromValue __v1 : Py.M (Py.Dict String String))); pure ((__v2.getD «name» («default·py»)))))
 
 def Py.«logic».«common».«memory».«RequestMemory».«has» («self» : Py.Value) («name» : String) : Py.M Bool := do
   return (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_artifacts"; (Py.fromValue __v1 : Py.M (Py.Dict String String))); pure ((__v2.contains «name»))))

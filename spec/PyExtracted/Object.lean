@@ -129,6 +129,13 @@ instance {α} [PyObject α] : PyObject (List α) where
       if !(← __eq__ x y) then return ← __lt__ x y
     return decide (xs.length < ys.length)
 
+/-- `repr` of a `tuple[X, ...]` held as a Lean list: CPython's `(a, b)`, `(a,)`, `()`. -/
+def tupleRepr {α} [PyObject α] (xs : List α) : M String := do
+  let rs ← xs.mapM __repr__
+  return match rs with
+    | [r] => "(" ++ r ++ ",)"
+    | rs => "(" ++ ", ".intercalate rs ++ ")"
+
 /-- `Optional[T]`: `None` or a `T`. -/
 instance {α} [PyObject α] : PyObject (Option α) where
   typeName := "Optional"

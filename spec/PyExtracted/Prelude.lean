@@ -881,11 +881,21 @@ def iter : Value → M (List Value)
   | dict es => pure (es.map (·.1))
   | v => typeError "object is not iterable" v
 
+/-- Whether Python can hash the value: lists and dicts (and a tuple holding one) cannot. -/
+def hashable : Value → Bool
+  | list _ | dict _ => false
+  | tuple xs => xs.attach.all fun ⟨x, _⟩ => hashable x
+  | _ => true
+
+/-- CPython's TypeError for a key a dict or set cannot hold (`hash(x)` fails). -/
+def hashCheck (x : Value) : M Unit :=
+  if hashable x then pure () else typeError "unhashable type" x
+
 def contains (container x : Value) : M Bool :=
   match container, x with
   | str s, str p => pure (Str.contains s p)
   | str _, _ => typeError "'in <string>' requires string as left operand" x
-  | dict es, _ => pure (es.any fun (k, _) => pyEq k x)
+  | dict es, _ => do hashCheck x; pure (es.any fun (k, _) => pyEq k x)
   | list xs, _ | tuple xs, _ => pure (xs.any (pyEq · x))
   | v, _ => typeError "argument of type is not iterable" v
 
@@ -1472,6 +1482,31 @@ def cSetDefault (r k d : Value) : M Value := do
     | some (_, v) => pure v
     | Option.none => cSetItem r k d; pure d
   | c => Value.typeError "object has no attribute 'setdefault'" c
+
+/-- `c[k]` as the container object it holds — for an alias (`x = c[k]`, then `x` changed in
+place): boxed on the heap, in place, the first time it is shared, as `fieldRef` does for fields. -/
+def cItemRef (r k : Value) (s : Shape) : M Value := do
+  let v ← match ← contents r with
+    | .dict es => match es.find? (fun (k', _) => Value.pyEq k k') with
+      | some (_, v) => pure v
+      | Option.none => builtinRaise "KeyError" (Value.pyRepr k)
+    | .list xs => match k with
+      | .int i => match normIdx xs.length i with
+        | some j => pure (xs[j]!)
+        | Option.none => builtinRaise "IndexError" "list index out of range"
+      | _ => builtinRaise "TypeError" "list indices must be integers or slices"
+    | c => Value.typeError "object is not subscriptable" c
+  match v with
+  | .ref _ _ | .none => pure v
+  | v => do
+    let b ← boxAs s v
+    cSetItem r k b
+    pure b
+
+/-- `c.setdefault(k, d)` as the container object it holds or puts there (an alias). -/
+def cSetDefaultRef (r k d : Value) (s : Shape) : M Value := do
+  let _ ← cSetDefault r k d
+  cItemRef r k s
 
 /-- `s.add(x)` on a set (kept as a list in first-insertion order). -/
 def cAdd (r x : Value) : M Unit := do
