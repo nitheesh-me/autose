@@ -56,3 +56,8 @@ def Py.«tui».«headless».«_failure» («exc» : Py.Exc) : Py.M ((Py.Dict Str
   if (Py.Exc.isa «exc» "SystemExit") then
     return (← (do let __t10 ← (do let __v9 ← (do let __v8 ← Py.«tui».«headless».«_ended_by» «exc»; pure ((Py.Dict.ofList [("type", "error"), ("error", __v8), ("kind", "terminated")]))); pure ((__v9, «exc»))); pure (__t10.1, (some __t10.2))))
   return (← (do let __t13 ← (do let __v12 ← (do let __v11 ← Py.«tui».«headless».«_text» «exc»; pure ((Py.Dict.ofList [("type", "error"), ("error", __v11), ("kind", «exc».cls)]))); pure ((__v12, «exc»))); pure (__t13.1, (some __t13.2))))
+
+def Py.«tui».«headless».«_resume_record» («store» : Py.Value) («resume» : (Option String)) : Py.M (Option Py.«logic».«persistence».«SessionRecord») := do
+  if !(Py.truthy «resume») then
+    return none
+  return (← (do if (← Py.__eq__ (Py.narrow «resume») "latest") then Py.«logic».«persistence».«FileSessionStore».«latest» «store» else Py.«logic».«persistence».«FileSessionStore».«resolve» «store» (Py.narrow «resume»)))

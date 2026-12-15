@@ -147,6 +147,18 @@ def Py.«tui».«app».«_resolve» [Py.Funcs] («console» : Py.Value) («confi
   let _ ← (do let __v16 ← Py.ext "rich.console.Console.print" [«console»]; (Py.fromValue __v16 : Py.M Unit))
   return (some «setup»)
 
+def Py.«tui».«app».«_resolve_resume» («console» : Py.Value) («store» : Py.Value) («reference» : String) : Py.M (Option Py.«logic».«persistence».«SessionRecord») := do
+  let mut «record» : (Option Py.«logic».«persistence».«SessionRecord») := default
+  «record» := (← (do if (← Py.__eq__ «reference» "latest") then Py.«logic».«persistence».«FileSessionStore».«latest» «store» else Py.«logic».«persistence».«FileSessionStore».«resolve» «store» «reference»))
+  if «record».isSome then
+    return (some (Py.narrow «record»))
+  if (← Py.__eq__ «reference» "latest") then
+    let _ ← (do let __v2 ← (do let __v1 ← Py.«tui».«render».«error_panel» "there is no stored session for this workspace to resume." "Nothing to resume"; Py.ext "rich.console.Console.print" [«console», __v1]); (Py.fromValue __v2 : Py.M Unit))
+  else
+    let _ ← (do let __v4 ← (do let __v3 ← Py.«tui».«render».«error_panel» ("no stored session matches '" ++ «reference» ++ "'.") "Nothing to resume"; Py.ext "rich.console.Console.print" [«console», __v3]); (Py.fromValue __v4 : Py.M Unit))
+    let _ ← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.«logic».«persistence».«FileSessionStore».«list» «store» 10; Py.«tui».«render».«session_table» __v5 ""); Py.ext "rich.console.Console.print" [«console», __v6]); (Py.fromValue __v7 : Py.M Unit))
+  return none
+
 def Py.«tui».«app».«_store_for» («workspace_root» : Py.Value) : Py.M Py.Value := do
   return (← (do let __o ← Py.alloc "logic.persistence.FileSessionStore"; let _ ← (do let __v1 ← Py.ext "pathlib.Path.__truediv__" [«workspace_root», (Py.Value.handle "pathlib.Path" 3205743740)]; Py.«logic».«persistence».«FileSessionStore».«__init__» __o __v1 Py.«logic».«persistence».«DEFAULT_MAX_SESSIONS» Py.«logic».«persistence».«DEFAULT_MAX_STORED_CHANGE_BYTES» Py.«logic».«persistence».«DEFAULT_MAX_STORED_SESSION_BYTES»); pure __o))
 
@@ -154,3 +166,17 @@ def Py.«tui».«app».«abort_note» («kept» : Bool) : Py.M String := do
   if «kept» then
     return "  aborted — this turn was kept, so /undo can revert what it changed"
   return "  aborted — this turn was not recorded, so /undo cannot reach anything it changed"
+
+def Py.«tui».«app».«print_sessions» («workspace» : Py.Value) : Py.M Int := do
+  let mut «console» : Py.Value := default
+  let mut «root» : Py.Value := default
+  let mut «store» : Py.Value := default
+  let mut «records» : (List Py.«logic».«persistence».«SessionRecord») := default
+  «console» := (← Py.ext "rich.console.Console" [(Py.Value.dict [(Py.Value.str "highlight", (Py.toValue (false : Bool)))])])
+  «root» := (← (do if (← Py.__bool__ «workspace») then (do let __v2 ← (do let __v1 ← Py.ext "pathlib.Path" [«workspace»]; Py.ext "pathlib.Path.expanduser" [__v1]); Py.ext "pathlib.Path.resolve" [__v2]) else Py.ext "pathlib.Path.cwd" []))
+  «store» := (← Py.«tui».«app».«_store_for» «root»)
+  «records» := (← Py.«logic».«persistence».«FileSessionStore».«list» «store» 0)
+  let _ ← (do let __v4 ← (do let __v3 ← Py.«tui».«render».«session_table» «records» ""; Py.ext "rich.console.Console.print" [«console», __v3]); (Py.fromValue __v4 : Py.M Unit))
+  for «problem» in (← (do let __v5 ← Py.getAttr «store» "problems"; (Py.fromValue __v5 : Py.M (List String)))) do
+    let _ ← (do let __v7 ← (do let __v6 ← Py.«tui».«render».«warning_text» «problem»; Py.ext "rich.console.Console.print" [«console», __v6]); (Py.fromValue __v7 : Py.M Unit))
+  return 0

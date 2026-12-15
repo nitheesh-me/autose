@@ -126,11 +126,12 @@ ANY = LTy("any")
 EXC = LTy("exc")  # a caught exception: `Py.Exc`
 BUILTIN_CLASSES = {"builtins.str": "str", "builtins.int": "int", "builtins.bool": "bool",
                    "builtins.float": "float", "builtins.list": "list", "builtins.dict": "dict",
-                   "builtins.tuple": "tuple", "builtins.object": "object",
+                   "builtins.tuple": "tuple", "builtins.object": "object", "builtins.bytes": "bytes",
                    # The abstract classes the sources test JSON-shaped values against.
                    "typing.Mapping": "dict", "collections.abc.Mapping": "dict",
                    "typing.MutableMapping": "dict", "collections.abc.MutableMapping": "dict",
-                   "typing.Sequence": "list|tuple", "collections.abc.Sequence": "list|tuple"}
+                   # (str and bytes are Sequences too: `isinstance("ab", Sequence)` is True)
+                   "typing.Sequence": "list|tuple|str|bytes", "collections.abc.Sequence": "list|tuple|str|bytes"}
 STR_METHODS = {"lower", "upper", "strip", "lstrip", "rstrip", "startswith", "endswith", "split",
                "join", "replace", "find", "count", "partition", "splitlines", "isdigit", "isalpha",
                "isspace", "isalnum", "isdecimal", "isnumeric", "isprintable", "isupper", "islower",
@@ -2171,7 +2172,13 @@ class FnTranslator:
             for i, item in enumerate(lv.items):
                 proj = v + "".join([".2"] * i) + (".1" if i < n - 1 else "")
                 if not isinstance(item, N.NameExpr):
-                    raise Unsupported("unpack-target")
+                    # `obj.f, d[k] = …`: each target assigned its item, left to right, after the
+                    # whole right side is evaluated (Reference 7.2).
+                    given = N.NameExpr(f"__given{_fresh()}")  # stands for the item, already computed
+                    given.line = rv.line
+                    _GIVEN[id(given)] = (given, Tm(proj, False, t.ty.args[i]))
+                    out += self.assign(item, given, ind)
+                    continue
                 if item.name == "_":
                     continue
                 c = self.coerce(Tm(proj, False, t.ty.args[i]), self.locals[item.name])
@@ -2947,9 +2954,13 @@ class FnTranslator:
         return ANY
 
     def mtype(self, e: N.Expression) -> LTy:
+        if id(e) in _GIVEN:
+            return _GIVEN[id(e)][1].ty
         return self.tr.ty(self.tr.types.get(e), f"expr line {e.line}")
 
     def expr(self, e: N.Expression) -> Tm:
+        if id(e) in _GIVEN:
+            return _GIVEN[id(e)][1]
         try:
             return self._expr(e)
         except Unsupported as ex:
@@ -5114,21 +5125,35 @@ class FnTranslator:
                 raise Unsupported("isinstance-class", "an exception against mixed classes")
             return Tm("true" if hit else "false", False, BOOL)
         classes = []
+        src = False
         for nm in names:
             if isinstance(nm, (N.NameExpr, N.MemberExpr)) and nm.fullname in BUILTIN_CLASSES:
                 classes.extend(BUILTIN_CLASSES[nm.fullname].split("|"))
             elif isinstance(nm, N.NameExpr) and nm.fullname == "builtins.None":
                 classes.append("NoneType")
+            elif isinstance(nm, (N.NameExpr, N.MemberExpr)) and isinstance(nm.node, N.TypeInfo) and \
+                    nm.node.fullname in self.tr.classes and not nm.node.is_protocol:
+                # A src/ class: the object's own class is it or a subclass of it (a value's class
+                # is its full name, Value.typeName).
+                classes.extend(c.fullname for c in self.tr.classes.values() if nm.node in c.mro)
+                src = True
             else:
                 raise Unsupported("isinstance-class", getattr(nm, "fullname", type(nm).__name__))
+        if src and x.ty.kind != "any":
+            x = self.coerce(x, ANY)
         if x.ty.kind == "any":
             return bind([x], lambda cs: "(" + " || ".join(f'Py.Value.isa {par(cs[0])} "{c}"' for c in classes)
                         + ")", BOOL)
         # A typed value: mypy knows the answer, up to None.
-        static = {"str": "str", "int": "int", "bool": "bool", "float": "float", "list": "list", "dict": "dict"}
         inner = x.ty.args[0] if x.ty.kind == "opt" else x.ty
-        hit = any(static.get(c) == inner.kind or (c == "int" and inner.kind == "bool") or c == "object"
-                  for c in classes)
+        # The Python class of a typed value (a `tuple[X, ...]` or a set is a Lean list).
+        pycls = {"str": "str", "int": "int", "bool": "bool", "float": "float", "dict": "dict", "bytes": "bytes",
+                 "tuple": "tuple"}.get(inner.kind)
+        if inner.kind == "list":
+            pycls = {"tuple": "tuple", "set": "set"}.get(inner.name or "", "list")
+        if pycls is None:
+            raise Unsupported("isinstance-class", f"a {inner.lean()} against builtin classes")
+        hit = any(c == pycls or (c == "int" and pycls == "bool") or c == "object" for c in classes)
         if x.ty.kind == "opt":
             if "NoneType" in classes:
                 raise Unsupported("isinstance-None")
@@ -5601,6 +5626,11 @@ def _flatten_mon(t: Tm) -> str:
         return code
     head = code[: start - len("; pure ")]
     return head + "; " + code[start + 1: last] + ")"
+
+
+#: Expressions standing for values already computed (an unpacked item), by id: the node (kept
+#: alive, so its id is not reused) and the term for its value.
+_GIVEN: dict[int, tuple[N.Expression, Tm]] = {}
 
 
 def _value_of(v: str, t: LTy, depth: int = 0) -> str:

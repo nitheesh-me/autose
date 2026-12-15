@@ -128,6 +128,22 @@ def Py.«tui».«commands».«_help» («app» : Py.Value) («argument» : Strin
     let _ ← (do let __v7 ← (do let __v5 ← Py.getAttr «app» "console"; let __v6 ← Py.ext "rich.text.Text" [(Py.toValue (("  " ++ Py.«tui».«theme».«THEME».«bullet» ++ " " ++ «tip») : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]; Py.ext "rich.console.Console.print" [__v5, __v6]); (Py.fromValue __v7 : Py.M Unit))
   return true
 
+def Py.«tui».«commands».«_mention_resumable_changes» («app» : Py.Value) : Py.M Unit := do
+  let mut «stored» : (List Py.«logic».«persistence».«SessionRecord») := default
+  let mut «latest» : Py.«logic».«persistence».«SessionRecord» := default
+  try
+    «stored» := (← (List.flatten <$> ((← (do let __o := (← (do let __v2 ← Py.getAttr «app» "session"; Py.«logic».«session».«Session».«store» __v2)); match Py.Value.typeName __o with | "logic.persistence.FileSessionStore" => Py.«logic».«persistence».«FileSessionStore».«list» __o 5 | "logic.persistence.NullSessionStore" => Py.«logic».«persistence».«NullSessionStore».«list» __o 5 | _ => (do let __v3 ← Py.ext "logic.persistence.SessionStore.list" [__o, (Py.Value.dict [(Py.Value.str "limit", (Py.toValue (5 : Int)))])]; (Py.fromValue __v3 : Py.M (List Py.«logic».«persistence».«SessionRecord»)))))).mapM (fun «record» => (do if (← (do if (← (do let __v5 ← (do let __v4 ← Py.getAttr «app» "session"; Py.«logic».«session».«Session».«session_id» __v4); pure (!(← Py.__eq__ «record».«id» __v5)))) then (Py.anyM «record».«turns» (fun «turn» => Py.__bool__ «turn».«changes»)) else pure false)) then pure [«record»] else pure []))))
+  catch __e1 =>
+    if __e1.isa "Exception" then
+      return ()
+    else
+      throw __e1
+  if !(Py.truthy «stored») then
+    return ()
+  «latest» := (← Py.List.getItem «stored» 0)
+  let _ ← (do let __v8 ← (do let __v6 ← Py.getAttr «app» "console"; let __v7 ← Py.ext "rich.text.Text" [(Py.toValue (("  an earlier session (" ++ «latest».«id» ++ ") still has changes on record — `autose --resume " ++ «latest».«id» ++ "` to review or undo them") : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]; Py.ext "rich.console.Console.print" [__v6, __v7]); (Py.fromValue __v8 : Py.M Unit))
+  return ()
+
 def Py.«tui».«commands».«_resolve_model» («argument» : String) («names» : (List String)) : Py.M (Option String) := do
   let mut «index» : Int := default
   let mut «matches» : (List String) := default

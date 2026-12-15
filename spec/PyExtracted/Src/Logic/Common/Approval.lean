@@ -142,6 +142,20 @@ def Py.«logic».«common».«approval».«CallbackApprovalGate».«__init__» (
   Py.setAttr «self» "_callback" «callback»
   return ()
 
+def Py.«logic».«common».«approval».«CallbackApprovalGate».«request» [Py.Funcs] («self» : Py.Value) («request» : Py.«logic».«common».«approval».«ApprovalRequest») : Py.M Py.«logic».«common».«approval».«ApprovalDecision» := do
+  let mut «outcome» : Py.Value := default
+  try
+    «outcome» := (← (do let __v2 ← Py.getAttr «self» "_callback"; Py.callValue __v2 [(Py.toValue («request» : Py.«logic».«common».«approval».«ApprovalRequest»))]))
+  catch __e1 =>
+    if __e1.isa "Exception" then
+      let «exc» := __e1
+      return (← Py.«logic».«common».«approval».«ApprovalDecision».«deny» ("approval interface failed: " ++ «exc».msg))
+    else
+      throw __e1
+  if (Py.Value.isa «outcome» "logic.common.approval.ApprovalDecision") then
+    return (← (Py.fromValue «outcome» : Py.M Py.«logic».«common».«approval».«ApprovalDecision»))
+  return (← (do let __v3 ← (Py.fromValue «outcome» : Py.M Bool); pure (({ «approved» := __v3, «reason» := "" } : Py.«logic».«common».«approval».«ApprovalDecision»))))
+
 
 def Py.«logic».«common».«approval».«DenyingApprovalGate».«_REASON» : String :=
   "no approval interface is attached to this run; approval-required tools are refused by default"
