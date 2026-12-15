@@ -874,22 +874,24 @@ def Bytes.decode (b : Bytes) (encoding : String := "utf-8") (errors : String := 
       | h => Value.castError s!"the error handler {h} is not modelled" (.bytes b.data)
   | _ => Value.castError s!"the codec {encoding} is not modelled" (.bytes b.data)
 
-/-- `bytes.fromhex(s)`: pairs of hex digits, spaces between pairs; CPython's ValueError else. -/
+/-- `bytes.fromhex(s)`: pairs of hex digits, whitespace between pairs; else CPython's ValueError,
+naming the position of the first character that does not fit (the end, for a lone digit). -/
 def Bytes.fromhex (s : String) : M Bytes :=
-  let rec go : List Char → Nat → Option (List UInt8)
-    | [], _ => some []
-    | c :: r, k + 1 =>
-      if c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\x0b' || c == '\x0c' then go r k else
-      match r with
-      | d :: r' => do
-        let x ← hexDigit? c
-        let y ← hexDigit? d
-        pure ((x * 16 + y).toUInt8 :: (← go r' k))
-      | [] => none
-    | _ :: _, 0 => none
-  match go s.toList (s.length + 1) with
-  | some bs => pure ⟨bs⟩
-  | none => builtinRaise "ValueError" "non-hexadecimal number found in fromhex() arg"
+  -- `i`: the position of the head of the list; the error is the offending position.
+  let rec go : List Char → Nat → Except Nat (List UInt8)
+    | [], _ => .ok []
+    | c :: r, i =>
+      if c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\x0b' || c == '\x0c' then go r (i + 1) else
+      match hexDigit? c with
+      | none => .error i
+      | some x => match r with
+        | d :: r' => match hexDigit? d with
+          | some y => do pure ((x * 16 + y).toUInt8 :: (← go r' (i + 2)))
+          | none => .error (i + 1)
+        | [] => .error (i + 1)
+  match go s.toList 0 with
+  | .ok bs => pure ⟨bs⟩
+  | .error i => builtinRaise "ValueError" s!"non-hexadecimal number found in fromhex() arg at position {i}"
 
 
 

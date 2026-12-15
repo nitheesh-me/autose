@@ -754,6 +754,9 @@ class Handle:
     def __len__(self) -> int:
         return _world().call(f"{self.cls}.__len__", [self])
 
+    def __next__(self) -> Any:
+        return _world().call(f"{self.cls}.__next__", [self])
+
     def __getitem__(self, key: Any) -> Any:
         return _world().call(f"{self.cls}.__getitem__", [self, key])
 
@@ -1130,8 +1133,9 @@ def test_extracted_agrees_with_python(full: str, lean: Lean) -> None:
         n_before = len(before_heap)
         assert renumber_new(reply.get("trace", []), n_before) == renumber_new(world.calls, n_before), \
             ("outside calls differ", full, args)
-        got_roots = before + ([reply["ok"]] if "ok" in reply else [])
-        want_roots = after_args + ([want[1]] if want[0] == "ok" else [])
+        # (the result normalised by its declared type: a set's items in a fixed order)
+        got_roots = before + ([normalise(entry["ret"], reply["ok"])] if "ok" in reply else [])
+        want_roots = after_args + ([normalise(entry["ret"], want[1])] if want[0] == "ok" else [])
         if before_heap or after_heap or reply.get("heap"):
             got_c = canonical(normalise_value(got_roots), normalise_heap(reply.get("heap", [])))
             want_c = canonical(normalise_value(want_roots), normalise_heap(after_heap))

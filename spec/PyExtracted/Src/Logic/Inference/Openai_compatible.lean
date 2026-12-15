@@ -222,6 +222,15 @@ def Py.«logic».«inference».«openai_compatible».«_TRANSIENT_HTTP_CODES» :
 def Py.«logic».«inference».«openai_compatible».«_TRANSIENT_RETRY_DELAYS» : (Int × Int × Int × Int × Int × Int × Int × Int × Int × Int × Int × Int × Int) :=
   (5, 10, 20, 40, 60, 60, 60, 60, 120, 120, 120, 120, 120)
 
+def Py.«logic».«inference».«openai_compatible».«_Tail».«NEW» : Int :=
+  0
+
+def Py.«logic».«inference».«openai_compatible».«_Tail».«PAST» : Int :=
+  2
+
+def Py.«logic».«inference».«openai_compatible».«_Tail».«RECENT» : Int :=
+  1
+
 def Py.«logic».«inference».«openai_compatible».«_Tail».«__slots__» : (String × String × String × String) :=
   ("length", "text", "order", "state")
 

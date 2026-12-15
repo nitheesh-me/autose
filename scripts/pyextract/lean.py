@@ -1427,7 +1427,7 @@ class FnTranslator:
         outer = dict(self.locals)
         sub._collect_locals(fdef.body.body)
         own = sub.assigned - {n for n, _ in params}
-        for n in own:  # a name the nested function assigns is its own local (Python's rule)
+        for n in sorted(own):  # a name the nested function assigns is its own local (Python's rule)
             if n in outer:
                 ft = None
                 for st in _all_stmts(fdef.body.body):
@@ -1488,7 +1488,7 @@ class FnTranslator:
         sub.locals = {n: self.locals[n] for n in captured}
         for n, t in zip(pnames, ptys, strict=True):
             sub.locals[n] = t
-        for n in own:
+        for n in sorted(own):
             for st in _all_stmts(body):
                 if isinstance(st, N.AssignmentStmt):
                     for lv in st.lvalues:
@@ -1505,7 +1505,7 @@ class FnTranslator:
                          else '  Py.builtinRaise "RuntimeError" "fell off the end"')
         cap_tys = [self.locals[n] for n in captured]
         pre = [f"  let mut {ident(n)} := {ident(n)}" for n in pnames if n in sub.assigned]
-        pre += [f"  let mut {ident(n)} : {sub.locals[n].lean()} := default" for n in own
+        pre += [f"  let mut {ident(n)} : {sub.locals[n].lean()} := default" for n in sorted(own)
                 if n in sub.locals and sub.locals[n].kind != "fn"]
         k = len(self.res.lifted)
         lname = f"{lean_name(self.f.fullname)}.«{label.split('#')[0]}{k}»"
@@ -1623,7 +1623,7 @@ class FnTranslator:
         target = s.target[0]
         if target is not None and not isinstance(target, N.NameExpr):
             raise Unsupported("with-target", type(target).__name__)
-        assigned = sorted({n.name for st in _all_stmts(body_stmts) for lv in
+        assigned = sorted({n for st in _all_stmts(body_stmts) for lv in
                            (st.lvalues if isinstance(st, N.AssignmentStmt) else
                             [st.lvalue] if isinstance(st, N.OperatorAssignmentStmt) else
                             [st.index] if isinstance(st, N.ForStmt) else [])
@@ -2356,6 +2356,22 @@ class FnTranslator:
                 r = Tm(_flatten_mon(bind([v, i], lambda cs: f"Py.List.setAt {ident(name)} {par(cs[1])} {par(cs[0])}", t)),
                        True, t)
                 return [ind + f"{ident(name)} := (← {r.code})"]
+            if t.kind == "list" and t.name != "set" and isinstance(lv.index, N.SliceExpr) and \
+                    lv.index.stride is None:
+                # `xs[a:b] = it` on a list nothing else holds: the value first (its items as a list),
+                # then the bounds; the slice replaced by the items (Py.List.setSlice).
+                it = self.iterable(rv)
+                if it.ty.args[0] != t.args[0]:
+                    it = bind([it], lambda cs: f"({par(cs[0])}.map Py.toValue)", lst(ANY)) \
+                        if t.args[0].kind == "any" else None
+                    if it is None:
+                        raise Unsupported("setitem", "slice of another type")
+                bounds = [self.coerce(self.expr(x), opt(INT)) if x is not None else Tm("none", False, opt(INT))
+                          for x in (lv.index.begin_index, lv.index.end_index)]
+                r = bind([it, *bounds], lambda cs: f"Py.List.setSlice {ident(name)} {par(cs[1])} {par(cs[2])} "
+                         f"{par(cs[0])}", t)
+                code = _flatten_mon(r) if r.mon else r.code
+                return [ind + f"{ident(name)} := " + (f"(← {code})" if r.mon else code)]
             raise Unsupported("setitem", t.kind)
         if isinstance(lv, N.MemberExpr):
             return self.set_attr(lv.expr, lv.name, self.expr_as(rv, self.mtype(lv)), ind)
@@ -3313,9 +3329,25 @@ class FnTranslator:
     def _comp_level(self, i: int, indices: list[N.Expression], sequences: list[N.Expression],
                     condlists: list[list[N.Expression]], make: Callable[[], Tm], elem: LTy) -> Tm:
         seq = self.iterable(sequences[i])
+        ix = indices[i]
+        unpacked = False
+        if seq.ty.args[0].kind == "any" and isinstance(ix, (N.TupleExpr, N.ListExpr)) and \
+                all(isinstance(x, N.NameExpr) for x in ix.items) and len(ix.items) > 1:
+            # `for a, b in xs` over dynamic items: each unpacked (Py.Value.unpack, CPython's errors)
+            # ahead of the body — the same run exactly when the body and conditions have no effects
+            # (checked below), so nothing can tell the order apart.
+            n = len(ix.items)
+            tt = LTy("tuple", (ANY,) * n)
+            tup = "(" + ", ".join(f"__xs.getD {k} Py.Value.none" for k in range(n)) + ")"
+            conv = f"(fun __v => do let __xs ← Py.Value.unpack __v {n}; pure {tup})"
+            bind_l = f"let __l ← {seq.code}" if seq.mon else f"let __l := {par(seq.code)}"
+            seq = Tm(f"(do {bind_l}; __l.mapM {conv})", True, lst(tt))
+            unpacked = True
         pat = self.pattern(indices[i])
         self._bind_pattern(indices[i], seq.ty.args[0])
         conds = [self.cond(c) for c in condlists[i]]
+        if unpacked and any(c.mon for c in conds):
+            raise Unsupported("unpack-non-tuple", "any, with effects")
         last = i == len(sequences) - 1
         if last:
             val = make()
@@ -3328,6 +3360,8 @@ class FnTranslator:
                 Tm(f"((fun __x => [__x]) <$> {val.code})", True, lst(elem))
         else:
             inner = self._comp_level(i + 1, indices, sequences, condlists, make, elem)
+        if unpacked and inner.mon:
+            raise Unsupported("unpack-non-tuple", "any, with effects")
         if not (seq.mon or inner.mon or any(c.mon for c in conds)):
             body = inner.code
             if conds:
@@ -3677,6 +3711,18 @@ class FnTranslator:
                     node.fullname in self.tr.funcs and self.tr.is_heap(c):
                 self.res.fn_values.add(node.fullname)
                 arms.append(f"| .ref {lean_str(c.fullname)} _ => pure (Py.methodValue __o {lean_str(node.fullname)})")
+        # Outside classes the value may be of (`IPv4Address | IPv6Address`): each one's attribute,
+        # read from the outside world by the object's class.
+        holder = e.expr if isinstance(e, N.MemberExpr) else e.args[0] if isinstance(e, N.CallExpr) else None
+        st = self.tr.types.get(holder) if holder is not None else None
+        st = get_proper_type(st) if st is not None else None
+        items = st.items if isinstance(st, T.UnionType) else [st] if st is not None else []
+        for it in (get_proper_type(x) for x in items):
+            if isinstance(it, T.Instance) and it.type.fullname.split(".")[0] not in SRC_PACKAGES and \
+                    not it.type.fullname.startswith("builtins."):
+                cls = it.type.fullname
+                read = self.coerce(self.ext(f"{cls}.{name}", "attr", [Tm("__o", False, ext_ty(cls))], want), ANY)
+                arms.append(f"| .handle {lean_str(cls)} _ => {read.code if read.mon else 'pure ' + par(read.code)}")
         if not arms:
             raise Unsupported("attr-of", f"{base.ty.lean()}.{name}")
         arms.append('| __v@(.handle _ _) => Py.Value.castError "an outside object\'s attribute, dynamically" __v')
@@ -4058,6 +4104,15 @@ class FnTranslator:
     # ---------------------------------------------------------------- coercions
     def coerce(self, t: Tm, want: LTy) -> Tm:
         have = t.ty
+        if want.kind == "ref" and have.kind == "any" and want.pyname in self.tr.classes and \
+                not self.tr.classes[want.pyname].is_protocol:
+            # (a Protocol's values may be outside objects: no such check)
+            # A dynamic value (an outside answer, a dict item) taken as a src/ object: checked to
+            # be one of the class, as Python would find when it uses it.
+            info = self.tr.classes[want.pyname]
+            subs = sorted(c.fullname for c in self.tr.classes.values() if info in c.mro)
+            lst_ = "[" + ", ".join(lean_str(c) for c in subs) + "]"
+            return Tm(_flatten_mon(bind([t], lambda cs: f"Py.Value.asObject {par(cs[0])} {lst_}", want)), True, want)
         if have == want or _same_shape(have, want):
             return Tm(t.code, t.mon, want)
         if want.kind == "opt" and have.kind == "unit":
@@ -4583,6 +4638,17 @@ class FnTranslator:
                 evals.append((v, t))
                 t = Tm(v, False, t.ty)
             given.append(t)
+        if evals and any(p.mon for p in pre):
+            # The receiver (`self._bridge` in `self._bridge.submit(a, b)`) is evaluated before the
+            # arguments, as Python does: ahead of them too.
+            pre = list(pre)
+            first: list[tuple[str, Tm]] = []
+            for i, p in enumerate(pre):
+                if p.mon:
+                    v = f"__p{_fresh()}"
+                    first.append((v, p))
+                    pre[i] = Tm(v, False, p.ty)
+            evals = first + evals
         if any(k in (N.ARG_STAR, N.ARG_STAR2) for k in kinds):
             if f.is_generator:
                 raise Unsupported("generator-call-spread", full)

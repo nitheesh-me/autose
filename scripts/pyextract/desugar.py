@@ -195,6 +195,13 @@ class Desugar(ast.NodeTransformer):
             # 7.2: `a, b = x, y` evaluates the whole right side first, left to right, then assigns
             # the targets in order (so `a, b = b, a` swaps): a temporary per value, then each target.
             self.changed = True
+            names = [t_.id for t_ in tgt.elts if isinstance(t_, ast.Name)]
+            if len(names) == len(tgt.elts) and len(set(names)) == len(names) and \
+                    all(isinstance(v, ast.Constant) for v in value.elts):
+                # Literal values: evaluating them can do nothing, so each target takes its own in
+                # order, no temporaries (which a class body could not have).
+                return [ast.copy_location(ast.Assign([ast.Name(n, ast.Store())], v), at)
+                        for n, v in zip(names, value.elts, strict=True)]
             temps = [self.tmp() for _ in value.elts]
             stmts: list[ast.stmt] = [ast.Assign([ast.Name(t, ast.Store())], v) for t, v in zip(temps, value.elts, strict=True)]
             for t_, tv in zip(tgt.elts, temps, strict=True):

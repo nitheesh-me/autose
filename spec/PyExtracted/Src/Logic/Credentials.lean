@@ -262,18 +262,18 @@ def Py.«logic».«credentials».«ProviderKey».«check» («self» : Py.Value)
   let mut «key» : String := default
   if (← (do let __v1 ← Py.getAttr «self» "_pinned"; (Py.fromValue __v1 : Py.M Bool))) then
     return false
-  «stamp» := (← (do let __v2 ← Py.getAttr «self» "_store"; Py.«logic».«credentials».«CredentialStore».«stamp» __v2))
-  if (← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_stamp"; (Py.fromValue __v3 : Py.M (Option (Int × Int × Int)))); pure ((«stamp» == __v4)))) then
+  «stamp» := (← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_store"; Py.Value.asObject __v2 ["logic.credentials.CredentialStore"]); Py.«logic».«credentials».«CredentialStore».«stamp» __v3))
+  if (← (do let __v5 ← (do let __v4 ← Py.getAttr «self» "_stamp"; (Py.fromValue __v4 : Py.M (Option (Int × Int × Int)))); pure ((«stamp» == __v5)))) then
     return false
-  «fresh» := (← (do let __v6 ← Py.getAttr «self» "_store"; let __v7 ← (do let __v5 ← Py.getAttr «self» "provider"; (Py.fromValue __v5 : Py.M String)); Py.«logic».«credentials».«CredentialStore».«resolve» __v6 __v7))
-  «key» := (← (do if (← Py.__bool__ «fresh») then pure «fresh» else (do let __v8 ← Py.getAttr «self» "_elsewhere"; (Py.fromValue __v8 : Py.M String))))
-  if (← (do let __v14 ← (do if (← Py.__bool__ «fresh») then (do let __v13 ← (do if (← (do let __v10 ← (do let __v9 ← Py.getAttr «self» "_seen"; (Py.fromValue __v9 : Py.M String)); pure (!(← Py.__eq__ «fresh» __v10)))) then (do let __v12 ← (do let __v11 ← Py.getAttr «self» "key"; (Py.fromValue __v11 : Py.M String)); pure (!(← Py.__eq__ «key» __v12))) else pure false); pure ((Py.toValue (__v13 : Bool)))) else pure (Py.toValue («fresh» : String))); Py.__bool__ __v14)) then
-    let _ ← (do let __v16 ← Py.getAttr «self» "_store"; let __v17 ← (do let __v15 ← Py.getAttr «self» "provider"; (Py.fromValue __v15 : Py.M String)); Py.«logic».«credentials».«CredentialStore».«usable» __v16 __v17)
+  «fresh» := (← (do let __v8 ← (do let __v6 ← Py.getAttr «self» "_store"; Py.Value.asObject __v6 ["logic.credentials.CredentialStore"]); let __v9 ← (do let __v7 ← Py.getAttr «self» "provider"; (Py.fromValue __v7 : Py.M String)); Py.«logic».«credentials».«CredentialStore».«resolve» __v8 __v9))
+  «key» := (← (do if (← Py.__bool__ «fresh») then pure «fresh» else (do let __v10 ← Py.getAttr «self» "_elsewhere"; (Py.fromValue __v10 : Py.M String))))
+  if (← (do let __v16 ← (do if (← Py.__bool__ «fresh») then (do let __v15 ← (do if (← (do let __v12 ← (do let __v11 ← Py.getAttr «self» "_seen"; (Py.fromValue __v11 : Py.M String)); pure (!(← Py.__eq__ «fresh» __v12)))) then (do let __v14 ← (do let __v13 ← Py.getAttr «self» "key"; (Py.fromValue __v13 : Py.M String)); pure (!(← Py.__eq__ «key» __v14))) else pure false); pure ((Py.toValue (__v15 : Bool)))) else pure (Py.toValue («fresh» : String))); Py.__bool__ __v16)) then
+    let _ ← (do let __v19 ← (do let __v17 ← Py.getAttr «self» "_store"; Py.Value.asObject __v17 ["logic.credentials.CredentialStore"]); let __v20 ← (do let __v18 ← Py.getAttr «self» "provider"; (Py.fromValue __v18 : Py.M String)); Py.«logic».«credentials».«CredentialStore».«usable» __v19 __v20)
   Py.setAttr «self» "_stamp" (Py.toValue («stamp» : (Option (Int × Int × Int))))
-  if (← (do let __v19 ← (do let __v18 ← Py.getAttr «self» "_seen"; (Py.fromValue __v18 : Py.M String)); pure ((← Py.__eq__ «fresh» __v19)))) then
+  if (← (do let __v22 ← (do let __v21 ← Py.getAttr «self» "_seen"; (Py.fromValue __v21 : Py.M String)); pure ((← Py.__eq__ «fresh» __v22)))) then
     return false
   Py.setAttr «self» "_seen" (Py.toValue («fresh» : String))
-  if (← (do let __v21 ← (do let __v20 ← Py.getAttr «self» "key"; (Py.fromValue __v20 : Py.M String)); pure ((← Py.__eq__ «key» __v21)))) then
+  if (← (do let __v24 ← (do let __v23 ← Py.getAttr «self» "key"; (Py.fromValue __v23 : Py.M String)); pure ((← Py.__eq__ «key» __v24)))) then
     return false
   Py.setAttr «self» "key" (Py.toValue («key» : String))
   return true

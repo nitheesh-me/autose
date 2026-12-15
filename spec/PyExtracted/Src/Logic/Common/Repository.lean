@@ -178,6 +178,25 @@ def Py.«logic».«common».«repository».«_git_program» («root» : Py.Value
       return (some (Py.narrow «candidate»))
   return none
 
+def Py.«logic».«common».«repository».«_harden» («arguments» : Py.Value) : Py.M (List String) := do
+  let mut «args» : (List String) := default
+  let mut «at» : Int := default
+  let mut «sub» : String := default
+  let mut «switches» : (List String) := default
+  «args» := (← (do ((← Py.Value.iter «arguments»)).mapM (fun __x1 => (Py.fromValue __x1 : Py.M String))))
+  «at» := (← (do let __i := (((Py.List.enumerate «args»).filter (fun («k», «value») => (!(Py.Str.startswith «value» "-")))).map (fun («k», «value») => «k»)); let __d ← Py.len «args»; match __i.head? with | some __x => pure __x | none => pure __d))
+  if (← (do let __v2 ← Py.len «args»; pure (decide («at» < __v2)))) then
+    «sub» := (← Py.List.getItem «args» «at»)
+    «switches» := []
+    if (Py.«logic».«common».«repository».«_DIFFING».contains «sub») then
+      «switches» := («switches» ++ ["--no-ext-diff", "--no-textconv"])
+    if (Py.«logic».«common».«repository».«_SIGNED».contains «sub») then
+      «switches» := «switches» ++ ["--no-show-signature"]
+    if (Py.«logic».«common».«repository».«_SUBMODULES».contains «sub») then
+      «switches» := «switches» ++ ["--ignore-submodules=dirty"]
+    «args» := Py.List.setSlice «args» (some («at» + 1)) (some («at» + 1)) «switches»
+  return ([Py.«logic».«common».«repository».«_NO_PROGRAMS».1, Py.«logic».«common».«repository».«_NO_PROGRAMS».2.1, Py.«logic».«common».«repository».«_NO_PROGRAMS».2.2.1, Py.«logic».«common».«repository».«_NO_PROGRAMS».2.2.2.1, Py.«logic».«common».«repository».«_NO_PROGRAMS».2.2.2.2.1, Py.«logic».«common».«repository».«_NO_PROGRAMS».2.2.2.2.2.1, Py.«logic».«common».«repository».«_NO_PROGRAMS».2.2.2.2.2.2.1, Py.«logic».«common».«repository».«_NO_PROGRAMS».2.2.2.2.2.2.2.1, Py.«logic».«common».«repository».«_NO_PROGRAMS».2.2.2.2.2.2.2.2.1, Py.«logic».«common».«repository».«_NO_PROGRAMS».2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«repository».«_NO_PROGRAMS».2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«repository».«_NO_PROGRAMS».2.2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«repository».«_NO_PROGRAMS».2.2.2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«repository».«_NO_PROGRAMS».2.2.2.2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«repository».«_NO_PROGRAMS».2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«repository».«_NO_PROGRAMS».2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«repository».«_NO_PROGRAMS».2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«repository».«_NO_PROGRAMS».2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«repository».«_NO_PROGRAMS».2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«repository».«_NO_PROGRAMS».2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2] ++ «args»)
+
 def Py.«logic».«common».«repository».«_workspace_config» («root» : Py.Value) («files» : (List String)) : Py.M (Option String) := do
   let mut «real_root» : Py.Value := default
   let mut «workspace» : Py.«logic».«common».«workspace».«Workspace» := default

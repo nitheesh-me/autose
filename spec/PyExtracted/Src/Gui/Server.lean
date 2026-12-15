@@ -22,6 +22,29 @@ def Py.«gui».«server».«Dashboard».«__init__» («self» : Py.Value) («ad
 def Py.«gui».«server».«Dashboard».«allow_reuse_address» : Bool :=
   true
 
+def Py.«gui».«server».«_LOOPBACK_NAMES» : (List String) :=
+  (Py.dedup (Py.dedup ["localhost", "127.0.0.1", "::1", "[::1]"]))
+
+def Py.«gui».«server».«_serves_every_interface» («host» : String) : Py.M Bool := do
+  if !(Py.truthy «host») then
+    return true
+  try
+    return (← (do let __v6 ← (do let __o := (← Py.ext "ipaddress.ip_address" [(Py.toValue («host» : String))]); match __o with | .handle "ipaddress.IPv4Address" _ => (do let __v3 ← (do let __v2 ← Py.ext "ipaddress.IPv4Address.is_unspecified" [__o]; (Py.fromValue __v2 : Py.M Bool)); pure ((Py.toValue (__v3 : Bool)))) | .handle "ipaddress.IPv6Address" _ => (do let __v5 ← (do let __v4 ← Py.ext "ipaddress.IPv6Address.is_unspecified" [__o]; (Py.fromValue __v4 : Py.M Bool)); pure ((Py.toValue (__v5 : Bool)))) | __v@(.handle _ _) => Py.Value.castError "an outside object's attribute, dynamically" __v | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'is_unspecified'")); (Py.fromValue __v6 : Py.M Bool)))
+  catch __e1 =>
+    if __e1.isa "ValueError" then
+      return false
+    else
+      throw __e1
+  Py.builtinRaise "RuntimeError" "fell off the end"
+
+def Py.«gui».«server».«Dashboard».«allowed_hosts» («self» : Py.Value) : Py.M (List String) := do
+  let mut «names» : (List String) := default
+  «names» := (Py.dedup Py.«gui».«server».«_LOOPBACK_NAMES»)
+  «names» := (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "host"; (Py.fromValue __v1 : Py.M String)); pure ((if «names».contains __v2 then «names» else «names» ++ [__v2]))))
+  if (← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "host"; (Py.fromValue __v3 : Py.M String)); Py.«gui».«server».«_serves_every_interface» __v4)) then
+    «names» := (if «names».contains "*" then «names» else «names» ++ ["*"])
+  return (Py.dedup «names»)
+
 def Py.«gui».«server».«Dashboard».«block_on_close» : Bool :=
   false
 
@@ -32,10 +55,10 @@ def Py.«gui».«server».«Dashboard».«stop» («self» : Py.Value) : Py.M Un
   let mut «self» := «self»
   let mut «closing» : Py.Value := default
   Py.setAttr «self» "stopping" (Py.toValue (true : Bool))
-  let _ ← (do let __v1 ← Py.getAttr «self» "bridge"; Py.«gui».«bridge».«SessionBridge».«shutdown» __v1)
-  «closing» := (← (do let __v2 ← Py.ext "socketserver.BaseServer.shutdown" [«self»]; Py.ext "threading.Thread" [(Py.Value.dict [(Py.Value.str "target", __v2), (Py.Value.str "daemon", (Py.toValue (true : Bool)))])]))
-  let _ ← (do let __v3 ← Py.ext "threading.Thread.start" [«closing»]; (Py.fromValue __v3 : Py.M Unit))
-  let _ ← (do let __v4 ← Py.ext "threading.Thread.join" [«closing», (Py.Value.dict [(Py.Value.str "timeout", (Py.toValue ((2.0 : Float) : Float)))])]; (Py.fromValue __v4 : Py.M Unit))
+  let _ ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "bridge"; Py.Value.asObject __v1 ["gui.bridge.SessionBridge"]); Py.«gui».«bridge».«SessionBridge».«shutdown» __v2)
+  «closing» := (← (do let __v3 ← Py.ext "socketserver.BaseServer.shutdown" [«self»]; Py.ext "threading.Thread" [(Py.Value.dict [(Py.Value.str "target", __v3), (Py.Value.str "daemon", (Py.toValue (true : Bool)))])]))
+  let _ ← (do let __v4 ← Py.ext "threading.Thread.start" [«closing»]; (Py.fromValue __v4 : Py.M Unit))
+  let _ ← (do let __v5 ← Py.ext "threading.Thread.join" [«closing», (Py.Value.dict [(Py.Value.str "timeout", (Py.toValue ((2.0 : Float) : Float)))])]; (Py.fromValue __v5 : Py.M Unit))
   return ()
 
 def Py.«gui».«server».«Dashboard».«url» («self» : Py.Value) : Py.M String := do
@@ -57,7 +80,14 @@ def Py.«gui».«server».«Dashboard».«url» («self» : Py.Value) : Py.M Str
 
 
 def Py.«gui».«server».«DashboardHandler».«_bridge» («self» : Py.Value) : Py.M Py.Value := do
-  return (← (do let __v1 ← Py.ext "socketserver.BaseRequestHandler.server" [«self»]; Py.ext "socketserver.BaseServer.bridge" [__v1]))
+  return (← (do let __v2 ← (do let __v1 ← Py.ext "socketserver.BaseRequestHandler.server" [«self»]; Py.ext "socketserver.BaseServer.bridge" [__v1]); Py.Value.asObject __v2 ["gui.bridge.SessionBridge"]))
+
+def Py.«gui».«server».«DashboardHandler».«_approval» [Py.Funcs] («self» : Py.Value) («body» : (Py.Dict String Py.Value)) : Py.M (Py.Dict String Py.Value) := do
+  let mut «identifier» : String := default
+  «identifier» := (← (do let __v1 ← (do if (← Py.__bool__ («body».getD "id" Py.Value.none)) then pure («body».getD "id" Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v1))
+  if !(Py.truthy «identifier») then
+    (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := "which approval? an id is required"; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 400; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
+  return (← (do let __p7 ← Py.«gui».«server».«DashboardHandler».«_bridge» «self»; let __c2 ← Py.__bool__ («body».getD "approved" Py.Value.none); let __c4 ← (do let __v3 ← (do if (← Py.__bool__ («body».getD "reason" Py.Value.none)) then pure («body».getD "reason" Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v3); let __c6 ← (do let __v5 ← (do if (← Py.__bool__ («body».getD "scope" Py.Value.none)) then pure («body».getD "scope" Py.Value.none) else pure (Py.toValue ("once" : String))); Py.Value.strM __v5); Py.«gui».«bridge».«SessionBridge».«resolve_approval» __p7 «identifier» __c2 __c4 __c6 : Py.M (Py.Dict String Py.Value)))
 
 def Py.«gui».«server».«_hostname» («netloc» : String) : Py.M String := do
   let mut «value» : String := default
@@ -123,7 +153,22 @@ def Py.«gui».«server».«DashboardHandler».«_plan» («self» : Py.Value) (
   «identifier» := (← (do let __v1 ← (do if (← Py.__bool__ («body».getD "id" Py.Value.none)) then pure («body».getD "id" Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v1))
   if !(Py.truthy «identifier») then
     (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := "which plan? an id is required"; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 400; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
-  return (← (do let __c3 ← (do let __v2 ← (do if (← Py.__bool__ («body».getD "action" Py.Value.none)) then pure («body».getD "action" Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v2); let __c5 ← (do let __v4 ← (do if (← Py.__bool__ («body».getD "feedback" Py.Value.none)) then pure («body».getD "feedback" Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v4); let __c7 ← (do let __v6 ← (do if (← Py.__bool__ («body».getD "plan" Py.Value.none)) then pure («body».getD "plan" Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v6); (do let __v8 ← Py.«gui».«server».«DashboardHandler».«_bridge» «self»; Py.«gui».«bridge».«SessionBridge».«resolve_plan» __v8 «identifier» __c3 __c5 __c7) : Py.M (Py.Dict String Py.Value)))
+  return (← (do let __p8 ← Py.«gui».«server».«DashboardHandler».«_bridge» «self»; let __c3 ← (do let __v2 ← (do if (← Py.__bool__ («body».getD "action" Py.Value.none)) then pure («body».getD "action" Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v2); let __c5 ← (do let __v4 ← (do if (← Py.__bool__ («body».getD "feedback" Py.Value.none)) then pure («body».getD "feedback" Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v4); let __c7 ← (do let __v6 ← (do if (← Py.__bool__ («body».getD "plan" Py.Value.none)) then pure («body».getD "plan" Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v6); Py.«gui».«bridge».«SessionBridge».«resolve_plan» __p8 «identifier» __c3 __c5 __c7 : Py.M (Py.Dict String Py.Value)))
+
+def Py.«gui».«server».«_optional_str» («value» : Py.Value) : Py.M (Option String) := do
+  let mut «text» : String := default
+  «text» := (← (do let __v3 ← (do let __v2 ← (do let __v1 ← (do if (← Py.__bool__ «value») then pure «value» else pure (Py.toValue ("" : String))); Py.Value.strM __v1); pure ((Py.Str.strip __v2))); pure ((Py.Str.lower __v3))))
+  return (← (do if (← Py.__bool__ «text») then pure (some «text») else pure none))
+
+def Py.«gui».«server».«DashboardHandler».«_prompt» [Py.Funcs] («self» : Py.Value) («body» : (Py.Dict String Py.Value)) : Py.M (Py.Dict String Py.Value) := do
+  return (← (do let __p6 ← Py.«gui».«server».«DashboardHandler».«_bridge» «self»; let __c2 ← (do let __v1 ← (do if (← Py.__bool__ («body».getD "prompt" Py.Value.none)) then pure («body».getD "prompt" Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v1); let __c3 ← Py.«gui».«server».«_optional_str» («body».getD "tier" Py.Value.none); let __c4 ← Py.«gui».«server».«_session_of» «body»; let __c5 ← Py.__bool__ («body».getD "queue" Py.Value.none); Py.«gui».«bridge».«SessionBridge».«submit» __p6 __c2 __c3 __c4 __c5 false : Py.M (Py.Dict String Py.Value)))
+
+def Py.«gui».«server».«DashboardHandler».«_queue» [Py.Funcs] («self» : Py.Value) («body» : (Py.Dict String Py.Value)) : Py.M (Py.Dict String Py.Value) := do
+  let mut «to» : Py.Value := default
+  «to» := («body».getD "to" Py.Value.none)
+  if (!«to».isNone && !(Py.Value.isa «to» "int")) then
+    (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := "to must be a whole number"; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 400; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
+  return (← (do let __p6 ← Py.«gui».«server».«DashboardHandler».«_bridge» «self»; let __c2 ← (do let __v1 ← (do if (← Py.__bool__ («body».getD "action" Py.Value.none)) then pure («body».getD "action" Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v1); let __c3 ← Py.«gui».«server».«_session_of» «body»; let __c4 ← Py.«gui».«server».«_optional_str» («body».getD "id" Py.Value.none); let __c5 ← (Py.fromValue «to» : Py.M (Option Int)); Py.«gui».«bridge».«SessionBridge».«queue_action» __p6 __c2 __c3 __c4 __c5 : Py.M (Py.Dict String Py.Value)))
 
 def Py.«gui».«server».«_dump» («payload» : Py.Value) : Py.M String := do
   try
@@ -157,9 +202,6 @@ def Py.«gui».«server».«DashboardHandler».«sys_version» : String :=
 def Py.«gui».«server».«_ASSETS» : (Py.Dict String (String × String)) :=
   (Py.Dict.ofList [("/", ("index.html", "text/html; charset=utf-8")), ("/index.html", ("index.html", "text/html; charset=utf-8")), ("/app.css", ("app.css", "text/css; charset=utf-8")), ("/app.js", ("app.js", "text/javascript; charset=utf-8")), ("/inspector.js", ("inspector.js", "text/javascript; charset=utf-8")), ("/settings.js", ("settings.js", "text/javascript; charset=utf-8")), ("/notify.js", ("notify.js", "text/javascript; charset=utf-8")), ("/route.js", ("route.js", "text/javascript; charset=utf-8")), ("/life.js", ("life.js", "text/javascript; charset=utf-8")), ("/diff.js", ("diff.js", "text/javascript; charset=utf-8")), ("/files.js", ("files.js", "text/javascript; charset=utf-8")), ("/palette.js", ("palette.js", "text/javascript; charset=utf-8")), ("/automation.js", ("automation.js", "text/javascript; charset=utf-8")), ("/steps.js", ("steps.js", "text/javascript; charset=utf-8")), ("/terminals.js", ("terminals.js", "text/javascript; charset=utf-8")), ("/favicon.svg", ("favicon.svg", "image/svg+xml")), ("/fonts/space-grotesk-latin-wght-normal.woff2", ("fonts/space-grotesk-latin-wght-normal.woff2", "font/woff2")), ("/fonts/ibm-plex-mono-latin-400-normal.woff2", ("fonts/ibm-plex-mono-latin-400-normal.woff2", "font/woff2")), ("/fonts/allerta-stencil-latin-400-normal.woff2", ("fonts/allerta-stencil-latin-400-normal.woff2", "font/woff2")), ("/fonts/atkinson-hyperlegible-latin-400-normal.woff2", ("fonts/atkinson-hyperlegible-latin-400-normal.woff2", "font/woff2")), ("/fonts/atkinson-hyperlegible-latin-700-normal.woff2", ("fonts/atkinson-hyperlegible-latin-700-normal.woff2", "font/woff2")), ("/fonts/architects-daughter-latin-400-normal.woff2", ("fonts/architects-daughter-latin-400-normal.woff2", "font/woff2"))])
 
-def Py.«gui».«server».«_LOOPBACK_NAMES» : (List String) :=
-  (Py.dedup (Py.dedup ["localhost", "127.0.0.1", "::1", "[::1]"]))
-
 
 def Py.«gui».«server».«_STREAM_PING_SECONDS» : Float :=
   (15.0 : Float)
@@ -179,11 +221,6 @@ def Py.«gui».«server».«_int_or_zero» («value» : (Option String)) : Py.M 
     else
       throw __e1
   Py.builtinRaise "RuntimeError" "fell off the end"
-
-def Py.«gui».«server».«_optional_str» («value» : Py.Value) : Py.M (Option String) := do
-  let mut «text» : String := default
-  «text» := (← (do let __v3 ← (do let __v2 ← (do let __v1 ← (do if (← Py.__bool__ «value») then pure «value» else pure (Py.toValue ("" : String))); Py.Value.strM __v1); pure ((Py.Str.strip __v2))); pure ((Py.Str.lower __v3))))
-  return (← (do if (← Py.__bool__ «text») then pure (some «text») else pure none))
 
 def Py.«gui».«server».«_optional_url» («value» : Py.Value) : Py.M (Option String) := do
   let mut «text» : String := default

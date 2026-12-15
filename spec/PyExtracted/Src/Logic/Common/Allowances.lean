@@ -121,8 +121,6 @@ def Py.«logic».«common».«allowances».«_contexts» («command» : String) 
   let mut «at_start» : Bool := default
   let mut «_ds_1» : String := default
   let mut «_ds_2» : Bool := default
-  let mut «_ds_3» : String := default
-  let mut «_ds_4» : Bool := default
   «contexts» := []
   «state» := ""
   «at_start» := true
@@ -130,20 +128,18 @@ def Py.«logic».«common».«allowances».«_contexts» («command» : String) 
     if (← Py.__bool__ «state») then
       «contexts» := «contexts» ++ [«state»]
       if (← (do if (← Py.__eq__ «state» "#") then Py.__eq__ «char» "\n" else pure false)) then
-        «_ds_1» := ""
-        «_ds_2» := true
-        «state» := «_ds_1»
-        «at_start» := «_ds_2»
+        «state» := ""
+        «at_start» := true
       else
         if (← (do if (Py.Str.contains "'\"" «state») then Py.__eq__ «char» «state» else pure false)) then
           «state» := ""
     else
       if (← (do if (Py.Str.contains "'\"" «char») then pure true else (do let __v1 ← Py.__eq__ «char» "#"; pure ((__v1 && «at_start»))))) then
         «contexts» := «contexts» ++ [«char»]
-        «_ds_3» := «char»
-        «_ds_4» := false
-        «state» := «_ds_3»
-        «at_start» := «_ds_4»
+        «_ds_1» := «char»
+        «_ds_2» := false
+        «state» := «_ds_1»
+        «at_start» := «_ds_2»
       else
         «contexts» := «contexts» ++ [""]
         «at_start» := (Py.«logic».«common».«allowances».«_WORD_BREAK».contains «char»)

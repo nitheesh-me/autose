@@ -427,6 +427,11 @@ def slice (xs : _root_.List α) (lo hi : Option Int) : _root_.List α :=
   let (a, b) := sliceBounds xs.length lo hi
   (xs.drop a).take (b - a)
 
+/-- `xs[lo:hi] = v`: the slice (as `xs[lo:hi]` bounds it) replaced by `v`'s items. -/
+def setSlice (xs : _root_.List α) (lo hi : Option Int) (v : _root_.List α) : _root_.List α :=
+  let (a, b) := sliceBounds xs.length lo hi
+  xs.take a ++ v ++ xs.drop b
+
 def len (xs : _root_.List α) : Int := xs.length
 
 def contains [BEq α] (xs : _root_.List α) (x : α) : Bool := xs.contains x
@@ -867,6 +872,13 @@ def typeError {α} (what : String) (v : Value) : M α :=
 def castError {α} (what : String) (v : Value) : M α := do
   modify fun w => { w with castFailed := true }
   v.typeError what
+
+/-- A dynamic value used as an object of a src/ class (one of `classes`: the class and its
+subclasses), as mypy assumed it is: any other value is outside the model (a failed cast). -/
+def asObject (v : Value) (classes : List String) : M Value :=
+  match v with
+  | ref c _ => if classes.contains c then pure v else castError "expected another class's object, got" v
+  | _ => castError "expected a src/ object, got" v
 
 /-- A block mypy finds unreachable on the platform the model is of (`if sys.platform == "win32":`):
 its names have no types there, so it is not translated. Reached (another platform's

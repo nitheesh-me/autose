@@ -70,7 +70,7 @@ def Py.«tui».«approval».«TerminalApprovalGate».«_refuse_stopped» («self
   return (← Py.«logic».«common».«approval».«ApprovalDecision».«deny» "the user stopped this run before the call was made")
 
 def Py.«tui».«approval».«TerminalApprovalGate».«_workspace» («self» : Py.Value) : Py.M (List Py.«logic».«common».«allowances».«Allowance») := do
-  return (← (do if (← (do let __v1 ← Py.getAttr «self» "_workspace_rules"; pure (!__v1.isNone))) then (do let __v2 ← Py.getAttr «self» "_workspace_rules"; Py.«logic».«saved_allowances».«AllowanceFile».«rules» __v2) else pure []))
+  return (← (do if (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_workspace_rules"; Py.Value.asObject __v1 ["logic.saved_allowances.AllowanceFile"]); pure (!__v2.isNone))) then (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_workspace_rules"; Py.Value.asObject __v3 ["logic.saved_allowances.AllowanceFile"]); Py.«logic».«saved_allowances».«AllowanceFile».«rules» __v4) else pure []))
 
 def Py.«tui».«approval».«TerminalApprovalGate».«adopt» («self» : Py.Value) («allowances» : (List Py.«logic».«common».«allowances».«Allowance»)) («keep» : Py.Value) : Py.M Unit := do
   let mut «self» := «self»
@@ -122,10 +122,10 @@ def Py.«tui».«approval».«TerminalApprovalGate».«workspace_allowed» («se
   return (← (List.flatten <$> ((← Py.«tui».«approval».«TerminalApprovalGate».«_workspace» «self»)).mapM (fun «item» => ((fun __x => [__x]) <$> Py.«logic».«common».«allowances».«Allowance».«label» «item»))))
 
 def Py.«tui».«approval».«TerminalApprovalGate».«workspace_dropped» («self» : Py.Value) : Py.M (List String) := do
-  if (← (do let __v1 ← Py.getAttr «self» "_workspace_rules"; pure (__v1.isNone))) then
+  if (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_workspace_rules"; Py.Value.asObject __v1 ["logic.saved_allowances.AllowanceFile"]); pure (__v2.isNone))) then
     return []
-  let _ ← (do let __v2 ← Py.getAttr «self» "_workspace_rules"; Py.«logic».«saved_allowances».«AllowanceFile».«rules» __v2)
-  return (← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "_workspace_rules"; Py.getAttr __v5 "problems"); (Py.fromValue __v6 : Py.M (List String))))
+  let _ ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_workspace_rules"; Py.Value.asObject __v3 ["logic.saved_allowances.AllowanceFile"]); Py.«logic».«saved_allowances».«AllowanceFile».«rules» __v4)
+  return (← (do let __v10 ← (do let __v9 ← (do let __v8 ← Py.getAttr «self» "_workspace_rules"; Py.Value.asObject __v8 ["logic.saved_allowances.AllowanceFile"]); Py.getAttr __v9 "problems"); (Py.fromValue __v10 : Py.M (List String))))
 
 def Py.«tui».«approval».«__all__» : (List String) :=
   ["TerminalApprovalGate"]
