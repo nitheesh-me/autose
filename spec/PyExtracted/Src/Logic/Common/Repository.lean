@@ -48,6 +48,92 @@ def Py.«logic».«common».«repository».«_bare_at» («root» : Py.Value) : 
 def Py.«logic».«common».«repository».«_inside» («path» : Py.Value) («root» : Py.Value) : Py.M Bool := do
   return (← (do if (← Py.__eq__ «path» «root») then pure true else (do let __v2 ← (do let __v1 ← Py.ext "pathlib.Path.parents" [«path»]; (Py.fromValue __v1 : Py.M (List Py.Value))); pure ((__v2.contains «root»)))))
 
+def Py.«logic».«common».«repository».«_reading_environment»  : Py.M (Py.Dict String String) := do
+  let mut «environment» : Py.Value := default
+  «environment» := (← Py.box "builtins.dict" (← (do let __v11 ← (do let __v7 ← Py.«logic».«common».«environment».«child_environment» false; let __v8 ← (do let __v2 ← (do let __v1 ← (Py.readGlobal "os.devnull"); (Py.fromValue __v1 : Py.M String)); pure ((Py.Dict.ofList [("GIT_CONFIG_GLOBAL", __v2)]))); let __v9 ← (do let __v4 ← (do let __v3 ← (Py.readGlobal "os.devnull"); (Py.fromValue __v3 : Py.M String)); pure ((Py.Dict.ofList [("HOME", __v4)]))); let __v10 ← (do let __v6 ← (do let __v5 ← (Py.readGlobal "os.devnull"); (Py.fromValue __v5 : Py.M String)); pure ((Py.Dict.ofList [("XDG_CONFIG_HOME", __v6)]))); pure ((__v7 |>.update Py.«logic».«common».«repository».«_NO_TRACE» |>.update __v8 |>.update __v9 |>.update __v10))); pure ((Py.toValue (__v11 : (Py.Dict String String)))))))
+  let _ ← (do let __v13 ← (do let __v12 ← Py.cPop «environment» (some (Py.toValue ("GIT_CONFIG_NOSYSTEM" : String))) (some (Py.toValue (() : Unit))); Py.deref __v12); (Py.fromValue __v13 : Py.M (Option String)))
+  return (← (do let __v ← Py.deref «environment»; (Py.fromValue __v : Py.M (Py.Dict String String))))
+
+def Py.«logic».«common».«repository».«_read_carried» («git» : String) («sources» : (List (List String))) («stamp» : (List Py.Value)) : Py.M (List (String × String)) := do
+  Py.memo "logic.common.repository._read_carried.__cache__" (some 16) (Py.Value.tuple [(Py.toValue «git»), (Py.Value.tuple («sources».map (fun __e0 => (Py.Value.tuple (__e0.map (fun __e1 => (Py.toValue __e1))))))), (Py.Value.tuple («stamp».map (fun __e0 => (Py.toValue __e0))))]) (do
+    let mut «found» : (List (String × String)) := default
+    let mut «completed» : Py.Value := default
+    let mut «fields» : (List String) := default
+    «found» := []
+    for «source» in «sources» do
+      for «name» in Py.«logic».«common».«repository».«_CARRIED» do
+        try
+          «completed» := (← (do let __v8 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (Py.readGlobal "os.sep"); (Py.fromValue __v2 : Py.M String)); pure ((Py.toValue (__v3 : String)))); Py.ext "os.path.abspath" [__v4]); (Py.fromValue __v5 : Py.M String)); pure ((Py.toValue (__v6 : String)))); let __v9 ← (do let __v7 ← Py.«logic».«common».«repository».«_reading_environment»; pure ((Py.toValue (__v7 : (Py.Dict String String))))); Py.ext "subprocess.run" [(Py.toValue ((([«git», "config", "--no-includes", "--show-origin", "-z"] ++ «source») ++ ["--get-all", «name»]) : (List String))), (Py.Value.dict [(Py.Value.str "cwd", __v8), (Py.Value.str "capture_output", (Py.toValue (true : Bool))), (Py.Value.str "text", (Py.toValue (true : Bool))), (Py.Value.str "timeout", (Py.toValue (Py.«logic».«common».«repository».«GIT_TIMEOUT_SECONDS» : Float))), (Py.Value.str "env", __v9), (Py.Value.str "check", (Py.toValue (false : Bool)))])]))
+        catch __e1 =>
+          if __e1.isa "OSError" || __e1.isa "TimeoutExpired" then
+            continue
+          else
+            throw __e1
+        if (← (do let __v11 ← (do let __v10 ← Py.ext "subprocess.CompletedProcess.returncode" [«completed»]; (Py.fromValue __v10 : Py.M Int)); pure (!(← Py.__eq__ __v11 0)))) then
+          continue
+        «fields» := (← (do let __v13 ← (do let __v12 ← Py.ext "subprocess.CompletedProcess.stdout" [«completed»]; (Py.fromValue __v12 : Py.M String)); Py.Str.split __v13 "\x00"))
+        for («origin», «value») in (← (do let __v14 ← Py.List.sliceStep «fields» (some 0) none 2; let __v15 ← Py.List.sliceStep «fields» (some 1) none 2; pure ((List.zip __v14 __v15)))) do
+          if (Py.Str.startswith «origin» "file:") then
+            «found» := (← (do let __v19 ← (do let __v18 ← (do let __v17 ← (do let __v16 ← Py.len "file:"; pure ((some __v16))); pure ((Py.Str.slice «origin» __v17 none))); pure ((__v18, («name» ++ "=" ++ «value»)))); pure («found» ++ [__v19])))
+    return «found»)
+
+def Py.«logic».«common».«repository».«_carried» («root» : Py.Value) («git» : String) : Py.M (List String) := do
+  let mut «environment» : (Py.Dict String String) := default
+  let mut «real_root» : Py.Value := default
+  let mut «sources» : (List (List String)) := default
+  let mut «home» : String := default
+  let mut «globals_» : (List String) := default
+  let mut «xdg» : String := default
+  let mut «real» : Py.Value := default
+  let mut «stamp» : (List (Option (Int × Int))) := default
+  let mut «info» : Py.Value := default
+  let mut «out» : (List String) := default
+  let mut «name» : String := default
+  let mut «_» : Py.Value := default
+  let mut «setting» : String := default
+  «environment» := (← Py.«logic».«common».«environment».«child_environment» false)
+  «real_root» := (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "os.path.realpath" [«root»]; (Py.fromValue __v1 : Py.M String)); pure ((Py.toValue (__v2 : String)))); Py.ext "pathlib.Path" [__v3]))
+  «sources» := []
+  if ([("", "0", "false").1, ("", "0", "false").2.1, ("", "0", "false").2.2].contains («environment».getD "GIT_CONFIG_NOSYSTEM" "")) then
+    «sources» := «sources» ++ [["--system"]]
+  «home» := (← (do if (← Py.__bool__ («environment».get? "HOME")) then pure (Py.narrow («environment».get? "HOME")) else (do let __v4 ← Py.ext "os.path.expanduser" [(Py.toValue ("~" : String))]; (Py.fromValue __v4 : Py.M String))))
+  if (← Py.__bool__ («environment».get? "GIT_CONFIG_GLOBAL")) then
+    «globals_» := (← (do let __v5 ← Py.Dict.getItem «environment» "GIT_CONFIG_GLOBAL"; pure ([__v5])))
+  else
+    «xdg» := (← (do if (← Py.__bool__ («environment».get? "XDG_CONFIG_HOME")) then pure (Py.narrow («environment».get? "XDG_CONFIG_HOME")) else (do let __v6 ← Py.ext "os.path.join" [(Py.toValue («home» : String)), (Py.toValue (".config" : String))]; (Py.fromValue __v6 : Py.M String))))
+    «globals_» := (← (do let __v9 ← (do let __v7 ← Py.ext "os.path.join" [(Py.toValue («xdg» : String)), (Py.toValue ("git" : String)), (Py.toValue ("config" : String))]; (Py.fromValue __v7 : Py.M String)); let __v10 ← (do let __v8 ← Py.ext "os.path.join" [(Py.toValue («home» : String)), (Py.toValue (".gitconfig" : String))]; (Py.fromValue __v8 : Py.M String)); pure ([__v9, __v10])))
+  for __it in «globals_» do
+    «name» := __it
+    «real» := (← (do let __v13 ← (do let __v12 ← (do let __v11 ← Py.ext "os.path.realpath" [(Py.toValue («name» : String))]; (Py.fromValue __v11 : Py.M String)); pure ((Py.toValue (__v12 : String)))); Py.ext "pathlib.Path" [__v13]))
+    if (← (do if (← (do let __v14 ← Py.«logic».«common».«repository».«_inside» «real» «real_root»; pure (!__v14))) then (do let __v15 ← Py.ext "pathlib.Path.is_file" [«real»]; (Py.fromValue __v15 : Py.M Bool)) else pure false)) then
+      «sources» := (← (do let __v19 ← (do let __v18 ← (do let __v17 ← (do let __v16 ← Py.ext "pathlib.Path.__str__" [«real»]; (Py.fromValue __v16 : Py.M String)); pure (("--file", __v17))); pure ([__v18.1, __v18.2])); pure («sources» ++ [__v19])))
+  «stamp» := []
+  for «source» in «sources» do
+    try
+      «info» := (← (do if (← (do let __v21 ← Py.len «source»; pure (decide (__v21 > 1)))) then (do let __v23 ← (do let __v22 ← Py.List.getItem «source» 1; pure ((Py.toValue (__v22 : String)))); Py.ext "os.stat" [__v23]) else pure Py.Value.none))
+    catch __e20 =>
+      if __e20.isa "OSError" then
+        «info» := Py.Value.none
+      else
+        throw __e20
+    «stamp» := (← (do let __v29 ← (do if (← Py.__bool__ «info») then (do let __v28 ← (do let __v26 ← (do let __v24 ← Py.ext "os.stat_result.st_mtime_ns" [«info»]; (Py.fromValue __v24 : Py.M Int)); let __v27 ← (do let __v25 ← Py.ext "os.stat_result.st_size" [«info»]; (Py.fromValue __v25 : Py.M Int)); pure ((__v26, __v27))); pure ((some __v28))) else pure none); pure («stamp» ++ [__v29])))
+  «out» := []
+  for («origin», «value») in (← Py.«logic».«common».«repository».«_read_carried» «git» «sources» («stamp».map (fun __x30 => (Py.toValue (__x30 : (Option (Int × Int))))))) do
+    if (← (do let __c34 ← (do let __v33 ← (do let __v32 ← (do let __v31 ← Py.ext "os.path.realpath" [(Py.toValue («origin» : String))]; (Py.fromValue __v31 : Py.M String)); pure ((Py.toValue (__v32 : String)))); Py.ext "pathlib.Path" [__v33]); Py.«logic».«common».«repository».«_inside» __c34 «real_root» : Py.M Bool)) then
+      continue
+    let __t35 ← Py.Str.partitionM «value» "="
+    «name» := __t35.1
+    «setting» := __t35.2.2
+    if (← (do let __v36 ← Py.__eq__ «setting» "~"; pure ((__v36 || (Py.Str.startswith «setting» "~/"))))) then
+      «setting» := («home» ++ (Py.Str.slice «setting» (some 1) none))
+    «out» := («out» ++ ["-c", («name» ++ "=" ++ «setting»)])
+  return «out»
+
+def Py.«logic».«common».«repository».«_config_files» («listing» : String) : Py.M (List String) := do
+  let mut «fields» : (List String) := default
+  «fields» := (← Py.Str.split «listing» "\x00")
+  return (← (List.flatten <$> ((← Py.List.sliceStep «fields» (some 0) none 2)).mapM (fun «origin» => (do if (Py.Str.startswith «origin» "file:") then ((fun __x => [__x]) <$> (do let __v2 ← (do let __v1 ← Py.len "file:"; pure ((some __v1))); pure ((Py.Str.slice «origin» __v2 none)))) else pure []))))
+
 def Py.«logic».«common».«repository».«_outside_path» («path» : String) («real_root» : Py.Value) : Py.M (List String) := do
   return (← (List.flatten <$> ((← (do let __v2 ← (do let __v1 ← (Py.readGlobal "os.pathsep"); (Py.fromValue __v1 : Py.M String)); Py.Str.split «path» __v2))).mapM (fun «entry» => (do if (← (do if (← (do let __v3 ← Py.ext "os.path.isabs" [(Py.toValue («entry» : String))]; (Py.fromValue __v3 : Py.M Bool))) then (do let __v8 ← (do let __c7 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← Py.ext "os.path.realpath" [(Py.toValue («entry» : String))]; (Py.fromValue __v4 : Py.M String)); pure ((Py.toValue (__v5 : String)))); Py.ext "pathlib.Path" [__v6]); Py.«logic».«common».«repository».«_inside» __c7 «real_root» : Py.M Bool); pure (!__v8)) else pure false)) then pure [«entry»] else pure []))))
 
@@ -75,12 +161,6 @@ def Py.«logic».«common».«repository».«_git_program» («root» : Py.Value
     if (← (do let __v15 ← (do if (← Py.__bool__ «candidate») then (do let __v14 ← (do let __v13 ← (do let __c12 ← (do let __v11 ← (do let __v10 ← (do let __v9 ← Py.ext "os.path.realpath" [(Py.toValue ((Py.narrow «candidate») : String))]; (Py.fromValue __v9 : Py.M String)); pure ((Py.toValue (__v10 : String)))); Py.ext "pathlib.Path" [__v11]); Py.«logic».«common».«repository».«_inside» __c12 «real_root» : Py.M Bool); pure (!__v13)); pure ((Py.toValue (__v14 : Bool)))) else pure (Py.toValue («candidate» : (Option String)))); Py.__bool__ __v15)) then
       return (some (Py.narrow «candidate»))
   return none
-
-def Py.«logic».«common».«repository».«_reading_environment»  : Py.M (Py.Dict String String) := do
-  let mut «environment» : Py.Value := default
-  «environment» := (← Py.box "builtins.dict" (← (do let __v11 ← (do let __v7 ← Py.«logic».«common».«environment».«child_environment» false; let __v8 ← (do let __v2 ← (do let __v1 ← (Py.readGlobal "os.devnull"); (Py.fromValue __v1 : Py.M String)); pure ((Py.Dict.ofList [("GIT_CONFIG_GLOBAL", __v2)]))); let __v9 ← (do let __v4 ← (do let __v3 ← (Py.readGlobal "os.devnull"); (Py.fromValue __v3 : Py.M String)); pure ((Py.Dict.ofList [("HOME", __v4)]))); let __v10 ← (do let __v6 ← (do let __v5 ← (Py.readGlobal "os.devnull"); (Py.fromValue __v5 : Py.M String)); pure ((Py.Dict.ofList [("XDG_CONFIG_HOME", __v6)]))); pure ((__v7 |>.update Py.«logic».«common».«repository».«_NO_TRACE» |>.update __v8 |>.update __v9 |>.update __v10))); pure ((Py.toValue (__v11 : (Py.Dict String String)))))))
-  let _ ← (do let __v13 ← (do let __v12 ← Py.cPop «environment» (some (Py.toValue ("GIT_CONFIG_NOSYSTEM" : String))) (some (Py.toValue (() : Unit))); Py.deref __v12); (Py.fromValue __v13 : Py.M (Option String)))
-  return (← (do let __v ← Py.deref «environment»; (Py.fromValue __v : Py.M (Py.Dict String String))))
 
 def Py.«logic».«common».«repository».«_workspace_config» («root» : Py.Value) («files» : (List String)) : Py.M (Option String) := do
   let mut «real_root» : Py.Value := default

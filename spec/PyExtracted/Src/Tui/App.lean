@@ -3,11 +3,14 @@ import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
 import PyExtracted.Src.Gui.Bridge
+import PyExtracted.Src.Logic.Classifier
 import PyExtracted.Src.Logic.Common.Allowances
+import PyExtracted.Src.Logic.Common.Changes
 import PyExtracted.Src.Logic.Config
 import PyExtracted.Src.Logic.Inference.Catalog
 import PyExtracted.Src.Logic.Inference.Discovery
 import PyExtracted.Src.Logic.Inference.Settings
+import PyExtracted.Src.Logic.Inference.Types
 import PyExtracted.Src.Tui.Approval
 import PyExtracted.Src.Tui.Theme
 
@@ -63,6 +66,15 @@ def Py.«tui».«app».«App».«_take_carried» («self» : Py.Value) : Py.M St
   «carried» := «_ds_1»
   Py.setAttr «self» "_carried" (Py.toValue («_ds_2» : String))
   return «carried»
+
+def Py.«tui».«app».«App».«_undo_note» («self» : Py.Value) («turn» : Py.«logic».«session».«Turn») : Py.M (Option String) := do
+  let mut «history» : (List Py.«logic».«session».«Turn») := default
+  if (← (do let __v1 ← Py.getAttr «self» "session"; pure (__v1.isNone))) then
+    return none
+  «history» := (← (do let __v2 ← Py.getAttr «self» "session"; Py.«logic».«session».«Session».«history» __v2))
+  if (← (do if !(Py.truthy «history») then pure true else (do let __v3 ← Py.List.getItem «history» (-1); pure ((__v3 != «turn»))))) then
+    return none
+  return (← (do let __c5 ← (do let __v4 ← Py.len «history»; pure ((__v4 - 1))); let __c7 ← (do let __v6 ← Py.getAttr «self» "session"; Py.«logic».«session».«Session».«undo_turn» __v6); Py.«tui».«render».«undo_note» «turn».«changes» __c5 __c7 : Py.M (Option String)))
 
 def Py.«tui».«app».«App».«offer» («self» : Py.Value) («text» : String) : Py.M Unit := do
   let mut «self» := «self»

@@ -411,6 +411,38 @@ where
   bad : M Value := builtinRaise "TypeError"
     s!"unsupported operand type(s) for {op}: '{a.typeName}' and '{b.typeName}'"
 
+/-- `a op b` for dynamic values, as CPython dispatches it: an outside object's `__op__` (the left
+operand's) or `__rop__` (the right one's), as an outside call; numbers, strings and sequences as
+CPython computes them; anything else CPython's TypeError. (`%` on a string, printf-style
+formatting, is not modelled.) -/
+def Value.binop (op : String) (a b : Value) : M Value := do
+  let dunder := match op with
+    | "+" => "add" | "-" => "sub" | "*" => "mul" | "/" => "truediv" | "//" => "floordiv"
+    | "%" => "mod" | "|" => "or" | "&" => "and" | "^" => "xor" | _ => "?"
+  match a, b with
+  | .handle cls _, _ => ext (cls ++ ".__" ++ dunder ++ "__") [a, b]
+  | _, .handle cls _ => ext (cls ++ ".__r" ++ dunder ++ "__") [b, a]
+  | .str _, _ => if op == "%" then Value.castError "printf-style formatting" a else Value.arith op a b
+  | _, _ =>
+    if op == "+" || op == "-" || op == "*" then Value.arith op a b else
+    match op, numOf a, numOf b with
+    | "|", _, _ | "&", _, _ | "^", _, _ =>
+      match a, b with
+      | .bool x, .bool y => pure (.bool (if op == "|" then x || y else if op == "&" then x && y else x != y))
+      | _, _ => match numOf a, numOf b with
+        | some (.inl x), some (.inl y) =>
+          pure (.int (if op == "|" then ior x y else if op == "&" then iand x y else ixor x y))
+        | _, _ => bad
+    | "/", some x, some y => do pure (.float (← fdiv (asFloat x) (asFloat y)))
+    | "//", some (.inl x), some (.inl y) => do pure (.int (← floordiv x y))
+    | "%", some (.inl x), some (.inl y) => do pure (.int (← mod x y))
+    | "//", some x, some y => do pure (.float (← ffloordiv (asFloat x) (asFloat y)))
+    | "%", some x, some y => do pure (.float (← fmod (asFloat x) (asFloat y)))
+    | _, _, _ => bad
+where
+  bad : M Value := builtinRaise "TypeError"
+    s!"unsupported operand type(s) for {op}: '{a.typeName}' and '{b.typeName}'"
+
 /-! ## Sets (lists without repeats; compared unordered) -/
 
 def setDiff {α : Type} (eq : α → α → Bool) (a b : List α) : List α := a.filter fun x => !b.any (eq x)
@@ -998,5 +1030,35 @@ def withExit (cm : Value) (exc : Value) : M Value :=
   match cm with
   | .handle cls _ => ext (cls ++ ".__exit__") [cm, exc]
   | v => Value.castError "a context manager, dynamically" v
+
+
+/-- `xs[lo:hi:step]`, as CPython's `slice.indices` bounds it: a positive step from `lo` up to
+before `hi`; a negative one from `lo` down to after `hi` (absent bounds: the whole sequence, in
+that direction); CPython's ValueError for a zero step. -/
+def List.sliceStep {α} (xs : _root_.List α) (lo hi : Option Int) (step : Int) : M (_root_.List α) :=
+  let n : Int := xs.length
+  if step == 0 then builtinRaise "ValueError" "slice step cannot be zero"
+  else if step > 0 then
+    let (a, b) := sliceBounds xs.length lo hi
+    let picked := ((xs.drop a).take (b - a)).zipIdx.filter (fun (_, i) => (i : Int) % step == 0)
+    pure (picked.map (·.1))
+  else
+    let norm (v : Int) : Int := if v < 0 then (if v + n < 0 then -1 else v + n) else min v (n - 1)
+    let a := match lo with | some v => norm v | none => n - 1
+    let b := match hi with | some v => norm v | none => -1
+    -- the indices a, a+step, ... while above b
+    let count : Nat := if a > b then ((a - b - 1) / (-step) + 1).toNat else 0
+    pure ((_root_.List.range count).filterMap fun (k : Nat) => xs[(a + step * (k : Int)).toNat]?)
+
+def Str.sliceStep (s : String) (lo hi : Option Int) (step : Int) : M String := do
+  pure (String.ofList (← List.sliceStep s.toList lo hi step))
+
+/-- `s.splitlines(keepends=True)`: each line with its line break (`\r\n` as one). -/
+def Str.splitlinesKeep (s : String) : _root_.List String :=
+  let rec go (cur : _root_.List Char) : _root_.List Char → _root_.List (_root_.List Char)
+    | [] => if cur.isEmpty then [] else [cur.reverse]
+    | '\r' :: '\n' :: rest => ('\n' :: '\r' :: cur).reverse :: go [] rest
+    | c :: rest => if Str.isLineBreak c then (c :: cur).reverse :: go [] rest else go (c :: cur) rest
+  (go [] s.toList).map String.ofList
 
 end Py

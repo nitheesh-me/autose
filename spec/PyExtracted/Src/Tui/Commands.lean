@@ -3,6 +3,7 @@ import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
 import PyExtracted.Src.Gui.Bridge
+import PyExtracted.Src.Logic.Classifier
 import PyExtracted.Src.Logic.Common.Approval
 import PyExtracted.Src.Logic.Common.Changes
 import PyExtracted.Src.Logic.Common.Workspace
@@ -10,6 +11,7 @@ import PyExtracted.Src.Logic.Config
 import PyExtracted.Src.Logic.Inference.Catalog
 import PyExtracted.Src.Logic.Inference.Discovery
 import PyExtracted.Src.Logic.Inference.Settings
+import PyExtracted.Src.Logic.Inference.Types
 import PyExtracted.Src.Logic.Tiers
 import PyExtracted.Src.Tui.App
 import PyExtracted.Src.Tui.Approval
@@ -60,6 +62,33 @@ def Py.«tui».«commands».«_TIPS» : (List String) :=
 def Py.«tui».«commands».«__all__» : (List String) :=
   ["COMMANDS", "dispatch", "command_help", "is_command"]
 
+def Py.«tui».«commands».«_session_changes» («app» : Py.Value) : Py.M (List Py.Value) := do
+  let mut «seen» : Py.Value := default
+  «seen» := (← Py.box "builtins.dict" (Py.toValue ((Py.Dict.ofList []) : (Py.Dict String Py.Value))))
+  for «turn» in (← (do let __v3 ← (do let __v2 ← Py.getAttr «app» "session"; Py.«logic».«session».«Session».«history» __v2); pure ((__v3.reverse)))) do
+    for «change» in «turn».«changes» do
+      let _ ← (do let __v4 ← Py.cSetDefault «seen» (Py.toValue («change».«path» : String)) (Py.toValue («change» : Py.«logic».«common».«changes».«FileChange»)); Py.deref __v4)
+  return (← (do let __v6 ← (do let __v ← Py.deref «seen»; (Py.fromValue __v : Py.M (Py.Dict String Py.Value))); pure ((__v6.values))))
+
+def Py.«tui».«commands».«_changes» («app» : Py.Value) («argument» : String) : Py.M Bool := do
+  let mut «changes» : (List Py.Value) := default
+  let mut «target» : (Option Int) := default
+  let mut «note» : (Option String) := default
+  let mut «history» : (List Py.«logic».«session».«Turn») := default
+  let mut «own» : (List Py.«logic».«common».«changes».«FileChange») := default
+  «changes» := (← Py.«tui».«commands».«_session_changes» «app»)
+  if !(Py.truthy «changes») then
+    let _ ← (do let __v3 ← (do let __v1 ← Py.getAttr «app» "console"; let __v2 ← Py.ext "rich.text.Text" [(Py.toValue ("  nothing has been changed in this session" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]; Py.ext "rich.console.Console.print" [__v1, __v2]); (Py.fromValue __v3 : Py.M Unit))
+    return true
+  «target» := (← (do let __v4 ← Py.getAttr «app» "session"; Py.«logic».«session».«Session».«undo_turn» __v4))
+  «note» := none
+  if «target».isSome then
+    «history» := (← (do let __v5 ← Py.getAttr «app» "session"; Py.«logic».«session».«Session».«history» __v5))
+    «own» := (← (do if (← (do let __v6 ← Py.len «history»; pure (decide ((Py.narrow «target») < __v6)))) then (do let __v7 ← Py.List.getItem «history» (Py.narrow «target»); pure (__v7.«changes»)) else pure []))
+    «note» := (← (do let __v9 ← (do let __b8 ← Py.«tui».«render».«undo_note» «own» (Py.narrow «target») (some (Py.narrow «target»)); (do if (← Py.__bool__ __b8) then pure (Py.narrow __b8) else pure ("  /diff to review, /undo puts back what it can of run " ++ Py.PyStr.str ((Py.narrow «target») + 1) ++ "'s changes — file tools only, not a shell command"))); pure ((some __v9))))
+  let _ ← (do let __v14 ← (do let __v12 ← Py.getAttr «app» "console"; let __v13 ← (do let __v11 ← (do («changes»).mapM (fun __x10 => (Py.fromValue __x10 : Py.M Py.«logic».«common».«changes».«FileChange»))); Py.«tui».«render».«changes_summary» __v11 «note»); Py.ext "rich.console.Console.print" [__v12, __v13]); (Py.fromValue __v14 : Py.M Unit))
+  return true
+
 def Py.«tui».«commands».«_config» («app» : Py.Value) («argument» : String) : Py.M Bool := do
   let mut «target» : Py.Value := default
   let mut «written» : Py.Value := default
@@ -79,6 +108,15 @@ def Py.«tui».«commands».«_config» («app» : Py.Value) («argument» : Str
       throw __e13
   let _ ← (do let __v23 ← (do let __v21 ← Py.getAttr «app» "console"; let __v22 ← (do let __v20 ← (do let __v19 ← (do let __v18 ← (do let __v17 ← Py.ext "pathlib.Path.__str__" [«written»]; (Py.fromValue __v17 : Py.M String)); pure (("  wrote " ++ __v18))); pure ((Py.toValue (__v19 : String)))); Py.ext "rich.text.Text" [__v20, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«success» : String)))])]); Py.ext "rich.console.Console.print" [__v21, __v22]); (Py.fromValue __v23 : Py.M Unit))
   let _ ← (do let __v26 ← (do let __v24 ← Py.getAttr «app» "console"; let __v25 ← Py.ext "rich.text.Text" [(Py.toValue ("  every setting is at its current default — edit what you need, delete a key to restore it" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]; Py.ext "rich.console.Console.print" [__v24, __v25]); (Py.fromValue __v26 : Py.M Unit))
+  return true
+
+def Py.«tui».«commands».«_diff» («app» : Py.Value) («argument» : String) : Py.M Bool := do
+  let mut «changes» : (List Py.Value) := default
+  «changes» := (← Py.«tui».«commands».«_session_changes» «app»)
+  if !(Py.truthy «changes») then
+    let _ ← (do let __v3 ← (do let __v1 ← Py.getAttr «app» "console"; let __v2 ← Py.ext "rich.text.Text" [(Py.toValue ("  nothing has been changed in this session" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]; Py.ext "rich.console.Console.print" [__v1, __v2]); (Py.fromValue __v3 : Py.M Unit))
+    return true
+  let _ ← (do let __v8 ← (do let __v6 ← Py.getAttr «app» "console"; let __v7 ← (do let __v5 ← (do («changes»).mapM (fun __x4 => (Py.fromValue __x4 : Py.M Py.«logic».«common».«changes».«FileChange»))); Py.«tui».«render».«diff_panel» __v5 3); Py.ext "rich.console.Console.print" [__v6, __v7]); (Py.fromValue __v8 : Py.M Unit))
   return true
 
 def Py.«tui».«commands».«command_help»  : Py.M (Py.Dict String String) := do
@@ -132,14 +170,6 @@ def Py.«tui».«commands».«_runtimes» [Py.Funcs] («app» : Py.Value) («arg
   pure ()
   let _ ← (do let __v4 ← (do let __v2 ← Py.getAttr «app» "console"; let __v3 ← (do let __v1 ← Py.«logic».«inference».«discovery».«discover_local_runtimes» (Float.ofScientific 15 true 1) true; Py.«tui».«render».«runtime_table» __v1); Py.ext "rich.console.Console.print" [__v2, __v3]); (Py.fromValue __v4 : Py.M Unit))
   return true
-
-def Py.«tui».«commands».«_session_changes» («app» : Py.Value) : Py.M (List Py.Value) := do
-  let mut «seen» : Py.Value := default
-  «seen» := (← Py.box "builtins.dict" (Py.toValue ((Py.Dict.ofList []) : (Py.Dict String Py.Value))))
-  for «turn» in (← (do let __v3 ← (do let __v2 ← Py.getAttr «app» "session"; Py.«logic».«session».«Session».«history» __v2); pure ((__v3.reverse)))) do
-    for «change» in «turn».«changes» do
-      let _ ← (do let __v4 ← Py.cSetDefault «seen» (Py.toValue («change».«path» : String)) (Py.toValue («change» : Py.«logic».«common».«changes».«FileChange»)); Py.deref __v4)
-  return (← (do let __v6 ← (do let __v ← Py.deref «seen»; (Py.fromValue __v : Py.M (Py.Dict String Py.Value))); pure ((__v6.values))))
 
 def Py.«tui».«commands».«_status» («app» : Py.Value) («argument» : String) : Py.M Bool := do
   let _ ← Py.«tui».«app».«App».«print_status» «app»

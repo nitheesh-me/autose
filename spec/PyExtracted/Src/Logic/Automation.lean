@@ -259,6 +259,84 @@ def Py.«logic».«automation».«CronCadence».«next_after» («self» : Py.«
     (do let __x0 := ("'" ++ «self».«expression» ++ "' never matches a real date"); let __m := __x0; Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   return (Py.narrow «found»)
 
+def Py.«logic».«automation».«_CRON_FIELDS» : (List (String × Int × Int)) :=
+  [("minute", 0, 59), ("hour", 0, 23), ("day of month", 1, 31), ("month", 1, 12), ("day of week", 0, 7)]
+
+def Py.«logic».«automation».«_cron_number» («text» : String) («name» : String) («item» : String) : Py.M Int := do
+  if (!(Py.Str.isdigit «text») || !(Py.Str.isascii «text»)) then
+    (do let __x0 := ("the " ++ «name» ++ " field '" ++ «item» ++ "' is not understood: use numbers, '*', a-b ranges, */n steps or comma lists"); let __m := __x0; Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+  return (← Py.parseInt «text»)
+
+def Py.«logic».«automation».«_parse_cron_field» («text» : String) («name» : String) («low» : Int) («high» : Int) : Py.M (List Int) := do
+  let mut «values» : (List Int) := default
+  let mut «base» : String := default
+  let mut «_» : Py.Value := default
+  let mut «step_text» : String := default
+  let mut «step» : Int := default
+  let mut «_ds_1» : Int := default
+  let mut «_ds_2» : Int := default
+  let mut «first» : Int := default
+  let mut «last» : Int := default
+  let mut «left» : String := default
+  let mut «right» : String := default
+  let mut «_ds_3» : Int := default
+  let mut «_ds_4» : Int := default
+  «values» := []
+  for «item» in (← Py.Str.split «text» ",") do
+    if !(Py.truthy «item») then
+      (do let __x0 := ("the " ++ «name» ++ " field '" ++ «text» ++ "' has an empty item"); let __m := __x0; Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+    let __t1 ← Py.Str.partitionM «item» "/"
+    «base» := __t1.1
+    «step_text» := __t1.2.2
+    «step» := 1
+    if (← (do let __v2 ← (do if (← Py.__bool__ «step_text») then pure (Py.toValue («step_text» : String)) else pure (Py.toValue ((Py.Str.endswith «item» "/") : Bool))); Py.__bool__ __v2)) then
+      «step» := (← Py.«logic».«automation».«_cron_number» «step_text» «name» «item»)
+      if decide («step» < 1) then
+        (do let __x0 := ("the " ++ «name» ++ " field '" ++ «item» ++ "' has a step of 0; use 1 or more"); let __m := __x0; Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+    if (← Py.__eq__ «base» "*") then
+      «_ds_1» := «low»
+      «_ds_2» := «high»
+      «first» := «_ds_1»
+      «last» := «_ds_2»
+    else
+      if (Py.Str.contains «base» "-") then
+        let __t3 ← Py.Str.partitionM «base» "-"
+        «left» := __t3.1
+        «right» := __t3.2.2
+        «_ds_3» := (← Py.«logic».«automation».«_cron_number» «left» «name» «item»)
+        «_ds_4» := (← Py.«logic».«automation».«_cron_number» «right» «name» «item»)
+        «first» := «_ds_3»
+        «last» := «_ds_4»
+        if decide («first» > «last») then
+          (do let __x0 := ("the " ++ «name» ++ " range '" ++ «base» ++ "' runs backwards; write it low-high"); let __m := __x0; Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+      else
+        «first» := (← Py.«logic».«automation».«_cron_number» «base» «name» «item»)
+        «last» := (← (do let __v4 ← Py.__bool__ «step_text»; pure ((if __v4 then «high» else «first»))))
+    for «value» in [(«first», «last»).1, («first», «last»).2] do
+      if !(decide («low» ≤ «value») && decide («value» ≤ «high»)) then
+        (do let __x0 := ("the " ++ «name» ++ " field allows " ++ Py.PyStr.str «low» ++ "-" ++ Py.PyStr.str «high» ++ "; '" ++ «item» ++ "' is outside it"); let __m := __x0; Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+    «values» := (← (do let __v5 ← Py.rangeStep «first» («last» + 1) «step»; pure ((Py.dedup («values» ++ __v5)))))
+  return (Py.dedup «values»)
+
+def Py.«logic».«automation».«CronCadence».«parse» («expression» : String) : Py.M Py.«logic».«automation».«CronCadence» := do
+  let mut «text» : String := default
+  let mut «parts» : (List String) := default
+  let mut «values» : (List (List Int)) := default
+  let mut «weekdays» : (List Int) := default
+  let mut «cadence» : Py.«logic».«automation».«CronCadence» := default
+  let mut «reference» : Float := default
+  «text» := (Py.Str.join " " (Py.Str.splitWs «expression»))
+  «parts» := (← Py.Str.split «text» " ")
+  if (← (do let __v1 ← Py.len «parts»; pure (!(← Py.__eq__ __v1 5)))) then
+    (do let __x0 := ("'" ++ «text» ++ "' is not a cron expression: it needs five fields (minute hour day-of-month month day-of-week), e.g. '0 9 * * 1-5'"); let __m := __x0; Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+  «values» := (← (List.flatten <$> ((← Py.zipStrict «parts» Py.«logic».«automation».«_CRON_FIELDS»)).mapM (fun («part», («name», «low», «high»)) => ((fun __x => [__x]) <$> Py.«logic».«automation».«_parse_cron_field» «part» «name» «low» «high»))))
+  «weekdays» := (← (do let __v4 ← (List.flatten <$> ((← Py.List.getItem «values» 4)).mapM (fun «day» => ((fun __x => [__x]) <$> (do let __v3 ← Py.__eq__ «day» 7; pure ((if __v3 then 0 else «day»)))))); pure ((Py.dedup __v4))))
+  «cadence» := (← (do let __v9 ← Py.List.getItem «values» 0; let __v10 ← Py.List.getItem «values» 1; let __v11 ← Py.List.getItem «values» 2; let __v12 ← Py.List.getItem «values» 3; let __v13 ← (do let __v6 ← (do let __v5 ← Py.List.getItem «parts» 2; pure ((Py.Str.startswith __v5 "*"))); pure (!__v6)); let __v14 ← (do let __v8 ← (do let __v7 ← Py.List.getItem «parts» 4; pure ((Py.Str.startswith __v7 "*"))); pure (!__v8)); pure (({ «expression» := «text», «minutes» := __v9, «hours» := __v10, «days» := __v11, «months» := __v12, «weekdays» := «weekdays», «days_restricted» := __v13, «weekdays_restricted» := __v14 } : Py.«logic».«automation».«CronCadence»))))
+  «reference» := (← (do let __v16 ← (do let __v15 ← Py.ext "datetime.datetime" [(Py.toValue (2024 : Int)), (Py.toValue (1 : Int)), (Py.toValue (1 : Int))]; Py.ext "datetime.datetime.timestamp" [__v15]); (Py.fromValue __v16 : Py.M Float)))
+  if (← (do let __v17 ← Py.«logic».«automation».«CronCadence».«_search» «cadence» «reference»; pure (__v17.isNone))) then
+    (do let __x0 := ("'" ++ «text» ++ "' never matches a real date"); let __m := __x0; Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+  return «cadence»
+
 def Py.«logic».«automation».«CronCadence».«spec» («self» : Py.«logic».«automation».«CronCadence») : Py.M String := do
   return «self».«expression»
 
@@ -383,6 +461,43 @@ def Py.«logic».«automation».«RememberedTrust».«trust» («self» : Py.Val
   let _ ← (do let __v5 ← (do let __v4 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_digests"; (Py.fromValue __v1 : Py.M (List String))); let __v3 ← Py.«logic».«automation».«_digest» «command»; pure ((if __v2.contains __v3 then __v2 else __v2 ++ [__v3]))); pure ((Py.toValue (__v4 : (List String))))); Py.setAttr «self» "_digests" __v5)
   return ()
 
+def Py.«logic».«automation».«_EVERY_HINT» : String :=
+  "every must be a number of minutes (1 or more) or a five-field cron expression such as '0 9 * * 1-5'"
+
+def Py.«logic».«automation».«_interval» («minutes» : Int) : Py.M Py.«logic».«automation».«IntervalCadence» := do
+  if decide («minutes» < 1) then
+    (do let __x0 := "an interval must be at least 1 minute"; let __m := __x0; Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+  return ({ «minutes» := «minutes» } : Py.«logic».«automation».«IntervalCadence»)
+
+def Py.«logic».«automation».«parse_cadence» («every» : Py.Value) : Py.M Py.Value := do
+  let mut «text» : String := default
+  if (Py.Value.isa «every» "bool") then
+    (do let __x0 := Py.«logic».«automation».«_EVERY_HINT»; let __m := __x0; Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+  if (Py.Value.isa «every» "int") then
+    return (← (do let __v2 ← (do let __v1 ← (Py.fromValue «every» : Py.M Int); Py.«logic».«automation».«_interval» __v1); (Py.fromValue (Py.toValue (__v2 : Py.«logic».«automation».«IntervalCadence»)) : Py.M Py.Value)))
+  if (← (do if (Py.Value.isa «every» "float") then (do let __v3 ← (Py.fromValue «every» : Py.M Float); pure ((Py.Float.isInteger __v3))) else pure false)) then
+    return (← (do let __v6 ← (do let __v5 ← (do let __v4 ← (Py.fromValue «every» : Py.M Float); Py.floatToInt __v4); Py.«logic».«automation».«_interval» __v5); (Py.fromValue (Py.toValue (__v6 : Py.«logic».«automation».«IntervalCadence»)) : Py.M Py.Value)))
+  if (Py.Value.isa «every» "str") then
+    «text» := (← (do let __v7 ← (Py.fromValue «every» : Py.M String); pure ((Py.Str.strip __v7))))
+    if ((Py.Str.isdigit «text») && (Py.Str.isascii «text»)) then
+      return (← (do let __v9 ← (do let __v8 ← Py.parseInt «text»; Py.«logic».«automation».«_interval» __v8); (Py.fromValue (Py.toValue (__v9 : Py.«logic».«automation».«IntervalCadence»)) : Py.M Py.Value)))
+    if (← (do let __v10 ← Py.len (Py.Str.splitWs «text»); pure ((← Py.__eq__ __v10 5)))) then
+      return (← (do let __v11 ← Py.«logic».«automation».«CronCadence».«parse» «text»; (Py.fromValue (Py.toValue (__v11 : Py.«logic».«automation».«CronCadence»)) : Py.M Py.Value)))
+  (do let __x0 := Py.«logic».«automation».«_EVERY_HINT»; let __m := __x0; Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+
+def Py.«logic».«automation».«Schedule».«cadence» («self» : Py.Value) : Py.M Py.Value := do
+  return (← (do let __v1 ← Py.getAttr «self» "every"; Py.«logic».«automation».«parse_cadence» __v1))
+
+def Py.«logic».«automation».«Schedule».«refresh» («self» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  let mut «anchor» : Float := default
+  if (← (do let __v2 ← (do let __v1 ← Py.getAttrOr «self» "enabled" (Py.toValue (true : Bool)); (Py.fromValue __v1 : Py.M Bool)); pure (!__v2))) then
+    Py.setAttr «self» "next_run_at" (Py.toValue (none : (Option Float)))
+    return ()
+  «anchor» := (← (do if (← (do let __v4 ← (do let __v3 ← Py.getAttrOr «self» "last_run_at" (Py.toValue (none : (Option Float))); (Py.fromValue __v3 : Py.M (Option Float))); pure (__v4.isSome))) then (do let __v6 ← (do let __v5 ← Py.getAttrOr «self» "last_run_at" (Py.toValue (none : (Option Float))); (Py.fromValue __v5 : Py.M (Option Float))); pure ((Py.narrow __v6))) else (do let __v7 ← Py.getAttrOr «self» "created_at" (Py.toValue ((0.0 : Float) : Float)); (Py.fromValue __v7 : Py.M Float))))
+  let _ ← (do let __v11 ← (do let __v10 ← (do let __v9 ← (do let __o := (← Py.«logic».«automation».«Schedule».«cadence» «self»); match Py.Value.typeName __o with | "logic.automation.CronCadence" => (do let __u ← (Py.fromValue __o : Py.M Py.«logic».«automation».«CronCadence»); Py.«logic».«automation».«CronCadence».«next_after» __u «anchor») | "logic.automation.IntervalCadence" => (do let __u ← (Py.fromValue __o : Py.M Py.«logic».«automation».«IntervalCadence»); Py.«logic».«automation».«IntervalCadence».«next_after» __u «anchor») | _ => (do let __v8 ← Py.ext "logic.automation.Cadence.next_after" [__o, (Py.toValue («anchor» : Float))]; (Py.fromValue __v8 : Py.M Float))); pure ((some __v9))); pure ((Py.toValue (__v10 : (Option Float))))); Py.setAttr «self» "next_run_at" __v11)
+  return ()
+
 
 
 def Py.«logic».«automation».«TrustFile».«__init__» («self» : Py.Value) («path» : Py.Value) («workspace» : Py.Value) : Py.M Unit := do
@@ -501,12 +616,6 @@ def Py.«logic».«automation».«Watcher».«to_dict» («self» : Py.Value) (�
 def Py.«logic».«automation».«_COMMAND_LIMIT» : Int :=
   2000
 
-def Py.«logic».«automation».«_CRON_FIELDS» : (List (String × Int × Int)) :=
-  [("minute", 0, 59), ("hour", 0, 23), ("day of month", 1, 31), ("month", 1, 12), ("day of week", 0, 7)]
-
-def Py.«logic».«automation».«_EVERY_HINT» : String :=
-  "every must be a number of minutes (1 or more) or a five-field cron expression such as '0 9 * * 1-5'"
-
 def Py.«logic».«automation».«_NAME_LIMIT» : Int :=
   80
 
@@ -522,20 +631,10 @@ def Py.«logic».«automation».«_WATCHER_FIELDS» : (String × String × Strin
 def Py.«logic».«automation».«__all__» : (List String) :=
   ["AUTOMATION_FILE", "OUTPUT_LIMIT", "WATCH_TIMEOUT_SECONDS", "AutomationError", "InvalidAutomationError", "UnknownAutomationError", "Cadence", "IntervalCadence", "CronCadence", "parse_cadence", "WatchTrigger", "Observation", "TRIGGERS", "CommandResult", "CommandRunner", "run_watch_command", "CommandTrust", "RememberedTrust", "TrustFile", "Schedule", "Watcher", "Due", "WatchOutcome", "AutomationStore", "render_prompt", "bound_output"]
 
-def Py.«logic».«automation».«_cron_number» («text» : String) («name» : String) («item» : String) : Py.M Int := do
-  if (!(Py.Str.isdigit «text») || !(Py.Str.isascii «text»)) then
-    (do let __x0 := ("the " ++ «name» ++ " field '" ++ «item» ++ "' is not understood: use numbers, '*', a-b ranges, */n steps or comma lists"); let __m := __x0; Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
-  return (← Py.parseInt «text»)
-
 def Py.«logic».«automation».«_enabled» («value» : Py.Value) : Py.M Bool := do
   if !(Py.Value.isa «value» "bool") then
     (do let __x0 := "enabled must be true or false"; let __m := __x0; Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   return (← (Py.fromValue «value» : Py.M Bool))
-
-def Py.«logic».«automation».«_interval» («minutes» : Int) : Py.M Py.«logic».«automation».«IntervalCadence» := do
-  if decide («minutes» < 1) then
-    (do let __x0 := "an interval must be at least 1 minute"; let __m := __x0; Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
-  return ({ «minutes» := «minutes» } : Py.«logic».«automation».«IntervalCadence»)
 
 def Py.«logic».«automation».«_list» («value» : Py.Value) : Py.M (List Py.Value) := do
   return (← (do if (Py.Value.isa «value» "list") then (Py.fromValue «value» : Py.M (List Py.Value)) else pure []))

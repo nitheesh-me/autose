@@ -1058,6 +1058,11 @@ def test_extracted_agrees_with_python(full: str, lean: Lean) -> None:
             before = [enc_arg(p, a) for p, a in zip(params, args, strict=False)]
             state_enc = {g: encode_any(v) for g, v in state.items()}  # a Py.Value, as globals are
             before_heap = copy.deepcopy(Heap.current.objs)  # a snapshot: encoding during the call appends
+            for f in closure(full):
+                # `@lru_cache` functions start each example empty, as the model's cache does.
+                clear = getattr(_resolve_or(f, None), "cache_clear", None)
+                if callable(clear):
+                    clear()
             with outside_world(closure(full)), installed(state):
                 result = None
                 try:

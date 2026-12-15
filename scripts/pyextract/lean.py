@@ -301,6 +301,7 @@ class Translator:
         self.prog = prog
         self.types = prog.types
         self.funcs: dict[str, N.FuncDef] = {}
+        self.decorators: dict[str, list[N.Expression]] = {}  # each decorated function's, as written
         self.classes: dict[str, N.TypeInfo] = {}
         self.consts: dict[str, tuple[N.AssignmentStmt, N.Var]] = {}
         self.func_module: dict[str, str] = {}
@@ -331,6 +332,8 @@ class Translator:
                     continue  # synthesised by a mypy plugin (dataclass ``__mypy-replace``)
                 self.funcs[f.fullname] = f
                 self.func_module[f.fullname] = mod
+                if isinstance(d, N.Decorator):
+                    self.decorators[f.fullname] = list(d.decorators)
             elif isinstance(d, N.ClassDef):
                 self.classes[d.info.fullname] = d.info
                 self.func_module[d.info.fullname] = mod
@@ -1211,6 +1214,10 @@ class FnTranslator:
         pre = [f"  let mut {ident(n)} := {ident(n)}" for n in mut_params]
         pre += [f"  let mut {ident(n)} : {self.locals[n].lean()} := default" for n in hoisted]
         src = "\n".join(pre + body_lines)
+        memo = self.memo_of(f, params)
+        if memo is not None:
+            # `@lru_cache`: the body runs only for arguments not already in the cache (Py.memo).
+            src = memo + "\n".join("  " + ln for ln in src.splitlines()) + ")"
         res.lean = (f"def {lean_name(f.fullname)} {header_params} : Py.M {self.ret.lean()} := do\n"
                     f"{src}\n")
         # Lambdas and escaping nested defs, lifted: before the function that makes them.
@@ -1218,6 +1225,40 @@ class FnTranslator:
         res.source_sha = hashlib.sha256(
             "\n".join(self.tr.prog.paths[res.module].read_text().splitlines()[
                 f.line - 1: (f.end_line or f.line)]).encode()).hexdigest()[:16]
+
+    def memo_of(self, f: N.FuncDef, params: list[tuple[str, LTy]]) -> str | None:
+        """The head of the memo wrapper for an `@lru_cache(maxsize=n)` / `@cache` function, or None.
+        Any other decorator that changes what a call does is refused."""
+        decs = self.tr.decorators.get(f.fullname, [])
+        out = None
+        for dec in decs:
+            target = dec.callee if isinstance(dec, N.CallExpr) else dec
+            name = getattr(target, "fullname", "") or ""
+            if name in ("builtins.staticmethod", "builtins.classmethod", "builtins.property", "abc.abstractmethod",
+                        "contextlib.contextmanager", "typing.overload", "typing.final", "typing_extensions.override",
+                        "typing.override") or name.endswith(".setter"):
+                continue
+            if name in ("functools.lru_cache", "functools.cache"):
+                maxsize: int | None = 128 if name == "functools.lru_cache" else None
+                if isinstance(dec, N.CallExpr):
+                    if dec.args and not (len(dec.args) == 1 and (dec.arg_names[0] in (None, "maxsize"))):
+                        raise Unsupported("decorator", "lru_cache arguments")
+                    if dec.args:
+                        a = dec.args[0]
+                        if isinstance(a, N.IntExpr):
+                            maxsize = a.value
+                        elif isinstance(a, N.NameExpr) and a.fullname == "builtins.None":
+                            maxsize = None
+                        else:
+                            raise Unsupported("decorator", "lru_cache maxsize")
+                if f.fullname != f"{self.tr.func_module[f.fullname]}.{f.name}":
+                    raise Unsupported("decorator", "lru_cache on a method")
+                key = "Py.Value.tuple [" + ", ".join(_value_of(ident(n), t) for n, t in params) + "]"
+                size = "none" if maxsize is None else f"(some {maxsize})"
+                out = f"  Py.memo {lean_str(f.fullname + '.__cache__')} {size} ({key}) (do\n"
+                continue
+            raise Unsupported("decorator", name or type(dec).__name__)
+        return out
 
     def dispatch(self, info: N.TypeInfo, name: str, recv: Tm, e: N.CallExpr) -> Tm:
         """`obj.name(args)` where subclasses override `name`: dynamic dispatch on the object's own
@@ -1253,9 +1294,22 @@ class FnTranslator:
         o = Tm("__o", False, recv.ty)
         arms = []
         for full in order:
-            r = self.call_function(full, [o], e.args, e, kinds=e.arg_kinds, names=e.arg_names, bound=True)
-            r = self.coerce(r, want)
-            code = r.code if r.mon else f"pure {par(r.code)}"
+            heap = [self.tr.is_heap(self.tr.classes[c]) for c in resolved[full]]
+            if all(heap):
+                r = self.call_function(full, [o], e.args, e, kinds=e.arg_kinds, names=e.arg_names, bound=True)
+                r = self.coerce(r, want)
+                code = r.code if r.mon else f"pure {par(r.code)}"
+            elif not any(heap):
+                # A record class implementing it: the value as that record, then its method.
+                owner = self.tr.funcs[full].info.fullname
+                uty = LTy("user", name=lean_name(owner), pyname=owner)
+                r = self.call_function(full, [Tm("__u", False, uty)], e.args, e, kinds=e.arg_kinds,
+                                       names=e.arg_names, bound=True)
+                r = self.coerce(r, want)
+                body = r.code if r.mon else f"pure {par(r.code)}"
+                code = f"(do let __u ← (Py.fromValue __o : Py.M {uty.lean()}); {body})"
+            else:
+                raise Unsupported("virtual-call-mixed", full)
             pats = " | ".join(lean_str(c) for c in resolved[full])
             arms.append(f"| {pats} => {code}")
         if proto:
@@ -2405,6 +2459,10 @@ class FnTranslator:
         elif t.kind == "dict" and m == "update" and len(args) == 1:
             a = self.coerce(args[0], t)
             r = bind([a], lambda cs: f"{n}.update {par(cs[0])}", t)
+        elif t.kind == "list" and t.name == "set" and m == "update" and len(args) == 1:
+            # `s.update(xs)`: each item not already in the set, in order.
+            a = self.coerce(args[0], lst(t.args[0]))
+            r = bind([a], lambda cs: f"(Py.dedup ({n} ++ {par(cs[0])}))", t)
         else:
             raise Unsupported("method:" + m, t.kind)
         return [ind + f"{n} := " + (f"(← {r.code})" if r.mon else r.code)]
@@ -2436,6 +2494,9 @@ class FnTranslator:
             return bind([cur, a], lambda cs: f"({par(cs[0])}.update {par(cs[1])})", t)
         if t.kind == "dict" and m == "clear" and not args:
             return bind([cur], lambda cs: "Py.Dict.empty", t)
+        if t.kind == "list" and t.name == "set" and m == "update" and len(args) == 1:
+            a = self.coerce(args[0], lst(t.args[0]))
+            return bind([cur, a], lambda cs: f"(Py.dedup ({cs[0]} ++ {par(cs[1])}))", t)
         raise Unsupported("method:" + m, t.kind)
 
     def if_stmt(self, s: N.IfStmt, d: int) -> list[str]:
@@ -3426,7 +3487,14 @@ class FnTranslator:
         if isinstance(e.index, N.SliceExpr):
             sl = e.index
             if sl.stride is not None:
-                raise Unsupported("slice-step")
+                if base.ty.kind not in ("str", "list"):
+                    raise Unsupported("slice-step")
+                lo_, hi_ = (self.coerce(self.expr(x), opt(INT)) if x is not None else Tm("none", False, opt(INT))
+                            for x in (sl.begin_index, sl.end_index))
+                st_ = self.coerce(self.expr(sl.stride), INT)
+                fn = "Py.Str.sliceStep" if base.ty.kind == "str" else "Py.List.sliceStep"
+                return Tm(_flatten_mon(bind([base, lo_, hi_, st_], lambda cs: f"{fn} {par(cs[0])} {par(cs[1])} "
+                                            f"{par(cs[2])} {par(cs[3])}", base.ty)), True, base.ty)
             # Each bound as an `Option Int`: absent, `None` (`s[:limit]` with `limit: int | None`)
             # and an int are all Python's, the first two meaning "no bound".
             def bound(x: N.Expression | None) -> Tm | None:
@@ -3754,6 +3822,13 @@ class FnTranslator:
             # A dynamic operand: CPython's arithmetic on what it turns out to be (Value.arith).
             va, vb = self.coerce(a, ANY), self.coerce(b, ANY)
             r = Tm(_flatten_mon(bind([va, vb], lambda cs: f"Py.Value.arith {lean_str(op)} {par(cs[0])} {par(cs[1])}",
+                                     ANY)), True, ANY)
+            return self.coerce(r, want) if want.kind != "unit" else r
+        if "any" in k and all(x in ("any", "int", "float", "bool", "str", "list", "tuple", "bytes") for x in k) \
+                and op in ("/", "//", "%", "|", "&", "^"):
+            # A dynamic operand: by what it turns out to be (Builtins.lean, Py.Value.binop).
+            va, vb = self.coerce(a, ANY), self.coerce(b, ANY)
+            r = Tm(_flatten_mon(bind([va, vb], lambda cs: f"Py.Value.binop {lean_str(op)} {par(cs[0])} {par(cs[1])}",
                                      ANY)), True, ANY)
             return self.coerce(r, want) if want.kind != "unit" else r
         raise Unsupported("binop", f"{a.ty.lean()} {op} {b.ty.lean()}")
@@ -5125,6 +5200,11 @@ class FnTranslator:
             return self.codec_call(recv, m, e)
         if recv.ty.kind == "str" and m == "format":
             return self.str_format(recv, e)
+        if recv.ty.kind == "str" and m == "splitlines" and len(e.args) == 1 and \
+                (e.arg_kinds[0] == N.ARG_POS or e.arg_names[0] == "keepends"):
+            keep = self.cond(e.args[0])
+            return bind([recv, keep], lambda cs: f"(if {cs[1]} then Py.Str.splitlinesKeep {par(cs[0])} "
+                        f"else Py.Str.splitlines {par(cs[0])})", lst(STR))
         if any(k != N.ARG_POS for k in e.arg_kinds):
             raise Unsupported(f"method-kwargs:{recv.ty.kind}.{m}")
         args = [self.expr(a) for a in e.args]
@@ -5521,6 +5601,15 @@ def _flatten_mon(t: Tm) -> str:
         return code
     head = code[: start - len("; pure ")]
     return head + "; " + code[start + 1: last] + ")"
+
+
+def _value_of(v: str, t: LTy, depth: int = 0) -> str:
+    """`v : t` as the Python value it stands for: a `tuple[X, ...]` (a Lean list) as a tuple,
+    inside too; anything else by its ToValue."""
+    if t.kind == "list" and t.name == "tuple":
+        x = f"__e{depth}"
+        return f"(Py.Value.tuple ({v}.map (fun {x} => {_value_of(x, t.args[0], depth + 1)})))"
+    return f"(Py.toValue {v})"
 
 
 def _tuple_proj(v: str, i: int, n: int) -> str:

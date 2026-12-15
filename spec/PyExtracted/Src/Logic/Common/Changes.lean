@@ -169,6 +169,57 @@ def Py.«logic».«common».«changes».«ChangeJournal».«clear» («self» : 
   Py.setAttr «self» "overflowed" (Py.toValue (0 : Int))
   return ()
 
+def Py.«logic».«common».«changes».«_decode» («content» : (Option Py.Bytes)) : Py.M String := do
+  return (← (do if «content».isNone then pure "" else Py.Bytes.decode (Py.narrow «content») "utf-8" "replace"))
+
+def Py.«logic».«common».«changes».«FileChange».«_diff_lines» («self» : Py.«logic».«common».«changes».«FileChange») («context» : Int) : Py.M (List String) := do
+  let mut «before» : (List String) := default
+  let mut «after» : (List String) := default
+  let mut «lines» : (List String) := default
+  «before» := (← (do let __v1 ← Py.«logic».«common».«changes».«_decode» «self».«before»; pure ((if true then Py.Str.splitlinesKeep __v1 else Py.Str.splitlines __v1))))
+  «after» := (← (do let __v2 ← Py.«logic».«common».«changes».«_decode» «self».«after»; pure ((if true then Py.Str.splitlinesKeep __v2 else Py.Str.splitlines __v2))))
+  «lines» := (← (do let __v3 ← Py.ext "difflib.unified_diff" [(Py.toValue («before» : (List String))), (Py.toValue («after» : (List String))), (Py.Value.dict [(Py.Value.str "fromfile", (Py.toValue ((if «self».«before».isSome then ("a/" ++ «self».«path») else "/dev/null") : String))), (Py.Value.str "tofile", (Py.toValue ((if «self».«after».isSome then ("b/" ++ «self».«path») else "/dev/null") : String))), (Py.Value.str "n", (Py.toValue («context» : Int)))])]; (Py.fromValue __v3 : Py.M (List String))))
+  return («lines».map (fun «line» => (Py.Str.rstripChars «line» "\n")))
+
+def Py.«logic».«common».«changes».«_is_text» («content» : (Option Py.Bytes)) : Py.M Bool := do
+  if «content».isNone then
+    return true
+  if (Py.Bytes.contains (Py.narrow «content») (⟨[0]⟩ : Py.Bytes)) then
+    return false
+  try
+    let _ ← Py.Bytes.decode (Py.narrow «content») "utf-8" "strict"
+  catch __e1 =>
+    if __e1.isa "UnicodeDecodeError" then
+      return false
+    else
+      throw __e1
+  return true
+
+def Py.«logic».«common».«changes».«FileChange».«is_text» («self» : Py.«logic».«common».«changes».«FileChange») : Py.M Bool := do
+  return (← (Py.allM [(«self».«before», «self».«after»).1, («self».«before», «self».«after»).2] (fun «side» => Py.«logic».«common».«changes».«_is_text» «side»)))
+
+def Py.«logic».«common».«changes».«_existed» («content» : (Option Py.Bytes)) («print_» : String) : Py.M Bool := do
+  return («content».isSome || !([("", Py.«logic».«common».«changes».«ABSENT»).1, ("", Py.«logic».«common».«changes».«ABSENT»).2].contains «print_»))
+
+def Py.«logic».«common».«changes».«FileChange».«kind» («self» : Py.«logic».«common».«changes».«FileChange») : Py.M String := do
+  if (← (do let __v1 ← Py.«logic».«common».«changes».«_existed» «self».«before» «self».«before_print»; pure (!__v1))) then
+    return "created"
+  if (← (do let __v2 ← Py.«logic».«common».«changes».«_existed» «self».«after» «self».«after_print»; pure (!__v2))) then
+    return "deleted"
+  return "modified"
+
+def Py.«logic».«common».«changes».«FileChange».«diff» («self» : Py.«logic».«common».«changes».«FileChange») («context» : Int) : Py.M String := do
+  if !«self».«restorable» then
+    return ("# " ++ «self».«path» ++ ": " ++ «self».«reason»)
+  if (← (do let __v1 ← Py.«logic».«common».«changes».«FileChange».«is_text» «self»; pure (!__v1))) then
+    return (← (do let __v2 ← Py.«logic».«common».«changes».«FileChange».«kind» «self»; pure (("# " ++ «self».«path» ++ ": binary file " ++ __v2))))
+  return (← (do let __v3 ← Py.«logic».«common».«changes».«FileChange».«_diff_lines» «self» «context»; pure ((Py.Str.join "\n" __v3))))
+
+def Py.«logic».«common».«changes».«ChangeJournal».«diff» («self» : Py.Value) («context» : Int) : Py.M String := do
+  let mut «blocks» : (List String) := default
+  «blocks» := (← (List.flatten <$> ((← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_changes"; (Py.fromValue __v1 : Py.M (Py.Dict String Py.«logic».«common».«changes».«FileChange»))); pure ((__v2.values))))).mapM (fun «change» => ((fun __x => [__x]) <$> Py.«logic».«common».«changes».«FileChange».«diff» «change» «context»))))
+  return (← (do let __v3 ← (List.flatten <$> («blocks»).mapM (fun «block» => (do if (← Py.__bool__ «block») then pure [«block»] else pure []))); pure ((Py.Str.join "\n" __v3))))
+
 def Py.«logic».«common».«changes».«DEFAULT_MAX_SNAPSHOT_BYTES» : Int :=
   ((2 * 1024) * 1024)
 
@@ -276,35 +327,38 @@ def Py.«logic».«common».«changes».«ChangeJournal».«revert» («self» :
     let _ ← (do let __v14 ← (do let __v13 ← (do let __v12 ← (List.flatten <$> ((← (do let __v11 ← (do let __v10 ← Py.getAttr «self» "_changes"; (Py.fromValue __v10 : Py.M (Py.Dict String Py.«logic».«common».«changes».«FileChange»))); pure ((__v11.items))))).mapM (fun («path», «change») => (do if !((Py.dedup «restored»).contains «path») then pure [(«path», «change»)] else pure []))); pure ((Py.Dict.ofList __v12))); pure ((Py.toValue (__v13 : (Py.Dict String Py.«logic».«common».«changes».«FileChange»))))); Py.setAttr «self» "_changes" __v14)
   return ({ «restored» := «restored», «skipped» := «skipped», «passed_over» := [], «turn» := none } : Py.«logic».«common».«changes».«RevertReport»)
 
+def Py.«logic».«common».«changes».«FileChange».«stats» («self» : Py.«logic».«common».«changes».«FileChange») : Py.M (Int × Int) := do
+  let mut «added» : Int := default
+  let mut «removed» : Int := default
+  if (← (do if !«self».«restorable» then pure true else (do let __v1 ← Py.«logic».«common».«changes».«FileChange».«is_text» «self»; pure (!__v1)))) then
+    return (0, 0)
+  «added» := 0
+  «removed» := «added»
+  for «line» in (← Py.«logic».«common».«changes».«FileChange».«_diff_lines» «self» 3) do
+    if ((Py.Str.startswith «line» "+") && !(Py.Str.startswith «line» "+++")) then
+      «added» := («added» + 1)
+    else
+      if ((Py.Str.startswith «line» "-") && !(Py.Str.startswith «line» "---")) then
+        «removed» := («removed» + 1)
+  return («added», «removed»)
+
+def Py.«logic».«common».«changes».«ChangeJournal».«stats» («self» : Py.Value) : Py.M (Int × Int) := do
+  let mut «added» : Int := default
+  let mut «removed» : Int := default
+  let mut «gained» : Int := default
+  let mut «lost» : Int := default
+  «added» := 0
+  «removed» := «added»
+  for «change» in (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_changes"; (Py.fromValue __v1 : Py.M (Py.Dict String Py.«logic».«common».«changes».«FileChange»))); pure ((__v2.values)))) do
+    let __t3 ← Py.«logic».«common».«changes».«FileChange».«stats» «change»
+    «gained» := __t3.1
+    «lost» := __t3.2
+    «added» := («added» + «gained»)
+    «removed» := («removed» + «lost»)
+  return («added», «removed»)
+
 def Py.«logic».«common».«changes».«ChangeJournal».«workspace» («self» : Py.Value) : Py.M Py.«logic».«common».«workspace».«Workspace» := do
   return (← (do let __v1 ← Py.getAttr «self» "_workspace"; (Py.fromValue __v1 : Py.M Py.«logic».«common».«workspace».«Workspace»)))
-
-def Py.«logic».«common».«changes».«_is_text» («content» : (Option Py.Bytes)) : Py.M Bool := do
-  if «content».isNone then
-    return true
-  if (Py.Bytes.contains (Py.narrow «content») (⟨[0]⟩ : Py.Bytes)) then
-    return false
-  try
-    let _ ← Py.Bytes.decode (Py.narrow «content») "utf-8" "strict"
-  catch __e1 =>
-    if __e1.isa "UnicodeDecodeError" then
-      return false
-    else
-      throw __e1
-  return true
-
-def Py.«logic».«common».«changes».«FileChange».«is_text» («self» : Py.«logic».«common».«changes».«FileChange») : Py.M Bool := do
-  return (← (Py.allM [(«self».«before», «self».«after»).1, («self».«before», «self».«after»).2] (fun «side» => Py.«logic».«common».«changes».«_is_text» «side»)))
-
-def Py.«logic».«common».«changes».«_existed» («content» : (Option Py.Bytes)) («print_» : String) : Py.M Bool := do
-  return («content».isSome || !([("", Py.«logic».«common».«changes».«ABSENT»).1, ("", Py.«logic».«common».«changes».«ABSENT»).2].contains «print_»))
-
-def Py.«logic».«common».«changes».«FileChange».«kind» («self» : Py.«logic».«common».«changes».«FileChange») : Py.M String := do
-  if (← (do let __v1 ← Py.«logic».«common».«changes».«_existed» «self».«before» «self».«before_print»; pure (!__v1))) then
-    return "created"
-  if (← (do let __v2 ← Py.«logic».«common».«changes».«_existed» «self».«after» «self».«after_print»; pure (!__v2))) then
-    return "deleted"
-  return "modified"
 
 def Py.«logic».«common».«changes».«FileChange».«result» («self» : Py.«logic».«common».«changes».«FileChange») : Py.M String := do
   return (← Py.«logic».«common».«changes».«_side_print» «self».«after» «self».«after_print» «self».«restorable»)
@@ -334,6 +388,3 @@ def Py.«logic».«common».«changes».«_ERROR_PREFIX» : String :=
 
 def Py.«logic».«common».«changes».«__all__» : (List String) :=
   ["FileChange", "ChangeJournal", "RevertReport", "DEFAULT_MAX_SNAPSHOT_BYTES", "DEFAULT_MAX_TRACKED_FILES", "track_changes", "CHANGED_SINCE", "CHANGED_DURING_RUN", "NO_LONGER_INSIDE", "NO_LONGER_READABLE", "never_restorable", "ABSENT", "fingerprint", "file_fingerprint"]
-
-def Py.«logic».«common».«changes».«_decode» («content» : (Option Py.Bytes)) : Py.M String := do
-  return (← (do if «content».isNone then pure "" else Py.Bytes.decode (Py.narrow «content») "utf-8" "replace"))

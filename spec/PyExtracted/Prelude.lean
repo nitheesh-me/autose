@@ -1535,4 +1535,28 @@ def rangeStep (start stop step : Int) : M (List Int) :=
     let n : Int := if step > 0 then (stop - start + step - 1) / step else (start - stop - step - 1) / (-step)
     pure ((_root_.List.range n.toNat).map fun (i : Nat) => start + step * (i : Int))
 
+
+/-- `@functools.lru_cache(maxsize)`: the cache (module state, oldest first) answers arguments it
+holds — the entry then becomes the newest — and otherwise the body runs and its result is added,
+the oldest dropped past `maxsize`. A call that raises adds nothing, as with `lru_cache`. The tests
+start each example with the cache empty (`cache_clear()`). -/
+def memo {α} [ToValue α] [FromValue α] (name : String) (maxsize : Option Nat) (key : Value)
+    (compute : M α) : M α := do
+  Value.hashCheck key  -- the arguments are the cache key: CPython's TypeError when one is unhashable
+  let entries := fun (c : Value) => match c with | .list xs => xs | _ => []
+  let hit := fun (e : Value) => match e with | .tuple [k, _] => Value.pyEq k key | _ => false
+  let es := entries (← readGlobalOr name (.list []))
+  match es.find? hit with
+  | some (.tuple [_, v]) =>
+    writeGlobal name (.list (es.filter (!hit ·) ++ [.tuple [key, v]]))
+    fromValue v
+  | _ =>
+    let r ← compute
+    let es := entries (← readGlobalOr name (.list [])) ++ [.tuple [key, toValue r]]
+    let es := match maxsize with
+      | some n => es.drop (es.length - n)
+      | none => es
+    writeGlobal name (.list es)
+    pure r
+
 end Py
