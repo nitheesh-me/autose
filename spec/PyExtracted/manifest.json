@@ -29895,12 +29895,39 @@
    "source_sha": "9eb485502b5b2af7"
   },
   "logic.common.trace.TraceRecorder._stage_finished": {
+   "calls": [
+    "logic.common.trace.MAX_TRACE_STAGES",
+    "logic.common.trace.TraceRecorder._note",
+    "logic.common.trace._text"
+   ],
    "end_line": 493,
+   "kind": "method",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abtrace\u00bb.\u00abTraceRecorder\u00bb.\u00ab_stage_finished\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Gui/Bridge.lean",
    "line": 474,
+   "method_of": "logic.common.trace.TraceRecorder",
    "module": "logic.common.trace",
-   "ok": false,
-   "reason": "mutates-shared-container: item (line 478)",
-   "reason_key": "mutates-shared-container"
+   "ok": true,
+   "params": [
+    [
+     "self",
+     {
+      "kind": "ref",
+      "name": "logic.common.trace.TraceRecorder"
+     }
+    ],
+    [
+     "event",
+     {
+      "kind": "user",
+      "name": "logic.common.events.Event"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "unit"
+   },
+   "source_sha": "0dd02472a54e4185"
   },
   "logic.common.trace.TraceRecorder._stage_started": {
    "end_line": 472,

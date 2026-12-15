@@ -1925,8 +1925,12 @@ class FnTranslator:
                 raise Unsupported("for-else")
             if s.is_async:
                 raise Unsupported("generator/async")
+            rev = isinstance(s.expr, N.CallExpr) and isinstance(s.expr.callee, N.NameExpr) and \
+                s.expr.callee.fullname == "builtins.reversed" and len(s.expr.args) == 1 and \
+                s.expr.arg_kinds == [N.ARG_POS]
+            over = s.expr.args[0] if rev else s.expr  # type: ignore[union-attr]
             if isinstance(s.index, N.NameExpr) and _changed_in_place(s.body.body, s.index.name) and \
-                    (fc := self.field_container(s.expr, acquire=True)) is not None and fc[1].kind == "list" and \
+                    (fc := self.field_container(over, acquire=True)) is not None and fc[1].kind == "list" and \
                     fc[1].args[0].kind in ("list", "dict") and fc[1].args[0].name != "tuple":
                 # `for item in obj.items: item[k] = v`: each item is the object in the field's list
                 # (an alias), read live through the list's iterator, as Python's loop does.
@@ -1945,7 +1949,9 @@ class FnTranslator:
                 finally:
                     self.locals = saved
                     self.loop_depth -= 1
-                return [ind + f"for __item in Py.PyIter.mk (← Py.iter (← {ref.code})) do",
+                # (`reversed(obj.items)`: the list's reverse iterator, which reads it live too)
+                start = f"(← Py.reversed (← {ref.code}))" if rev else f"(← Py.iter (← {ref.code}))"
+                return [ind + f"for __item in Py.PyIter.mk {start} do",
                         ind + f"  let {ident(s.index.name)} := __item"] + body
             it = self.iterable(s.expr, allow_gen=True)
             if isinstance(s.expr, N.GeneratorExpr) and it.mon and any(
