@@ -1331,7 +1331,7 @@ class FnTranslator:
                 site["raises"].append([cls, mro])
         if target is not None and target not in site["targets"]:
             site["targets"].append(target)
-        return self.coerce(Tm(code, True, ANY), ret)
+        return self.typed_as(Tm(code, True, ANY), ret)
 
     def module_path(self, e: N.Expression) -> tuple[str, list[str], str] | None:
         """``os.path`` as written in this module: (global name, attribute path, module fullname)."""
@@ -4871,7 +4871,7 @@ class FnTranslator:
                 arms.append(f'| _ => Py.getAttr __o {lean_str(e.name)}')
                 rc = f"(← {base.code})" if base.mon else par(base.code)
                 got = Tm(f"(do let __o := {rc}; match Py.Value.typeName __o with {' '.join(arms)})", True, ANY)
-                return self.coerce(self.coerce(got, ft), self.mtype(e))
+                return self.coerce(self.typed_as(got, ft), self.mtype(e))
             if dflt is not None and not dflt.mon:
                 r = bind([base], lambda cs: f"Py.getAttrOr {par(cs[0])} {lean_str(e.name)} {par(dflt.code)}", ANY)
             else:
@@ -4879,7 +4879,7 @@ class FnTranslator:
             got = Tm(_flatten_mon(r) if r.mon else r.code, True, ANY)
             if needs_box(ft) and (cls, e.name) in self.tr.shared_fields:
                 got = self.snapshot(got)  # a shared container field: its contents now, every level
-            return self.coerce(self.coerce(got, ft), self.mtype(e))
+            return self.coerce(self.typed_as(got, ft), self.mtype(e))
         owner = self.tr.outside_owner(info, e.name)
         if owner is not None:
             # An attribute of the outside base class: the outside object's own, read by an outside call.
@@ -5460,6 +5460,14 @@ class FnTranslator:
         raise Unsupported("binop", f"{a.ty.lean()} {op} {b.ty.lean()}")
 
     # ---------------------------------------------------------------- coercions
+    def typed_as(self, t: Tm, want: LTy) -> Tm:
+        """`t`, a value whose type is known by construction (an outside call's declared result, a
+        field's declared type), as that type: an outside object is one without a check (the
+        outside world answers with outside objects); anything else as `coerce`."""
+        if want.kind == "ext" and t.ty.kind == "any":
+            return Tm(t.code, t.mon, want)
+        return self.coerce(t, want)
+
     def coerce(self, t: Tm, want: LTy) -> Tm:
         have = t.ty
         if want.kind == "ref" and have.kind == "any" and want.pyname in self.tr.classes and \
