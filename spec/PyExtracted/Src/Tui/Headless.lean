@@ -161,7 +161,7 @@ def Py.«tui».«headless».«_writer» [Py.Funcs] («out» : Py.Value) : Py.M P
   return (Py.Value.record "builtins.function" [("__qualname__", Py.Value.str "tui.headless._writer.<locals>.write"), ("__lean__", Py.Value.str "Py.«tui».«headless».«_writer».«write1»"), ("__captured__", Py.Value.list [(Py.toValue («deferred» : Py.Value)), «finished__cell», «lock», «out», «writing__cell»]), ("__kwdefaults__", Py.Value.dict [(Py.Value.str "last", (Py.toValue (false : Bool)))])])
 
 def Py.«tui».«headless».«run_headless».«<lambda>0» [Py.Funcs] («write» : Py.Value) («event» : Py.Value) : Py.M Py.Value := do
-  return (← (do let __v17 ← (do let __v16 ← (do let __v15 ← (Py.fromValue «event» : Py.M Py.«logic».«common».«events».«Event»); Py.«tui».«headless».«_event» __v15); pure ((Py.toValue (__v16 : (Py.Dict String Py.Value))))); Py.callValue «write» [__v17]))
+  return (← (do let __v18 ← (do let __v17 ← (do let __v16 ← (Py.fromValue «event» : Py.M Py.«logic».«common».«events».«Event»); Py.«tui».«headless».«_event» __v16); pure ((Py.toValue (__v17 : (Py.Dict String Py.Value))))); Py.callValue «write» [__v18]))
 
 def Py.«tui».«headless».«run_headless» [Py.Funcs] («prompt» : String) («config_path» : Py.Value) («workspace» : Py.Value) («auto_approve» : Bool) («authorized_by» : String) («tier» : (Option String)) («resume» : (Option String)) («stream» : Py.Value) : Py.M Int := do
   let mut «out» : Py.Value := default
@@ -178,22 +178,22 @@ def Py.«tui».«headless».«run_headless» [Py.Funcs] («prompt» : String) (�
   let mut «late_failure» : (Py.Dict String String) := default
   let mut «late_reraise» : (Option Py.Exc) := default
   «out» := (← (do if (← Py.__bool__ «stream») then pure «stream» else (Py.readGlobal "sys.stdout")))
-  «write» := (← Py.«tui».«headless».«_writer» «out»)
-  if (← (do let __v1 ← Py.__bool__ (Py.Str.strip «prompt»); pure ((!__v1)))) then
+  «write» := (← (do let __v1 ← Py.Value.asOutside «out»; Py.«tui».«headless».«_writer» __v1))
+  if (← (do let __v2 ← Py.__bool__ (Py.Str.strip «prompt»); pure ((!__v2)))) then
     let _ ← Py.callValue «write» [(Py.toValue ((Py.Dict.ofList [("type", "error"), ("error", "no prompt given"), ("kind", "usage")]) : (Py.Dict String String)))]
     return Py.«tui».«headless».«EXIT_CONFIGURATION»
   try
     «config» := (← Py.«logic».«config».«load_config» «config_path» «workspace» none)
-  catch __e2 =>
-    if __e2.isa "ConfigurationError" then
-      let «exc» := __e2
+  catch __e3 =>
+    if __e3.isa "ConfigurationError" then
+      let «exc» := __e3
       let _ ← Py.callValue «write» [(Py.toValue ((Py.Dict.ofList [("type", "error"), ("error", «exc».msg), ("kind", "configuration")]) : (Py.Dict String String)))]
       return Py.«tui».«headless».«EXIT_CONFIGURATION»
     else
-      throw __e2
+      throw __e3
   if ((!«workspace».isNone) || «auto_approve») then
-    «config» := (← (do let __v3 ← (do if !«workspace».isNone then Py.ext "pathlib.Path" [«workspace»] else pure «config».«workspace_root»); let __v4 ← (do if (← Py.__bool__ «config».«auto_approve_authorized_by») then pure «config».«auto_approve_authorized_by» else (do if (← Py.__bool__ «authorized_by») then pure «authorized_by» else pure "--json --yes")); pure ({ «config» with «workspace_root» := __v3, «auto_approve» := («config».«auto_approve» || «auto_approve»), «auto_approve_authorized_by» := __v4 })))
-  let _ ← (do let __v10 ← (do let __v9 ← (do let __v8 ← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.«logic».«config».«AutoSEConfig».«resolve_workspace_root» «config»; Py.ext "pathlib.Path.__str__" [__v5]); (Py.fromValue __v6 : Py.M String)); pure ((Py.toValue (__v7 : String)))); pure ((Py.Dict.ofList [("type", (Py.toValue ("started" : String))), ("version", (Py.toValue (Py.«logic».«__version__» : String))), ("workspace", __v8), ("prompt", (Py.toValue («prompt» : String))), ("auto_approve", (Py.toValue («config».«auto_approve» : Bool)))]))); pure ((Py.toValue (__v9 : (Py.Dict String Py.Value))))); Py.callValue «write» [__v10])
+    «config» := (← (do let __v4 ← (do if !«workspace».isNone then Py.ext "pathlib.Path" [«workspace»] else pure «config».«workspace_root»); let __v5 ← (do if (← Py.__bool__ «config».«auto_approve_authorized_by») then pure «config».«auto_approve_authorized_by» else (do if (← Py.__bool__ «authorized_by») then pure «authorized_by» else pure "--json --yes")); pure ({ «config» with «workspace_root» := __v4, «auto_approve» := («config».«auto_approve» || «auto_approve»), «auto_approve_authorized_by» := __v5 })))
+  let _ ← (do let __v11 ← (do let __v10 ← (do let __v9 ← (do let __v8 ← (do let __v7 ← (do let __v6 ← Py.«logic».«config».«AutoSEConfig».«resolve_workspace_root» «config»; Py.ext "pathlib.Path.__str__" [__v6]); (Py.fromValue __v7 : Py.M String)); pure ((Py.toValue (__v8 : String)))); pure ((Py.Dict.ofList [("type", (Py.toValue ("started" : String))), ("version", (Py.toValue (Py.«logic».«__version__» : String))), ("workspace", __v9), ("prompt", (Py.toValue («prompt» : String))), ("auto_approve", (Py.toValue («config».«auto_approve» : Bool)))]))); pure ((Py.toValue (__v10 : (Py.Dict String Py.Value))))); Py.callValue «write» [__v11])
   for «message» in «config».«warnings» do
     let _ ← Py.callValue «write» [(Py.toValue ((Py.Dict.ofList [("type", "warning"), ("message", «message»)]) : (Py.Dict String String)))]
   «unconfined» := (← (do if «config».«auto_approve» then Py.«logic».«common».«sandbox».«auto_approval_notice» none else pure none))
@@ -205,20 +205,20 @@ def Py.«tui».«headless».«run_headless» [Py.Funcs] («prompt» : String) (�
     let mut «record» : (Option Py.«logic».«persistence».«SessionRecord») := default
     let mut «events» : Py.Value := default
     «setup» := (← Py.«logic».«session».«setup_from_config» «config» true)
-    if (← (do let __v11 ← Py.«logic».«session».«SessionSetup».«is_ready» «setup»; pure ((!__v11)))) then
+    if (← (do let __v12 ← Py.«logic».«session».«SessionSetup».«is_ready» «setup»; pure ((!__v12)))) then
       for «message» in «setup».«warnings» do
         let _ ← Py.callValue «write» [(Py.toValue ((Py.Dict.ofList [("type", "error"), ("error", «message»), ("kind", "no_runtime")]) : (Py.Dict String String)))]
       return (Py.toValue (Py.«tui».«headless».«EXIT_INCOMPLETE» : Int))
     for «message» in «setup».«warnings» do
       let _ ← Py.callValue «write» [(Py.toValue ((Py.Dict.ofList [("type", "warning"), ("message", «message»)]) : (Py.Dict String String)))]
-    «store» := (← (do let __o ← Py.alloc "logic.persistence.FileSessionStore"; let _ ← (do let __v13 ← (do let __v12 ← Py.«logic».«config».«AutoSEConfig».«resolve_workspace_root» «config»; Py.ext "pathlib.Path.__truediv__" [__v12, (Py.Value.handle "pathlib.Path" 3690631179)]); Py.«logic».«persistence».«FileSessionStore».«__init__» __o __v13 Py.«logic».«persistence».«DEFAULT_MAX_SESSIONS» Py.«logic».«persistence».«DEFAULT_MAX_STORED_CHANGE_BYTES» Py.«logic».«persistence».«DEFAULT_MAX_STORED_SESSION_BYTES»); pure __o))
+    «store» := (← (do let __o ← Py.alloc "logic.persistence.FileSessionStore"; let _ ← (do let __v14 ← (do let __v13 ← Py.«logic».«config».«AutoSEConfig».«resolve_workspace_root» «config»; Py.ext "pathlib.Path.__truediv__" [__v13, (Py.Value.handle "pathlib.Path" 3690631179)]); Py.«logic».«persistence».«FileSessionStore».«__init__» __o __v14 Py.«logic».«persistence».«DEFAULT_MAX_SESSIONS» Py.«logic».«persistence».«DEFAULT_MAX_STORED_CHANGE_BYTES» Py.«logic».«persistence».«DEFAULT_MAX_STORED_SESSION_BYTES»); pure __o))
     «record» := (← Py.«tui».«headless».«_resume_record» «store» «resume»)
-    if (← (do let __v14 ← Py.__bool__ «resume»; pure ((__v14 && «record».isNone)))) then
+    if (← (do let __v15 ← Py.__bool__ «resume»; pure ((__v15 && «record».isNone)))) then
       let _ ← Py.callValue «write» [(Py.toValue ((Py.Dict.ofList [("type", "error"), ("error", ("no stored session matches '" ++ (Py.narrow «resume») ++ "'")), ("kind", "no_session")]) : (Py.Dict String String)))]
       return (Py.toValue (Py.«tui».«headless».«EXIT_CONFIGURATION» : Int))
     «events» := (← (do let __o ← Py.alloc "logic.common.events.CallbackEventSink"; let _ ← Py.«logic».«common».«events».«CallbackEventSink».«__init__» __o (Py.Value.record "builtins.function" [("__qualname__", Py.Value.str "tui.headless.run_headless.<locals>.open_session.<locals>.<lambda>"), ("__lean__", Py.Value.str "Py.«tui».«headless».«run_headless».«<lambda>0»"), ("__captured__", Py.Value.list [«write»]), ("__kwdefaults__", Py.Value.dict [])]); pure __o))
-    return (← (do let __c18 ← (do if (← Py.__bool__ «tier») then pure (Py.narrow «tier») else pure Py.«logic».«tiers».«SPARK»); Py.«logic».«session».«Session».«from_setup» «setup» «events» Py.Value.none __c18 «tier».isNone «store» «record» Py.Value.none : Py.M Py.Value))
-  let __w32 ← Py.withGen Py.«logic».«common».«processes».«exit_cleanly_on_termination» (fun (__x32 : Unit) => (do
+    return (← (do let __c19 ← (do if (← Py.__bool__ «tier») then pure (Py.narrow «tier») else pure Py.«logic».«tiers».«SPARK»); Py.«logic».«session».«Session».«from_setup» «setup» «events» Py.Value.none __c19 «tier».isNone «store» «record» Py.Value.none : Py.M Py.Value))
+  let __w33 ← Py.withGen Py.«logic».«common».«processes».«exit_cleanly_on_termination» (fun (__x33 : Unit) => (do
       let mut «failure» := «failure»
       let mut «late_failure» := «late_failure»
       let mut «late_reraise» := «late_reraise»
@@ -230,18 +230,18 @@ def Py.«tui».«headless».«run_headless» [Py.Funcs] («prompt» : String) (�
       let mut «turn» := «turn»
       try
         «opened» := (← «open_session»)
-      catch __e19 =>
-        if __e19.isa "BaseException" then
-          let «exc» := __e19
-          let __t20 ← Py.«tui».«headless».«_failure» «exc»
-          «setup_failure» := __t20.1
-          «propagate» := __t20.2
+      catch __e20 =>
+        if __e20.isa "BaseException" then
+          let «exc» := __e20
+          let __t21 ← Py.«tui».«headless».«_failure» «exc»
+          «setup_failure» := __t21.1
+          «propagate» := __t21.2
           let _ ← Py.callValueKw «write» [(Py.toValue («setup_failure» : (Py.Dict String String)))] [("last", (Py.toValue (true : Bool)))]
           if «propagate».isSome then
-            throw __e19
+            throw __e20
           return ((Py.Flow.ret (if (Py.Exc.isa «exc» "AutoSEError") then Py.«tui».«headless».«EXIT_CONFIGURATION» else Py.«tui».«headless».«EXIT_INCOMPLETE») : Py.Flow Int), («failure», «late_failure», «late_reraise», «opened», «propagate», «reraise», «session», «setup_failure», «turn»))
         else
-          throw __e19
+          throw __e20
       if (Py.Value.isa «opened» "int") then
         return ((Py.Flow.ret (← (Py.fromValue «opened» : Py.M Int)) : Py.Flow Int), («failure», «late_failure», «late_reraise», «opened», «propagate», «reraise», «session», «setup_failure», «turn»))
       «session» := (← Py.Value.asObject «opened» ["logic.session.Session"])
@@ -249,73 +249,73 @@ def Py.«tui».«headless».«run_headless» [Py.Funcs] («prompt» : String) (�
       «failure» := none
       «reraise» := none
       let _ ← Py.«logic».«session».«Session».«clear_stop» «session»
-      let __w31 ← Py.withGen (Py.«tui».«interrupt».«stop_on_interrupt» (Py.methodValue «session» "logic.session.Session.request_stop") Py.Value.none) (fun (__x31 : Unit) => (do
+      let __w32 ← Py.withGen (Py.«tui».«interrupt».«stop_on_interrupt» (Py.methodValue «session» "logic.session.Session.request_stop") Py.Value.none) (fun (__x32 : Unit) => (do
           let mut «failure» := «failure»
           let mut «late_failure» := «late_failure»
           let mut «late_reraise» := «late_reraise»
           let mut «reraise» := «reraise»
           let mut «turn» := «turn»
           try
-            «turn» := (← (do let __v22 ← Py.«logic».«session».«Session».«run» «session» «prompt» «tier» true; pure ((some __v22))))
-          catch __e21 =>
-            if __e21.isa "BaseException" then
-              let «exc» := __e21
-              let __t23 ← Py.«tui».«headless».«_failure» «exc»
-              «failure» := (some __t23.1)
-              «reraise» := __t23.2
+            «turn» := (← (do let __v23 ← Py.«logic».«session».«Session».«run» «session» «prompt» «tier» true; pure ((some __v23))))
+          catch __e22 =>
+            if __e22.isa "BaseException" then
+              let «exc» := __e22
+              let __t24 ← Py.«tui».«headless».«_failure» «exc»
+              «failure» := (some __t24.1)
+              «reraise» := __t24.2
             else
-              throw __e21
+              throw __e22
           try
             let _ ← Py.«logic».«session».«Session».«close» «session» true
-          catch __e24 =>
-            if __e24.isa "BaseException" then
-              let «late» := __e24
-              let __t25 ← Py.«tui».«headless».«_failure» «late»
-              «late_failure» := __t25.1
-              «late_reraise» := __t25.2
-              «failure» := (← (do let __v26 ← (do if (← Py.__bool__ «failure») then pure (Py.narrow «failure») else pure «late_failure»); pure ((some __v26))))
+          catch __e25 =>
+            if __e25.isa "BaseException" then
+              let «late» := __e25
+              let __t26 ← Py.«tui».«headless».«_failure» «late»
+              «late_failure» := __t26.1
+              «late_reraise» := __t26.2
+              «failure» := (← (do let __v27 ← (do if (← Py.__bool__ «failure») then pure (Py.narrow «failure») else pure «late_failure»); pure ((some __v27))))
               «reraise» := (← (do if (← Py.__bool__ «reraise») then pure «reraise» else pure «late_reraise»))
             else
-              throw __e24
+              throw __e25
           if «failure».isNone then
             try
-              let _ ← (do let __v29 ← (do let __v28 ← Py.«tui».«headless».«_result» (Py.toValue («turn» : (Option Py.«logic».«session».«Turn»))) «session»; pure ((Py.toValue (__v28 : (Py.Dict String Py.Value))))); Py.callValueKw «write» [__v29] [("last", (Py.toValue (true : Bool)))])
-            catch __e27 =>
-              if __e27.isa "BaseException" then
-                let «exc» := __e27
-                let __t30 ← Py.«tui».«headless».«_failure» «exc»
-                «failure» := (some __t30.1)
-                «reraise» := __t30.2
+              let _ ← (do let __v30 ← (do let __v29 ← Py.«tui».«headless».«_result» (Py.toValue («turn» : (Option Py.«logic».«session».«Turn»))) «session»; pure ((Py.toValue (__v29 : (Py.Dict String Py.Value))))); Py.callValueKw «write» [__v30] [("last", (Py.toValue (true : Bool)))])
+            catch __e28 =>
+              if __e28.isa "BaseException" then
+                let «exc» := __e28
+                let __t31 ← Py.«tui».«headless».«_failure» «exc»
+                «failure» := (some __t31.1)
+                «reraise» := __t31.2
               else
-                throw __e27
+                throw __e28
           if «failure».isSome then
             let _ ← Py.callValueKw «write» [(Py.toValue ((Py.narrow «failure») : (Py.Dict String String)))] [("last", (Py.toValue (true : Bool)))]
           return ((Py.Flow.next : Py.Flow Int), («failure», «late_failure», «late_reraise», «reraise», «turn»)) : Py.M (Py.Flow Int × ((Option (Py.Dict String String)) × (Py.Dict String String) × (Option Py.Exc) × (Option Py.Exc) × (Option Py.«logic».«session».«Turn»)))))
-      «failure» := __w31.2.1
-      «late_failure» := __w31.2.2.1
-      «late_reraise» := __w31.2.2.2.1
-      «reraise» := __w31.2.2.2.2.1
-      «turn» := __w31.2.2.2.2.2
-      match __w31.1 with
+      «failure» := __w32.2.1
+      «late_failure» := __w32.2.2.1
+      «late_reraise» := __w32.2.2.2.1
+      «reraise» := __w32.2.2.2.2.1
+      «turn» := __w32.2.2.2.2.2
+      match __w32.1 with
       | .ret __v => return ((Py.Flow.ret __v : Py.Flow Int), («failure», «late_failure», «late_reraise», «opened», «propagate», «reraise», «session», «setup_failure», «turn»))
       | .brk => return (Py.Flow.brk, («failure», «late_failure», «late_reraise», «opened», «propagate», «reraise», «session», «setup_failure», «turn»))
       | .cont => return (Py.Flow.cont, («failure», «late_failure», «late_reraise», «opened», «propagate», «reraise», «session», «setup_failure», «turn»))
       | _ => pure ()
       return ((Py.Flow.next : Py.Flow Int), («failure», «late_failure», «late_reraise», «opened», «propagate», «reraise», «session», «setup_failure», «turn»)) : Py.M (Py.Flow Int × ((Option (Py.Dict String String)) × (Py.Dict String String) × (Option Py.Exc) × Py.Value × (Option Py.Exc) × (Option Py.Exc) × Py.Value × (Py.Dict String String) × (Option Py.«logic».«session».«Turn»)))))
-  «failure» := __w32.2.1
-  «late_failure» := __w32.2.2.1
-  «late_reraise» := __w32.2.2.2.1
-  «opened» := __w32.2.2.2.2.1
-  «propagate» := __w32.2.2.2.2.2.1
-  «reraise» := __w32.2.2.2.2.2.2.1
-  «session» := __w32.2.2.2.2.2.2.2.1
-  «setup_failure» := __w32.2.2.2.2.2.2.2.2.1
-  «turn» := __w32.2.2.2.2.2.2.2.2.2
-  match __w32.1 with
+  «failure» := __w33.2.1
+  «late_failure» := __w33.2.2.1
+  «late_reraise» := __w33.2.2.2.1
+  «opened» := __w33.2.2.2.2.1
+  «propagate» := __w33.2.2.2.2.2.1
+  «reraise» := __w33.2.2.2.2.2.2.1
+  «session» := __w33.2.2.2.2.2.2.2.1
+  «setup_failure» := __w33.2.2.2.2.2.2.2.2.1
+  «turn» := __w33.2.2.2.2.2.2.2.2.2
+  match __w33.1 with
   | .ret __v => return __v
   | _ => pure ()
   if «reraise».isSome then
     throw (Py.narrow «reraise»)
   if («failure».isSome || «turn».isNone) then
     return Py.«tui».«headless».«EXIT_INCOMPLETE»
-  return (← (do let __v33 ← Py.«logic».«session».«Turn».«succeeded» (Py.narrow «turn»); pure ((if __v33 then Py.«tui».«headless».«EXIT_OK» else Py.«tui».«headless».«EXIT_INCOMPLETE»))))
+  return (← (do let __v34 ← Py.«logic».«session».«Turn».«succeeded» (Py.narrow «turn»); pure ((if __v34 then Py.«tui».«headless».«EXIT_OK» else Py.«tui».«headless».«EXIT_INCOMPLETE»))))

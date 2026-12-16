@@ -169,18 +169,18 @@ def Py.«logic».«common».«workspace».«Workspace».«resolve» («self» : 
     «normed» := (← (do let __v9 ← (do let __v8 ← (do let __v7 ← Py.ext "os.path.normpath" [«rooted»]; (Py.fromValue __v7 : Py.M String)); pure ((Py.toValue (__v8 : String)))); Py.ext "pathlib.Path" [__v9]))
     for __it in [(«normed», «rooted»).1, («normed», «rooted»).2] do
       «path» := __it
-      if (← (do if (← Py.__eq__ «path» «self».«root») then pure true else (do let __v11 ← (do let __v10 ← Py.ext "pathlib.Path.parents" [«path»]; (Py.fromValue __v10 : Py.M (List Py.Value))); pure ((__v11.contains «self».«root»))))) then
-        «candidate» := «path»
+      if (← (do if (← (do let __v10 ← Py.Value.asOutside «path»; pure ((← Py.__eq__ __v10 «self».«root»)))) then pure true else (do let __v13 ← (do let __v12 ← (do let __v11 ← Py.Value.asOutside «path»; Py.ext "pathlib.Path.parents" [__v11]); (Py.fromValue __v12 : Py.M (List Py.Value))); pure ((__v13.contains «self».«root»))))) then
+        «candidate» := (← Py.Value.asOutside «path»)
         break
-  «resolved» := (← (do let __v16 ← (do let __v15 ← (do let __v14 ← (do let __v13 ← (do if (← (do let __v12 ← Py.ext "pathlib.Path.is_absolute" [«candidate»]; (Py.fromValue __v12 : Py.M Bool))) then pure «candidate» else Py.ext "pathlib.Path.__truediv__" [«self».«root», «candidate»]); Py.ext "os.path.realpath" [__v13]); (Py.fromValue __v14 : Py.M String)); pure ((Py.toValue (__v15 : String)))); Py.ext "pathlib.Path" [__v16]))
+  «resolved» := (← (do let __v18 ← (do let __v17 ← (do let __v16 ← (do let __v15 ← (do if (← (do let __v14 ← Py.ext "pathlib.Path.is_absolute" [«candidate»]; (Py.fromValue __v14 : Py.M Bool))) then pure «candidate» else Py.ext "pathlib.Path.__truediv__" [«self».«root», «candidate»]); Py.ext "os.path.realpath" [__v15]); (Py.fromValue __v16 : Py.M String)); pure ((Py.toValue (__v17 : String)))); Py.ext "pathlib.Path" [__v18]))
   try
     let _ ← Py.ext "pathlib.Path.relative_to" [«resolved», «self».«root»]
-  catch __e17 =>
-    if __e17.isa "ValueError" then
-      let «exc» := __e17
+  catch __e19 =>
+    if __e19.isa "ValueError" then
+      let «exc» := __e19
       (do let __x0 := Py.«logic».«common».«workspace».«WORKSPACE_ESCAPE_MESSAGE»; let __m := __x0; Py.raise "WorkspaceEscapeError" ["WorkspaceEscapeError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
     else
-      throw __e17
+      throw __e19
   return «resolved»
 
 def Py.«logic».«common».«workspace».«Workspace».«contains» («self» : Py.«logic».«common».«workspace».«Workspace») («path» : Py.Value) : Py.M Bool := do

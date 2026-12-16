@@ -39245,6 +39245,9 @@
   },
   "logic.common.agent.AgentStream.__init__": {
    "end_line": 356,
+   "inout": [
+    "holder"
+   ],
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abagent\u00bb.\u00abAgentStream\u00bb.\u00ab__init__\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation.lean",
@@ -84516,6 +84519,14 @@
       "kind": "list"
      },
      "targets": []
+    },
+    "collections.deque.__len__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "int"
+     },
+     "targets": []
     }
    },
    "kind": "method",
@@ -117227,6 +117238,9 @@
   },
   "logic.session.TurnStream.__init__": {
    "end_line": 1952,
+   "inout": [
+    "holder"
+   ],
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abTurnStream\u00bb.\u00ab__init__\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation.lean",

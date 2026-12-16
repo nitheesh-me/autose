@@ -32,15 +32,15 @@ def Py.«tui».«keys».«KeyReader».«active» («self» : Py.Value) : Py.M Bo
   return (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_saved"; (Py.fromValue __v1 : Py.M (Option (List Py.Value)))); pure (__v2.isSome)))
 
 def Py.«tui».«keys».«KeyReader».«available» [Py.Funcs] («self» : Py.Value) : Py.M Bool := do
-  if (← (do let __v1 ← (Py.readGlobal "tui.keys.termios"); pure (__v1.isNone))) then
+  if (← (do let __v2 ← (do let __v1 ← (Py.readGlobal "tui.keys.termios"); Py.Value.asOutside __v1); pure (__v2.isNone))) then
     return (← Py.Value.castError "code the type checker finds unreachable" Py.Value.none)
   try
-    return (← (do if (← (do let __v5 ← Py.getAttr «self» "_stream"; pure (!__v5.isNone))) then (do let __v6 ← (do let __o := (← Py.getAttr «self» "_stream"); match __o with | .handle __c _ => (do let __f ← Py.ext (__c ++ ".isatty") [__o]; Py.callValueKw __f [] []) | .none => Py.builtinRaise "AttributeError" "'NoneType' object has no attribute 'isatty'" | __v => Py.Value.castError "the method isatty of a value, dynamically" __v); Py.__bool__ __v6) else pure false))
-  catch __e2 =>
-    if __e2.isa "AttributeError" || __e2.isa "ValueError" then
+    return (← (do if (← (do let __v6 ← Py.getAttr «self» "_stream"; pure (!__v6.isNone))) then (do let __v7 ← (do let __o := (← Py.getAttr «self» "_stream"); match __o with | .handle __c _ => (do let __f ← Py.ext (__c ++ ".isatty") [__o]; Py.callValueKw __f [] []) | .none => Py.builtinRaise "AttributeError" "'NoneType' object has no attribute 'isatty'" | __v => Py.Value.castError "the method isatty of a value, dynamically" __v); Py.__bool__ __v7) else pure false))
+  catch __e3 =>
+    if __e3.isa "AttributeError" || __e3.isa "ValueError" then
       return false
     else
-      throw __e2
+      throw __e3
   Py.builtinRaise "RuntimeError" "fell off the end"
 
 def Py.«tui».«keys».«KeyReader».«read» [Py.Funcs] («self» : Py.Value) : Py.M String := do

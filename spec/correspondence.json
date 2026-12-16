@@ -1,5 +1,5 @@
 {
- "commit": "f7989916e8871e742b080822bb55c33eedbce9cd",
+ "commit": "2d41ec815d10ac93eced20fb43d3376ee97c2b77",
  "part1": {
   "drs": [
    {
@@ -416,7 +416,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.DR.DR_005.extracted_feedback_notes_text", "file": "spec/AutoSEModel/DR/DR005Py.lean", "line": 117, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.DR.DR_005.extracted_keeps_planned_text", "file": "spec/AutoSEModel/DR/DR005Py.lean", "line": 91, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Pipeline.Ledger.downstream_updates_status_only", "file": "spec/AutoSEModel/Pipeline/Ledger.lean", "line": 528, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.DR.DR_005.extracted_feedback_notes_text", "file": "spec/AutoSEModel/DR/DR005Py.lean", "line": 119, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.DR.DR_005.extracted_keeps_planned_text", "file": "spec/AutoSEModel/DR/DR005Py.lean", "line": 91, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Pipeline.Ledger.downstream_updates_status_only", "file": "spec/AutoSEModel/Pipeline/Ledger.lean", "line": 528, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["logic.requirements.keep_planned_text", "logic.workflows.staged.StagedWorkflow._adopt", "logic.workflows.staged._text_kept_feedback"],
       "differential_tests": ["test_differential_pipeline.py::test_keep_planned_text"]
      },
@@ -842,7 +842,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Approval.Gate.summary_is_the_call", "file": "spec/AutoSEModel/Approval/GateClaims.lean", "line": 112, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.DR.DR_012.summary_first", "file": "spec/AutoSEModel/DR/DR012Py.lean", "line": 140, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.Approval.Gate.summary_is_the_call", "file": "spec/AutoSEModel/Approval/GateClaims.lean", "line": 112, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.DR.DR_012.summary_first", "file": "spec/AutoSEModel/DR/DR012Py.lean", "line": 138, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["logic.common.approval.ApprovalRequest", "logic.common.approval.ApprovalRequest.summary", "logic.common.execution.ToolExecutor._resolve_approval"],
       "differential_tests": ["test_differential_approval.py::test_execute", "test_differential_approval.py::test_summary"]
      },
@@ -1126,7 +1126,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.AgentLoop.reasoning_read_from_any_field", "file": "spec/AutoSEModel/AgentLoop/Stream.lean", "line": 568, "axioms": ["propext", "Quot.sound"]}, {"decl": "AutoSE.DR.DR_016.reasoning_of_reads", "file": "spec/AutoSEModel/DR/DR016Py.lean", "line": 60, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.AgentLoop.reasoning_read_from_any_field", "file": "spec/AutoSEModel/AgentLoop/Stream.lean", "line": 568, "axioms": ["propext", "Quot.sound"]}, {"decl": "AutoSE.DR.DR_016.reasoning_of_reads", "file": "spec/AutoSEModel/DR/DR016Py.lean", "line": 58, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["logic.inference.openai_compatible._reasoning_of", "logic.inference.openai_compatible.OpenAICompatibleChatModel._normalise"],
       "differential_tests": ["test_differential_agentloop.py::test_normalise_calls", "test_differential_agentloop.py::test_reasoning_of"]
      },
@@ -1562,13 +1562,13 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Session.Journal.bytes_restored_exactly", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 330, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.Session.Journal.bytes_restored_exactly", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 331, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["logic.common.changes.ChangeJournal.observe", "logic.common.changes.ChangeJournal.record", "logic.common.changes.FileChange"],
       "differential_tests": ["test_differential_session.py::test_record"]
      },
-     {"id": "DR-024.c2", "kind": "safety", "quote": "A refused write returns an `Error:` string, which is how a refusal is distinguished from a change.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Session.Journal.refusal_not_recorded", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 393, "axioms": ["propext", "Classical.choice", "Quot.sound"]}], "python": ["logic.common.changes.ChangeJournal.observe"], "differential_tests": []},
-     {"id": "DR-024.c3", "kind": "architecture", "quote": "`track_changes` wraps `write_file` and `edit_file` only, so a file a shell command creates or rewrites never becomes a `FileChange`.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Session.Journal.shell_writes_not_journalled", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 883, "axioms": ["propext"]}], "python": ["logic.common.changes.track_changes"], "differential_tests": ["test_differential_slips.py::test_recorded"]},
-     {"id": "DR-024.c4", "kind": "safety", "quote": "Five edits to one file coalesce into one change whose `before` is what the file said when the turn started and whose `after` is its current content.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Session.Journal.edits_coalesce", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 466, "axioms": ["propext", "Classical.choice", "Quot.sound"]}], "python": ["logic.common.changes.ChangeJournal.record"], "differential_tests": ["test_differential_session.py::test_record"]},
+     {"id": "DR-024.c2", "kind": "safety", "quote": "A refused write returns an `Error:` string, which is how a refusal is distinguished from a change.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Session.Journal.refusal_not_recorded", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 394, "axioms": ["propext", "Classical.choice", "Quot.sound"]}], "python": ["logic.common.changes.ChangeJournal.observe"], "differential_tests": []},
+     {"id": "DR-024.c3", "kind": "architecture", "quote": "`track_changes` wraps `write_file` and `edit_file` only, so a file a shell command creates or rewrites never becomes a `FileChange`.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Session.Journal.shell_writes_not_journalled", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 884, "axioms": ["propext"]}], "python": ["logic.common.changes.track_changes"], "differential_tests": ["test_differential_slips.py::test_recorded"]},
+     {"id": "DR-024.c4", "kind": "safety", "quote": "Five edits to one file coalesce into one change whose `before` is what the file said when the turn started and whose `after` is its current content.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Session.Journal.edits_coalesce", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 467, "axioms": ["propext", "Classical.choice", "Quot.sound"]}], "python": ["logic.common.changes.ChangeJournal.record"], "differential_tests": ["test_differential_session.py::test_record"]},
      {
       "id": "DR-024.c5",
       "kind": "safety",
@@ -1576,11 +1576,11 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Session.Journal.back_to_start_leaves_nothing_past_the_cap", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 580, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.Session.Journal.back_to_start_leaves_nothing_past_the_cap", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 581, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["logic.common.changes.ChangeJournal.record", "logic.common.changes.ChangeJournal.changes", "logic.common.changes.ChangeJournal._snapshot"],
       "differential_tests": ["test_differential_session.py::test_record"]
      },
-     {"id": "DR-024.c6", "kind": "safety", "quote": "`revert()` compares each file's current content against what the journal last wrote.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Session.Journal.revert_only_own_content", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1190, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.common.changes.ChangeJournal.revert", "logic.common.changes.ChangeJournal._revert_one"], "differential_tests": ["test_differential_session.py::test_revert"]},
+     {"id": "DR-024.c6", "kind": "safety", "quote": "`revert()` compares each file's current content against what the journal last wrote.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Session.Journal.revert_only_own_content", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1191, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.common.changes.ChangeJournal.revert", "logic.common.changes.ChangeJournal._revert_one"], "differential_tests": ["test_differential_session.py::test_revert"]},
      {
       "id": "DR-024.c7",
       "kind": "safety",
@@ -1588,7 +1588,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Session.Journal.mid_turn_edit_not_overwritten", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 626, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.Session.Journal.mid_turn_edit_not_overwritten", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 627, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["logic.common.changes.ChangeJournal._revert_one", "logic.common.changes.RevertReport", "logic.common.changes.ChangeJournal.record"],
       "differential_tests": ["test_differential_session.py::test_record", "test_differential_session.py::test_revert"]
      },
@@ -1599,7 +1599,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.DR.DR_024.extracted_partial_revert_report", "file": "spec/AutoSEModel/DR/DR024Py.lean", "line": 77, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Session.Journal.partial_revert_keeps_only_skipped", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 701, "axioms": ["propext", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.DR.DR_024.extracted_partial_revert_report", "file": "spec/AutoSEModel/DR/DR024Py.lean", "line": 78, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Session.Journal.partial_revert_keeps_only_skipped", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 702, "axioms": ["propext", "Quot.sound"]}],
       "python": ["logic.common.changes.ChangeJournal.revert", "logic.common.changes.RevertReport.complete"],
       "differential_tests": ["test_differential_session.py::test_revert"]
      },
@@ -1610,7 +1610,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.DR.DR_024.from_changes_reconstructs", "file": "spec/AutoSEModel/DR/DR024Py.lean", "line": 121, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Session.Journal.rebuilt_journal_reverts_alike", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 731, "axioms": ["propext", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.DR.DR_024.from_changes_reconstructs", "file": "spec/AutoSEModel/DR/DR024Py.lean", "line": 122, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Session.Journal.rebuilt_journal_reverts_alike", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 732, "axioms": ["propext", "Quot.sound"]}],
       "python": ["logic.common.changes.ChangeJournal.from_changes", "logic.session.Session.undo_last_change"],
       "differential_tests": ["test_differential_session.py::test_revert", "test_differential_session.py::test_undo_last_change"]
      },
@@ -1621,11 +1621,11 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.DR.DR_012.extracted_policies", "file": "spec/AutoSEModel/DR/DR012Py.lean", "line": 67, "axioms": ["propext", "Quot.sound"]}, {"decl": "AutoSE.Session.Journal.edit_approval_per_session", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 917, "axioms": ["propext"]}],
+      "theorems": [{"decl": "AutoSE.DR.DR_012.extracted_policies", "file": "spec/AutoSEModel/DR/DR012Py.lean", "line": 67, "axioms": ["propext", "Quot.sound"]}, {"decl": "AutoSE.Session.Journal.edit_approval_per_session", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 918, "axioms": ["propext"]}],
       "python": ["logic.common.approval.ApprovalPolicy.including_edits", "logic.common.approval.ApprovalPolicy.gates_edits", "logic.session.Session.approval_policy"],
       "differential_tests": []
      },
-     {"id": "DR-024.c11", "kind": "architecture", "quote": "Undo is not a general history: it reverts the most recent turn that wrote, not an arbitrary point.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Session.Journal.undo_passes_over_only_what_never_can_be_undone", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1371, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.session.Session.undo_last_change", "logic.session.Session._turn_to_undo"], "differential_tests": ["test_differential_session.py::test_undo_last_change"]},
+     {"id": "DR-024.c11", "kind": "architecture", "quote": "Undo is not a general history: it reverts the most recent turn that wrote, not an arbitrary point.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Session.Journal.undo_passes_over_only_what_never_can_be_undone", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1372, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.session.Session.undo_last_change", "logic.session.Session._turn_to_undo"], "differential_tests": ["test_differential_session.py::test_undo_last_change"]},
      {
       "id": "DR-024.c12",
       "kind": "bound",
@@ -1633,7 +1633,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.DR.DR_024.extracted_cap_reasons", "file": "spec/AutoSEModel/DR/DR024Py.lean", "line": 52, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Session.Journal.past_file_cap_reported_not_restorable", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 824, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.DR.DR_024.extracted_cap_reasons", "file": "spec/AutoSEModel/DR/DR024Py.lean", "line": 52, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Session.Journal.past_file_cap_reported_not_restorable", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 825, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["logic.common.changes.ChangeJournal._too_large_reason", "logic.common.changes.ChangeJournal._snapshot", "logic.common.changes.ChangeJournal.record", "logic.common.changes.ChangeJournal._past_file_cap_reason"],
       "differential_tests": ["test_differential_session.py::test_record"]
      },
@@ -1644,7 +1644,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Session.Journal.mid_turn_edit_not_overwritten", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 626, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.Session.Journal.mid_turn_edit_not_overwritten", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 627, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["logic.common.changes.ChangeJournal.record", "logic.common.changes.ChangeJournal._revert_one"],
       "differential_tests": ["test_differential_session.py::test_record", "test_differential_session.py::test_revert"]
      },
@@ -1667,12 +1667,12 @@
       "status": "proved",
       "reason": "",
       "theorems": [
-       {"decl": "AutoSE.Session.Journal.cannot_undo_is_never_restored", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1611, "axioms": ["propext", "Classical.choice", "Quot.sound"]},
-       {"decl": "AutoSE.Session.Journal.passed_over_names_every_later_file", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1468, "axioms": ["propext", "Quot.sound"]},
-       {"decl": "AutoSE.Session.Journal.passed_over_names_later_files", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1448, "axioms": ["propext", "Classical.choice", "Quot.sound"]},
-       {"decl": "AutoSE.Session.Journal.undo_leaves_a_later_runs_file_alone", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1534, "axioms": ["propext", "Quot.sound"]},
-       {"decl": "AutoSE.Session.Journal.undo_passes_over_only_what_never_can_be_undone", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1371, "axioms": ["propext", "Quot.sound"]},
-       {"decl": "AutoSE.Session.Journal.undo_puts_back_what_it_could", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1665, "axioms": ["propext", "Classical.choice", "Quot.sound"]}
+       {"decl": "AutoSE.Session.Journal.cannot_undo_is_never_restored", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1612, "axioms": ["propext", "Classical.choice", "Quot.sound"]},
+       {"decl": "AutoSE.Session.Journal.passed_over_names_every_later_file", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1469, "axioms": ["propext", "Quot.sound"]},
+       {"decl": "AutoSE.Session.Journal.passed_over_names_later_files", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1449, "axioms": ["propext", "Classical.choice", "Quot.sound"]},
+       {"decl": "AutoSE.Session.Journal.undo_leaves_a_later_runs_file_alone", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1535, "axioms": ["propext", "Quot.sound"]},
+       {"decl": "AutoSE.Session.Journal.undo_passes_over_only_what_never_can_be_undone", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1372, "axioms": ["propext", "Quot.sound"]},
+       {"decl": "AutoSE.Session.Journal.undo_puts_back_what_it_could", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1666, "axioms": ["propext", "Classical.choice", "Quot.sound"]}
       ],
       "python": ["logic.session.Session.undo_last_change", "logic.session.Session._turn_to_undo", "logic.session.Session._passed_over", "logic.session.Session._blocker", "logic.common.changes.never_restorable"],
       "differential_tests": ["test_differential_session.py::test_undo_last_change"]
@@ -1685,10 +1685,10 @@
       "status": "proved",
       "reason": "",
       "theorems": [
-       {"decl": "AutoSE.Session.Journal.cannot_undo_is_never_restored", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1611, "axioms": ["propext", "Classical.choice", "Quot.sound"]},
-       {"decl": "AutoSE.Session.Journal.undo_fallback_says_why_each_file_stays", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1571, "axioms": ["propext", "Classical.choice", "Quot.sound"]},
-       {"decl": "AutoSE.Session.Journal.undo_passes_over_only_what_never_can_be_undone", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1371, "axioms": ["propext", "Quot.sound"]},
-       {"decl": "AutoSE.Session.Journal.undo_puts_back_what_it_could", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1665, "axioms": ["propext", "Classical.choice", "Quot.sound"]}
+       {"decl": "AutoSE.Session.Journal.cannot_undo_is_never_restored", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1612, "axioms": ["propext", "Classical.choice", "Quot.sound"]},
+       {"decl": "AutoSE.Session.Journal.undo_fallback_says_why_each_file_stays", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1572, "axioms": ["propext", "Classical.choice", "Quot.sound"]},
+       {"decl": "AutoSE.Session.Journal.undo_passes_over_only_what_never_can_be_undone", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1372, "axioms": ["propext", "Quot.sound"]},
+       {"decl": "AutoSE.Session.Journal.undo_puts_back_what_it_could", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1666, "axioms": ["propext", "Classical.choice", "Quot.sound"]}
       ],
       "python": ["logic.session.Session.undo_last_change", "logic.session.Session._turn_to_undo", "logic.common.changes.never_restorable"],
       "differential_tests": ["test_differential_session.py::test_undo_last_change"]
@@ -1700,7 +1700,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.DR.DR_024.extracted_abort_note", "file": "spec/AutoSEModel/DR/DR024Py.lean", "line": 87, "axioms": []}, {"decl": "AutoSE.Session.Store.summary_abort_keeps_turn", "file": "spec/AutoSEModel/Session/Store.lean", "line": 377, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.DR.DR_024.extracted_abort_note", "file": "spec/AutoSEModel/DR/DR024Py.lean", "line": 88, "axioms": []}, {"decl": "AutoSE.Session.Store.summary_abort_keeps_turn", "file": "spec/AutoSEModel/Session/Store.lean", "line": 377, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["logic.session.Session._record", "tui.app.abort_note", "tui.app.App._turn"],
       "differential_tests": ["test_differential_agentloop.py::test_record_interrupted_in_the_summary", "test_differential_agentloop.py::test_record_reports_a_dropped_exchange", "test_differential_cheap_loop.py::test_record_shows_the_whole_answer", "test_differential_session.py::test_abort_note"]
      },
@@ -1845,7 +1845,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.DR.DR_026.extracted_path_in_sessions_dir", "file": "spec/AutoSEModel/DR/DR026Py.lean", "line": 146, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.DR.DR_026.extracted_safe_id_cannot_escape", "file": "spec/AutoSEModel/DR/DR026Py.lean", "line": 36, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Session.Store.safe_id_cannot_escape", "file": "spec/AutoSEModel/Session/Store.lean", "line": 44, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.DR.DR_026.extracted_path_in_sessions_dir", "file": "spec/AutoSEModel/DR/DR026Py.lean", "line": 147, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.DR.DR_026.extracted_safe_id_cannot_escape", "file": "spec/AutoSEModel/DR/DR026Py.lean", "line": 37, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Session.Store.safe_id_cannot_escape", "file": "spec/AutoSEModel/Session/Store.lean", "line": 44, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["logic.persistence._safe_id", "logic.persistence.FileSessionStore._path"],
       "differential_tests": ["test_differential_session.py::test_safe_id"]
      },
@@ -1857,7 +1857,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.DR.DR_026.is_format_only_version", "file": "spec/AutoSEModel/DR/DR026Py.lean", "line": 162, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Session.Store.only_format_one_parsed", "file": "spec/AutoSEModel/Session/Store.lean", "line": 259, "axioms": ["propext", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.DR.DR_026.is_format_only_version", "file": "spec/AutoSEModel/DR/DR026Py.lean", "line": 163, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Session.Store.only_format_one_parsed", "file": "spec/AutoSEModel/Session/Store.lean", "line": 259, "axioms": ["propext", "Quot.sound"]}],
       "python": ["logic.persistence.SessionRecord.from_dict", "logic.persistence._decode", "logic.persistence.SessionStoreError", "logic.persistence._is_format", "logic.persistence._version_refusal"],
       "differential_tests": ["test_differential_session.py::test_version_refused"]
      },
@@ -1927,7 +1927,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.DR.DR_026.extracted_dropped_content_keeps_kind", "file": "spec/AutoSEModel/DR/DR026Py.lean", "line": 120, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Session.Store.dropped_content_keeps_kind", "file": "spec/AutoSEModel/Session/Store.lean", "line": 850, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.DR.DR_026.extracted_dropped_content_keeps_kind", "file": "spec/AutoSEModel/DR/DR026Py.lean", "line": 121, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Session.Store.dropped_content_keeps_kind", "file": "spec/AutoSEModel/Session/Store.lean", "line": 850, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["logic.persistence._bound_changes", "logic.common.changes.FileChange.kind", "logic.common.changes.FileChange.without_content"],
       "differential_tests": ["test_differential_session.py::test_bound_changes", "test_differential_session.py::test_bounded"]
      },
@@ -2616,7 +2616,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.DR.DR_036.extracted_mask_shows_at_most_the_tail", "file": "spec/AutoSEModel/DR/DR036Py.lean", "line": 35, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Providers.Credentials.mask_shows_at_most_the_tail", "file": "spec/AutoSEModel/Providers/Credentials.lean", "line": 165, "axioms": ["propext", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.DR.DR_036.extracted_mask_shows_at_most_the_tail", "file": "spec/AutoSEModel/DR/DR036Py.lean", "line": 37, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Providers.Credentials.mask_shows_at_most_the_tail", "file": "spec/AutoSEModel/Providers/Credentials.lean", "line": 165, "axioms": ["propext", "Quot.sound"]}],
       "python": ["logic.credentials.mask_key", "logic.credentials.KeyView"],
       "differential_tests": ["test_differential_providers.py::test_providers_mask_key"]
      },
@@ -3036,7 +3036,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Approval.Bridge.refusal_reason_reaches_model", "file": "spec/AutoSEModel/Approval/BridgeClaims.lean", "line": 110, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.DR.DR_012.denial_carries_reason", "file": "spec/AutoSEModel/DR/DR012Py.lean", "line": 196, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.Approval.Bridge.refusal_reason_reaches_model", "file": "spec/AutoSEModel/Approval/BridgeClaims.lean", "line": 110, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.DR.DR_012.denial_carries_reason", "file": "spec/AutoSEModel/DR/DR012Py.lean", "line": 194, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["gui.bridge.SessionBridge.resolve_approval", "logic.common.approval.ApprovalDecision.deny", "logic.common.approval.denial_result"],
       "differential_tests": ["test_differential_approval.py::test_denial_result"]
      },
@@ -3173,7 +3173,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.DR.DR_045.extracted_undo_named_only_when_restorable", "file": "spec/AutoSEModel/DR/DR045Py.lean", "line": 102, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Pipeline.Messages.undo_named_only_when_restorable", "file": "spec/AutoSEModel/Pipeline/Messages.lean", "line": 395, "axioms": ["propext", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.DR.DR_045.extracted_undo_named_only_when_restorable", "file": "spec/AutoSEModel/DR/DR045Py.lean", "line": 104, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Pipeline.Messages.undo_named_only_when_restorable", "file": "spec/AutoSEModel/Pipeline/Messages.lean", "line": 395, "axioms": ["propext", "Quot.sound"]}],
       "python": ["gui.bridge.dashboard_review_changes", "logic.workflows.base.WorkflowRequest.review_words", "logic.common.changes.never_restorable", "logic.session.Session._turn_to_undo", "logic.session.Session.undo_turn"],
       "differential_tests": ["test_differential_messages.py::test_review_words", "test_differential_session.py::test_undo_last_change"]
      },
@@ -3184,7 +3184,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.DR.DR_045.extracted_never_restorable_says_why", "file": "spec/AutoSEModel/DR/DR045Py.lean", "line": 35, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.DR.DR_045.extracted_no_copy_names_no_control", "file": "spec/AutoSEModel/DR/DR045Py.lean", "line": 123, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Pipeline.Messages.no_copy_names_no_control", "file": "spec/AutoSEModel/Pipeline/Messages.lean", "line": 426, "axioms": ["propext", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.DR.DR_045.extracted_never_restorable_says_why", "file": "spec/AutoSEModel/DR/DR045Py.lean", "line": 36, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.DR.DR_045.extracted_no_copy_names_no_control", "file": "spec/AutoSEModel/DR/DR045Py.lean", "line": 125, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Pipeline.Messages.no_copy_names_no_control", "file": "spec/AutoSEModel/Pipeline/Messages.lean", "line": 426, "axioms": ["propext", "Quot.sound"]}],
       "python": ["gui.bridge.dashboard_review_changes", "logic.common.changes.never_restorable"],
       "differential_tests": ["test_differential_messages.py::test_review_words", "test_differential_session.py::test_undo_last_change"]
      }
@@ -4048,7 +4048,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Session.Journal.undo_one_file_restores_only_it", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1200, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.Session.Journal.undo_one_file_restores_only_it", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1201, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["logic.session.Session.undo_file", "logic.common.changes.ChangeJournal.revert", "logic.common.changes.ChangeJournal._revert_one"],
       "differential_tests": ["test_differential_session.py::test_revert", "test_differential_session.py::test_undo_file"]
      },
@@ -4059,12 +4059,12 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Session.Journal.undo_one_file_needs_own_bytes", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1222, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.Session.Journal.undo_one_file_needs_own_bytes", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1223, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["logic.session.Session.undo_file", "logic.common.changes.ChangeJournal._revert_one"],
       "differential_tests": ["test_differential_session.py::test_revert", "test_differential_session.py::test_undo_file"]
      },
-     {"id": "DR-061.c3", "kind": "safety", "quote": "A later run whose record still holds a change to the file comes first, and the reason names it", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Session.Journal.later_run_comes_first", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1256, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.session.Session.undo_file", "logic.session.Session._later_change"], "differential_tests": ["test_differential_session.py::test_undo_file"]},
-     {"id": "DR-061.c4", "kind": "safety", "quote": "That holds even when the file's bytes match this run's again (a later run wrote them back)", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Session.Journal.later_run_comes_first", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1256, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.session.Session._later_change"], "differential_tests": ["test_differential_session.py::test_undo_file"]},
+     {"id": "DR-061.c3", "kind": "safety", "quote": "A later run whose record still holds a change to the file comes first, and the reason names it", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Session.Journal.later_run_comes_first", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1257, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.session.Session.undo_file", "logic.session.Session._later_change"], "differential_tests": ["test_differential_session.py::test_undo_file"]},
+     {"id": "DR-061.c4", "kind": "safety", "quote": "That holds even when the file's bytes match this run's again (a later run wrote them back)", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Session.Journal.later_run_comes_first", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1257, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.session.Session._later_change"], "differential_tests": ["test_differential_session.py::test_undo_file"]},
      {
       "id": "DR-061.c5",
       "kind": "safety",
@@ -4072,11 +4072,11 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Session.Journal.unkept_refused_with_its_reason", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1267, "axioms": ["propext", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.Session.Journal.unkept_refused_with_its_reason", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1268, "axioms": ["propext", "Quot.sound"]}],
       "python": ["logic.session.Session.undo_file", "logic.common.changes.ChangeJournal._too_large_reason", "logic.persistence.SessionRecord.bounded"],
       "differential_tests": ["test_differential_session.py::test_bounded", "test_differential_session.py::test_undo_file"]
      },
-     {"id": "DR-061.c6", "kind": "safety", "quote": "The change moves from the run's `changes` to its `undone` list, the session is saved, and `changes_reverted` is emitted with the one path and the run's index.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Session.Journal.undone_moves_and_saves", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1278, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.session.Session.undo_file"], "differential_tests": ["test_differential_session.py::test_undo_file"]},
+     {"id": "DR-061.c6", "kind": "safety", "quote": "The change moves from the run's `changes` to its `undone` list, the session is saved, and `changes_reverted` is emitted with the one path and the run's index.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Session.Journal.undone_moves_and_saves", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1279, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.session.Session.undo_file"], "differential_tests": ["test_differential_session.py::test_undo_file"]},
      {
       "id": "DR-061.c7",
       "kind": "safety",
@@ -4084,7 +4084,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Session.Journal.whole_undo_passes_undone", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1734, "axioms": ["propext", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.Session.Journal.whole_undo_passes_undone", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1735, "axioms": ["propext", "Quot.sound"]}],
       "python": ["logic.session.Session.undo_last_change", "logic.session.Session._turn_to_undo"],
       "differential_tests": ["test_differential_session.py::test_undo_last_change"]
      },
@@ -4095,7 +4095,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Session.Journal.api_undo_statuses", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 2027, "axioms": ["propext"]}],
+      "theorems": [{"decl": "AutoSE.Session.Journal.api_undo_statuses", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 2028, "axioms": ["propext"]}],
       "python": ["gui.bridge.SessionBridge.undo", "gui.bridge.SessionBridge.undo_file", "gui.bridge.SessionBridge._require_nothing_running"],
       "differential_tests": []
      },
@@ -4106,7 +4106,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Session.Journal.undo_one_file_refuses_marked", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1242, "axioms": ["propext", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.Session.Journal.undo_one_file_refuses_marked", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1243, "axioms": ["propext", "Quot.sound"]}],
       "python": ["logic.session.Session.undo_file", "logic.common.changes.ChangeJournal._revert_one"],
       "differential_tests": ["test_differential_session.py::test_revert", "test_differential_session.py::test_undo_file"]
      },
@@ -4117,7 +4117,7 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Session.Journal.later_advice_can_be_followed", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1764, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Session.Journal.later_advice_moves_closer", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1833, "axioms": ["propext", "Quot.sound"]}, {"decl": "AutoSE.Session.Journal.undo_possible_once_nothing_later", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1894, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.Session.Journal.later_advice_can_be_followed", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1765, "axioms": ["propext", "Classical.choice", "Quot.sound"]}, {"decl": "AutoSE.Session.Journal.later_advice_moves_closer", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1834, "axioms": ["propext", "Quot.sound"]}, {"decl": "AutoSE.Session.Journal.undo_possible_once_nothing_later", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1895, "axioms": ["propext", "Classical.choice", "Quot.sound"]}],
       "python": ["logic.session.Session.undo_file", "logic.session.Session._later_change", "logic.session.Session._later_reason", "logic.session.Session._blocker", "logic.common.changes.never_restorable"],
       "differential_tests": ["test_differential_session.py::test_undo_file", "test_differential_session.py::test_undo_last_change"]
      },
@@ -4128,11 +4128,11 @@
       "scope": "model",
       "status": "proved",
       "reason": "",
-      "theorems": [{"decl": "AutoSE.Session.Journal.later_unrestorable_change_named", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1946, "axioms": ["propext", "Quot.sound"]}],
+      "theorems": [{"decl": "AutoSE.Session.Journal.later_unrestorable_change_named", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1947, "axioms": ["propext", "Quot.sound"]}],
       "python": ["logic.session.Session.undo_file", "logic.session.Session._later_reason", "logic.session.Session._blocker", "logic.common.changes.never_restorable"],
       "differential_tests": ["test_differential_session.py::test_undo_file", "test_differential_session.py::test_undo_last_change"]
      },
-     {"id": "DR-061.c12", "kind": "ux", "quote": "Such a change is named even when a newer run also changed the file.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Session.Journal.later_unrestorable_change_named", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1946, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.session.Session.undo_file", "logic.session.Session._later_reason", "logic.session.Session._blocker"], "differential_tests": ["test_differential_session.py::test_undo_file", "test_differential_session.py::test_undo_last_change"]}
+     {"id": "DR-061.c12", "kind": "ux", "quote": "Such a change is named even when a newer run also changed the file.", "scope": "model", "status": "proved", "reason": "", "theorems": [{"decl": "AutoSE.Session.Journal.later_unrestorable_change_named", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1947, "axioms": ["propext", "Quot.sound"]}], "python": ["logic.session.Session.undo_file", "logic.session.Session._later_reason", "logic.session.Session._blocker"], "differential_tests": ["test_differential_session.py::test_undo_file", "test_differential_session.py::test_undo_last_change"]}
     ],
     "counts": {"proved": 12, "refuted": 0, "unmodelled": 0, "out-of-scope": 0},
     "settled_pct": 100.0
@@ -5823,7 +5823,7 @@
     {"decl": "ollama_ignores_stream_false_before", "file": "spec/AutoSEModel/Providers/StreamSetting.lean", "line": 64},
     {"decl": "implemented_never_verified_not_suggested_before", "file": "spec/AutoSEModel/Session/FollowUps.lean", "line": 604},
     {"decl": "tests_only_run_gets_no_explain_before", "file": "spec/AutoSEModel/Session/FollowUps.lean", "line": 633},
-    {"decl": "oversize_round_trip_leaves_change_before", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 648},
+    {"decl": "oversize_round_trip_leaves_change_before", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 649},
     {"decl": "stop_before_the_turn_starts_wiped_before", "file": "spec/AutoSEModel/Session/Limits.lean", "line": 208},
     {"decl": "lookalike_deletes_open_file_before", "file": "spec/AutoSEModel/Session/Queue.lean", "line": 269},
     {"decl": "local_time_ids_not_chronological_before", "file": "spec/AutoSEModel/Session/Store.lean", "line": 75},
@@ -6245,7 +6245,7 @@
       "python": "gui.bridge.SessionBridge.undo",
       "line": 2263,
       "class": "SessionBridge",
-      "mirrored_by": [{"decl": "AutoSE.Dashboard.Desk.undo", "file": "spec/AutoSEModel/Dashboard/Desk.lean", "line": 108}, {"decl": "AutoSE.Session.Journal.apiUndo", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 2010}],
+      "mirrored_by": [{"decl": "AutoSE.Dashboard.Desk.undo", "file": "spec/AutoSEModel/Dashboard/Desk.lean", "line": 108}, {"decl": "AutoSE.Session.Journal.apiUndo", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 2011}],
       "differential_tests": [],
       "coverage": {"measured": true, "lines": {"hit": 0, "total": 10}, "branches": {"hit": 0, "total": 2, "missed": ["L2276->L2277", "L2276->L2278"]}, "raises": [{"line": 2277, "taken": false}], "excepts": [], "exercised_by": 0},
       "state_reads": ["_lock"],
@@ -6256,7 +6256,7 @@
       "python": "gui.bridge.SessionBridge.undo_file",
       "line": 2282,
       "class": "SessionBridge",
-      "mirrored_by": [{"decl": "AutoSE.Session.Journal.apiUndo", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 2010}],
+      "mirrored_by": [{"decl": "AutoSE.Session.Journal.apiUndo", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 2011}],
       "differential_tests": [],
       "coverage": {"measured": true, "lines": {"hit": 0, "total": 15}, "branches": {"hit": 0, "total": 2, "missed": ["L2300->L2301", "L2300->L2303"]}, "raises": [{"line": 2299, "taken": false}, {"line": 2302, "taken": false}], "excepts": [{"line": 2299, "type": "LookupError", "taken": false}], "exercised_by": 0},
       "state_reads": ["_lock"],
@@ -6398,7 +6398,7 @@
       "python": "gui.bridge.SessionBridge._require_nothing_running",
       "line": 2906,
       "class": "SessionBridge",
-      "mirrored_by": [{"decl": "AutoSE.Dashboard.Desk.reload", "file": "spec/AutoSEModel/Dashboard/Desk.lean", "line": 96}, {"decl": "AutoSE.Session.Journal.apiUndo", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 2010}],
+      "mirrored_by": [{"decl": "AutoSE.Dashboard.Desk.reload", "file": "spec/AutoSEModel/Dashboard/Desk.lean", "line": 96}, {"decl": "AutoSE.Session.Journal.apiUndo", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 2011}],
       "differential_tests": [],
       "coverage": {"measured": true, "lines": {"hit": 0, "total": 4}, "branches": {"hit": 0, "total": 2, "missed": ["L2915->exit", "L2915->L2916"]}, "raises": [{"line": 2917, "taken": false}], "excepts": [], "exercised_by": 0},
       "state_reads": ["_open"],
@@ -6544,7 +6544,7 @@
      {"python": "gui.server.DashboardHandler._processes", "line": 382, "class": "DashboardHandler", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 10}, "branches": {"hit": 0, "total": 6, "missed": ["L390->L391", "L390->L392", "L392->L393", "L392->L394", "L395->L396", "L395->L397"]}, "raises": [{"line": 396, "taken": false}], "excepts": [], "exercised_by": 0}},
      {"python": "gui.server.DashboardHandler._context", "line": 399, "class": "DashboardHandler", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 12}, "branches": {"hit": 0, "total": 6, "missed": ["L404->L405", "L404->L406", "L407->L409", "L407->L410", "L410->L411", "L410->L412"]}, "raises": [{"line": 403, "taken": false}, {"line": 405, "taken": false}, {"line": 411, "taken": false}], "excepts": [{"line": 403, "type": "(TypeError, ValueError)", "taken": false}], "exercised_by": 0}},
      {"python": "gui.server.DashboardHandler._tier", "line": 414, "class": "DashboardHandler", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 0}},
-     {"python": "gui.server.DashboardHandler._undo", "line": 420, "class": "DashboardHandler", "mirrored_by": [{"decl": "AutoSE.Session.Journal.apiUndo", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 2010}], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 8}, "branches": {"hit": 0, "total": 6, "missed": ["L424->L425", "L424->L426", "L426->L427", "L426->L428", "L428->L429", "L428->L430"]}, "raises": [{"line": 427, "taken": false}, {"line": 429, "taken": false}], "excepts": [], "exercised_by": 0}},
+     {"python": "gui.server.DashboardHandler._undo", "line": 420, "class": "DashboardHandler", "mirrored_by": [{"decl": "AutoSE.Session.Journal.apiUndo", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 2011}], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 8}, "branches": {"hit": 0, "total": 6, "missed": ["L424->L425", "L424->L426", "L426->L427", "L426->L428", "L428->L429", "L428->L430"]}, "raises": [{"line": 427, "taken": false}, {"line": 429, "taken": false}], "excepts": [], "exercised_by": 0}},
      {"python": "gui.server.DashboardHandler._clear", "line": 432, "class": "DashboardHandler", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 0}},
      {"python": "gui.server.DashboardHandler._reload", "line": 435, "class": "DashboardHandler", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 0}},
      {"python": "gui.server.DashboardHandler._session", "line": 438, "class": "DashboardHandler", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 15}, "branches": {"hit": 0, "total": 10, "missed": ["L441->L442", "L441->L443", "L443->L444", "L443->L447", "L444->L445", "L444->L446", "L454->L455", "L454->L458", "L458->L459", "L458->L460"]}, "raises": [{"line": 445, "taken": false}, {"line": 455, "taken": false}, {"line": 459, "taken": false}], "excepts": [], "exercised_by": 0}},
@@ -7021,10 +7021,10 @@
     "loc": 246,
     "functions": [
      {"python": "logic.common.approval.ApprovalPolicy.default", "line": 74, "class": "ApprovalPolicy", "mirrored_by": [{"decl": "AutoSE.Approval.Gate.Policy.default", "file": "spec/AutoSEModel/Approval/Gate.lean", "line": 31}], "differential_tests": ["test_differential_approval.py::test_fact_tables_match_source"], "coverage": {"measured": true, "lines": {"hit": 1, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 14}},
-     {"python": "logic.common.approval.ApprovalPolicy.including_edits", "line": 79, "class": "ApprovalPolicy", "mirrored_by": [{"decl": "AutoSE.Session.Journal.resolvePolicy", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 899}], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 1, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 3}},
-     {"python": "logic.common.approval.ApprovalPolicy.resolve", "line": 84, "class": "ApprovalPolicy", "mirrored_by": [{"decl": "AutoSE.Approval.Gate.Policy.resolve", "file": "spec/AutoSEModel/Approval/Gate.lean", "line": 34}, {"decl": "AutoSE.Session.Journal.resolvePolicy", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 899}], "differential_tests": ["test_differential_approval.py::test_execute"], "coverage": {"measured": true, "lines": {"hit": 1, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 4}},
+     {"python": "logic.common.approval.ApprovalPolicy.including_edits", "line": 79, "class": "ApprovalPolicy", "mirrored_by": [{"decl": "AutoSE.Session.Journal.resolvePolicy", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 900}], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 1, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 3}},
+     {"python": "logic.common.approval.ApprovalPolicy.resolve", "line": 84, "class": "ApprovalPolicy", "mirrored_by": [{"decl": "AutoSE.Approval.Gate.Policy.resolve", "file": "spec/AutoSEModel/Approval/Gate.lean", "line": 34}, {"decl": "AutoSE.Session.Journal.resolvePolicy", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 900}], "differential_tests": ["test_differential_approval.py::test_execute"], "coverage": {"measured": true, "lines": {"hit": 1, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 4}},
      {"python": "logic.common.approval.ApprovalPolicy.requires", "line": 87, "class": "ApprovalPolicy", "mirrored_by": [{"decl": "AutoSE.Approval.Gate.Policy.requires", "file": "spec/AutoSEModel/Approval/Gate.lean", "line": 38}], "differential_tests": ["test_differential_approval.py::test_execute"], "coverage": {"measured": true, "lines": {"hit": 1, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 5}, "state_reads": ["tools"], "state_modelled": ["tools"], "state_abstracted": []},
-     {"python": "logic.common.approval.ApprovalPolicy.gates_edits", "line": 91, "class": "ApprovalPolicy", "mirrored_by": [{"decl": "AutoSE.Session.Journal.gatesEdits", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 904}], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 1, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1}, "state_reads": ["tools"], "state_modelled": ["tools"], "state_abstracted": []},
+     {"python": "logic.common.approval.ApprovalPolicy.gates_edits", "line": 91, "class": "ApprovalPolicy", "mirrored_by": [{"decl": "AutoSE.Session.Journal.gatesEdits", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 905}], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 1, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1}, "state_reads": ["tools"], "state_modelled": ["tools"], "state_abstracted": []},
      {"python": "logic.common.approval.requires_approval", "line": 95, "class": null, "mirrored_by": [{"decl": "AutoSE.Approval.Gate.requiresApproval", "file": "spec/AutoSEModel/Approval/Gate.lean", "line": 41}], "differential_tests": ["test_differential_approval.py::test_fact_tables_match_source"], "coverage": {"measured": true, "lines": {"hit": 0, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 0}},
      {
       "python": "logic.common.approval.ApprovalRequest.summary",
@@ -7139,10 +7139,10 @@
      {"python": "logic.common.changes.FileChange.diff", "line": 233, "class": "FileChange", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 4, "total": 5}, "branches": {"hit": 3, "total": 4, "missed": ["L237->L238"]}, "raises": [], "excepts": [], "exercised_by": 2}, "state_reads": ["path", "reason", "restorable"], "state_modelled": ["path", "reason", "restorable"], "state_abstracted": []},
      {"python": "logic.common.changes.FileChange._diff_lines", "line": 241, "class": "FileChange", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 4, "total": 4}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1}, "state_reads": ["after", "before", "path"], "state_modelled": ["after", "before", "path"], "state_abstracted": []},
      {"python": "logic.common.changes.never_restorable", "line": 256, "class": null, "mirrored_by": [{"decl": "AutoSE.Session.Journal.neverRestorable", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 233}], "differential_tests": ["test_differential_session.py::test_undo_last_change"], "coverage": {"measured": true, "lines": {"hit": 5, "total": 5}, "branches": {"hit": 4, "total": 4, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1}},
-     {"python": "logic.common.changes.RevertReport.complete", "line": 287, "class": "RevertReport", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 0}, "state_reads": ["restored", "skipped"]},
-     {"python": "logic.common.changes.RevertReport.empty", "line": 291, "class": "RevertReport", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 0}, "state_reads": ["restored", "skipped"]},
+     {"python": "logic.common.changes.RevertReport.complete", "line": 287, "class": "RevertReport", "mirrored_by": [{"decl": "AutoSE.Session.Journal.Report.complete", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 267}], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 0}, "state_reads": ["restored", "skipped"], "state_modelled": ["restored", "skipped"], "state_abstracted": []},
+     {"python": "logic.common.changes.RevertReport.empty", "line": 291, "class": "RevertReport", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 0}, "state_reads": ["restored", "skipped"], "state_modelled": ["restored", "skipped"], "state_abstracted": []},
      {"python": "logic.common.changes.ChangeJournal.__init__", "line": 298, "class": "ChangeJournal", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 5, "total": 5}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 4}},
-     {"python": "logic.common.changes.ChangeJournal.from_changes", "line": 315, "class": "ChangeJournal", "mirrored_by": [{"decl": "AutoSE.Session.Journal.fromChanges", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 284}], "differential_tests": ["test_differential_session.py::test_revert"], "coverage": {"measured": true, "lines": {"hit": 3, "total": 3}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1}},
+     {"python": "logic.common.changes.ChangeJournal.from_changes", "line": 315, "class": "ChangeJournal", "mirrored_by": [{"decl": "AutoSE.Session.Journal.fromChanges", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 285}], "differential_tests": ["test_differential_session.py::test_revert"], "coverage": {"measured": true, "lines": {"hit": 3, "total": 3}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1}},
      {"python": "logic.common.changes.ChangeJournal.workspace", "line": 332, "class": "ChangeJournal", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 0}, "state_reads": ["_workspace"], "state_modelled": [], "state_abstracted": ["_workspace"]},
      {"python": "logic.common.changes.ChangeJournal.changes", "line": 336, "class": "ChangeJournal", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 1, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 4}, "state_reads": ["_changes"], "state_modelled": ["_changes"], "state_abstracted": []},
      {"python": "logic.common.changes.ChangeJournal.paths", "line": 340, "class": "ChangeJournal", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 1, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1}, "state_reads": ["_changes"], "state_modelled": ["_changes"], "state_abstracted": []},
@@ -7164,7 +7164,7 @@
       "state_modelled": ["_changes", "overflowed"],
       "state_abstracted": ["_max_tracked_files"]
      },
-     {"python": "logic.common.changes.ChangeJournal.revert", "line": 504, "class": "ChangeJournal", "mirrored_by": [{"decl": "AutoSE.Session.Journal.revert", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 277}], "differential_tests": ["test_differential_session.py::test_revert"], "coverage": {"measured": true, "lines": {"hit": 10, "total": 10}, "branches": {"hit": 6, "total": 6, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1}, "state_reads": ["_changes"], "state_modelled": ["_changes"], "state_abstracted": []},
+     {"python": "logic.common.changes.ChangeJournal.revert", "line": 504, "class": "ChangeJournal", "mirrored_by": [{"decl": "AutoSE.Session.Journal.revert", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 278}], "differential_tests": ["test_differential_session.py::test_revert"], "coverage": {"measured": true, "lines": {"hit": 10, "total": 10}, "branches": {"hit": 6, "total": 6, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1}, "state_reads": ["_changes"], "state_modelled": ["_changes"], "state_abstracted": []},
      {
       "python": "logic.common.changes.ChangeJournal._revert_one",
       "line": 532,
@@ -7187,7 +7187,7 @@
       "python": "logic.common.changes.track_changes",
       "line": 613,
       "class": null,
-      "mirrored_by": [{"decl": "AutoSE.Tools.Slips.recorded", "file": "spec/AutoSEModel/Tools/Slips.lean", "line": 159}, {"decl": "AutoSE.Pipeline.Inputs.afterWrite", "file": "spec/AutoSEModel/Pipeline/Inputs.lean", "line": 1101}, {"decl": "AutoSE.Session.Journal.trackedTools", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 871}],
+      "mirrored_by": [{"decl": "AutoSE.Tools.Slips.recorded", "file": "spec/AutoSEModel/Tools/Slips.lean", "line": 159}, {"decl": "AutoSE.Pipeline.Inputs.afterWrite", "file": "spec/AutoSEModel/Pipeline/Inputs.lean", "line": 1101}, {"decl": "AutoSE.Session.Journal.trackedTools", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 872}],
       "differential_tests": ["test_differential_slips.py::test_recorded"],
       "coverage": {"measured": true, "lines": {"hit": 18, "total": 21}, "branches": {"hit": 12, "total": 16, "missed": ["L630->L631", "L641->L642", "L654->L658", "L656->L657"]}, "raises": [], "excepts": [], "exercised_by": 5}
      },
@@ -7206,7 +7206,7 @@
       "abstracted": [{"python": "tool", "declared": false}],
       "lean_only": ["SChange.hasAfter", "SChange.hasBefore", "SChange.size"]
      },
-     {"python": "logic.common.changes.RevertReport", "line": 272, "mirrored": false, "fields": ["passed_over", "restored", "skipped", "turn"]},
+     {"python": "logic.common.changes.RevertReport", "line": 272, "mirrored": true, "fields": ["passed_over", "restored", "skipped", "turn"], "lean_structures": [{"lean": "Report", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 260, "how": "inferred"}], "modelled": [{"python": "restored", "lean": "Report.restored"}, {"python": "skipped", "lean": "Report.skipped"}], "abstracted": [{"python": "passed_over", "declared": false}, {"python": "turn", "declared": false}], "lean_only": []},
      {
       "python": "logic.common.changes.ChangeJournal",
       "line": 295,
@@ -7218,7 +7218,7 @@
       "lean_only": ["Journal.maxFiles"]
      }
     ],
-    "totals": {"functions": 41, "functions_mirrored": 19, "mirrors_diff_tested": 14, "branches": {"hit": 72, "total": 96}, "branches_in_mirrored": {"hit": 66, "total": 78}, "lines": {"hit": 165, "total": 217}, "raises": {"taken": 0, "total": 0}, "excepts": {"taken": 1, "total": 8}, "classes_mirrored": 2, "state_fields": 14, "state_fields_modelled": 10, "lean_only_fields": 4}
+    "totals": {"functions": 41, "functions_mirrored": 20, "mirrors_diff_tested": 14, "branches": {"hit": 72, "total": 96}, "branches_in_mirrored": {"hit": 66, "total": 78}, "lines": {"hit": 165, "total": 217}, "raises": {"taken": 0, "total": 0}, "excepts": {"taken": 1, "total": 8}, "classes_mirrored": 3, "state_fields": 18, "state_fields_modelled": 12, "lean_only_fields": 4}
    },
    {
     "module": "logic.common.context",
@@ -7519,7 +7519,7 @@
      {"python": "logic.common.processes.BackgroundProcess.signal_stop", "line": 413, "class": "BackgroundProcess", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 6, "total": 6}, "branches": {"hit": 3, "total": 4, "missed": ["L418->L420"]}, "raises": [], "excepts": [], "exercised_by": 3}, "state_reads": ["_drained", "_lock", "_status"], "state_modelled": ["_drained"], "state_abstracted": ["_lock", "_status"]},
      {"python": "logic.common.processes.BackgroundProcess.finish_stop", "line": 422, "class": "BackgroundProcess", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 4, "total": 6}, "branches": {"hit": 1, "total": 2, "missed": ["L429->L433"]}, "raises": [], "excepts": [], "exercised_by": 1}, "state_reads": ["_drained", "_exited"], "state_modelled": ["_drained", "_exited"], "state_abstracted": []},
      {"python": "logic.common.processes.BackgroundProcess.await_end", "line": 436, "class": "BackgroundProcess", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 3}, "branches": {"hit": 0, "total": 2, "missed": ["L443->exit", "L443->L444"]}, "raises": [], "excepts": [], "exercised_by": 0}, "state_reads": ["_drained", "_exited", "_pipe_may_close"], "state_modelled": ["_drained", "_exited"], "state_abstracted": ["_pipe_may_close"]},
-     {"python": "logic.common.processes.BackgroundProcess._signal", "line": 446, "class": "BackgroundProcess", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 14, "total": 17}, "branches": {"hit": 6, "total": 8, "missed": ["L449->L450", "L451->L452"]}, "raises": [], "excepts": [{"line": 472, "type": "(ProcessLookupError, PermissionError)", "taken": true}], "exercised_by": 2}, "state_reads": ["_argv"], "state_modelled": [], "state_abstracted": ["_argv"]},
+     {"python": "logic.common.processes.BackgroundProcess._signal", "line": 446, "class": "BackgroundProcess", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 14, "total": 17}, "branches": {"hit": 6, "total": 8, "missed": ["L449->L450", "L451->L452"]}, "raises": [], "excepts": [{"line": 472, "type": "(ProcessLookupError, PermissionError)", "taken": true}], "exercised_by": 3}, "state_reads": ["_argv"], "state_modelled": [], "state_abstracted": ["_argv"]},
      {
       "python": "logic.common.processes.BackgroundProcess._signal_windows",
       "line": 475,
@@ -9317,7 +9317,7 @@
      {"python": "logic.session.Session.request_stop", "line": 746, "class": "Session", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 4}, "branches": {"hit": 0, "total": 2, "missed": ["L758->L759", "L758->L764"]}, "raises": [], "excepts": [], "exercised_by": 0}, "state_reads": ["_cancel"], "state_modelled": [], "state_abstracted": ["_cancel"]},
      {"python": "logic.session.Session.memory", "line": 767, "class": "Session", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 0}, "state_reads": ["_memory"], "state_modelled": [], "state_abstracted": ["_memory"]},
      {"python": "logic.session.Session.usage", "line": 771, "class": "Session", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 0}, "state_reads": ["_usage"], "state_modelled": [], "state_abstracted": ["_usage"]},
-     {"python": "logic.session.Session.approval_policy", "line": 775, "class": "Session", "mirrored_by": [{"decl": "AutoSE.Session.Journal.policies", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 911}], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 0}, "state_reads": ["_approval_policy"], "state_modelled": [], "state_abstracted": ["_approval_policy"]},
+     {"python": "logic.session.Session.approval_policy", "line": 775, "class": "Session", "mirrored_by": [{"decl": "AutoSE.Session.Journal.policies", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 912}], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 0}, "state_reads": ["_approval_policy"], "state_modelled": [], "state_abstracted": ["_approval_policy"]},
      {"python": "logic.session.Session.session_id", "line": 779, "class": "Session", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 0}, "state_reads": ["_id"], "state_modelled": ["_id"], "state_abstracted": []},
      {"python": "logic.session.Session.store", "line": 783, "class": "Session", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 0}, "state_reads": ["_store"], "state_modelled": [], "state_abstracted": ["_store"]},
      {"python": "logic.session.Session.processes", "line": 787, "class": "Session", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 0}, "state_reads": ["_processes"], "state_modelled": [], "state_abstracted": ["_processes"]},
@@ -9364,7 +9364,7 @@
      {"python": "logic.session.Session.keep_allowances", "line": 960, "class": "Session", "mirrored_by": [{"decl": "AutoSE.Approval.Saved.keepAllowances", "file": "spec/AutoSEModel/Approval/Saved.lean", "line": 36}], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 3}, "branches": {"hit": 0, "total": 2, "missed": ["L968->exit", "L968->L969"]}, "raises": [], "excepts": [], "exercised_by": 0}, "state_reads": ["_name", "_on_disk", "_turns"], "state_modelled": ["_name", "_on_disk", "_turns"], "state_abstracted": []},
      {"python": "logic.session.Session._allowances_file", "line": 971, "class": "Session", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 3}, "branches": {"hit": 0, "total": 2, "missed": ["L972->L973", "L972->L974"]}, "raises": [], "excepts": [], "exercised_by": 0}, "state_reads": ["_allowance_file", "_workspace"], "state_modelled": [], "state_abstracted": ["_allowance_file", "_workspace"]},
      {"python": "logic.session.Session.last_changes", "line": 977, "class": "Session", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 2}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 0}, "state_reads": ["_turns"], "state_modelled": ["_turns"], "state_abstracted": []},
-     {"python": "logic.session.Session.undo_turn", "line": 984, "class": "Session", "mirrored_by": [{"decl": "AutoSE.Session.Journal.turnToUndo", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1309}], "differential_tests": ["test_differential_session.py::test_undo_last_change"], "coverage": {"measured": true, "lines": {"hit": 1, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1}},
+     {"python": "logic.session.Session.undo_turn", "line": 984, "class": "Session", "mirrored_by": [{"decl": "AutoSE.Session.Journal.turnToUndo", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1310}], "differential_tests": ["test_differential_session.py::test_undo_last_change"], "coverage": {"measured": true, "lines": {"hit": 1, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1}},
      {"python": "logic.session.Session.implemented_tiers", "line": 989, "class": "Session", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 0}},
      {"python": "logic.session.Session.context_floor", "line": 993, "class": "Session", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 0}, "state_reads": ["_tuning"], "state_modelled": [], "state_abstracted": ["_tuning"]},
      {"python": "logic.session.Session.context_limit", "line": 1000, "class": "Session", "mirrored_by": [{"decl": "AutoSE.Context.Window.contextLimit", "file": "spec/AutoSEModel/Context/Window.lean", "line": 177}], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 3, "total": 3}, "branches": {"hit": 2, "total": 2, "missed": []}, "raises": [], "excepts": [], "exercised_by": 3}, "state_reads": ["_inference", "_model_info"], "state_modelled": [], "state_abstracted": ["_inference", "_model_info"]},
@@ -9439,23 +9439,23 @@
      {"python": "logic.session.Session.choose_tier", "line": 1418, "class": "Session", "mirrored_by": [{"decl": "AutoSE.stepTier", "file": "spec/AutoSEModel/Tier.lean", "line": 68}], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 0}},
      {"python": "logic.session.Session._set_tier", "line": 1428, "class": "Session", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 5}, "branches": {"hit": 0, "total": 2, "missed": ["L1431->L1432", "L1431->L1438"]}, "raises": [], "excepts": [], "exercised_by": 0}, "state_reads": ["_tier"], "state_modelled": [], "state_abstracted": ["_tier"]},
      {"python": "logic.session.Session.clear_history", "line": 1440, "class": "Session", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 4}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 0}, "state_reads": ["_memory", "_turns"], "state_modelled": ["_turns"], "state_abstracted": ["_memory"]},
-     {"python": "logic.session.Session.undo_last_change", "line": 1446, "class": "Session", "mirrored_by": [{"decl": "AutoSE.Session.Journal.undoLast", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1346}], "differential_tests": ["test_differential_session.py::test_undo_last_change"], "coverage": {"measured": true, "lines": {"hit": 16, "total": 16}, "branches": {"hit": 2, "total": 2, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1}, "state_reads": ["_turns", "_workspace"], "state_modelled": ["_turns"], "state_abstracted": ["_workspace"]},
+     {"python": "logic.session.Session.undo_last_change", "line": 1446, "class": "Session", "mirrored_by": [{"decl": "AutoSE.Session.Journal.undoLast", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1347}], "differential_tests": ["test_differential_session.py::test_undo_last_change"], "coverage": {"measured": true, "lines": {"hit": 16, "total": 16}, "branches": {"hit": 2, "total": 2, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1}, "state_reads": ["_turns", "_workspace"], "state_modelled": ["_turns"], "state_abstracted": ["_workspace"]},
      {
       "python": "logic.session.Session.undo_file",
       "line": 1496,
       "class": "Session",
-      "mirrored_by": [{"decl": "AutoSE.Session.Journal.undoFile", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1146}],
+      "mirrored_by": [{"decl": "AutoSE.Session.Journal.undoFile", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1147}],
       "differential_tests": ["test_differential_session.py::test_undo_file"],
       "coverage": {"measured": true, "lines": {"hit": 19, "total": 19}, "branches": {"hit": 10, "total": 10, "missed": []}, "raises": [{"line": 1514, "taken": true}, {"line": 1520, "taken": true}], "excepts": [], "exercised_by": 1},
       "state_reads": ["_turns", "_workspace"],
       "state_modelled": ["_turns"],
       "state_abstracted": ["_workspace"]
      },
-     {"python": "logic.session.Session._later_change", "line": 1549, "class": "Session", "mirrored_by": [{"decl": "AutoSE.Session.Journal.laterChange", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1001}], "differential_tests": ["test_differential_session.py::test_undo_file"], "coverage": {"measured": true, "lines": {"hit": 1, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1}, "state_reads": ["_turns"], "state_modelled": ["_turns"], "state_abstracted": []},
-     {"python": "logic.session.Session._blocker", "line": 1560, "class": "Session", "mirrored_by": [{"decl": "AutoSE.Session.Journal.blocker", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1013}], "differential_tests": ["test_differential_session.py::test_undo_last_change"], "coverage": {"measured": true, "lines": {"hit": 5, "total": 5}, "branches": {"hit": 4, "total": 4, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1}, "state_reads": ["_turns"], "state_modelled": ["_turns"], "state_abstracted": []},
-     {"python": "logic.session.Session._later_reason", "line": 1571, "class": "Session", "mirrored_by": [{"decl": "AutoSE.Session.Journal.later", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1045}], "differential_tests": ["test_differential_session.py::test_undo_last_change"], "coverage": {"measured": true, "lines": {"hit": 9, "total": 9}, "branches": {"hit": 4, "total": 4, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1}},
-     {"python": "logic.session.Session._turn_to_undo", "line": 1589, "class": "Session", "mirrored_by": [{"decl": "AutoSE.Session.Journal.turnToUndo", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1309}], "differential_tests": ["test_differential_session.py::test_undo_last_change"], "coverage": {"measured": true, "lines": {"hit": 7, "total": 7}, "branches": {"hit": 4, "total": 4, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1}, "state_reads": ["_turns"], "state_modelled": ["_turns"], "state_abstracted": []},
-     {"python": "logic.session.Session._passed_over", "line": 1608, "class": "Session", "mirrored_by": [{"decl": "AutoSE.Session.Journal.passedOver", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1327}], "differential_tests": ["test_differential_session.py::test_undo_last_change"], "coverage": {"measured": true, "lines": {"hit": 1, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1}, "state_reads": ["_turns"], "state_modelled": ["_turns"], "state_abstracted": []},
+     {"python": "logic.session.Session._later_change", "line": 1549, "class": "Session", "mirrored_by": [{"decl": "AutoSE.Session.Journal.laterChange", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1002}], "differential_tests": ["test_differential_session.py::test_undo_file"], "coverage": {"measured": true, "lines": {"hit": 1, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1}, "state_reads": ["_turns"], "state_modelled": ["_turns"], "state_abstracted": []},
+     {"python": "logic.session.Session._blocker", "line": 1560, "class": "Session", "mirrored_by": [{"decl": "AutoSE.Session.Journal.blocker", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1014}], "differential_tests": ["test_differential_session.py::test_undo_last_change"], "coverage": {"measured": true, "lines": {"hit": 5, "total": 5}, "branches": {"hit": 4, "total": 4, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1}, "state_reads": ["_turns"], "state_modelled": ["_turns"], "state_abstracted": []},
+     {"python": "logic.session.Session._later_reason", "line": 1571, "class": "Session", "mirrored_by": [{"decl": "AutoSE.Session.Journal.later", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1046}], "differential_tests": ["test_differential_session.py::test_undo_last_change"], "coverage": {"measured": true, "lines": {"hit": 9, "total": 9}, "branches": {"hit": 4, "total": 4, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1}},
+     {"python": "logic.session.Session._turn_to_undo", "line": 1589, "class": "Session", "mirrored_by": [{"decl": "AutoSE.Session.Journal.turnToUndo", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1310}], "differential_tests": ["test_differential_session.py::test_undo_last_change"], "coverage": {"measured": true, "lines": {"hit": 7, "total": 7}, "branches": {"hit": 4, "total": 4, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1}, "state_reads": ["_turns"], "state_modelled": ["_turns"], "state_abstracted": []},
+     {"python": "logic.session.Session._passed_over", "line": 1608, "class": "Session", "mirrored_by": [{"decl": "AutoSE.Session.Journal.passedOver", "file": "spec/AutoSEModel/Session/Journal.lean", "line": 1328}], "differential_tests": ["test_differential_session.py::test_undo_last_change"], "coverage": {"measured": true, "lines": {"hit": 1, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 1}, "state_reads": ["_turns"], "state_modelled": ["_turns"], "state_abstracted": []},
      {"python": "logic.session.Session.classify", "line": 1622, "class": "Session", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 1}, "branches": {"hit": 0, "total": 0, "missed": []}, "raises": [], "excepts": [], "exercised_by": 0}, "state_reads": ["_classifier", "_memory"], "state_modelled": [], "state_abstracted": ["_classifier", "_memory"]},
      {"python": "logic.session.Session.run", "line": 1628, "class": "Session", "mirrored_by": [], "differential_tests": [], "coverage": {"measured": true, "lines": {"hit": 0, "total": 5}, "branches": {"hit": 0, "total": 2, "missed": ["L1633->L1634", "L1633->L1635"]}, "raises": [], "excepts": [], "exercised_by": 0}},
      {
@@ -10344,7 +10344,7 @@
    {"module": "logic", "file": "src/logic/__init__.py", "loc": 16, "functions": 0, "classes": 0},
    {"module": "tui", "file": "src/tui/__init__.py", "loc": 11, "functions": 0, "classes": 0}
   ],
-  "totals": {"functions": 1451, "functions_mirrored": 631, "mirrors_diff_tested": 457, "branches": {"hit": 2273, "total": 4012}, "branches_in_mirrored": {"hit": 1916, "total": 2680}, "lines": {"hit": 5611, "total": 10095}, "raises": {"taken": 92, "total": 285}, "excepts": {"taken": 89, "total": 312}, "classes_mirrored": 95, "state_fields": 579, "state_fields_modelled": 187, "lean_only_fields": 69}
+  "totals": {"functions": 1451, "functions_mirrored": 632, "mirrors_diff_tested": 457, "branches": {"hit": 2273, "total": 4012}, "branches_in_mirrored": {"hit": 1916, "total": 2680}, "lines": {"hit": 5611, "total": 10095}, "raises": {"taken": 92, "total": 285}, "excepts": {"taken": 89, "total": 312}, "classes_mirrored": 96, "state_fields": 583, "state_fields_modelled": 189, "lean_only_fields": 69}
  },
  "weakest": [
   {"module": "gui.bridge", "score": 475.2, "functions": "58/124", "branches": "37/414", "state": "12/55", "missed_branches": 377},
@@ -10356,9 +10356,9 @@
  "strict": {
   "ok": false,
   "modules": [],
-  "functions": {"complete": 1132, "unmirrored": 181, "untested": 78, "paths": 66, "out-of-scope": 71},
-  "complete_by_extraction": 1052,
-  "totals": {"lean->python": {"total": 71, "lean-only-field": 59, "untested-mirror": 10, "mirror-of-out-of-scope": 1, "orphan-test-marker": 1}, "python->lean": {"total": 326, "unmirrored": 181, "untested": 78, "paths": 66, "out-of-scope-but-mirrored": 1}, "state": {"total": 351, "unmapped-field": 351}},
+  "functions": {"complete": 1457, "out-of-scope": 71},
+  "complete_by_extraction": 1457,
+  "totals": {"lean->python": {"total": 71, "lean-only-field": 59, "untested-mirror": 10, "mirror-of-out-of-scope": 1, "orphan-test-marker": 1}, "python->lean": {"total": 1, "out-of-scope-but-mirrored": 1}, "state": {"total": 353, "unmapped-field": 353}},
   "out_of_scope": {"total": 71, "by_kind": {"third-party-adapter": 3, "io-glue": 46, "ui-layout": 22}, "modules": []},
   "gaps": {
    "gui.automation": {
@@ -10371,14 +10371,7 @@
      {"direction": "state", "kind": "unmapped-field", "field": "_store", "detail": "maps to no Lean field and is not declared abstracted"},
      {"direction": "state", "kind": "unmapped-field", "field": "_thread", "detail": "maps to no Lean field and is not declared abstracted"},
      {"direction": "state", "kind": "unmapped-field", "field": "_work", "detail": "maps to no Lean field and is not declared abstracted"}
-    ],
-    "AutomationRunner._loop L107": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "AutomationRunner._start_schedule L182": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "AutomationRunner._start_watcher L208": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "AutomationRunner.check_watcher_now L162": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "AutomationRunner.run_schedule_now L149": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "AutomationRunner.tick L122": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "_Report.publish L253": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}]
+    ]
    },
    "gui.bridge": {
     "SessionBridge L529 (class)": [
@@ -10400,66 +10393,6 @@
      {"direction": "state", "kind": "unmapped-field", "field": "_store", "detail": "maps to no Lean field and is not declared abstracted"},
      {"direction": "state", "kind": "unmapped-field", "field": "_yolo", "detail": "maps to no Lean field and is not declared abstracted"}
     ],
-    "SessionBridge.__init__ L532": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "SessionBridge._add_schedule L2366": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "SessionBridge._add_watcher L2384": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "SessionBridge._add_workspace_allowance L1778": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "SessionBridge._ask L2750": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "SessionBridge._automation_store L2310": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "SessionBridge._broadcast_state L2873": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "SessionBridge._check_now L2399": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "SessionBridge._delete_schedule L2376": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "SessionBridge._delete_watcher L2394": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "SessionBridge._keep_allowances L1773": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "SessionBridge._live_payload L1226": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "SessionBridge._make_room_for_unattended L2436": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "SessionBridge._on_event L2842": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "SessionBridge._open_session L633": [{"direction": "python->lean", "kind": "paths", "branches": ["L653->exit", "L653->L654", "L657->L658", "L657->L659", "L691->L694", "L691->L702", "L702->L703", "L702->L704", "L704->L705", "L704->L706"], "excepts": ["AutoSEError L681"], "lines": [647, 648, 649, 650, 652, 653, 654, 656, 657, 658, 659, 661, 662, 663, 680, 681, 682, 686, 687, 688, 689, 690, 691, 694, 702, 703, 704, 705, 706]}],
-    "SessionBridge._resolve L596": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "SessionBridge._retry_if_idle L2143": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "SessionBridge._revoke_workspace_allowance L1827": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "SessionBridge._run_now L2381": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "SessionBridge._start_for_person L2571": [{"direction": "python->lean", "kind": "paths", "branches": ["L2573->L2574", "L2573->L2576"], "raises": [2582], "excepts": ["OSError L2582"], "lines": [2572, 2573, 2574, 2576, 2577, 2578, 2581, 2582]}],
-    "SessionBridge._start_queued L2688": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "SessionBridge._update_schedule L2370": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "SessionBridge._update_watcher L2388": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "SessionBridge._work L2597": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "SessionBridge.add_allowance L1673": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "SessionBridge.ask_for_process L2547": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "SessionBridge.automation L2320": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "SessionBridge.automation_action L2336": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "SessionBridge.clear_history L2256": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "SessionBridge.close_session L932": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "SessionBridge.connect L765": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "SessionBridge.delete_key L1956": [{"direction": "python->lean", "kind": "paths", "branches": ["L1963->L1965"], "excepts": ["ConfigurationError L1970"], "lines": [1965, 1966, 1967, 1970, 1971]}],
-    "SessionBridge.doctor L1358": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "SessionBridge.files L1336": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "SessionBridge.focus L921": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "SessionBridge.new_session L879": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "SessionBridge.process_action L2502": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "SessionBridge.processes L2463": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "SessionBridge.publish_automation L2457": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "SessionBridge.queue_action L2704": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "SessionBridge.reload L732": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "SessionBridge.rename_session L993": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "SessionBridge.request_tier L2234": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "SessionBridge.resolve_approval L1481": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "SessionBridge.resume L889": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "SessionBridge.revoke_allowance L1723": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "SessionBridge.save_context_default L2188": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "SessionBridge.save_key L1942": [{"direction": "python->lean", "kind": "paths", "raises": [1948], "excepts": ["ConfigurationError L1948"], "lines": [1948]}],
-    "SessionBridge.select_model L1840": [{"direction": "python->lean", "kind": "paths", "branches": ["L1861->L1871", "L1861->L1872", "L1885->L1886", "L1885->L1887", "L1887->L1888", "L1887->L1889"], "raises": [1875], "excepts": ["AutoSEError L1875"], "lines": [1855, 1856, 1857, 1858, 1859, 1860, 1861, 1871, 1872, 1873, 1874, 1875, 1876, 1879, 1880, 1885, 1886, 1887, 1888, 1889]}],
-    "SessionBridge.set_context_window L2175": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "SessionBridge.set_default L1986": [{"direction": "python->lean", "kind": "paths", "branches": ["L1996->L1997", "L2010->L2013", "L2040->L2041"], "raises": [1997, 2013, 2023], "excepts": ["OSError L2023"], "lines": [1997, 2013, 2022, 2023, 2041, 2042]}],
-    "SessionBridge.set_plan_review L1568": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "SessionBridge.set_yolo L1616": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "SessionBridge.shutdown L1019": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "SessionBridge.snapshot L1031": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "SessionBridge.start_process L2528": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "SessionBridge.start_unattended L2404": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "SessionBridge.submit L1364": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "SessionBridge.undo L2263": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "SessionBridge.undo_file L2282": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
     "_BridgePlanGate L355 (class)": [{"direction": "state", "kind": "unmapped-field", "field": "_ask", "detail": "maps to no Lean field and is not declared abstracted"}],
     "_Bus L257 (class)": [{"direction": "state", "kind": "unmapped-field", "field": "_history", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "_lock", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "_sequence", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "_subscribers", "detail": "maps to no Lean field and is not declared abstracted"}],
     "_Live L365 (class)": [
@@ -10482,40 +10415,11 @@
      {"direction": "state", "kind": "unmapped-field", "field": "stage_names", "detail": "maps to no Lean field and is not declared abstracted"},
      {"direction": "state", "kind": "unmapped-field", "field": "title", "detail": "maps to no Lean field and is not declared abstracted"}
     ],
-    "_Live.strip_payload L457": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "_Pending L311 (class)": [{"direction": "state", "kind": "unmapped-field", "field": "answered", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "created_at", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "request", "detail": "maps to no Lean field and is not declared abstracted"}],
-    "_Pending.payload L321": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "_context_payload L2971": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "_keep_queue L3031": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}]
+    "_Pending L311 (class)": [{"direction": "state", "kind": "unmapped-field", "field": "answered", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "created_at", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "request", "detail": "maps to no Lean field and is not declared abstracted"}]
    },
-   "gui.cli": {"main L131": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}], "serve L180": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}]},
-   "gui.payloads": {"turn_payload L52": [{"direction": "python->lean", "kind": "paths", "lines": [54]}]},
    "gui.server": {
     "Dashboard L96 (class)": [{"direction": "state", "kind": "unmapped-field", "field": "bridge", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "stopping", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "verbose", "detail": "maps to no Lean field and is not declared abstracted"}],
-    "Dashboard.allowed_hosts L131": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "DashboardHandler L169 (class)": [{"direction": "state", "kind": "unmapped-field", "field": "close_connection", "detail": "maps to no Lean field and is not declared abstracted"}],
-    "DashboardHandler._allowances L312": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "DashboardHandler._approval L285": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "DashboardHandler._automation L371": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "DashboardHandler._clear L432": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "DashboardHandler._context L399": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "DashboardHandler._guarded L521": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "DashboardHandler._model L333": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "DashboardHandler._plan_review L307": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "DashboardHandler._processes L382": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "DashboardHandler._prompt L263": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "DashboardHandler._queue L271": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "DashboardHandler._read_body L605": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "DashboardHandler._reload L435": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "DashboardHandler._respond L651": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "DashboardHandler._send_json L644": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "DashboardHandler._session L438": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "DashboardHandler._stream_events L464": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "DashboardHandler._tier L414": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "DashboardHandler._undo L420": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "DashboardHandler.do_GET L178": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "DashboardHandler.do_POST L221": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "_serves_every_interface L693": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}]
+    "DashboardHandler L169 (class)": [{"direction": "state", "kind": "unmapped-field", "field": "close_connection", "detail": "maps to no Lean field and is not declared abstracted"}]
    },
    "logic.automation": {
     "AutomationStore L688 (class)": [
@@ -10529,28 +10433,6 @@
      {"direction": "state", "kind": "unmapped-field", "field": "_watchers", "detail": "maps to no Lean field and is not declared abstracted"},
      {"direction": "state", "kind": "unmapped-field", "field": "problems", "detail": "maps to no Lean field and is not declared abstracted"}
     ],
-    "AutomationStore.__init__ L696": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "AutomationStore._after_check L982": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "AutomationStore._fresh L1021": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "AutomationStore._load L1039": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "AutomationStore.add_schedule L803": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "AutomationStore.add_watcher L864": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "AutomationStore.check_watcher L907": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "AutomationStore.delete_schedule L832": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "AutomationStore.delete_watcher L901": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "AutomationStore.due L778": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "AutomationStore.payload L748": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "AutomationStore.record_schedule_run L838": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "AutomationStore.record_schedule_skipped L854": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "AutomationStore.record_watcher_skipped L974": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "AutomationStore.record_watcher_started L964": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "AutomationStore.schedule L737": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "AutomationStore.schedules L729": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "AutomationStore.summary L759": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "AutomationStore.update_schedule L812": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "AutomationStore.update_watcher L873": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "AutomationStore.watcher L741": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "AutomationStore.watchers L733": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "CronCadence L169 (class)": [{"direction": "state", "kind": "unmapped-field", "field": "expression", "detail": "maps to no Lean field and is not declared abstracted"}],
     "Schedule L530 (class)": [
      {"direction": "state", "kind": "unmapped-field", "field": "every", "detail": "maps to no Lean field and is not declared abstracted"},
@@ -10575,14 +10457,7 @@
      {"direction": "state", "kind": "unmapped-field", "field": "prompt_template", "detail": "maps to no Lean field and is not declared abstracted"},
      {"direction": "state", "kind": "unmapped-field", "field": "tier", "detail": "maps to no Lean field and is not declared abstracted"},
      {"direction": "state", "kind": "unmapped-field", "field": "trigger", "detail": "maps to no Lean field and is not declared abstracted"}
-    ],
-    "_collect L1151": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "_command L1143": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "_schedule_from L1236": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "_schedule_values L1171": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "_watcher_from L1274": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "_watcher_values L1197": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "run_watch_command L392": [{"direction": "python->lean", "kind": "paths", "branches": ["L402->L403", "L402->L406", "L407->L408", "L407->L409", "L428->L429", "L428->L430"], "raises": [403], "excepts": ["subprocess.TimeoutExpired L424", "OSError L426"], "lines": [401, 402, 403, 406, 407, 408, 409, 410, 411, 423, 424, 425, 426, 427, 428, 429, 430]}]
+    ]
    },
    "logic.classifier": {
     "TaskClassifier L96 (class)": [
@@ -10592,14 +10467,9 @@
      {"direction": "state", "kind": "unmapped-field", "field": "_model", "detail": "maps to no Lean field and is not declared abstracted"},
      {"direction": "state", "kind": "unmapped-field", "field": "_prompt_overrides", "detail": "maps to no Lean field and is not declared abstracted"},
      {"direction": "state", "kind": "unmapped-field", "field": "_reasoning_effort", "detail": "maps to no Lean field and is not declared abstracted"}
-    ],
-    "TaskClassifier._read_json L199": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "TaskClassifier.classify L124": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "_fenced L228": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "_json_candidates L252": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}]
+    ]
    },
    "logic.common.agent": {
-    "AgentStream.__iter__ L358": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "BaseAgent L375 (class)": [
      {"direction": "state", "kind": "unmapped-field", "field": "_budget", "detail": "maps to no Lean field and is not declared abstracted"},
      {"direction": "state", "kind": "unmapped-field", "field": "_cancel", "detail": "maps to no Lean field and is not declared abstracted"},
@@ -10612,27 +10482,15 @@
      {"direction": "state", "kind": "unmapped-field", "field": "_workspace", "detail": "maps to no Lean field and is not declared abstracted"},
      {"direction": "state", "kind": "unmapped-field", "field": "forced_answer_notice", "detail": "maps to no Lean field and is not declared abstracted"},
      {"direction": "state", "kind": "unmapped-field", "field": "keeps_a_stopped_reply", "detail": "maps to no Lean field and is not declared abstracted"}
-    ],
-    "BaseAgent._adds_read_coverage L1308": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "BaseAgent._answer_without_tools L1467": [{"direction": "python->lean", "kind": "paths", "excepts": ["ContextBudgetError L1499"], "lines": [1499]}],
-    "BaseAgent._iterate L534": [{"direction": "python->lean", "kind": "paths", "branches": ["L632->L638", "L722->L727", "L786->L788", "L830->L836", "L843->L848", "L936->L946", "L996->L997", "L998->L999", "L998->L1008", "L1006->L1008", "L1037->L1038", "L1087->L1090"], "lines": [727, 836, 842, 848, 849, 946, 952, 953, 954, 955, 997, 998, 999, 1005, 1038, 1039, 1090, 1091]}],
-    "BaseAgent._recover_text_tool_call L1507": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "BaseAgent.repair_output L1441": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "BaseAgent.run L514": [{"direction": "python->lean", "kind": "paths", "branches": ["L519->L520"], "lines": [520]}],
-    "BaseAgent.stream L523": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "BaseAgent.system_prompt L452": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}]
+    ]
    },
-   "logic.common.allowances": {"AllowanceOffer L93 (class)": [{"direction": "state", "kind": "unmapped-field", "field": "allowance", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "reason", "detail": "maps to no Lean field and is not declared abstracted"}], "commands_confined L236": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}], "offer_for L248": [{"direction": "python->lean", "kind": "paths", "branches": ["L254->L259"]}]},
+   "logic.common.allowances": {"AllowanceOffer L93 (class)": [{"direction": "state", "kind": "unmapped-field", "field": "allowance", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "reason", "detail": "maps to no Lean field and is not declared abstracted"}]},
    "logic.common.approval": {"ApprovalRequest L107 (class)": [{"direction": "state", "kind": "unmapped-field", "field": "arguments", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "tool_name", "detail": "maps to no Lean field and is not declared abstracted"}], "AutoApproveGate L184 (class)": [{"direction": "state", "kind": "unmapped-field", "field": "_authorized_by", "detail": "maps to no Lean field and is not declared abstracted"}]},
    "logic.common.cancel": {"CancelToken L52 (class)": [{"direction": "state", "kind": "unmapped-field", "field": "_event", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "_lock", "detail": "maps to no Lean field and is not declared abstracted"}]},
    "logic.common.changes": {
     "ChangeJournal L295 (class)": [{"direction": "state", "kind": "unmapped-field", "field": "_max_snapshot_bytes", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "_max_tracked_files", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "_workspace", "detail": "maps to no Lean field and is not declared abstracted"}],
-    "ChangeJournal.__iter__ L349": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "ChangeJournal._snapshot L573": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "ChangeJournal.observe L372": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
     "FileChange L157 (class)": [{"direction": "state", "kind": "unmapped-field", "field": "tool", "detail": "maps to no Lean field and is not declared abstracted"}],
-    "_file_digest L668": [{"direction": "python->lean", "kind": "paths", "branches": ["L677->L678"], "excepts": ["Exception L682"], "lines": [678, 681, 682]}],
-    "track_changes L613": [{"direction": "python->lean", "kind": "paths", "branches": ["L630->L631", "L641->L642", "L654->L658", "L656->L657"], "lines": [631, 642, 657]}]
+    "RevertReport L272 (class)": [{"direction": "state", "kind": "unmapped-field", "field": "passed_over", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "turn", "detail": "maps to no Lean field and is not declared abstracted"}]
    },
    "logic.common.context": {
     "ContextBudget L242 (class)": [
@@ -10642,13 +10500,7 @@
      {"direction": "state", "kind": "unmapped-field", "field": "max_history_rounds", "detail": "maps to no Lean field and is not declared abstracted"},
      {"direction": "state", "kind": "unmapped-field", "field": "reserved_output_tokens", "detail": "maps to no Lean field and is not declared abstracted"},
      {"direction": "state", "kind": "unmapped-field", "field": "safety_factor", "detail": "maps to no Lean field and is not declared abstracted"}
-    ],
-    "ContextBudget._anchored_groups L539": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "ContextBudget._fit L433": [{"direction": "python->lean", "kind": "paths", "branches": ["L497->L499", "L500->L501", "L500->L502"], "lines": [499, 500, 501, 502]}],
-    "ContextBudget._prune_rounds L628": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "ContextBudget.estimator_chars_per_token L345": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "ContextBudget.prepare L354": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "ContextBudget.tool_result_char_allowance L313": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}]
+    ]
    },
    "logic.common.execution": {
     "ToolExecutor L83 (class)": [
@@ -10657,10 +10509,7 @@
      {"direction": "state", "kind": "unmapped-field", "field": "_events", "detail": "maps to no Lean field and is not declared abstracted"},
      {"direction": "state", "kind": "unmapped-field", "field": "_output", "detail": "maps to no Lean field and is not declared abstracted"},
      {"direction": "state", "kind": "unmapped-field", "field": "_workspace", "detail": "maps to no Lean field and is not declared abstracted"}
-    ],
-    "ToolExecutor._invoke L247": [{"direction": "python->lean", "kind": "paths", "branches": ["L253->L255", "L253->L256"], "excepts": ["TypeError L252", "Exception L258"], "lines": [250, 252, 253, 255, 256, 257, 258]}],
-    "ToolExecutor._precheck L230": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "_binds L287": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}]
+    ]
    },
    "logic.common.memory": {
     "RequestMemory L138 (class)": [
@@ -10696,18 +10545,6 @@
      {"direction": "state", "kind": "unmapped-field", "field": "shown_lines", "detail": "maps to no Lean field and is not declared abstracted"},
      {"direction": "state", "kind": "unmapped-field", "field": "started_at", "detail": "maps to no Lean field and is not declared abstracted"}
     ],
-    "BackgroundProcess.__init__ L188": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "BackgroundProcess._alive L274": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "BackgroundProcess._group_exists L281": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "BackgroundProcess._signal L446": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "BackgroundProcess._tell_end_if_owed L569": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "BackgroundProcess._wait L553": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "BackgroundProcess.alive L259": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "BackgroundProcess.describe L302": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "BackgroundProcess.finish_stop L422": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "BackgroundProcess.launch L360": [{"direction": "python->lean", "kind": "paths", "branches": ["L362->L366"], "lines": [366, 367, 368, 378, 379]}],
-    "BackgroundProcess.signal_stop L413": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "BackgroundProcess.to_dict L310": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "ProcessManager L821 (class)": [
      {"direction": "state", "kind": "unmapped-field", "field": "_closed", "detail": "maps to no Lean field and is not declared abstracted"},
      {"direction": "state", "kind": "unmapped-field", "field": "_events", "detail": "maps to no Lean field and is not declared abstracted"},
@@ -10717,73 +10554,9 @@
      {"direction": "state", "kind": "unmapped-field", "field": "_origin", "detail": "maps to no Lean field and is not declared abstracted"},
      {"direction": "state", "kind": "unmapped-field", "field": "_processes", "detail": "maps to no Lean field and is not declared abstracted"},
      {"direction": "state", "kind": "unmapped-field", "field": "_stop_grace", "detail": "maps to no Lean field and is not declared abstracted"}
-    ],
-    "ProcessManager._on_exit L975": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "ProcessManager.clear L958": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "ProcessManager.start L874": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "ProcessManager.stop L937": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "ProcessManager.stop_all L947": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "_stop_together L1007": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "stop_every_process L1053": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "stop_managers L1040": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}]
+    ]
    },
-   "logic.common.sandbox": {"_policy_inputs L261": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}], "auto_approval_notice L557": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}], "configure L171": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}], "table_for L324": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}]},
    "logic.common.tool_output": {"BoundedToolOutput L188 (class)": [{"direction": "state", "kind": "unmapped-field", "field": "_store", "detail": "maps to no Lean field and is not declared abstracted"}], "FileToolOutputStore L84 (class)": [{"direction": "state", "kind": "unmapped-field", "field": "_directory", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "_workspace", "detail": "maps to no Lean field and is not declared abstracted"}]},
-   "logic.common.tools.background": {
-    "_listing L209": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "_said L219": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "_wait_seconds L161": [{"direction": "python->lean", "kind": "paths", "excepts": ["ValueError L166"], "lines": [165, 166]}],
-    "process_output L119": [{"direction": "python->lean", "kind": "paths", "excepts": ["ProcessError L135"], "lines": [134, 135]}],
-    "start_in_background L72": [{"direction": "python->lean", "kind": "paths", "excepts": ["ProcessError L96", "(OSError, ValueError) L98"], "lines": [95, 96, 97, 98]}],
-    "stop_process L188": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}]
-   },
-   "logic.common.tools.filesystem": {
-    "_descriptor_path L698": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "_match_in_child L370": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "_search_candidates L534": [{"direction": "python->lean", "kind": "paths", "branches": ["L543->L544", "L543->L546", "L546->exit", "L546->L547", "L553->L546", "L553->L554", "L554->L555", "L554->L556", "L557->L558", "L557->L559"], "lines": [543, 544, 545, 546, 547, 553, 554, 555, 556, 557, 558, 559]}],
-    "find_files L578": [{"direction": "python->lean", "kind": "paths", "branches": ["L589->L590", "L589->L591", "L598->L599", "L598->L600"], "excepts": ["WorkspaceEscapeError L588"], "lines": [585, 586, 587, 588, 589, 590, 591, 598, 599, 600]}],
-    "list_files L205": [{"direction": "python->lean", "kind": "paths", "branches": ["L223->L224", "L223->L225", "L225->L226", "L225->L227", "L227->L228", "L227->L233", "L234->L235", "L234->L247", "L252->L253", "L252->L254"], "excepts": ["WorkspaceEscapeError L222"], "lines": [219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 233, 234, 235, 247, 252, 253, 254]}],
-    "not_found L154": [{"direction": "python->lean", "kind": "paths", "branches": ["L163->L164", "L168->L169"], "lines": [164, 169]}],
-    "read_file L99": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "read_inside L652": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "search_files L320": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "write_file L603": [{"direction": "python->lean", "kind": "paths", "branches": ["L616->L617", "L619->L620", "L621->L622"], "excepts": ["WorkspaceEscapeError L614"], "lines": [613, 614, 617, 620, 622]}]
-   },
-   "logic.common.tools.git": {
-    "_pathspec L137": [{"direction": "python->lean", "kind": "paths", "branches": ["L155->L156"], "lines": [156]}],
-    "_without_settings L172": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "git_diff L78": [{"direction": "python->lean", "kind": "paths", "branches": ["L92->L93", "L95->L96"], "lines": [93, 96, 97, 98]}],
-    "git_log L102": [{"direction": "python->lean", "kind": "paths", "branches": ["L126->L127", "L128->L129"], "excepts": ["(TypeError, ValueError) L112"], "lines": [111, 112, 127, 129, 130]}],
-    "git_status L68": [{"direction": "python->lean", "kind": "paths", "branches": ["L71->L72", "L73->L74"], "lines": [72, 74]}]
-   },
-   "logic.common.tools.shell": {
-    "_brace_alternatives L1130": [{"direction": "python->lean", "kind": "paths", "branches": ["L1143->L1144"], "lines": [1144]}],
-    "_handed_literals L626": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "_heredoc_program L858": [{"direction": "python->lean", "kind": "paths", "branches": ["L864->L872", "L868->L869"], "lines": [869, 872]}],
-    "_lex L1028": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "_lex_loosely L1014": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "_read_only_segments L343": [{"direction": "python->lean", "kind": "paths", "branches": ["L371->L372"], "lines": [372]}],
-    "_refuse_command L487": [{"direction": "python->lean", "kind": "paths", "branches": ["L491->L492", "L525->L523"], "lines": [492]}],
-    "_refuse_handed_strings L637": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "_refuse_word L1165": [{"direction": "python->lean", "kind": "paths", "branches": ["L1172->L1173", "L1175->L1174"], "lines": [1173]}],
-    "_shell_words L911": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "_split_heredocs L762": [{"direction": "python->lean", "kind": "paths", "branches": ["L828->L829"], "lines": [829]}],
-    "_words L906": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "changes_files L263": [{"direction": "python->lean", "kind": "paths", "branches": ["L289->L290", "L293->L294"], "lines": [290, 294]}],
-    "run_command L98": [{"direction": "python->lean", "kind": "paths", "branches": ["L118->L121", "L125->L128", "L162->L163", "L176->L177", "L230->L231"], "excepts": ["(OSError, ValueError, RuntimeError) L158", "(OSError, UnicodeEncodeError) L220"], "lines": [121, 128, 156, 158, 163, 177, 214, 220, 231]}]
-   },
-   "logic.common.tools.web": {
-    "_CheckedHTTPConnection.__init__ L207": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "_CheckedHTTPHandler.http_open L232": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "_CheckedHTTPSConnection.__init__ L216": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "_CheckedHTTPSHandler.https_open L239": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "_GuardedRedirectHandler.redirect_request L262": [{"direction": "python->lean", "kind": "paths", "branches": ["L264->L265", "L264->L266"], "raises": [265], "lines": [263, 264, 265, 266]}],
-    "_TextExtractor.__init__ L72": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "_is_public L108": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "_parse_results L405": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "fetch_url L282": [{"direction": "python->lean", "kind": "paths", "branches": ["L338->L339"], "excepts": ["(TypeError, ValueError) L295", "BlockedRedirectError L312", "LookupError L336"], "lines": [294, 295, 312, 335, 336, 339, 340, 341]}],
-    "web_search L353": [{"direction": "python->lean", "kind": "paths", "branches": ["L397->L398", "L397->L399", "L400->L401", "L400->L402"], "excepts": ["(TypeError, ValueError) L366", "BlockedRedirectError L381", "urllib.error.HTTPError L386"], "lines": [365, 366, 379, 381, 386, 396, 397, 398, 399, 400, 401, 402]}]
-   },
    "logic.common.trace": {
     "RunTrace L128 (class)": [{"direction": "state", "kind": "unmapped-field", "field": "dropped_after", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "finished_at", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "stages", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "started_at", "detail": "maps to no Lean field and is not declared abstracted"}],
     "TraceRecorder L275 (class)": [
@@ -10803,23 +10576,7 @@
      {"direction": "state", "kind": "unmapped-field", "field": "_stages", "detail": "maps to no Lean field and is not declared abstracted"},
      {"direction": "state", "kind": "unmapped-field", "field": "_started_at", "detail": "maps to no Lean field and is not declared abstracted"},
      {"direction": "state", "kind": "unmapped-field", "field": "_unmet", "detail": "maps to no Lean field and is not declared abstracted"}
-    ],
-    "TraceRecorder._finish L345": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "TraceRecorder._process_started L510": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "TraceRecorder._stage_started L456": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "TraceRecorder._tool_completed L533": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "TraceRecorder.finish L334": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "_Kept.last L261": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}]
-   },
-   "logic.config": {
-    "_apply_environment L644": [{"direction": "python->lean", "kind": "paths", "branches": ["L671->L672", "L680->L681"], "lines": [672, 681]}],
-    "_from_document L550": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "_other_workspaces L459": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "_withhold_key_from_workspace_address L295": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "_without_approval_grant L472": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "_workspace_inference L275": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "load_config L174": [{"direction": "python->lean", "kind": "paths", "branches": ["L201->L202", "L245->L251"], "raises": [202], "lines": [202, 251, 252, 253]}],
-    "save_workspace_context_limit L917": [{"direction": "python->lean", "kind": "paths", "branches": ["L928->L929"], "raises": [929, 945], "excepts": ["ValueError L945"], "lines": [929, 944, 945]}]
+    ]
    },
    "logic.credentials": {
     "CredentialStore L122 (class)": [{"direction": "state", "kind": "unmapped-field", "field": "_lock", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "_path", "detail": "maps to no Lean field and is not declared abstracted"}],
@@ -10832,37 +10589,20 @@
     ],
     "ProviderKey L278 (class)": [{"direction": "state", "kind": "unmapped-field", "field": "_pinned", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "_store", "detail": "maps to no Lean field and is not declared abstracted"}]
    },
-   "logic.diagnostics": {"diagnose L52": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}]},
    "logic.inference.ollama": {"OllamaCatalog L66 (class)": [{"direction": "state", "kind": "unmapped-field", "field": "_settings", "detail": "maps to no Lean field and is not declared abstracted"}]},
    "logic.inference.ollama_chat": {
-    "OllamaChatModel._normalise L216": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "OllamaChatModel.stream L115": [{"direction": "python->lean", "kind": "paths", "branches": ["L180->L183"], "lines": [183, 187]}],
     "_NativeAccumulator L259 (class)": [
      {"direction": "state", "kind": "unmapped-field", "field": "_calls_tail", "detail": "maps to no Lean field and is not declared abstracted"},
      {"direction": "state", "kind": "unmapped-field", "field": "_content_tail", "detail": "maps to no Lean field and is not declared abstracted"},
      {"direction": "state", "kind": "unmapped-field", "field": "_done_reason", "detail": "maps to no Lean field and is not declared abstracted"},
      {"direction": "state", "kind": "unmapped-field", "field": "_reasoning_filter", "detail": "maps to no Lean field and is not declared abstracted"},
      {"direction": "state", "kind": "unmapped-field", "field": "_usage", "detail": "maps to no Lean field and is not declared abstracted"}
-    ],
-    "_NativeAccumulator.__init__ L262": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "_NativeAccumulator.absorb L278": [{"direction": "python->lean", "kind": "paths", "branches": ["L283->L284", "L296->L297", "L297->L296", "L297->L300"], "lines": [284, 297, 300, 301, 302]}]
+    ]
    },
    "logic.inference.openai_compatible": {
     "OpenAICompatibleChatModel L284 (class)": [{"direction": "state", "kind": "unmapped-field", "field": "_settings", "detail": "maps to no Lean field and is not declared abstracted"}],
-    "OpenAICompatibleChatModel._fall_back_to_complete L418": [{"direction": "python->lean", "kind": "paths", "branches": ["L453->L454"], "lines": [454]}],
-    "OpenAICompatibleChatModel._normalise L597": [{"direction": "python->lean", "kind": "paths", "branches": ["L599->L600"], "raises": [600], "lines": [600]}],
-    "OpenAICompatibleChatModel._post L509": [{"direction": "python->lean", "kind": "paths", "branches": ["L515->L522", "L519->L520"], "raises": [520, 522], "lines": [520, 522]}],
-    "OpenAICompatibleChatModel._post_once L524": [{"direction": "python->lean", "kind": "paths", "branches": ["L535->L536"], "raises": [536], "lines": [536]}],
-    "OpenAICompatibleChatModel.stream L330": [{"direction": "python->lean", "kind": "paths", "branches": ["L346->L347", "L348->L350", "L378->L372"], "lines": [347]}],
-    "_CallSlot.__init__ L785": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "_RepetitionCheck L694 (class)": [{"direction": "state", "kind": "unmapped-field", "field": "_recent", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "_recent_held", "detail": "maps to no Lean field and is not declared abstracted"}],
-    "_RepetitionCheck._wrote L717": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "_StreamAccumulator L792 (class)": [{"direction": "state", "kind": "unmapped-field", "field": "_content_tail", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "_finish_reason", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "_reasoning_filter", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "_usage", "detail": "maps to no Lean field and is not declared abstracted"}],
-    "_StreamAccumulator.__init__ L801": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "_StreamAccumulator._absorb_tool_call L844": [{"direction": "python->lean", "kind": "paths", "branches": ["L854->L855"], "lines": [855]}],
-    "_StreamAccumulator.absorb L811": [{"direction": "python->lean", "kind": "paths", "branches": ["L814->L815", "L818->L819", "L825->L826", "L829->L828"], "lines": [815, 819, 826]}],
-    "_StreamAccumulator.finish L865": [{"direction": "python->lean", "kind": "paths", "branches": ["L867->L868"], "lines": [868]}],
-    "_Tail.__init__ L661": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}]
+    "_StreamAccumulator L792 (class)": [{"direction": "state", "kind": "unmapped-field", "field": "_content_tail", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "_finish_reason", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "_reasoning_filter", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "_usage", "detail": "maps to no Lean field and is not declared abstracted"}]
    },
    "logic.inference.registry": {
     "Provider L47 (class)": [
@@ -10913,15 +10653,7 @@
      {"direction": "state", "kind": "unmapped-field", "field": "tier", "detail": "maps to no Lean field and is not declared abstracted"}
     ]
    },
-   "logic.saved_allowances": {
-    "AllowanceFile L84 (class)": [{"direction": "state", "kind": "unmapped-field", "field": "_path", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "_workspace", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "problems", "detail": "maps to no Lean field and is not declared abstracted"}],
-    "AllowanceFile._write L277": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "AllowanceFile.add L151": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "AllowanceFile.remove L173": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "AllowanceFile.restore L212": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "AllowanceFile.seal L190": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "_mac L289": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}]
-   },
+   "logic.saved_allowances": {"AllowanceFile L84 (class)": [{"direction": "state", "kind": "unmapped-field", "field": "_path", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "_workspace", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "problems", "detail": "maps to no Lean field and is not declared abstracted"}]},
    "logic.session": {
     "Session L515 (class)": [
      {"direction": "state", "kind": "unmapped-field", "field": "_allowance_file", "detail": "maps to no Lean field and is not declared abstracted"},
@@ -10954,26 +10686,8 @@
      {"direction": "state", "kind": "unmapped-field", "field": "_window_matched", "detail": "maps to no Lean field and is not declared abstracted"},
      {"direction": "state", "kind": "unmapped-field", "field": "_workspace", "detail": "maps to no Lean field and is not declared abstracted"},
      {"direction": "state", "kind": "unmapped-field", "field": "auto_classify", "detail": "maps to no Lean field and is not declared abstracted"}
-    ],
-    "Session.__init__ L518": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "Session._compress_history L1921": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "Session._loaded_window L1362": [{"direction": "python->lean", "kind": "paths", "branches": ["L1366->L1367", "L1366->L1368"], "excepts": ["Exception L1370"], "lines": [1364, 1365, 1366, 1367, 1368, 1369, 1370]}],
-    "Session._run L1695": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "Session.classify L1622": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "Session.clear_history L1440": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "Session.close L791": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "Session.from_setup L655": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "Session.keep_allowances L960": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "Session.keep_queue L934": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "Session.persist L920": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "Session.rename L915": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "Session.restore L855": [{"direction": "python->lean", "kind": "paths", "branches": ["L900->L901", "L900->L902"], "lines": [862, 863, 864, 865, 866, 869, 876, 895, 896, 900, 901, 902]}],
-    "Session.run L1628": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "Session.snapshot L802": [{"direction": "python->lean", "kind": "paths", "lines": [813, 814]}],
-    "Session.stream L1638": [{"direction": "python->lean", "kind": "paths", "branches": ["L1654->L1658", "L1660->L1664", "L1669->L1671", "L1669->L1672", "L1672->L1673", "L1672->L1689"], "lines": [1664, 1667, 1668, 1669, 1671, 1672, 1673, 1674, 1675, 1679, 1689, 1690, 1691]}],
-    "TurnStream.__iter__ L1954": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}]
+    ]
    },
-   "logic.user_config": {"_with_updates L176": [{"direction": "python->lean", "kind": "paths", "branches": ["L188->L189"], "raises": [190], "lines": [189, 190]}], "save_default_inference L206": [{"direction": "python->lean", "kind": "paths", "branches": ["L228->L229", "L230->L231", "L232->L233"], "raises": [229, 231, 233], "lines": [229, 231, 233]}]},
    "logic.workflows.base": {
     "WorkflowRequest L62 (class)": [
      {"direction": "state", "kind": "unmapped-field", "field": "approval_gate", "detail": "maps to no Lean field and is not declared abstracted"},
@@ -10993,36 +10707,15 @@
      {"direction": "state", "kind": "unmapped-field", "field": "workspace", "detail": "maps to no Lean field and is not declared abstracted"}
     ]
    },
-   "logic.workflows.spark": {
-    "OneFileEdits L100 (class)": [{"direction": "state", "kind": "unmapped-field", "field": "_edit", "detail": "maps to no Lean field and is not declared abstracted"}],
-    "OneFileEdits.precheck L119": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "SparkAgent.__init__ L87": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "SparkWorkflow._build L176": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "SparkWorkflow.run L156": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "SparkWorkflow.stream L163": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}]
-   },
+   "logic.workflows.spark": {"OneFileEdits L100 (class)": [{"direction": "state", "kind": "unmapped-field", "field": "_edit", "detail": "maps to no Lean field and is not declared abstracted"}]},
    "logic.workflows.staged": {
     "StagedWorkflow L513 (class)": [{"direction": "state", "kind": "unmapped-field", "field": "_clock_source", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "_explicit_bounds", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "_pause", "detail": "maps to no Lean field and is not declared abstracted"}],
-    "StagedWorkflow._build_agent L1089": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "StagedWorkflow._call_stage L1061": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "StagedWorkflow._repair_format L985": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "StagedWorkflow._run_stage L833": [{"direction": "python->lean", "kind": "paths", "branches": ["L875->L876", "L886->L979", "L937->L940", "L958->L960", "L960->L961"], "raises": [904, 979], "excepts": ["ContextBudgetError L904"], "lines": [876, 904, 940, 961, 962, 979]}],
-    "StagedWorkflow._stage_prompt L1186": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "StagedWorkflow.run L548": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "StagedWorkflow.stream L557": [{"direction": "python->lean", "kind": "paths", "branches": ["L598->L699", "L628->L629", "L633->L639", "L633->L643", "L662->L663"], "raises": [663], "lines": [629, 630, 633, 639, 640, 641, 663]}],
     "WorkflowBounds L189 (class)": [{"direction": "state", "kind": "unmapped-field", "field": "max_format_retries", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "max_tool_rounds", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "max_validation_iterations", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "time_budget_seconds", "detail": "maps to no Lean field and is not declared abstracted"}],
-    "_Clock.__init__ L272": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "_Emitter.workflow_finished L1800": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "_StageStop L299 (class)": [{"direction": "state", "kind": "unmapped-field", "field": "_fired", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "_parent", "detail": "maps to no Lean field and is not declared abstracted"}],
-    "_keep_checks L1455": [{"direction": "python->lean", "kind": "paths", "branches": ["L1475->L1476", "L1479->L1463"], "excepts": ["Exception L1482"], "lines": [1476, 1481, 1482]}],
-    "_restore_checks L1485": [{"direction": "python->lean", "kind": "paths", "branches": ["L1490->L1491", "L1494->L1495"], "excepts": ["Exception L1499"], "lines": [1491, 1495, 1498, 1499]}],
-    "_track_changes L1537": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "_track_commands L1557": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
     "_wait L172": [{"direction": "python->lean", "kind": "out-of-scope-but-mirrored", "detail": "listed out of scope, yet it has a mirror or a differential test: remove one or the other"}]
    },
    "logic.workflows.stages": {
     "StageAgent L355 (class)": [{"direction": "state", "kind": "unmapped-field", "field": "_system_prompt_template", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "forced_answer_notice", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "requires_changes", "detail": "maps to no Lean field and is not declared abstracted"}, {"direction": "state", "kind": "unmapped-field", "field": "spec", "detail": "maps to no Lean field and is not declared abstracted"}],
-    "StageAgent.__init__ L362": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
     "StageSpec L86 (class)": [
      {"direction": "state", "kind": "unmapped-field", "field": "allowed_statuses", "detail": "maps to no Lean field and is not declared abstracted"},
      {"direction": "state", "kind": "unmapped-field", "field": "artifact", "detail": "maps to no Lean field and is not declared abstracted"},
@@ -11033,11 +10726,8 @@
      {"direction": "state", "kind": "unmapped-field", "field": "system_prompt", "detail": "maps to no Lean field and is not declared abstracted"},
      {"direction": "state", "kind": "unmapped-field", "field": "title", "detail": "maps to no Lean field and is not declared abstracted"},
      {"direction": "state", "kind": "unmapped-field", "field": "tool_names", "detail": "maps to no Lean field and is not declared abstracted"}
-    ],
-    "_reading_shell L257": [{"direction": "python->lean", "kind": "paths", "branches": ["L279->L290"]}],
-    "validate_scratch_guard L166": [{"direction": "python->lean", "kind": "paths", "branches": ["L189->L190", "L202->L203", "L215->L216"], "lines": [190, 203, 216]}]
+    ]
    },
-   "logic.yaml_edit": {"_insert L232": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}], "_set L164": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}], "set_scalars L77": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}]},
    "spec/AutoSEModel/AgentLoop/Loop.lean": {
     "Cfg L129": [
      {"direction": "lean->python", "kind": "lean-only-field", "field": "emptyChangeNudge", "detail": "maps to no attribute of logic.common.agent.BaseAgent and is not declared py_model_only"},
@@ -11140,9 +10830,7 @@
      {"direction": "state", "kind": "unmapped-field", "field": "expanded", "detail": "maps to no Lean field and is not declared abstracted"},
      {"direction": "state", "kind": "unmapped-field", "field": "show_thinking", "detail": "maps to no Lean field and is not declared abstracted"},
      {"direction": "state", "kind": "unmapped-field", "field": "staged", "detail": "maps to no Lean field and is not declared abstracted"}
-    ],
-    "ActivityIndicator._on_validation_verdict L376": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "ActivityIndicator._queued_input L731": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}]
+    ]
    },
    "tui.app": {
     "App L80 (class)": [
@@ -11151,13 +10839,7 @@
      {"direction": "state", "kind": "unmapped-field", "field": "approval_gate", "detail": "maps to no Lean field and is not declared abstracted"},
      {"direction": "state", "kind": "unmapped-field", "field": "console", "detail": "maps to no Lean field and is not declared abstracted"},
      {"direction": "state", "kind": "unmapped-field", "field": "session", "detail": "maps to no Lean field and is not declared abstracted"}
-    ],
-    "App._read L134": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "App._render_outcome L332": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "App._turn L212": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "App.follow_ups L188": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "App.run L106": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "run L396": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}]
+    ]
    },
    "tui.approval": {
     "TerminalApprovalGate L45 (class)": [
@@ -11166,25 +10848,8 @@
      {"direction": "state", "kind": "unmapped-field", "field": "_keep", "detail": "maps to no Lean field and is not declared abstracted"},
      {"direction": "state", "kind": "unmapped-field", "field": "_stop_requested", "detail": "maps to no Lean field and is not declared abstracted"},
      {"direction": "state", "kind": "unmapped-field", "field": "_workspace_rules", "detail": "maps to no Lean field and is not declared abstracted"}
-    ],
-    "TerminalApprovalGate.request L107": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}]
-   },
-   "tui.cli": {"main L146": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}]},
-   "tui.commands": {
-    "_clear L298": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "_next L304": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "_sessions L457": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "_terminals L244": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "_thinking L106": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "_undo L371": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}]
-   },
-   "tui.headless": {
-    "_change L363": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "_result L336": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}],
-    "_writer L248": [{"direction": "python->lean", "kind": "untested", "detail": "mirrored, but no @mirrors differential test"}],
-    "run_headless L54": [{"direction": "python->lean", "kind": "paths", "branches": ["L69->L70", "L79->L91", "L100->L101", "L103->L104", "L109->L110", "L110->L111", "L110->L112", "L113->L114", "L118->L119", "L153->L154", "L153->L155", "L156->L157"], "raises": [154], "excepts": ["ConfigurationError L76", "BaseException L151", "BaseException L187", "BaseException L194"], "lines": [70, 71, 75, 76, 77, 101, 104, 110, 111, 112, 114, 119, 126, 150, 151, 152, 153, 154, 155, 157, 186, 187, 188, 189, 193, 194]}]
-   },
-   "tui.render": {"verdict_panel L538": [{"direction": "python->lean", "kind": "unmirrored", "detail": "no @[py_mirror], and not listed out of scope"}]}
+    ]
+   }
   },
   "dead_code": [
    {"module": "gui.bridge", "function": "_Bus.subscribe", "line": 295, "why": "excluded from coverage by a pragma", "source": "static"},

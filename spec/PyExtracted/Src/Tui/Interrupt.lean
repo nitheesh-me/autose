@@ -46,36 +46,36 @@ def Py.«tui».«interrupt».«_unstick» («stream» : Py.Value) : Py.M Unit :=
 
 def Py.«tui».«interrupt».«release_input_on_termination».«marking0» [Py.Funcs] («handled» : Py.Value) («wrapped» : Py.Value) («signum» : Int) («frame» : Py.Value) : Py.M Unit := do
   let mut «original» : Py.Value := default
-  let _ ← (do let __v21 ← Py.ext "threading.Event.set" [«handled»]; (Py.fromValue __v21 : Py.M Unit))
-  «original» := (← (do let __v22 ← (do let __v ← Py.deref «wrapped»; (Py.fromValue __v : Py.M (Py.Dict Int Py.Value))); Py.Dict.getItem __v22 «signum» (Py.Value.pyRepr (Py.toValue («signum» : Int)))))
+  let _ ← (do let __v23 ← Py.ext "threading.Event.set" [«handled»]; (Py.fromValue __v23 : Py.M Unit))
+  «original» := (← (do let __v24 ← (do let __v ← Py.deref «wrapped»; (Py.fromValue __v : Py.M (Py.Dict Int Py.Value))); Py.Dict.getItem __v24 «signum» (Py.Value.pyRepr (Py.toValue («signum» : Int)))))
   if (Py.Value.isCallable «original» ["logic.automation.CommandRunner", "logic.common.tool.Tool", "logic.workflows.spark.OneFileEdits"]) then
     let _ ← Py.callValue «original» [(Py.toValue («signum» : Int)), «frame»]
   return ()
 
 def Py.«tui».«interrupt».«release_input_on_termination».«watch1» [Py.Funcs] («handled» : Py.Value) («read_end» : Int) («signals» : (List Py.Value)) («target» : Py.Value) («wrapped» : Py.Value) : Py.M Unit := do
   let mut «data» : Py.Bytes := default
-  let _ ← (do let __v30 ← Py.ext "signal.pthread_sigmask" [(Py.Value.handle "signal.Sigmasks" 2422007747), (Py.toValue ((«signals» ++ [(Py.Value.handle "signal.Signals" 2879692970)]) : (List Py.Value)))]; (Py.fromValue __v30 : Py.M (List Py.Value)))
+  let _ ← (do let __v34 ← Py.ext "signal.pthread_sigmask" [(Py.Value.handle "signal.Sigmasks" 2422007747), (Py.toValue ((«signals» ++ [(Py.Value.handle "signal.Signals" 2879692970)]) : (List Py.Value)))]; (Py.fromValue __v34 : Py.M (List Py.Value)))
   for _ in Py.forever do
     if !true then break
     try
-      «data» := (← (do let __v32 ← Py.ext "os.read" [(Py.toValue («read_end» : Int)), (Py.toValue (64 : Int))]; (Py.fromValue __v32 : Py.M Py.Bytes)))
-    catch __e31 =>
-      if __e31.isa "OSError" then
+      «data» := (← (do let __v36 ← Py.ext "os.read" [(Py.toValue («read_end» : Int)), (Py.toValue (64 : Int))]; (Py.fromValue __v36 : Py.M Py.Bytes)))
+    catch __e35 =>
+      if __e35.isa "OSError" then
         return ()
       else
-        throw __e31
-    if (← (do let __v33 ← Py.__bool__ «data»; pure ((!__v33)))) then
+        throw __e35
+    if (← (do let __v37 ← Py.__bool__ «data»; pure ((!__v37)))) then
       return ()
     for «signum» in («data».data.map (fun (__b : UInt8) => (__b.toNat : Int))) do
-      if (← (do if (← (do let __v34 ← (do let __v ← Py.deref «wrapped»; (Py.fromValue __v : Py.M (Py.Dict Int Py.Value))); pure ((__v34.contains «signum»)))) then (do if (← (do let __v36 ← (do let __v35 ← Py.ext "threading.Event.wait" [«handled», (Py.toValue (Py.«tui».«interrupt».«STUCK_AFTER_SECONDS» : Float))]; (Py.fromValue __v35 : Py.M Bool)); pure ((!__v36)))) then Py.«tui».«interrupt».«_hung_up» «target» else pure false) else pure false)) then
-        let _ ← Py.«tui».«interrupt».«_unstick» «target»
+      if (← (do if (← (do let __v38 ← (do let __v ← Py.deref «wrapped»; (Py.fromValue __v : Py.M (Py.Dict Int Py.Value))); pure ((__v38.contains «signum»)))) then (do if (← (do let __v40 ← (do let __v39 ← Py.ext "threading.Event.wait" [«handled», (Py.toValue (Py.«tui».«interrupt».«STUCK_AFTER_SECONDS» : Float))]; (Py.fromValue __v39 : Py.M Bool)); pure ((!__v40)))) then (do let __v41 ← Py.Value.asOutside «target»; Py.«tui».«interrupt».«_hung_up» __v41) else pure false) else pure false)) then
+        let _ ← (do let __v42 ← Py.Value.asOutside «target»; Py.«tui».«interrupt».«_unstick» __v42)
         return ()
   return ()
 
 def Py.«tui».«interrupt».«release_input_on_termination».«marking2» [Py.Funcs] («handled» : Py.Value) («wrapped» : Py.Value) («signum» : Int) («frame» : Py.Value) : Py.M Unit := do
   let mut «original» : Py.Value := default
-  let _ ← (do let __v40 ← Py.ext "threading.Event.set" [«handled»]; (Py.fromValue __v40 : Py.M Unit))
-  «original» := (← (do let __v41 ← (do let __v ← Py.deref «wrapped»; (Py.fromValue __v : Py.M (Py.Dict Int Py.Value))); Py.Dict.getItem __v41 «signum» (Py.Value.pyRepr (Py.toValue («signum» : Int)))))
+  let _ ← (do let __v46 ← Py.ext "threading.Event.set" [«handled»]; (Py.fromValue __v46 : Py.M Unit))
+  «original» := (← (do let __v47 ← (do let __v ← Py.deref «wrapped»; (Py.fromValue __v : Py.M (Py.Dict Int Py.Value))); Py.Dict.getItem __v47 «signum» (Py.Value.pyRepr (Py.toValue («signum» : Int)))))
   if (Py.Value.isCallable «original» ["logic.automation.CommandRunner", "logic.common.tool.Tool", "logic.workflows.spark.OneFileEdits"]) then
     let _ ← Py.callValue «original» [(Py.toValue («signum» : Int)), «frame»]
   return ()
@@ -93,7 +93,7 @@ def Py.«tui».«interrupt».«release_input_on_termination» [Py.Funcs] («stre
   let mut «current» : Py.Value := default
   let mut «watcher» : Py.Value := default
   «signals» := (← (List.flatten <$> ((← (do let __v2 ← (do let __v1 ← Py.readGlobalOr "signal.SIGHUP" (Py.toValue (() : Unit)); pure (((Py.Value.handle "signal.Signals" 347864019), __v1))); pure ([(Py.toValue (__v2 : (Py.Value × Py.Value)).1), (Py.toValue (__v2 : (Py.Value × Py.Value)).2)])))).mapM (fun «s» => (do if !«s».isNone then pure [«s»] else pure []))))
-  if (← (do if (← (do let __v3 ← Py.ext "threading.current_thread" []; let __v4 ← Py.ext "threading.main_thread" []; pure (!(← Py.isIdentical __v3 __v4)))) then pure true else (do if (← (do let __v5 ← (do try (do let _ ← (do let __r ← (Py.readGlobal "tui.interrupt.signal"); pure (← Py.ext "types.ModuleType.pthread_sigmask" [__r])); pure true) catch __e => if __e.isa "AttributeError" then pure false else throw __e); pure ((!__v5)))) then pure true else (do let __v6 ← (do try (do let _ ← (do let __r ← (Py.readGlobal "tui.interrupt.select"); pure (← Py.ext "types.ModuleType.poll" [__r])); pure true) catch __e => if __e.isa "AttributeError" then pure false else throw __e); pure ((!__v6)))))) then
+  if (← (do if (← (do let __v3 ← Py.ext "threading.current_thread" []; let __v4 ← Py.ext "threading.main_thread" []; pure (!(← Py.isIdentical __v3 __v4)))) then pure true else (do if (← (do let __v6 ← (do try (do let _ ← (do let __r ← (do let __v5 ← (Py.readGlobal "tui.interrupt.signal"); Py.Value.asOutside __v5); pure (← Py.ext "types.ModuleType.pthread_sigmask" [__r])); pure true) catch __e => if __e.isa "AttributeError" then pure false else throw __e); pure ((!__v6)))) then pure true else (do let __v8 ← (do try (do let _ ← (do let __r ← (do let __v7 ← (Py.readGlobal "tui.interrupt.select"); Py.Value.asOutside __v7); pure (← Py.ext "types.ModuleType.poll" [__r])); pure true) catch __e => if __e.isa "AttributeError" then pure false else throw __e); pure ((!__v8)))))) then
     match ← __k () __acc with
       | .done __r => return __r
       | .yield __r => __acc := __r
@@ -103,31 +103,31 @@ def Py.«tui».«interrupt».«release_input_on_termination» [Py.Funcs] («stre
   «wrapped» := (← Py.box "builtins.dict" (Py.toValue ((Py.Dict.ofList []) : (Py.Dict Int Py.Value))))
   let «marking» : (Int → Py.Value → Py.M Unit) := fun («signum» : Int) («frame» : Py.Value) => do
     let mut «original» : Py.Value := default
-    let _ ← (do let __v7 ← Py.ext "threading.Event.set" [«handled»]; (Py.fromValue __v7 : Py.M Unit))
-    «original» := (← (do let __v8 ← (do let __v ← Py.deref «wrapped»; (Py.fromValue __v : Py.M (Py.Dict Int Py.Value))); Py.Dict.getItem __v8 «signum» (Py.Value.pyRepr (Py.toValue («signum» : Int)))))
+    let _ ← (do let __v9 ← Py.ext "threading.Event.set" [«handled»]; (Py.fromValue __v9 : Py.M Unit))
+    «original» := (← (do let __v10 ← (do let __v ← Py.deref «wrapped»; (Py.fromValue __v : Py.M (Py.Dict Int Py.Value))); Py.Dict.getItem __v10 «signum» (Py.Value.pyRepr (Py.toValue («signum» : Int)))))
     if (Py.Value.isCallable «original» ["logic.automation.CommandRunner", "logic.common.tool.Tool", "logic.workflows.spark.OneFileEdits"]) then
       let _ ← Py.callValue «original» [(Py.toValue («signum» : Int)), «frame»]
     return ()
-  let __t10 ← (do let __v9 ← Py.ext "os.pipe" []; (Py.fromValue __v9 : Py.M (Int × Int)))
-  «read_end» := __t10.1
-  «write_end» := __t10.2
-  let _ ← (do let __v11 ← Py.ext "os.set_blocking" [(Py.toValue («write_end» : Int)), (Py.toValue (false : Bool))]; (Py.fromValue __v11 : Py.M Unit))
+  let __t12 ← (do let __v11 ← Py.ext "os.pipe" []; (Py.fromValue __v11 : Py.M (Int × Int)))
+  «read_end» := __t12.1
+  «write_end» := __t12.2
+  let _ ← (do let __v13 ← Py.ext "os.set_blocking" [(Py.toValue («write_end» : Int)), (Py.toValue (false : Bool))]; (Py.fromValue __v13 : Py.M Unit))
   try
-    «previous_fd» := (← (do let __v13 ← Py.ext "signal.set_wakeup_fd" [(Py.toValue («write_end» : Int)), (Py.Value.dict [(Py.Value.str "warn_on_full_buffer", (Py.toValue (false : Bool)))])]; (Py.fromValue __v13 : Py.M Int)))
-  catch __e12 =>
-    if __e12.isa "ValueError" then
-      let _ ← (do let __v14 ← Py.ext "os.close" [(Py.toValue («read_end» : Int))]; (Py.fromValue __v14 : Py.M Unit))
-      let _ ← (do let __v15 ← Py.ext "os.close" [(Py.toValue («write_end» : Int))]; (Py.fromValue __v15 : Py.M Unit))
+    «previous_fd» := (← (do let __v15 ← Py.ext "signal.set_wakeup_fd" [(Py.toValue («write_end» : Int)), (Py.Value.dict [(Py.Value.str "warn_on_full_buffer", (Py.toValue (false : Bool)))])]; (Py.fromValue __v15 : Py.M Int)))
+  catch __e14 =>
+    if __e14.isa "ValueError" then
+      let _ ← (do let __v16 ← Py.ext "os.close" [(Py.toValue («read_end» : Int))]; (Py.fromValue __v16 : Py.M Unit))
+      let _ ← (do let __v17 ← Py.ext "os.close" [(Py.toValue («write_end» : Int))]; (Py.fromValue __v17 : Py.M Unit))
       match ← __k () __acc with
         | .done __r => return __r
         | .yield __r => __acc := __r
       return __acc
     else
-      throw __e12
+      throw __e14
   if (← (do pure (!(← Py.__eq__ «previous_fd» (-1))))) then
-    let _ ← (do let __v16 ← Py.ext "signal.set_wakeup_fd" [(Py.toValue («previous_fd» : Int))]; (Py.fromValue __v16 : Py.M Int))
-    let _ ← (do let __v17 ← Py.ext "os.close" [(Py.toValue («read_end» : Int))]; (Py.fromValue __v17 : Py.M Unit))
-    let _ ← (do let __v18 ← Py.ext "os.close" [(Py.toValue («write_end» : Int))]; (Py.fromValue __v18 : Py.M Unit))
+    let _ ← (do let __v18 ← Py.ext "signal.set_wakeup_fd" [(Py.toValue («previous_fd» : Int))]; (Py.fromValue __v18 : Py.M Int))
+    let _ ← (do let __v19 ← Py.ext "os.close" [(Py.toValue («read_end» : Int))]; (Py.fromValue __v19 : Py.M Unit))
+    let _ ← (do let __v20 ← Py.ext "os.close" [(Py.toValue («write_end» : Int))]; (Py.fromValue __v20 : Py.M Unit))
     match ← __k () __acc with
       | .done __r => return __r
       | .yield __r => __acc := __r
@@ -135,42 +135,42 @@ def Py.«tui».«interrupt».«release_input_on_termination» [Py.Funcs] («stre
   for «signum» in «signals» do
     «current» := (← Py.ext "signal.getsignal" [«signum»])
     if (Py.Value.isCallable «current» ["logic.automation.CommandRunner", "logic.common.tool.Tool", "logic.workflows.spark.OneFileEdits"]) then
-      let _ ← (do let __v20 ← (do let __v19 ← (Py.fromValue «signum» : Py.M Int); pure ((Py.toValue (__v19 : Int)))); Py.cSetItem «wrapped» __v20 «current»)
+      let _ ← (do let __v22 ← (do let __v21 ← (Py.fromValue «signum» : Py.M Int); pure ((Py.toValue (__v21 : Int)))); Py.cSetItem «wrapped» __v22 «current»)
       let _ ← Py.ext "signal.signal" [«signum», (Py.Value.record "builtins.function" [("__qualname__", Py.Value.str "tui.interrupt.release_input_on_termination.<locals>.marking"), ("__lean__", Py.Value.str "Py.«tui».«interrupt».«release_input_on_termination».«marking0»"), ("__captured__", Py.Value.list [«handled», (Py.toValue («wrapped» : Py.Value))]), ("__kwdefaults__", Py.Value.dict [])])]
   let «watch» : (Py.M Unit) := do
     let mut «data» : Py.Bytes := default
-    let _ ← (do let __v23 ← Py.ext "signal.pthread_sigmask" [(Py.Value.handle "signal.Sigmasks" 2422007747), (Py.toValue ((«signals» ++ [(Py.Value.handle "signal.Signals" 2879692970)]) : (List Py.Value)))]; (Py.fromValue __v23 : Py.M (List Py.Value)))
+    let _ ← (do let __v25 ← Py.ext "signal.pthread_sigmask" [(Py.Value.handle "signal.Sigmasks" 2422007747), (Py.toValue ((«signals» ++ [(Py.Value.handle "signal.Signals" 2879692970)]) : (List Py.Value)))]; (Py.fromValue __v25 : Py.M (List Py.Value)))
     for _ in Py.forever do
       if !true then break
       try
-        «data» := (← (do let __v25 ← Py.ext "os.read" [(Py.toValue («read_end» : Int)), (Py.toValue (64 : Int))]; (Py.fromValue __v25 : Py.M Py.Bytes)))
-      catch __e24 =>
-        if __e24.isa "OSError" then
+        «data» := (← (do let __v27 ← Py.ext "os.read" [(Py.toValue («read_end» : Int)), (Py.toValue (64 : Int))]; (Py.fromValue __v27 : Py.M Py.Bytes)))
+      catch __e26 =>
+        if __e26.isa "OSError" then
           return ()
         else
-          throw __e24
-      if (← (do let __v26 ← Py.__bool__ «data»; pure ((!__v26)))) then
+          throw __e26
+      if (← (do let __v28 ← Py.__bool__ «data»; pure ((!__v28)))) then
         return ()
       for «signum» in («data».data.map (fun (__b : UInt8) => (__b.toNat : Int))) do
-        if (← (do if (← (do let __v27 ← (do let __v ← Py.deref «wrapped»; (Py.fromValue __v : Py.M (Py.Dict Int Py.Value))); pure ((__v27.contains «signum»)))) then (do if (← (do let __v29 ← (do let __v28 ← Py.ext "threading.Event.wait" [«handled», (Py.toValue (Py.«tui».«interrupt».«STUCK_AFTER_SECONDS» : Float))]; (Py.fromValue __v28 : Py.M Bool)); pure ((!__v29)))) then Py.«tui».«interrupt».«_hung_up» «target» else pure false) else pure false)) then
-          let _ ← Py.«tui».«interrupt».«_unstick» «target»
+        if (← (do if (← (do let __v29 ← (do let __v ← Py.deref «wrapped»; (Py.fromValue __v : Py.M (Py.Dict Int Py.Value))); pure ((__v29.contains «signum»)))) then (do if (← (do let __v31 ← (do let __v30 ← Py.ext "threading.Event.wait" [«handled», (Py.toValue (Py.«tui».«interrupt».«STUCK_AFTER_SECONDS» : Float))]; (Py.fromValue __v30 : Py.M Bool)); pure ((!__v31)))) then (do let __v32 ← Py.Value.asOutside «target»; Py.«tui».«interrupt».«_hung_up» __v32) else pure false) else pure false)) then
+          let _ ← (do let __v33 ← Py.Value.asOutside «target»; Py.«tui».«interrupt».«_unstick» __v33)
           return ()
     return ()
   «watcher» := (← Py.ext "threading.Thread" [(Py.Value.dict [(Py.Value.str "target", (Py.Value.record "builtins.function" [("__qualname__", Py.Value.str "tui.interrupt.release_input_on_termination.<locals>.watch"), ("__lean__", Py.Value.str "Py.«tui».«interrupt».«release_input_on_termination».«watch1»"), ("__captured__", Py.Value.list [«handled», (Py.toValue («read_end» : Int)), (Py.toValue («signals» : (List Py.Value))), «target», (Py.toValue («wrapped» : Py.Value))]), ("__kwdefaults__", Py.Value.dict [])])), (Py.Value.str "name", (Py.toValue ("autose-release-input" : String))), (Py.Value.str "daemon", (Py.toValue (true : Bool)))])])
-  let _ ← (do let __v37 ← Py.ext "threading.Thread.start" [«watcher»]; (Py.fromValue __v37 : Py.M Unit))
+  let _ ← (do let __v43 ← Py.ext "threading.Thread.start" [«watcher»]; (Py.fromValue __v43 : Py.M Unit))
   try
     match ← __k () __acc with
       | .done __r => return __r
       | .yield __r => __acc := __r
     pure ()
   finally
-    let _ ← (do let __v38 ← Py.ext "signal.set_wakeup_fd" [(Py.toValue («previous_fd» : Int))]; (Py.fromValue __v38 : Py.M Int))
-    for («signum», «original») in (← (do let __v39 ← (do let __v ← Py.deref «wrapped»; (Py.fromValue __v : Py.M (Py.Dict Int Py.Value))); pure ((__v39.items)))) do
-      if (← (do let __v42 ← Py.ext "signal.getsignal" [(Py.toValue («signum» : Int))]; pure ((← Py.isIdentical __v42 (Py.Value.record "builtins.function" [("__qualname__", Py.Value.str "tui.interrupt.release_input_on_termination.<locals>.marking"), ("__lean__", Py.Value.str "Py.«tui».«interrupt».«release_input_on_termination».«marking2»"), ("__captured__", Py.Value.list [«handled», (Py.toValue («wrapped» : Py.Value))]), ("__kwdefaults__", Py.Value.dict [])]))))) then
+    let _ ← (do let __v44 ← Py.ext "signal.set_wakeup_fd" [(Py.toValue («previous_fd» : Int))]; (Py.fromValue __v44 : Py.M Int))
+    for («signum», «original») in (← (do let __v45 ← (do let __v ← Py.deref «wrapped»; (Py.fromValue __v : Py.M (Py.Dict Int Py.Value))); pure ((__v45.items)))) do
+      if (← (do let __v48 ← Py.ext "signal.getsignal" [(Py.toValue («signum» : Int))]; pure ((← Py.isIdentical __v48 (Py.Value.record "builtins.function" [("__qualname__", Py.Value.str "tui.interrupt.release_input_on_termination.<locals>.marking"), ("__lean__", Py.Value.str "Py.«tui».«interrupt».«release_input_on_termination».«marking2»"), ("__captured__", Py.Value.list [«handled», (Py.toValue («wrapped» : Py.Value))]), ("__kwdefaults__", Py.Value.dict [])]))))) then
         let _ ← Py.ext "signal.signal" [(Py.toValue («signum» : Int)), «original»]
-    let _ ← (do let __v43 ← Py.ext "os.close" [(Py.toValue («write_end» : Int))]; (Py.fromValue __v43 : Py.M Unit))
-    let _ ← (do let __v44 ← Py.ext "threading.Thread.join" [«watcher», (Py.Value.dict [(Py.Value.str "timeout", (Py.toValue ((Py.«tui».«interrupt».«STUCK_AFTER_SECONDS» * (Float.ofInt 2)) : Float)))])]; (Py.fromValue __v44 : Py.M Unit))
-    let _ ← (do let __v45 ← Py.ext "os.close" [(Py.toValue («read_end» : Int))]; (Py.fromValue __v45 : Py.M Unit))
+    let _ ← (do let __v49 ← Py.ext "os.close" [(Py.toValue («write_end» : Int))]; (Py.fromValue __v49 : Py.M Unit))
+    let _ ← (do let __v50 ← Py.ext "threading.Thread.join" [«watcher», (Py.Value.dict [(Py.Value.str "timeout", (Py.toValue ((Py.«tui».«interrupt».«STUCK_AFTER_SECONDS» * (Float.ofInt 2)) : Float)))])]; (Py.fromValue __v50 : Py.M Unit))
+    let _ ← (do let __v51 ← Py.ext "os.close" [(Py.toValue («read_end» : Int))]; (Py.fromValue __v51 : Py.M Unit))
   return __acc⟩
 
 def Py.«tui».«interrupt».«stop_on_interrupt».«handler0» [Py.Funcs] («announce» : Py.Value) («asked__cell» : Py.Value) («previous__cell» : Py.Value) («request_stop» : Py.Value) («signum» : Int) («frame» : Py.Value) : Py.M Unit := do

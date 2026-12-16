@@ -34,16 +34,18 @@ theorem gate_records_identity (self : Value) (who : String) (w w' : World) (u : 
     Py.run (Py.«logic».«common».«approval».«AutoApproveGate».«authorized_by» self) w' =
       some (.ok (Py.Str.strip who), w') := by
   unfold Py.«logic».«common».«approval».«AutoApproveGate».«__init__» at h
-  simp only [] at h
-  split at h
-  · simp [Py.raise, run_throw] at h
-  · rename_i hne
-    obtain ⟨_, w1, h1, h2⟩ := run_bind_ok h
-    rw [run_pure] at h2; cases h2
-    refine ⟨fun he => hne (by simp [he, Py.truthy]), ?_⟩
-    unfold Py.«logic».«common».«approval».«AutoApproveGate».«authorized_by»
-    simp only [run_bind, getAttr_after_setAttr h1]
-    rfl
+  simp only [Py.bool_string, pure_bind] at h
+  by_cases hw : Py.truthy who = true
+  · by_cases hs : Py.truthy (Py.Str.strip who) = true
+    · simp only [hw, hs, Bool.not_true, Bool.false_eq_true, ite_false, pure_bind] at h
+      obtain ⟨_, w1, h1, h2⟩ := run_bind_ok h
+      rw [run_pure] at h2; cases h2
+      refine ⟨fun he => by simp [he, Py.truthy, Truthy.truthy] at hs, ?_⟩
+      unfold Py.«logic».«common».«approval».«AutoApproveGate».«authorized_by»
+      simp only [run_bind, getAttr_after_setAttr h1]
+      rfl
+    · simp [hw, hs, Py.raise, run_bind, run_throw] at h
+  · simp [hw, Py.raise, run_bind, run_throw] at h
 
 end
 
