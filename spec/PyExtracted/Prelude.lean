@@ -1893,7 +1893,8 @@ def cClear (r : Value) : M Unit := do
 
 /-- `c.update(other)` on a dict: each key set in turn. -/
 def cUpdate (r other : Value) : M Unit := do
-  match other with
+  -- (a dict on the heap too: what it holds now)
+  match ← contents other with
   | .dict es => for (k, v) in es do cSetItem r k v
   | o => Value.typeError "update needs a mapping" o
 
