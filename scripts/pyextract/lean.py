@@ -3546,10 +3546,12 @@ class FnTranslator:
                 return f"(← Py.Value.listItems (← Py.contents (← {fc[0].code})))"
             t = self.expr(a)
             if t.ty.kind == "ext" or self.outside_source(a):
-                it = self.iterable(a)
+                # `list(outside)` as Python makes it (its iterator, then the length hint, then the
+                # items: builtin_call), each item then on the heap.
+                it = self.coerce(self.expr(e), lst(elem))
                 ic = f"(← {it.code})" if it.mon else par(it.code)
                 return (f"(← ({ic}).mapM (fun __x => Py.boxAs {shape_of(elem)} "
-                        f"(Py.toValue (__x : {it.ty.args[0].lean()}))))")
+                        f"(Py.toValue (__x : {elem.lean()}))))")
         raise Unsupported("alias-return", type(e).__name__)
 
     def alias_result(self, e: N.Expression) -> bool:
@@ -5440,6 +5442,10 @@ class FnTranslator:
             subs = sorted(c.fullname for c in self.tr.classes.values() if info in c.mro)
             lst_ = "[" + ", ".join(lean_str(c) for c in subs) + "]"
             return Tm(_flatten_mon(bind([t], lambda cs: f"Py.Value.asObject {par(cs[0])} {lst_}", want)), True, want)
+        if want.kind == "ext" and have.kind == "any" and want.name != "callable":
+            # A dynamic value taken as an outside object: one it must be (anything else, such as
+            # None, would fail at its first use in Python, in a way the outside world decides).
+            return Tm(_flatten_mon(bind([t], lambda cs: f"Py.Value.asOutside {par(cs[0])}", want)), True, want)
         if have == want or _same_shape(have, want):
             return Tm(t.code, t.mon, want)
         if have.kind == "gen" and want.kind in ("iter", "any"):
@@ -5481,10 +5487,6 @@ class FnTranslator:
             # A caught exception taken as an outside exception class (`URLError`): the exception
             # as a value; its attributes are read from it (member: Py.Value.excAttr).
             return bind([t], lambda cs: f"(Py.Value.exc {par(cs[0])})", want)
-        if want.kind == "ext" and have.kind == "any" and want.name != "callable":
-            # A dynamic value taken as an outside object: one it must be (anything else, such as
-            # None, would fail at its first use in Python, in a way the outside world decides).
-            return Tm(_flatten_mon(bind([t], lambda cs: f"Py.Value.asOutside {par(cs[0])}", want)), True, want)
         if want.kind in ("any", "ext", "ref") and have.kind in ("any", "ext", "ref"):
             return Tm(t.code, t.mon, want)
         if want.kind in ("ext", "ref") and have.kind == "unit":
