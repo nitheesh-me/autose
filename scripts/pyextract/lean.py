@@ -485,6 +485,15 @@ class Translator:
             items = [get_proper_type(i) for i in p.items]
             nones = [i for i in items if isinstance(i, T.NoneType)]
             rest = [i for i in items if not isinstance(i, T.NoneType)]
+
+            def empty_of(i: T.ProperType) -> bool:
+                """`frozenset[Never]` (an empty `frozenset()`) beside another `frozenset[...]`: the
+                same kind of container, which holds the other's items (none here)."""
+                return isinstance(i, T.Instance) and bool(i.args) and all(
+                    isinstance(get_proper_type(a), T.UninhabitedType) for a in i.args) and any(
+                    isinstance(j, T.Instance) and j.type.fullname == i.type.fullname and j is not i
+                    and not all(isinstance(get_proper_type(a), T.UninhabitedType) for a in j.args) for j in rest)
+            rest = [i for i in rest if not empty_of(i)]
             rtys = {self.ty(i, where) for i in rest}
             if len(rtys) == 1:
                 (only,) = rtys
@@ -644,7 +653,8 @@ class Translator:
                 for child in _children(e):
                     expr(child)
 
-            def stmts(ss: list[N.Statement], d: set[str] = d, cands: set[str] = cands) -> None:
+            def stmts(ss: list[N.Statement], d: set[str] = d, cands: set[str] = cands,
+                      f: N.FuncDef = f) -> None:
                 for st_ in ss:
                     if isinstance(st_, N.AssignmentStmt):
                         for lv in st_.lvalues:

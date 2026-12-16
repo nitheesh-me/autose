@@ -123,6 +123,59 @@ class Desugar(ast.NodeTransformer):
             return ast.copy_location(ast.Call(ast.Name("tuple", ast.Load()), [self._pieces(node.elts)], []), node)
         return node
 
+    # -------------------------------------------------- comprehensions over generator expressions
+    def _splice(self, node: ast.AST) -> ast.AST:
+        """`[e for c in (f(x) for x in S if p) if q]` is one comprehension, the inner loop spliced
+        in: `[e for x in S if p for c in (f(x),) if q]`. Python runs the two lazily, item by item
+        (f(x1), q, f(x2), q, ...); building the inner one's items first would run f on every item
+        before the first q. Spliced only when no name the inner one binds is read in the outer
+        parts without the outer loop binding it again (the scopes would otherwise mix)."""
+        gens: list[ast.comprehension] = node.generators  # type: ignore[attr-defined]
+        for i, g in enumerate(gens):
+            inner = g.iter
+            if not isinstance(inner, ast.GeneratorExp) or g.is_async or \
+                    any(c.is_async for c in inner.generators):
+                continue
+            bound_inner = {n.id for c in inner.generators for n in ast.walk(c.target) if isinstance(n, ast.Name)}
+            outer_targets = {n.id for c in gens[i:] for n in ast.walk(c.target) if isinstance(n, ast.Name)}
+            outer_parts: list[ast.AST] = [*g.ifs, *gens[i + 1:]]
+            outer_parts += [node.key, node.value] if isinstance(node, ast.DictComp) else [node.elt]  # type: ignore[attr-defined]
+            read = {n.id for part in outer_parts for n in ast.walk(part)
+                    if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
+            if (bound_inner & read) - outer_targets:
+                continue
+            spliced = ast.comprehension(target=g.target, iter=ast.Tuple([inner.elt], ast.Load()),
+                                        ifs=g.ifs, is_async=0)
+            node.generators = gens[:i] + list(inner.generators) + [spliced] + gens[i + 1:]  # type: ignore[attr-defined]
+            self.changed = True
+            return self._splice(node)
+        return node
+
+    def visit_ListComp(self, node: ast.ListComp) -> ast.AST:
+        self.generic_visit(node)
+        return ast.fix_missing_locations(ast.copy_location(self._splice(node), node))
+
+    def visit_SetComp(self, node: ast.SetComp) -> ast.AST:
+        self.generic_visit(node)
+        return ast.fix_missing_locations(ast.copy_location(self._splice(node), node))
+
+    def visit_DictComp(self, node: ast.DictComp) -> ast.AST:
+        self.generic_visit(node)
+        return ast.fix_missing_locations(ast.copy_location(self._splice(node), node))
+
+    def visit_GeneratorExp(self, node: ast.GeneratorExp) -> ast.AST:
+        self.generic_visit(node)
+        if getattr(node, "_next_arg", False):
+            return node  # `next(genexp, d)` is made a loop (_hoist_value), lazy already
+        return ast.fix_missing_locations(ast.copy_location(self._splice(node), node))
+
+    def visit_Call(self, node: ast.Call) -> ast.AST:
+        if isinstance(node.func, ast.Name) and node.func.id == "next" and node.args and \
+                isinstance(node.args[0], ast.GeneratorExp):
+            node.args[0]._next_arg = True  # type: ignore[attr-defined]  # noqa: SLF001
+        self.generic_visit(node)
+        return node
+
     def visit_Set(self, node: ast.Set) -> ast.AST:
         self.generic_visit(node)
         if any(isinstance(e, ast.Starred) for e in node.elts):

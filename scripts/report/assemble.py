@@ -627,9 +627,9 @@ def build(inp: Inputs, models: Any = None) -> dict[str, Any]:
         _tile("state_fields", "State fields modelled", stats, delta, history, "up",
               total=t2.get("state_fields"), href="corr/index.html#state"),
         _tile("bridges", "Mirrors bridged to the translation", stats, delta, history, "up",
-              total=cov_sum.get("bridgeable"), href="extract/index.html#bridges"),
+              total=cov_sum.get("bridgeable"), href="extract/index.html"),
         _tile("claims_on_extracted", "Claims holding of the translated Python", stats, delta,
-              history, "up", total=cov_sum.get("claims_proved"), href="extract/index.html#bridges"),
+              history, "up", total=cov_sum.get("claims_proved"), href="extract/index.html"),
         _tile("dead_code", "Dead-code candidates", stats, delta, history, "down",
               detail="from the strict gate" if dead_source == "strict"
               else "`# pragma: no cover` lines inside functions",
