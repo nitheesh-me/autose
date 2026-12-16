@@ -506,8 +506,9 @@ def encode_any(v: Any) -> Any:
     if info is not None and info.get("fields") is not None:
         return {"record": [full, [[f, encode_any(getattr(v, f))] for f, _ in info["fields"]]]}
     if isinstance(v, FuncProxy):
-        # An outside function's stand-in as a value: the function it stands for, by name.
-        return {"record": ["builtins.function", [["__qualname__", v.name]]]}
+        # An outside function's (or class's) stand-in as a value: what it stands for, by name.
+        kind = "builtins.type" if isinstance(_resolve_or(v.name, None), type) else "builtins.function"
+        return {"record": [kind, [["__qualname__", v.name]]]}
     if isinstance(v, types.ModuleType):
         # A module as a value (an optional import): which module it is.
         return {"record": ["builtins.module", [["__name__", v.__name__]]]}
@@ -608,7 +609,9 @@ class Heap:
             a = len(self.objs)
             self.addr[id(obj)] = a
             self.keep.append(obj)
-            self.objs.append([cls, [["__items__", encode_any(obj)]]])
+            # (its slot first: encoding the items may put objects on the heap after it)
+            self.objs.append([cls, []])
+            self.objs[a][1] = [["__items__", encode_any(obj)]]
         return {"ref": [cls, self.addr[id(obj)]]}
 
     #: Opaque objects' handle numbers start here, apart from the stand-ins' (World.new_handle).
@@ -1224,8 +1227,15 @@ def test_extracted_agrees_with_python(full: str, lean: Lean) -> None:
         got = ("ok", reply["ok"]) if "ok" in reply else ("raise", reply.get("raise"))
         for g, want_g in globals_after.items():
             # (objects the call made compared by first appearance, as the trace and heap are)
-            assert renumber_new(reply.get("globals", {}).get(g), len(before_heap)) == \
-                renumber_new(want_g, len(before_heap)), ("module state differs after the call", full, g)
+            # (and a set's items in no particular order, by the global's declared type)
+            gty = FUNCS.get(g, {}).get("ret") or {}
+
+            def unordered(j: Any, gty: dict = gty) -> Any:
+                if gty.get("kind") == "set" and isinstance(j, dict) and set(j) == {"list"}:
+                    return {"list": sorted(j["list"], key=json.dumps)}
+                return j
+            assert unordered(renumber_new(reply.get("globals", {}).get(g), len(before_heap))) == \
+                unordered(renumber_new(want_g, len(before_heap))), ("module state differs after the call", full, g)
         # Lean casts an `Any` to the type mypy expects at once; Python does not check, so a stand-in
         # answer of the wrong shape only fails on the Lean side. Such examples prove nothing.
         assume(not reply.get("cast_failed"))
