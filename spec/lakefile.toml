@@ -20,8 +20,12 @@ rev = "v4.34.0"
 name = "AutoSEModel"
 
 # Python translated mechanically by scripts/pyextract (spec/EXTRACTION.md).
+# Its generated C is compiled at -O1, not the default -O3: the files are very large (one holds 36
+# modules of an import cycle) and -O3 spent most of a build optimising them. The executable built
+# from it only runs the differential tests.
 [[lean_lib]]
 name = "PyExtracted"
+moreLeancArgs = ["-O1"]
 
 # JSON-in/JSON-out executable used by the Python differential tests.
 [[lean_exe]]
@@ -38,3 +42,4 @@ supportInterpreter = true
 [[lean_exe]]
 name = "py-extracted"
 root = "PyExtracted.Main"
+moreLeancArgs = ["-O1"]  # (its root module too: see PyExtracted above)
