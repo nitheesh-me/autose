@@ -64,6 +64,7 @@ theorem extracted_cap_reasons (self : Value) (j : Journal) (w : World)
     fun c m h1 h2 => past_file_cap_refines self j w hf c m h1 h2⟩
 
 /-- `RevertReport.complete` is the model's `Report.complete`. -/
+@[py_refines "logic.common.changes.RevertReport.complete"]
 theorem complete_refines (r : Py.«logic».«common».«changes».«RevertReport») :
     Py.«logic».«common».«changes».«RevertReport».«complete» r =
       pure (Report.complete ⟨r.restored, r.skipped⟩) := by

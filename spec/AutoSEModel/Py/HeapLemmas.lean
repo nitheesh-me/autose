@@ -222,7 +222,14 @@ theorem heapStill_mapM {α β} (f : α → M β) (hf : ∀ a, HeapStill (f a)) :
     simp only [List.mapM_cons]
     exact heapStill_bind (hf a) fun _ => heapStill_bind (heapStill_mapM f hf rest) fun _ => heapStill_pure _
 theorem heapStill_fromValue_string (v : Value) : HeapStill (fromValue v : M String) := by
-  cases v <;> first | exact heapStill_pure _ | exact heapStill_castError _ _
+  cases v with
+  | record c fs =>
+    show HeapStill (match (Value.record c fs).tagged? with
+      | some s => pure s | Option.none => (Value.record c fs).castError "expected str, got")
+    cases (Value.record c fs).tagged? with
+    | some s => exact heapStill_pure _
+    | none => exact heapStill_castError _ _
+  | _ => first | exact heapStill_pure _ | exact heapStill_castError _ _
 theorem heapStill_fromValue_list_string (v : Value) : HeapStill (fromValue v : M (List String)) := by
   cases v <;> first | exact heapStill_mapM _ heapStill_fromValue_string _ | exact heapStill_castError _ _
 

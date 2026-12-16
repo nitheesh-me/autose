@@ -2,6 +2,8 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
+import PyExtracted.Src.Logic.Common.Workspace
+import PyExtracted.Src.Tui.Keys
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -23,13 +25,82 @@ def Py.«logic».«common».«tools».«web».«NonPublicAddressError».«__init
 
 
 
+def Py.«logic».«common».«tools».«web».«_CheckedHTTPConnection».«__init__» («self» : Py.Value) («args» : (List Py.Value)) («checked» : Bool) («kwargs» : (Py.Dict String Py.Value)) : Py.M Unit := do
+  let mut «self» := «self»
+  let _ ← (do let _ ← (do let __v3 ← (do let __recv := «self»; let __a1 := («args».map Py.toValue); let __a2 := («kwargs».entries.map fun (k, v) => (k, Py.toValue v)); Py.extKw "http.client.HTTPConnection.__init__" ([__recv] ++ __a1) (__a2)); (Py.fromValue __v3 : Py.M Unit)); pure ())
+  if «checked» then
+    Py.setAttr «self» "_create_connection" (Py.Value.record "builtins.function" [("__qualname__", Py.Value.str "logic.common.tools.web._connect_checked")])
+  return ()
 
 
+def Py.«logic».«common».«tools».«web».«_through_proxy» («req» : Py.Value) : Py.M Bool := do
+  return (← (do if (← (do let __v1 ← (do let __r := «req»; let __d := (Py.toValue (() : Unit)); try pure (← Py.ext "urllib.request.Request._tunnel_host" [__r]) catch __e => if __e.isa "AttributeError" then pure __d else throw __e); Py.__bool__ __v1)) then pure true else (do let __v2 ← Py.ext "urllib.request.Request.has_proxy" [«req»]; (Py.fromValue __v2 : Py.M Bool))))
+
+def Py.«logic».«common».«tools».«web».«_CheckedHTTPHandler».«http_open» («self» : Py.Value) («req» : Py.Value) : Py.M Py.Value := do
+  return (← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.«logic».«common».«tools».«web».«_through_proxy» «req»; pure (!__v1)); pure ((Py.toValue (__v2 : Bool)))); Py.ext "functools.partial" [(Py.Value.record "builtins.type" [("__qualname__", Py.Value.str "logic.common.tools.web._CheckedHTTPConnection")]), (Py.Value.dict [(Py.Value.str "checked", __v3)])]); Py.ext "urllib.request.AbstractHTTPHandler.do_open" [«self», __v4, «req»]))
+
+
+def Py.«logic».«common».«tools».«web».«_CheckedHTTPSConnection».«__init__» («self» : Py.Value) («args» : (List Py.Value)) («checked» : Bool) («kwargs» : (Py.Dict String Py.Value)) : Py.M Unit := do
+  let mut «self» := «self»
+  let _ ← (do let _ ← (do let __v3 ← (do let __recv := «self»; let __a1 := («args».map Py.toValue); let __a2 := («kwargs».entries.map fun (k, v) => (k, Py.toValue v)); Py.extKw "http.client.HTTPSConnection.__init__" ([__recv] ++ __a1) (__a2)); (Py.fromValue __v3 : Py.M Unit)); pure ())
+  if «checked» then
+    Py.setAttr «self» "_create_connection" (Py.Value.record "builtins.function" [("__qualname__", Py.Value.str "logic.common.tools.web._connect_checked")])
+  return ()
+
+
+def Py.«logic».«common».«tools».«web».«_CheckedHTTPSHandler».«https_open» («self» : Py.Value) («req» : Py.Value) : Py.M Py.Value := do
+  return (← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.«logic».«common».«tools».«web».«_through_proxy» «req»; pure (!__v1)); pure ((Py.toValue (__v2 : Bool)))); Py.ext "functools.partial" [(Py.Value.record "builtins.type" [("__qualname__", Py.Value.str "logic.common.tools.web._CheckedHTTPSConnection")]), (Py.Value.dict [(Py.Value.str "checked", __v3)])]); let __v5 ← Py.ext "urllib.request.HTTPSHandler._context" [«self»]; Py.ext "urllib.request.AbstractHTTPHandler.do_open" [«self», __v4, «req», (Py.Value.dict [(Py.Value.str "context", __v5)])]))
 
 def Py.«logic».«common».«tools».«web».«_DEFAULT_FETCH_CHARS» : Int :=
   6000
 
 
+
+def Py.«logic».«common».«tools».«web».«_is_public» («ip» : Py.Value) : Py.M Bool := do
+  if (← (do let __v6 ← (do let __v5 ← (do let __o := «ip»; match __o with | .handle "ipaddress.IPv4Address" _ => (do let __v2 ← (do let __v1 ← Py.ext "ipaddress.IPv4Address.is_global" [__o]; (Py.fromValue __v1 : Py.M Bool)); pure ((Py.toValue (__v2 : Bool)))) | .handle "ipaddress.IPv6Address" _ => (do let __v4 ← (do let __v3 ← Py.ext "ipaddress.IPv6Address.is_global" [__o]; (Py.fromValue __v3 : Py.M Bool)); pure ((Py.toValue (__v4 : Bool)))) | __r@(.record _ __fs) => (match __fs.lookup "is_global" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'is_global'")) | __v@(.handle __c _) => Py.ext (__c ++ ".is_global") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'is_global'")); (Py.fromValue __v5 : Py.M Bool)); pure ((!__v6)))) then
+    return false
+  if (← (do if (← (do let __v := «ip»; match __v with | .handle "ipaddress.IPv4Address" _ => pure false | .handle "ipaddress.IPv6Address" _ => pure true | .handle _ _ => Py.Value.castError "an outside object of a class its type does not name" __v | _ => pure false)) then (do Py.anyM (← (do let __v9 ← (Py.readGlobal "logic.common.tools.web._WRAPS_IPV4"); (Py.fromValue __v9 : Py.M (List Py.Value)))) (fun «net» => Py.Value.contains «net» (Py.toValue («ip» : Py.Value)))) else pure false)) then
+    return (← (do let __v15 ← (do let __v14 ← (do let __v13 ← (do let __v12 ← (do let __v11 ← (do let __v10 ← Py.ext "ipaddress.IPv6Address.__int__" [«ip»]; (Py.fromValue __v10 : Py.M Int)); pure ((Py.iand __v11 4294967295))); pure ((Py.toValue (__v12 : Int)))); Py.ext "ipaddress.IPv4Address" [__v13]); Py.ext "ipaddress.IPv4Address.is_global" [__v14]); (Py.fromValue __v15 : Py.M Bool)))
+  return true
+
+def Py.«logic».«common».«tools».«web».«_non_public_reason» («host» : String) («address» : String) : Py.M String := do
+  return ("'" ++ «host» ++ "' resolves to a non-public address (" ++ «address» ++ "); fetching internal or private network locations is not allowed.")
+
+def Py.«logic».«common».«tools».«web».«_refuse_non_public_url» («url» : String) : Py.M (Option String) := do
+  let mut «match» : Py.Value := default
+  let mut «host» : Py.Value := default
+  let mut «addresses» : (List Py.Value) := default
+  let mut «ip» : Py.Value := default
+  «match» := (← Py.ext "re.Pattern.match" [(Py.Value.handle "re.Pattern" 937279071), (Py.toValue ((Py.Str.strip «url») : String))])
+  if (← (do let __v1 ← Py.__bool__ «match»; pure ((!__v1)))) then
+    return (some "Error: only absolute http:// or https:// URLs are supported.")
+  «host» := (← Py.ext "re.Match.group" [«match», (Py.toValue (2 : Int))])
+  try
+    «addresses» := (← (do let __v5 ← (List.flatten <$> ((← (do let __v3 ← Py.ext "socket.getaddrinfo" [«host», (Py.toValue (() : Unit))]; (Py.fromValue __v3 : Py.M (List Py.Value))))).mapM (fun «info» => ((fun __x => [__x]) <$> (do let __v4 ← Py.Value.getItem «info» (Py.toValue (4 : Int)); Py.Value.getItem __v4 (Py.toValue (0 : Int)))))); pure ((Py.dedup __v5))))
+  catch __e2 =>
+    if __e2.isa "gaierror" || __e2.isa "UnicodeError" then
+      let «exc» := __e2
+      return (← (do let __v7 ← (do let __v6 ← Py.Value.strM «host»; pure (("Error: could not resolve host '" ++ __v6 ++ "': " ++ «exc».msg))); pure ((some __v7))))
+    else
+      throw __e2
+  for «address» in «addresses» do
+    try
+      «ip» := (← Py.ext "ipaddress.ip_address" [«address»])
+    catch __e8 =>
+      if __e8.isa "ValueError" then
+        continue
+      else
+        throw __e8
+    if (← (do let __v9 ← Py.«logic».«common».«tools».«web».«_is_public» «ip»; pure ((!__v9)))) then
+      return (← (do let __v13 ← (do let __v12 ← (do let __c10 ← Py.Value.strM «address»; (do let __v11 ← (Py.fromValue «host» : Py.M String); Py.«logic».«common».«tools».«web».«_non_public_reason» __v11 __c10) : Py.M String); pure (("Error: " ++ __v12))); pure ((some __v13))))
+  return none
+
+def Py.«logic».«common».«tools».«web».«_GuardedRedirectHandler».«redirect_request» («self» : Py.Value) («req» : Py.Value) («fp» : Py.Value) («code» : Py.Value) («msg» : Py.Value) («headers» : Py.Value) («newurl» : Py.Value) : Py.M Py.Value := do
+  let mut «refusal» : (Option String) := default
+  «refusal» := (← (do let __v1 ← (Py.fromValue «newurl» : Py.M String); Py.«logic».«common».«tools».«web».«_refuse_non_public_url» __v1))
+  if (← Py.__bool__ «refusal») then
+    (do let __o ← Py.alloc "logic.common.tools.web.BlockedRedirectError"; let __a0 := «newurl»; let __a1 := (Py.Str.removeprefix (Py.narrow «refusal») "Error: "); Py.setAttr __o "args" (Py.Value.tuple [__a0, (Py.toValue (__a1 : String))]); let _ ← (do let __v2 ← (Py.fromValue __a0 : Py.M String); Py.«logic».«common».«tools».«web».«BlockedRedirectError».«__init__» __o __v2 __a1); Py.raiseObj "BlockedRedirectError" ["BlockedRedirectError", "HTTPError", "URLError", "OSError", "Exception", "BaseException", "addinfourl", "addinfo", "addbase", "_TemporaryFileWrapper", "IO"] __o)
+  return (← Py.ext "urllib.request.HTTPRedirectHandler.redirect_request" [«self», «req», «fp», «code», «msg», «headers», «newurl»])
 
 def Py.«logic».«common».«tools».«web».«_MAX_FETCH_BYTES» : Int :=
   2000000
@@ -59,8 +130,8 @@ def Py.«logic».«common».«tools».«web».«_TextExtractor».«__init__» (�
   return ()
 
 def Py.«logic».«common».«tools».«web».«_TextExtractor».«handle_data» («self» : Py.Value) («data» : String) : Py.M Unit := do
-  if (← (do let __v4 ← (do let __b3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_skip_depth"; (Py.fromValue __v1 : Py.M Int)); pure ((← Py.__eq__ __v2 0))); pure (if __b3 then (Py.toValue ((Py.Str.strip «data») : String)) else (Py.toValue (__b3 : Bool)))); Py.__bool__ __v4)) then
-    let _ ← (do let __v8 ← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "chunks"; (Py.fromValue __v5 : Py.M (List String))); pure ((__v6 ++ [(Py.Str.strip «data»)]))); pure ((Py.toValue (__v7 : (List String))))); Py.setAttr «self» "chunks" __v8)
+  if (← (do if (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_skip_depth"; (Py.fromValue __v1 : Py.M Int)); pure ((← Py.__eq__ __v2 0)))) then Py.__bool__ (Py.Str.strip «data») else pure false)) then
+    let _ ← (do let __v6 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "chunks"; (Py.fromValue __v3 : Py.M (List String))); pure ((__v4 ++ [(Py.Str.strip «data»)]))); pure ((Py.toValue (__v5 : (List String))))); Py.setAttr «self» "chunks" __v6)
   return ()
 
 def Py.«logic».«common».«tools».«web».«_TextExtractor».«handle_endtag» («self» : Py.Value) («tag» : String) : Py.M Unit := do
@@ -91,16 +162,208 @@ def Py.«logic».«common».«tools».«web».«_USER_AGENT» : String :=
 def Py.«logic».«common».«tools».«web».«__all__» : (List String) :=
   ["fetch_url", "web_search", "BlockedRedirectError", "NonPublicAddressError"]
 
+def Py.«logic».«common».«tools».«web».«_public_addresses» («host» : String) («port» : Int) : Py.M (List (String × Int)) := do
+  let mut «infos» : (List Py.Value) := default
+  let mut «targets» : (List (String × Int)) := default
+  let mut «address» : String := default
+  let mut «ip» : Py.Value := default
+  «infos» := (← (do let __v1 ← Py.ext "socket.getaddrinfo" [(Py.toValue («host» : String)), (Py.toValue («port» : Int)), (Py.toValue (0 : Int)), (Py.Value.handle "socket.SocketKind" 3759781005)]; (Py.fromValue __v1 : Py.M (List Py.Value))))
+  «targets» := []
+  for «info» in «infos» do
+    «address» := (← (do let __v3 ← (do let __v2 ← Py.Value.getItem «info» (Py.toValue (4 : Int)); Py.Value.getItem __v2 (Py.toValue (0 : Int))); Py.Value.strM __v3))
+    try
+      «ip» := (← Py.ext "ipaddress.ip_address" [(Py.toValue («address» : String))])
+    catch __e4 =>
+      if __e4.isa "ValueError" then
+        continue
+      else
+        throw __e4
+    if (← (do let __v5 ← Py.«logic».«common».«tools».«web».«_is_public» «ip»; pure ((!__v5)))) then
+      (do let __o ← Py.alloc "logic.common.tools.web.NonPublicAddressError"; let __a0 ← Py.«logic».«common».«tools».«web».«_non_public_reason» «host» «address»; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«logic».«common».«tools».«web».«NonPublicAddressError».«__init__» __o __a0; Py.raiseObj "NonPublicAddressError" ["NonPublicAddressError", "OSError", "Exception", "BaseException"] __o)
+    «targets» := «targets» ++ [(«address», «port»)]
+  if (← (do let __v6 ← Py.__bool__ «targets»; pure ((!__v6)))) then
+    (do let __x0 := ("getaddrinfo returned no usable address for '" ++ «host» ++ "'"); let __m := __x0; Py.raise "OSError" ["OSError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+  return «targets»
+
+def Py.«logic».«common».«tools».«web».«_connect_checked» («address» : (String × Int)) («timeout» : (Option Float)) («source_address» : (Option (String × Int))) : Py.M Py.Value := do
+  let mut «host» : String := default
+  let mut «port» : Int := default
+  let mut «error» : (Option Py.Exc) := default
+  let __t1 := «address»
+  «host» := __t1.1
+  «port» := __t1.2
+  «error» := none
+  for «target» in (← Py.«logic».«common».«tools».«web».«_public_addresses» «host» «port») do
+    try
+      return (← Py.ext "socket.create_connection" [(Py.toValue («target» : (String × Int))), (Py.toValue («timeout» : (Option Float))), (Py.toValue («source_address» : (Option (String × Int))))])
+    catch __e2 =>
+      if __e2.isa "OSError" then
+        let «exc» := __e2
+        «error» := (some «exc»)
+      else
+        throw __e2
+  if !«error».isSome then
+    Py.builtinRaise "AssertionError" ""
+  throw (Py.narrow «error»)
+
 def Py.«logic».«common».«tools».«web».«_guarded_opener»  : Py.M Py.Value := do
   return (← Py.ext "urllib.request.build_opener" [(Py.Value.record "builtins.type" [("__qualname__", Py.Value.str "logic.common.tools.web._GuardedRedirectHandler")]), (Py.Value.record "builtins.type" [("__qualname__", Py.Value.str "logic.common.tools.web._CheckedHTTPHandler")]), (Py.Value.record "builtins.type" [("__qualname__", Py.Value.str "logic.common.tools.web._CheckedHTTPSHandler")])])
 
-def Py.«logic».«common».«tools».«web».«_non_public_reason» («host» : String) («address» : String) : Py.M String := do
-  return ("'" ++ «host» ++ "' resolves to a non-public address (" ++ «address» ++ "); fetching internal or private network locations is not allowed.")
+def Py.«logic».«common».«tools».«web».«_parse_results» [Py.Funcs] («html» : String) («max_results» : Int) : Py.M (List (String × String × String)) := do
+  let mut «results» : (List (String × String × String)) := default
+  let mut «href» : Py.Value := default
+  let mut «title» : String := default
+  let mut «snippet» : String := default
+  «results» := []
+  for «block» in (Py.Gen.mapM (fun __v => (Py.fromValue __v : Py.M Py.Value)) (Py.Gen.after (Py.ext "re.Pattern.finditer" [(Py.Value.handle "re.Pattern" 371993740), (Py.toValue («html» : String))]) (fun __x => Py.Value.iterGen __x))) do
+    «href» := (← Py.ext "re.Match.group" [«block», (Py.toValue (1 : Int))])
+    «title» := (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "re.Match.group" [«block», (Py.toValue (2 : Int))]; Py.ext "re.Pattern.sub" [(Py.Value.handle "re.Pattern" 1917525727), (Py.toValue ("" : String)), __v1]); (Py.fromValue __v2 : Py.M String)); pure ((Py.Str.strip __v3))))
+    «snippet» := (← (do let __v7 ← (do let __v6 ← (do let __v5 ← (do let __b4 ← Py.ext "re.Match.group" [«block», (Py.toValue (3 : Int))]; (do if (← Py.__bool__ __b4) then pure __b4 else pure (Py.toValue ("" : String)))); Py.ext "re.Pattern.sub" [(Py.Value.handle "re.Pattern" 1917525727), (Py.toValue ("" : String)), __v5]); (Py.fromValue __v6 : Py.M String)); pure ((Py.Str.strip __v7))))
+    if (← (do if (← (do let __v8 ← Py.__bool__ «title»; pure ((!__v8)))) then pure true else (do let __v9 ← Py.__bool__ «href»; pure ((!__v9))))) then
+      continue
+    «results» := (← (do let __v12 ← (do let __t10 := («title», «href», «snippet»); (do let __v11 ← (Py.fromValue __t10.2.1 : Py.M String); pure ((__t10.1, __v11, __t10.2.2)))); pure («results» ++ [__v12])))
+    if decide ((«results».length : Int) ≥ «max_results») then
+      break
+  return «results»
 
 def Py.«logic».«common».«tools».«web».«_refused_connection» («exc» : Py.Exc) : Py.M String := do
   let mut «reason» : Py.Value := default
   «reason» := (← (do let __r := «exc»; let __d := (Py.toValue (() : Unit)); try pure (← (Py.Exc.attr __r "reason")) catch __e => if __e.isa "AttributeError" then pure __d else throw __e))
   return (← (do if (Py.Value.isa «reason» "NonPublicAddressError") then (do let __v2 ← (do let __v1 ← (Py.fromValue «reason» : Py.M Py.Exc); Py.Exc.attr __v1 "blocked_reason"); (Py.fromValue __v2 : Py.M String)) else pure ""))
 
-def Py.«logic».«common».«tools».«web».«_through_proxy» («req» : Py.Value) : Py.M Bool := do
-  return (← (do if (← (do let __v1 ← (do let __r := «req»; let __d := (Py.toValue (() : Unit)); try pure (← Py.ext "urllib.request.Request._tunnel_host" [__r]) catch __e => if __e.isa "AttributeError" then pure __d else throw __e); Py.__bool__ __v1)) then pure true else (do let __v2 ← Py.ext "urllib.request.Request.has_proxy" [«req»]; (Py.fromValue __v2 : Py.M Bool))))
+def Py.«logic».«common».«tools».«web».«fetch_url» [Py.Funcs] («url» : String) («max_chars» : Int) («workspace» : (Option Py.«logic».«common».«workspace».«Workspace»)) : Py.M String := do
+  let mut «refusal» : (Option String) := default
+  let mut «limit» : Int := default
+  let mut «request» : Py.Value := default
+  let mut «response» : Py.Value := default
+  let mut «content_type» : Py.Value := default
+  let mut «raw» : Py.Value := default
+  let mut «refused» : String := default
+  let mut «charset» : Py.Value := default
+  let mut «body» : Py.Value := default
+  let mut «extractor» : Py.Value := default
+  let mut «text» : String := default
+  let mut «suffix» : String := default
+  «refusal» := (← Py.«logic».«common».«tools».«web».«_refuse_non_public_url» «url»)
+  if (← Py.__bool__ «refusal») then
+    return (Py.narrow «refusal»)
+  try
+    «limit» := (← (do let __v2 ← Py.__bool__ «max_chars»; pure ((if __v2 then «max_chars» else Py.«logic».«common».«tools».«web».«_DEFAULT_FETCH_CHARS»))))
+  catch __e1 =>
+    if __e1.isa "TypeError" || __e1.isa "ValueError" then
+      «limit» := Py.«logic».«common».«tools».«web».«_DEFAULT_FETCH_CHARS»
+    else
+      throw __e1
+  «limit» := (max 1 (min «limit» Py.«logic».«common».«tools».«web».«_MAX_FETCH_CHARS»))
+  «request» := (← Py.ext "urllib.request.Request" [(Py.toValue («url» : String)), (Py.Value.dict [(Py.Value.str "headers", (Py.toValue ((Py.Dict.ofList [("User-Agent", Py.«logic».«common».«tools».«web».«_USER_AGENT»), ("Accept", "text/html,application/xhtml+xml")]) : (Py.Dict String String))))])])
+  try
+    let __cm5 ← (do let __v4 ← Py.«logic».«common».«tools».«web».«_guarded_opener»; Py.ext "urllib.request.OpenerDirector.open" [__v4, «request», (Py.Value.dict [(Py.Value.str "timeout", (Py.toValue (Py.«logic».«common».«tools».«web».«_REQUEST_TIMEOUT» : Int)))])])
+    «response» := (← Py.withEnter __cm5)
+    let __tok5 ← Py.token
+    try
+      «content_type» := (← (do let __v6 ← (do let __o := «response»; match __o with | __r@(.record _ __fs) => (match __fs.lookup "headers" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'headers'")) | __v@(.handle __c _) => Py.ext (__c ++ ".headers") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'headers'")); Py.Value.get __v6 (Py.toValue ("Content-Type" : String)) (Py.toValue ("" : String))))
+      «raw» := (← (do let __o := «response»; match __o with | .ref "tui.keys.KeyReader" _ => (do (do let __v7 ← (do Py.builtinRaise "TypeError" "read() takes 1 positional arguments" : Py.M String); pure ((Py.toValue (__v7 : String))))) | .handle __c _ => (do let __f ← Py.ext (__c ++ ".read") [__o]; let __a0 := (Py.toValue ((Py.«logic».«common».«tools».«web».«_MAX_FETCH_BYTES» + 1) : Int)); Py.callValueKw __f [__a0] []) | .none => Py.builtinRaise "AttributeError" "'NoneType' object has no attribute 'read'" | __v => Py.Value.castError "the method read of a value, dynamically" __v))
+      pure ()
+    catch __e5 =>
+      Py.markExited __tok5
+      if !(Py.truthy (← Py.withExit __cm5 (Py.Value.str __e5.cls))) then
+        throw __e5
+    finally
+      if !(← Py.exitedQ __tok5) then
+        let _ ← Py.withExit __cm5 Py.Value.none
+  catch __e3 =>
+    if __e3.isa "BlockedRedirectError" then
+      let «exc» := __e3
+      return (← (do let __v9 ← (do let __v8 ← Py.Exc.attr «exc» "blocked_reason"; (Py.fromValue __v8 : Py.M String)); pure (("Error: " ++ «url» ++ " redirected to a non-public address, which was refused. " ++ __v9))))
+    else if __e3.isa "HTTPError" then
+      let «exc» := __e3
+      return (← (do let __v12 ← (do let __v11 ← (do let __v10 ← Py.Exc.attr «exc» "code"; (Py.fromValue __v10 : Py.M Int)); pure (Py.PyStr.str __v11)); pure (("Error: HTTP " ++ __v12 ++ " fetching " ++ «url»))))
+    else if __e3.isa "URLError" || __e3.isa "OSError" || __e3.isa "ValueError" || __e3.isa "HTTPException" then
+      let «exc» := __e3
+      «refused» := (← Py.«logic».«common».«tools».«web».«_refused_connection» «exc»)
+      if (← Py.__bool__ «refused») then
+        return ("Error: fetching " ++ «url» ++ " reached a non-public address when connecting, which was refused. " ++ «refused»)
+      return ("Error: could not fetch " ++ «url» ++ ": " ++ «exc».msg)
+    else
+      throw __e3
+  «raw» := (← Py.Value.slice «raw» none (some Py.«logic».«common».«tools».«web».«_MAX_FETCH_BYTES»))
+  «charset» := (← Py.ext "re.Pattern.search" [(Py.Value.handle "re.Pattern" 9240882), «content_type»])
+  try
+    «body» := (← (do let __v17 ← (do let __v15 ← (Py.fromValue «raw» : Py.M Py.Bytes); let __v16 ← (do let __v14 ← (do if (← Py.__bool__ «charset») then Py.ext "re.Match.group" [«charset», (Py.toValue (1 : Int))] else pure (Py.toValue ("utf-8" : String))); (Py.fromValue __v14 : Py.M String)); Py.Bytes.decode __v15 __v16 "replace"); pure ((Py.toValue (__v17 : String)))))
+  catch __e13 =>
+    if __e13.isa "LookupError" then
+      «body» := (← (do let __v19 ← (do let __v18 ← (Py.fromValue «raw» : Py.M Py.Bytes); Py.Bytes.decode __v18 "utf-8" "replace"); pure ((Py.toValue (__v19 : String)))))
+    else
+      throw __e13
+  if (← (do if (← (do let __v21 ← (do let __v20 ← (Py.fromValue «content_type» : Py.M String); pure ((Py.Str.lower __v20))); pure ((Py.Str.contains __v21 "html")))) then pure true else (do let __v24 ← (do let __v23 ← (do let __v22 ← Py.Value.slice «body» none (some 1000); (Py.fromValue __v22 : Py.M String)); pure ((Py.Str.lower __v23))); pure ((Py.Str.contains __v24 "<html"))))) then
+    «extractor» := (← (do let __o ← Py.alloc "logic.common.tools.web._TextExtractor"; let _ ← Py.«logic».«common».«tools».«web».«_TextExtractor».«__init__» __o; pure __o))
+    let _ ← (do let __v25 ← Py.ext "html.parser.HTMLParser.feed" [«extractor», «body»]; (Py.fromValue __v25 : Py.M Unit))
+    «text» := (← Py.«logic».«common».«tools».«web».«_TextExtractor».«text» «extractor»)
+  else
+    «text» := (← (do let __v26 ← (Py.fromValue «body» : Py.M String); pure ((Py.Str.strip __v26))))
+  «suffix» := (← (do let __v28 ← (do let __v27 ← Py.len «text»; pure (decide (__v27 > «limit»))); pure ((if __v28 then ("\n\n[Truncated to " ++ Py.PyStr.str «limit» ++ " characters. Raise max_chars for more.]") else ""))))
+  return ((("# " ++ «url» ++ "\n") ++ (Py.Str.slice «text» none (some «limit»))) ++ «suffix»)
+
+def Py.«logic».«common».«tools».«web».«web_search» [Py.Funcs] («query» : String) («max_results» : Int) («workspace» : (Option Py.«logic».«common».«workspace».«Workspace»)) : Py.M String := do
+  let mut «query» := «query»
+  let mut «count» : Int := default
+  let mut «search_url» : String := default
+  let mut «refusal» : (Option String) := default
+  let mut «request» : Py.Value := default
+  let mut «response» : Py.Value := default
+  let mut «body» : Py.Value := default
+  let mut «refused» : String := default
+  let mut «results» : (List (String × String × String)) := default
+  let mut «lines» : (List String) := default
+  «query» := (← (do let __v1 ← (do if (← Py.__bool__ «query») then pure «query» else pure ""); pure ((Py.Str.strip __v1))))
+  if (← (do let __v2 ← Py.__bool__ «query»; pure ((!__v2)))) then
+    return "Error: query must not be empty."
+  try
+    «count» := (← (do let __v4 ← Py.__bool__ «max_results»; pure ((if __v4 then «max_results» else 5))))
+  catch __e3 =>
+    if __e3.isa "TypeError" || __e3.isa "ValueError" then
+      «count» := 5
+    else
+      throw __e3
+  «count» := (max 1 (min «count» Py.«logic».«common».«tools».«web».«_MAX_SEARCH_RESULTS»))
+  «search_url» := (← (do let __v6 ← (do let __v5 ← Py.ext "urllib.parse.quote" [(Py.toValue («query» : String))]; (Py.fromValue __v5 : Py.M String)); pure (("https://duckduckgo.com/html/?q=" ++ __v6))))
+  «refusal» := (← Py.«logic».«common».«tools».«web».«_refuse_non_public_url» «search_url»)
+  if (← Py.__bool__ «refusal») then
+    return (Py.narrow «refusal»)
+  «request» := (← Py.ext "urllib.request.Request" [(Py.toValue («search_url» : String)), (Py.Value.dict [(Py.Value.str "headers", (Py.toValue ((Py.Dict.ofList [("User-Agent", Py.«logic».«common».«tools».«web».«_USER_AGENT»), ("Accept", "text/html")]) : (Py.Dict String String))))])])
+  try
+    let __cm9 ← (do let __v8 ← Py.«logic».«common».«tools».«web».«_guarded_opener»; Py.ext "urllib.request.OpenerDirector.open" [__v8, «request», (Py.Value.dict [(Py.Value.str "timeout", (Py.toValue (Py.«logic».«common».«tools».«web».«_REQUEST_TIMEOUT» : Int)))])])
+    «response» := (← Py.withEnter __cm9)
+    let __tok9 ← Py.token
+    try
+      «body» := (← (do let __v13 ← (do let __v12 ← (do let __v11 ← (do let __o := «response»; match __o with | .ref "tui.keys.KeyReader" _ => (do (do let __v10 ← (do Py.builtinRaise "TypeError" "read() takes 1 positional arguments" : Py.M String); pure ((Py.toValue (__v10 : String))))) | .handle __c _ => (do let __f ← Py.ext (__c ++ ".read") [__o]; let __a0 := (Py.toValue (Py.«logic».«common».«tools».«web».«_MAX_FETCH_BYTES» : Int)); Py.callValueKw __f [__a0] []) | .none => Py.builtinRaise "AttributeError" "'NoneType' object has no attribute 'read'" | __v => Py.Value.castError "the method read of a value, dynamically" __v); (Py.fromValue __v11 : Py.M Py.Bytes)); Py.Bytes.decode __v12 "utf-8" "replace"); pure ((Py.toValue (__v13 : String)))))
+      pure ()
+    catch __e9 =>
+      Py.markExited __tok9
+      if !(Py.truthy (← Py.withExit __cm9 (Py.Value.str __e9.cls))) then
+        throw __e9
+    finally
+      if !(← Py.exitedQ __tok9) then
+        let _ ← Py.withExit __cm9 Py.Value.none
+  catch __e7 =>
+    if __e7.isa "BlockedRedirectError" then
+      let «exc» := __e7
+      return (← (do let __v15 ← (do let __v14 ← Py.Exc.attr «exc» "blocked_reason"; (Py.fromValue __v14 : Py.M String)); pure (("Error: the search backend redirected to a non-public address, which was refused. " ++ __v15))))
+    else if __e7.isa "HTTPError" then
+      let «exc» := __e7
+      return (← (do let __v18 ← (do let __v17 ← (do let __v16 ← Py.Exc.attr «exc» "code"; (Py.fromValue __v16 : Py.M Int)); pure (Py.PyStr.str __v17)); pure (("Error: search backend returned HTTP " ++ __v18))))
+    else if __e7.isa "URLError" || __e7.isa "OSError" || __e7.isa "ValueError" || __e7.isa "HTTPException" then
+      let «exc» := __e7
+      «refused» := (← Py.«logic».«common».«tools».«web».«_refused_connection» «exc»)
+      if (← Py.__bool__ «refused») then
+        return ("Error: the search backend reached a non-public address when connecting, which was refused. " ++ «refused»)
+      return ("Error: could not reach search backend: " ++ «exc».msg)
+    else
+      throw __e7
+  «results» := (← (do let __v19 ← (Py.fromValue «body» : Py.M String); Py.«logic».«common».«tools».«web».«_parse_results» __v19 «count»))
+  if (!(Py.truthy «results»)) then
+    return ("No results for '" ++ «query» ++ "'.")
+  «lines» := [("Search results for '" ++ «query» ++ "':")]
+  for («position», («title», «href», «snippet»)) in (Py.List.enumerate «results» 1) do
+    «lines» := «lines» ++ [(Py.Str.rstrip (Py.PyStr.str «position» ++ ". " ++ «title» ++ "\n   " ++ «href» ++ "\n   " ++ «snippet»))]
+  return (Py.Str.join "\n" «lines»)

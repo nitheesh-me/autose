@@ -73,6 +73,7 @@ def load(root: Path, commit: str, repo: str) -> dict[str, Any] | None:
             "outside": sorted(f.get("ext", {})), "heap": any(
                 p[1].get("kind") == "ref" for p in f.get("params", [])),
             "while_loop": bool(f.get("while_loop")),
+            "flags": list(f.get("flags", [])),
             "lean": f.get("lean", ""),
             "lean_url": f"{repo}/blob/{commit}/{lf}#L{line}" if lf and line else
             (f"{repo}/blob/{commit}/{lf}" if lf else None),
@@ -82,6 +83,9 @@ def load(root: Path, commit: str, repo: str) -> dict[str, Any] | None:
         "total": len(fns), "ok": ok,
         "types_total": len(types), "types_ok": sum(1 for t in types.values() if t["ok"]),
         "with_outside_calls": sum(1 for r in rows if r["ok"] and r["outside"]),
+        "flags": [{"step": k, "definitions": n} for k, n in
+                  Counter(s for r in rows if r["ok"] for s in r["flags"]).most_common()],
+        "with_flags": sum(1 for r in rows if r["ok"] and r["flags"]),
         "blockers": [{"key": k, "kept": n, "direct": direct.get(k, 0)} for k, n in kept.most_common(40)],
         "modules": [{"module": m, "ok": a, "total": t} for m, (a, t) in sorted(by_mod.items())],
         "functions": {r["name"]: r for r in rows},

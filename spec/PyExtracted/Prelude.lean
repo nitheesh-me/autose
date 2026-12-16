@@ -391,6 +391,18 @@ def roundHalfEven (x : Float) : M Int := do
   else if d > 0.5 then pure (fi + 1)
   else pure (if fi % 2 == 0 then fi else fi + 1)
 
+/-- `round(x, nd)` for a float: CPython's `double_round`, the exact value rounded half-even at `nd`
+decimal places, read back as the nearest float; the sign kept (`-0.0`). -/
+def roundDigits (x : Float) (nd : Int) : M Float :=
+  if x.isNaN || x.isInf || x == 0 || nd > 323 then pure x
+  else if nd < -308 then pure (if x < 0 then -0.0 else 0.0)
+  else
+    let (n, d) := floatExact x
+    let r : Float := if nd ≥ 0 then Float.ofScientific (divRoundEven (n * 10 ^ nd.toNat) d) true nd.toNat
+      else Float.ofScientific (divRoundEven n (d * 10 ^ (-nd).toNat)) false (-nd).toNat
+    if r.isInf then builtinRaise "OverflowError" "rounded value too large to represent"
+    else pure (if x < 0 then -r else r)
+
 /-! ### Integers: Python floors. -/
 
 def floordiv (a b : Int) : M Int :=
@@ -458,6 +470,16 @@ def min? {α} [Min α] : List α → M α
 def max? {α} [Max α] : List α → M α
   | [] => builtinRaise "ValueError" "max() iterable argument is empty"
   | x :: xs => pure (xs.foldl max x)
+
+/-- `min(xs)` of floats: an item replaces the one kept only when less than it (so a NaN first stays). -/
+def fmin? : List Float → M Float
+  | [] => builtinRaise "ValueError" "min() iterable argument is empty"
+  | x :: xs => pure (xs.foldl fmin x)
+
+/-- `max(xs)` of floats: an item replaces the one kept only when greater than it. -/
+def fmax? : List Float → M Float
+  | [] => builtinRaise "ValueError" "max() iterable argument is empty"
+  | x :: xs => pure (xs.foldl fmax x)
 
 /-- A call's `**kwargs`: its keyword arguments and `**` spreads, in order. A key given twice, or
 naming a parameter the call already filled, is Python's `TypeError`. -/
@@ -539,9 +561,36 @@ def mapChar (m : Array (UInt32 × String)) (c : Char) : String :=
       if v < a then go lo mid fuel else if v > a then go (mid + 1) hi fuel else r
   go 0 m.size 64
 
-/-- `str.lower`/`str.upper` with CPython's full case mapping (`Py.Unicode`); context-dependent
-final sigma is the one rule left out. -/
-def lower (s : String) : String := String.join (s.toList.map (mapChar Unicode.lowerMap))
+def isCased (c : Char) : Bool := inRanges Unicode.casedRanges c
+def isCaseIgnorable (c : Char) : Bool := inRanges Unicode.caseIgnorableRanges c
+
+/-- CPython's `handle_capital_sigma`: `Σ` between `before` (reversed) and `after` lowers to the
+final `ς` when, past case-ignorable characters, a cased one comes before it and none after. -/
+def finalSigma (before after : List Char) : Bool :=
+  let b := before.dropWhile isCaseIgnorable
+  let a := after.dropWhile isCaseIgnorable
+  (match b with | c :: _ => isCased c | [] => false) && (match a with | c :: _ => !isCased c | [] => true)
+
+/-- `c` lowered where it stands (`before` reversed, `after`): the full mapping, `Σ` by context. -/
+def lowerAt (before : List Char) (c : Char) (after : List Char) : String :=
+  if c.val == 0x3A3 then (if finalSigma before after then "ς" else "σ") else mapChar Unicode.lowerMap c
+
+/-- `str.lower`/`str.upper` with CPython's full case mapping (`Py.Unicode`), `Σ`'s final form
+by its context as `lower_ucs4` decides it. -/
+def lower (s : String) : String :=
+  let rec go (before : List Char) : List Char → List String
+    | [] => []
+    | c :: rest => lowerAt before c rest :: go (c :: before) rest
+  String.join (go [] s.toList)
+
+/-- `str.title`: after a cased character lowered (`Σ` by context), else title-cased (CPython's
+`do_title`, full mappings). -/
+def title (s : String) : String :=
+  let rec go (before : List Char) (prevCased : Bool) : List Char → List String
+    | [] => []
+    | c :: rest =>
+      (if prevCased then lowerAt before c rest else mapChar Unicode.titleMap c) :: go (c :: before) (isCased c) rest
+  String.join (go [] false s.toList)
 def upper (s : String) : String := String.join (s.toList.map (mapChar Unicode.upperMap))
 /-- `str.casefold`: CPython's full case folding (`'ß'` folds to `"ss"`). -/
 def casefold (s : String) : String := String.join (s.toList.map (mapChar Unicode.foldMap))
@@ -674,6 +723,33 @@ def partition (s sep : String) : String × String × String :=
 
 def count (s p : String) : Int := ((splitOnList p.toList s.toList).length : Int) - 1
 
+/-- CPython's `ADJUST_INDICES` for `find`/`rfind`/`count`'s `start`, `end`: each negative one
+counted from the end, then clamped (an end past the length to the length, a start below 0 to 0). -/
+def adjustIndices (n : Int) (start stop : Option Int) : Int × Int :=
+  let b := match stop with
+    | none => n
+    | some e => if e > n then n else if e < 0 then max 0 (e + n) else e
+  let a := match start with
+    | none => 0
+    | some x => if x < 0 then max 0 (x + n) else x
+  (a, b)
+
+/-- The characters of `s` from `a` to `b` (both in range, `a ≤ b`). -/
+def slab (s : String) (a b : Int) : String := String.ofList ((s.toList.take b.toNat).drop a.toNat)
+
+/-- `s.find(p, start, end)`: in `s[start:end]`, as an index of `s`; -1 when the window is shorter
+than `p` (so an empty `p` is not found past the end). -/
+def findIn (s p : String) (start stop : Option Int) : Int :=
+  let (a, b) := adjustIndices s.length start stop
+  if b - a < p.length then -1 else
+  let r := find (slab s a b) p
+  if r < 0 then -1 else r + a
+
+/-- `s.count(p, start, end)`: non-overlapping, in `s[start:end]`; 0 when the window is shorter. -/
+def countIn (s p : String) (start stop : Option Int) : Int :=
+  let (a, b) := adjustIndices s.length start stop
+  if b - a < p.length then 0 else count (slab s a b) p
+
 /-- `repr(s)` for a `str`. -/
 def repr (s : String) : String :=
   let q := if s.toList.contains '\'' && !s.toList.contains '"' then '"' else '\''
@@ -716,6 +792,70 @@ def parseInt (s : String) : M Int :=
     let n := (ds.filter Char.isDigit).foldl (fun a c => a * 10 + (c.toNat - '0'.toNat)) 0
     pure (if neg then -(n : Int) else n)
   else builtinRaise "ValueError" s!"invalid literal for int() with base 10: {Str.repr s}"
+
+/-- A decimal digit's value: ASCII, or any Unicode decimal digit (CPython reads those too); the
+Unicode ones come in runs of ten from a zero. -/
+def decimalValue? (c : Char) : Option Nat :=
+  if c.isDigit then some (c.toNat - '0'.toNat)
+  else
+    let v := c.val
+    match Unicode.decimalRanges.toList.find? (fun (a, b) => a ≤ v && v ≤ b) with
+    | some (a, _) => some ((v - a).toNat % 10)
+    | none => none
+
+/-- Digits with single underscores between them (`1_000`): their values, or none if malformed. -/
+def underscoredDigits (cs : List Char) : Option (List Nat) :=
+  if cs.head? == some '_' || cs.getLast? == some '_' then none else
+  let rec go : List Char → Option (List Nat)
+    | [] => some []
+    | '_' :: '_' :: _ => none
+    | '_' :: rest => go rest
+    | c :: rest => match decimalValue? c, go rest with
+      | some d, some ds => some (d :: ds)
+      | _, _ => none
+  go cs
+
+/-- `float(s)` for a str: CPython's grammar (sign, `inf`/`infinity`/`nan` in any case, digits with
+single underscores, a fraction, an exponent), surrounding whitespace ignored; the nearest double. -/
+def parseFloat (s : String) : M Float := do
+  let bad {α} : M α := builtinRaise "ValueError" s!"could not convert string to float: {Str.repr s}"
+  let t := (Str.strip s).toList
+  let (neg, r) := match t with
+    | '-' :: r => (true, r) | '+' :: r => (false, r) | r => (false, r)
+  let sgn (x : Float) : Float := if neg then -x else x
+  let low := String.ofList (r.map Char.toLower)
+  if low == "inf" || low == "infinity" then return sgn (1.0 / 0.0)
+  if low == "nan" then return sgn (0.0 / 0.0)
+  let isMant (c : Char) : Bool := (decimalValue? c).isSome || c == '_'
+  let (ip, r) := r.span isMant
+  let (fp, r) := match r with
+    | '.' :: rest => rest.span isMant
+    | _ => ([], r)
+  let (ep, r) : Option (Bool × List Char) × List Char := match r with
+    | e :: rest =>
+      if e == 'e' || e == 'E' then
+        match rest with
+        | '-' :: ds => (some (true, ds.takeWhile isMant), ds.dropWhile isMant)
+        | '+' :: ds => (some (false, ds.takeWhile isMant), ds.dropWhile isMant)
+        | ds => (some (false, ds.takeWhile isMant), ds.dropWhile isMant)
+      else (none, e :: rest)
+    | [] => (none, [])
+  if !r.isEmpty || (ip.isEmpty && fp.isEmpty) then bad
+  let some ids := underscoredDigits ip | bad
+  let some fds := underscoredDigits fp | bad
+  if ids.isEmpty && fds.isEmpty then bad
+  let ex : Int ← match ep with
+    | none => pure 0
+    | some (eneg, ds) => match underscoredDigits ds with
+      | some (d :: dd) => let n : Nat := (d :: dd).foldl (fun a x => a * 10 + x) 0; pure (if eneg then -(n : Int) else n)
+      | _ => bad
+  let m := (ids ++ fds).foldl (fun a x => a * 10 + x) 0
+  if m == 0 then return sgn 0.0
+  let e : Int := ex - fds.length
+  let digits : Int := (toString m).length
+  if e + digits > 310 then return sgn (1.0 / 0.0)
+  if e + digits < -345 then return sgn 0.0
+  return sgn (if e ≥ 0 then Float.ofScientific m false e.toNat else Float.ofScientific m true (-e).toNat)
 
 end Py
 
@@ -770,10 +910,41 @@ def typeName : Value → String
   | handle cls _ => cls | ref cls _ => cls | record cls _ => cls | enumv cls _ => cls
   | exc e => e.cls
 
+/-- `type(v).__name__`: a class's own name, without its module (or enclosing classes). -/
+def className (v : Value) : String :=
+  match v with
+  | exc e => (e.cls.splitOn ".").getLast!
+  | v => (v.typeName.splitOn ".").getLast!
+
+/-- `type(v)`: the class object of v's class, by its qualified name. -/
+def typeOf (v : Value) : Value :=
+  let q := match v with
+    | ref c _ | record c _ | handle c _ | enumv c _ => c
+    | exc e => e.cls
+    | v => "builtins." ++ v.typeName
+  record "builtins.type" [("__qualname__", str q)]
+
+/-- `callable(v)`: functions, methods and classes; outside objects; objects of the `src/` classes
+with `__call__` (`withCall`). -/
+def isCallable (v : Value) (withCall : List String) : Bool :=
+  match v with
+  | record "builtins.function" _ | record "builtins.method" _ | record "builtins.type" _ => true
+  | handle _ _ => true
+  | ref c _ | record c _ => withCall.contains c
+  | _ => false
+
+/-- A str subclass's object (`NothingStarted`): its text. -/
+def tagged? : Value → Option String
+  | record _ fs => match fs.lookup "__str__" with | some (str s) => some s | _ => Option.none
+  | _ => Option.none
+
 /-- `isinstance(v, cls)` for the builtin classes a `Value` can be (`bool` is an `int`). -/
 def isa (v : Value) (cls : String) : Bool :=
   match v with
   | exc e => e.mro.contains cls || cls == "object"
+  | record _ _ => v.typeName == cls || cls == "object" || (cls == "str" && v.tagged?.isSome)
+  -- (a list, dict or set on the heap is of its builtin class)
+  | ref c _ => c == cls || c == "builtins." ++ cls || cls == "object"
   | _ => v.typeName == cls || (cls == "int" && v.typeName == "bool") || cls == "object"
 
 def isNone : Value → Bool
@@ -788,6 +959,9 @@ def num? : Value → Option (Sum Int Float)
 partial def pyEq : Value → Value → Bool
   | none, none => true
   | str a, str b => a == b
+  -- A str subclass's object equals the same text (str's own `__eq__`).
+  | a@(record _ _), str b => a.tagged? == some b
+  | str a, b@(record _ _) => b.tagged? == some a
   | bytes a, bytes b => a == b
   | list as, list bs => as.length == bs.length && (as.zip bs).all fun (a, b) => pyEq a b
   | tuple as, tuple bs => as.length == bs.length && (as.zip bs).all fun (a, b) => pyEq a b
@@ -797,7 +971,8 @@ partial def pyEq : Value → Value → Bool
       | Option.none => false
   | handle c i, handle d j => c == d && i == j
   | ref c i, ref d j => c == d && i == j
-  | record c fs, record d gs => c == d && fs.length == gs.length &&
+  | a@(record c fs), b@(record d gs) => (a.tagged?.isSome && a.tagged? == b.tagged?) ||
+      c == d && fs.length == gs.length &&
       (fs.zip gs).all fun ((k, v), (k', v')) => k == k' && pyEq v v'
   | enumv c m, enumv d n => c == d && m == n
   -- Exception objects: the same class, message and object (identity, where there is one).
@@ -835,11 +1010,60 @@ partial def pyCmpLex : List Value → List Value → Option Ordering
   | a :: as, b :: bs => if pyEq a b then pyCmpLex as bs else pyCmp? a b
 end
 
+/-- Two numbers ordered exactly, as CPython orders an int and a float (no rounding of the int);
+`none` when a NaN is involved (every ordering test is then False). -/
+def numOrder : Sum Int Float → Sum Int Float → Option Ordering
+  | .inl x, .inl y => some (compare x y)
+  | x, y =>
+    let isNaN : Sum Int Float → Bool := fun v => match v with | .inr f => f.isNaN | _ => false
+    if isNaN x || isNaN y then Option.none else
+    -- ±inf against anything else; then both finite, as exact signed fractions.
+    let infSign : Sum Int Float → Int := fun v => match v with
+      | .inr f => if f.isInf then (if f > 0 then 1 else -1) else 0
+      | _ => 0
+    let (sx, sy) := (infSign x, infSign y)
+    if sx != 0 || sy != 0 then some (compare sx sy) else
+    let frac : Sum Int Float → Int × Nat := fun v => match v with
+      | .inl i => (i, 1)
+      | .inr f => let (n, d) := floatExact f; (if f < 0 then -(n : Int) else n, d)
+    let (a, b) := frac x
+    let (c, d) := frac y
+    some (compare (a * d) (c * b))
+
+/-- `a op b` for `<`, `<=`, `>`, `>=` on values: numbers exactly, strings and bytes by code
+point, lists and tuples from their first unequal items; anything else CPython's TypeError. -/
+partial def cmpOp (op : String) (a b : Value) : M Bool := do
+  let byOrd (o : Ordering) : Bool := match op with
+    | "<" => o == .lt | "<=" => o != .gt | ">" => o == .gt | _ => o != .lt
+  let fail {α} : M α :=
+    builtinRaise "TypeError" s!"'{op}' not supported between instances of '{a.typeName}' and '{b.typeName}'"
+  let seq (xs ys : List Value) : M Bool :=
+    match (List.zip xs ys).find? (fun (x, y) => !pyEq x y) with
+    | some (x, y) => cmpOp op x y
+    | Option.none => pure (byOrd (compare xs.length ys.length))
+  match a, b with
+  | .str x, .str y => pure (byOrd (compare x y))
+  | .bytes x, .bytes y => pure (byOrd (compareOfLessAndEq (x.map UInt8.toNat) (y.map UInt8.toNat)))
+  | .list xs, .list ys => seq xs ys
+  | .tuple xs, .tuple ys => seq xs ys
+  | _, _ =>
+    match a.num?, b.num? with
+    | some x, some y => pure ((numOrder x y).map byOrd |>.getD false)
+    | _, _ => fail
+
+/-- `min(a, b, …)` / `max(…)` of values: the first item kept, replaced by a later one only when
+strictly less (greater), as CPython's `min_max` does. -/
+def extreme (which : String) : List Value → M Value
+  | [] => builtinRaise "ValueError" s!"{which}() arg is an empty sequence"
+  | x :: rest => rest.foldlM (fun best y => do
+      if ← cmpOp (if which == "max" then ">" else "<") y best then pure y else pure best) x
+
 def truthy : Value → Bool
   | none => false | bool b => b | int i => i != 0 | float f => f != 0 | str s => s != ""
   | bytes bs => !bs.isEmpty
   | list xs => !xs.isEmpty | tuple xs => !xs.isEmpty | dict es => !es.isEmpty
-  | handle _ _ | ref _ _ | record _ _ | enumv _ _ | exc _ => true
+  | v@(record _ _) => match v.tagged? with | some s => s != "" | Option.none => true
+  | handle _ _ | ref _ _ | enumv _ _ | exc _ => true
 
 /-- `repr(v)`, as CPython writes these builtin values. -/
 partial def pyRepr : Value → String
@@ -853,7 +1077,9 @@ partial def pyRepr : Value → String
   | dict es => "{" ++ ", ".intercalate (es.map fun (k, v) => pyRepr k ++ ": " ++ pyRepr v) ++ "}"
   | handle cls id => s!"<{cls} #{id}>"
   | ref cls a => s!"<{cls} @{a}>"
-  | record cls fs => cls ++ "(" ++ ", ".intercalate (fs.map fun (k, v) => k ++ "=" ++ pyRepr v) ++ ")"
+  | record cls fs => match fs.lookup "__str__" with
+    | some (str s) => Str.repr s  -- a str subclass's object: as its text
+    | _ => cls ++ "(" ++ ", ".intercalate (fs.map fun (k, v) => k ++ "=" ++ pyRepr v) ++ ")"
   | enumv cls m => s!"<{cls}.{m}>"
   | exc e => e.cls ++ "(" ++ (match e.args with
       | some xs => ", ".intercalate (xs.map pyRepr)
@@ -863,6 +1089,7 @@ partial def pyRepr : Value → String
 /-- `str(v)`. -/
 def pyStr : Value → String
   | str s => s
+  | v@(record _ _) => match v.tagged? with | some s => s | Option.none => pyRepr v
   | v => pyRepr v
 
 def typeError {α} (what : String) (v : Value) : M α :=
@@ -872,6 +1099,12 @@ def typeError {α} (what : String) (v : Value) : M α :=
 def castError {α} (what : String) (v : Value) : M α := do
   modify fun w => { w with castFailed := true }
   v.typeError what
+
+/-- A dynamic value used as an outside object: it must be one (no other is modelled there). -/
+def asOutside (v : Value) : M Value :=
+  match v with
+  | handle _ _ => pure v
+  | v => castError "a value used as an outside object" v
 
 /-- A dynamic value used as an object of a src/ class (one of `classes`: the class and its
 subclasses), as mypy assumed it is: any other value is outside the model (a failed cast). -/
@@ -993,7 +1226,9 @@ instance (priority := low) {α} [ToValue α] : ToValueTuple α := ⟨fun a => [t
 instance {α β} [ToValue α] [ToValueTuple β] : ToValueTuple (α × β) := ⟨fun (a, b) => toValue a :: ToValueTuple.items b⟩
 instance {α β} [ToValue α] [ToValueTuple β] : ToValue (α × β) := ⟨fun p => .tuple (ToValueTuple.items p)⟩
 
-instance : FromValue String := ⟨fun | .str s => pure s | v => v.castError "expected str, got"⟩
+instance : FromValue String := ⟨fun
+  | .str s => pure s
+  | v => match v.tagged? with | some s => pure s | Option.none => v.castError "expected str, got"⟩
 instance : FromValue Int := ⟨fun | .int i => pure i | .bool b => pure (if b then 1 else 0)
                                   | v => v.castError "expected int, got"⟩
 instance : FromValue Bool := ⟨fun | .bool b => pure b | v => v.castError "expected bool, got"⟩
@@ -1235,8 +1470,35 @@ def Exc.attr (e : Exc) (a : String) : M Value :=
       if e.mro.contains "SystemExit" then
         pure (match xs with | [] => .none | [x] => x | xs => .tuple xs)
       else Value.castError s!"the attribute {a} of a {e.cls} is not modelled" (.exc e)
+    -- `URLError(reason)` keeps its argument as `reason`.
+    | "reason", some (x :: _) =>
+      if e.mro.any (fun m => m == "URLError" || m.endsWith ".URLError") then pure x
+      else Value.castError s!"the attribute {a} of a {e.cls} is not modelled" (.exc e)
+    -- `OSError(errno, strerror[, filename])`: with two or more arguments, those three.
+    | "errno", some xs | "strerror", some xs | "filename", some xs =>
+      if e.mro.any (fun m => m == "OSError" || m.endsWith ".OSError") then
+        let i := if a == "errno" then 0 else if a == "strerror" then 1 else 2
+        pure (if xs.length ≥ 2 then xs.getD i .none else .none)
+      else Value.castError s!"the attribute {a} of a {e.cls} is not modelled" (.exc e)
     | _, _ => Value.castError s!"the attribute {a} of a {e.cls} is not modelled" (.exc e)
 
+
+/-- `getattr(v, name)` with the name computed: a record's field, a heap object's attribute;
+CPython's AttributeError otherwise (an outside object's, by a name known only now: flagged). -/
+def Value.getAttrNamed (v : Value) (name : String) : M Value :=
+  match v with
+  | .record _ fs => match fs.lookup name with
+    | some x => pure x
+    | Option.none => builtinRaise "AttributeError" s!"'{v.className}' object has no attribute '{name}'"
+  | .ref _ _ => getAttr v name
+  | .handle _ _ => Value.castError "an outside object's attribute by a computed name" v
+  | v => builtinRaise "AttributeError" s!"'{v.className}' object has no attribute '{name}'"
+
+/-- An outside exception's attribute, for an exception value. -/
+def Value.excAttr (v : Value) (a : String) : M Value :=
+  match v with
+  | .exc e => e.attr a
+  | v => Value.castError s!"the attribute {a} of a value taken as an exception" v
 
 /-- `sorted(xs, key=key, reverse=reverse)` and `xs.sort(...)`: each key computed once, in order;
 a stable sort (descending when `reverse`, equal keys keeping their order, as Python's does);
@@ -1348,6 +1610,17 @@ def box (cls : String) (v : Value) : M Value := do
   setAttr r "__items__" v
   pure r
 
+/-- A closure cell (CPython's `cell`): a variable a nested function reads that is assigned again
+after the function is made, or that the nested function assigns (`nonlocal`). Both see one value. -/
+def newCell (v : Value) : M Value := do
+  let r ← alloc "builtins.cell"
+  setAttr r "cell_contents" v
+  pure r
+
+def cellGet (r : Value) : M Value := getAttr r "cell_contents"
+
+def cellSet (r v : Value) : M Unit := setAttr r "cell_contents" v
+
 /-- A container's contents: read through the heap if it lives there. -/
 def contents (v : Value) : M Value :=
   match v with
@@ -1388,6 +1661,45 @@ partial def boxAs : Shape → Value → M Value
   | .opt _, .none => pure .none
   | .opt s, v => boxAs s v
   | _, v => pure v
+
+/-- A value with every list and dict in it (at any depth) its own heap object: Python's objects
+for a container whose nested containers are reached and changed through other names. -/
+partial def boxDeep : Value → M Value
+  | .list xs => do box "builtins.list" (.list (← xs.mapM boxDeep))
+  | .dict es => do box "builtins.dict" (.dict (← es.mapM fun (k, v) => do pure (k, ← boxDeep v)))
+  | .tuple xs => do pure (.tuple (← xs.mapM boxDeep))
+  | v => pure v
+
+/-- `copy.deepcopy(v)` of a value: its containers copied at every level (as plain values; heap
+ones read out). An object inside (a src/ object, an outside one) is not copied here (flagged). -/
+partial def Value.deepCopy (v : Value) : M Value := do
+  match v with
+  | .ref c _ =>
+    if isContainerCls c then Value.deepCopy (← getAttr v "__items__")
+    else Value.castError "a deep copy of an object" v
+  | .handle _ _ | .record _ _ => Value.castError "a deep copy of an object" v
+  | .list xs => pure (.list (← xs.mapM Value.deepCopy))
+  | .tuple xs => pure (.tuple (← xs.mapM Value.deepCopy))
+  | .dict es => pure (.dict (← es.mapM fun (k, x) => do pure (k, ← Value.deepCopy x)))
+  | v => pure v
+
+/-- `copy.copy(v)`: a container's top level copied (its items the same); a value as it is. An
+object's copy is not modelled (flagged). -/
+def Value.shallowCopy (v : Value) : M Value := do
+  match v with
+  | .ref c _ =>
+    if isContainerCls c then do box c (← getAttr v "__items__")
+    else Value.castError "a copy of an object" v
+  | .handle _ _ | .record _ _ => Value.castError "a copy of an object" v
+  | v => pure v
+
+/-- A dynamic value taken as a reference to a heap container (`node = child`): it must be one; a
+container held by value here has no identity to share (flagged as not modelled). -/
+def Value.asRef (v : Value) : M Value :=
+  match v with
+  | .ref c _ => if isContainerCls c then pure v else Value.castError "a container reference expected, got" v
+  | .none => pure v
+  | v => Value.castError "a reference to a container held by value" v
 
 /-- A deep snapshot, at most `n` levels down: every heap container read out as the plain value it
 holds now. Deeper nesting (or a container holding itself) is flagged as not modelled. -/
@@ -1435,6 +1747,58 @@ def cSetItem (r k v : Value) : M Unit := do
     | _ => builtinRaise "TypeError" "list indices must be integers or slices"
   | c => Value.typeError "object does not support item assignment" c
 
+/-- `c[k] = x` on a dynamic value held by value (nothing else refers to it): the container with
+the item set — a dict's key replaced in place or added last, a list's index (IndexError out of
+range); CPython's TypeErrors otherwise. -/
+def Value.withItem (c k x : Value) : M Value :=
+  match c, k with
+  | .dict es, _ => do
+    Value.hashCheck k
+    if es.any (fun (k', _) => Value.pyEq k k') then
+      pure (Value.dict (es.map fun (k', y) => if Value.pyEq k k' then (k', x) else (k', y)))
+    else pure (Value.dict (es ++ [(k, x)]))
+  | .list xs, .int i => match normIdx xs.length i with
+    | some j => pure (Value.list (xs.set j x))
+    | Option.none => builtinRaise "IndexError" "list assignment index out of range"
+  | .list _, _ => builtinRaise "TypeError" s!"list indices must be integers or slices, not {k.typeName}"
+  | .handle _ _, _ | .ref _ _, _ | .record _ _, _ => Value.castError "item assignment on this object is not modelled" c
+  | _, _ => builtinRaise "TypeError" s!"'{c.typeName}' object does not support item assignment"
+
+/-- `del c[k]` on a dynamic value held by value: the container without the item. -/
+def Value.withoutItem (c k : Value) : M Value :=
+  match c, k with
+  | .dict es, _ => do
+    Value.hashCheck k
+    if es.any (fun (k', _) => Value.pyEq k k') then pure (Value.dict (es.filter fun (k', _) => !Value.pyEq k k'))
+    else builtinRaise "KeyError" (Value.pyRepr k)
+  | .list xs, .int i => match normIdx xs.length i with
+    | some j => pure (Value.list (xs.eraseIdx j))
+    | Option.none => builtinRaise "IndexError" "list assignment index out of range"
+  | .handle _ _, _ | .ref _ _, _ | .record _ _, _ => Value.castError "item deletion on this object is not modelled" c
+  | _, _ => builtinRaise "TypeError" s!"'{c.typeName}' object doesn't support item deletion"
+
+/-- `bisect.insort(a, x, key=key)` on a list on the heap: CPython's `bisect_right` over the keys
+(`key(x)` once, then `key(a[mid])` at each probe, `<` deciding), then `x` inserted there. -/
+def bisectInsort (r x : Value) (key : Option (Value → M Value)) : M Unit := do
+  let xs ← match ← contents r with
+    | .list xs => pure xs
+    | c => Value.typeError "object is not a list" c
+  let kx ← match key with | some k => k x | Option.none => pure x
+  let mut lo := 0
+  let mut hi := xs.length
+  for _ in List.range (xs.length + 1) do
+    if lo < hi then
+      let mid := (lo + hi) / 2
+      let km ← match key with | some k => k (xs.getD mid .none) | Option.none => pure (xs.getD mid .none)
+      if ← Value.cmpOp "<" kx km then hi := mid else lo := mid + 1
+  setContents r (.list (xs.take lo ++ [x] ++ xs.drop lo))
+
+/-- `c[lo:hi] = items` on a list on the heap: the slice replaced, in place. -/
+def cSetSlice (r : Value) (lo hi : Option Int) (items : _root_.List Value) : M Unit := do
+  match ← contents r with
+  | .list xs => setContents r (.list (List.setSlice xs lo hi items))
+  | c => Value.typeError "object does not support slice assignment" c
+
 /-- `del c[k]`. -/
 def cDelItem (r k : Value) : M Unit := do
   match ← contents r with
@@ -1460,6 +1824,29 @@ def cExtend (r : Value) (ys : List Value) : M Unit := do
   match ← contents r with
   | .list xs => setContents r (.list (xs ++ ys))
   | c => Value.typeError "object has no attribute 'extend'" c
+
+/-- A list's items (a value read from a heap list's contents). -/
+def Value.listItems (v : Value) : M (List Value) :=
+  match v with
+  | .list xs | .tuple xs => pure xs
+  | v => Value.castError "expected a list, got" v
+
+/-- `c[i].m(...)` on a heap list's item held by value: the item (CPython's IndexError when there is
+none), changed by `f`, put back. -/
+def cUpdateAt (r : Value) (i : Int) (f : Value → M Value) : M Unit := do
+  match ← contents r with
+  | .list xs =>
+    match normIdx xs.length i with
+    | some j => match xs[j]? with
+      | some x => do
+        let y ← f x
+        -- (re-read: `f` may itself have changed the list)
+        match ← contents r with
+        | .list ys => setContents r (.list (ys.set j y))
+        | c => Value.typeError "object is not subscriptable" c
+      | Option.none => builtinRaise "IndexError" "list index out of range"
+    | Option.none => builtinRaise "IndexError" "list index out of range"
+  | c => Value.typeError "object is not subscriptable" c
 
 /-- `c.insert(i, x)`: clamped to the ends, as Python does. -/
 def cInsert (r : Value) (i : Int) (x : Value) : M Unit := do

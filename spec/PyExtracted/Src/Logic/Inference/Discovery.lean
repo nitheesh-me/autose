@@ -70,11 +70,11 @@ def Py.«logic».«inference».«discovery».«DetectedRuntime».«settings» (�
   return (← (do let __o := (← (do let __v3 ← (do let __v2 ← Py.__bool__ «info»; pure ((if __v2 then (Py.narrow «info»).«context_length» else none))); pure (({ «base_url» := «self».«base_url», «model» := «chosen», «api_key» := "", «provider» := «self».«provider», «context_limit» := __v3, «temperature» := (Float.ofScientific 200000000000000011102230246251565404236316680908203125 true 54), «timeout» := (some Py.«logic».«inference».«settings».«DEFAULT_REQUEST_TIMEOUT»), «discovery_timeout» := Py.«logic».«inference».«settings».«DEFAULT_DISCOVERY_TIMEOUT», «stream» := true, «request_extras» := Py.Dict.empty } : Py.«logic».«inference».«settings».«InferenceSettings»)))); Py.«logic».«inference».«settings».«InferenceSettings».«__post_init__» __o))
 
 def Py.«logic».«inference».«discovery».«DetectedRuntime».«summary» («self» : Py.«logic».«inference».«discovery».«DetectedRuntime») : Py.M String := do
-  if !«self».«reachable» then
+  if (!«self».«reachable») then
     return («self».«provider» ++ " at " ++ «self».«base_url» ++ ": not reachable")
-  if !(Py.truthy «self».«models») then
+  if (← (do let __v1 ← Py.__bool__ «self».«models»; pure ((!__v1)))) then
     return («self».«provider» ++ " at " ++ «self».«base_url» ++ ": running, but no models available")
-  return (← (do let __v5 ← (do let __v2 ← (do let __v1 ← Py.len «self».«models»; pure (Py.PyStr.str __v1)); pure ((«self».«provider» ++ " at " ++ «self».«base_url» ++ ": " ++ __v2 ++ " model(s) — " ++ (Py.Str.join ", " ((Py.List.slice «self».«models» none (some 3)).map (fun «m» => «m».«name»)))))); let __v6 ← (do let __v4 ← (do let __v3 ← Py.len «self».«models»; pure (decide (__v3 > 3))); pure ((if __v4 then " …" else ""))); pure ((__v5 ++ __v6))))
+  return (← (do let __v6 ← (do let __v3 ← (do let __v2 ← Py.len «self».«models»; pure (Py.PyStr.str __v2)); pure ((«self».«provider» ++ " at " ++ «self».«base_url» ++ ": " ++ __v3 ++ " model(s) — " ++ (Py.Str.join ", " ((Py.List.slice «self».«models» none (some 3)).map (fun «m» => «m».«name»)))))); let __v7 ← (do let __v5 ← (do let __v4 ← Py.len «self».«models»; pure (decide (__v4 > 3))); pure ((if __v5 then " …" else ""))); pure ((__v6 ++ __v7))))
 
 def Py.«logic».«inference».«discovery».«DetectedRuntime».«usable» («self» : Py.«logic».«inference».«discovery».«DetectedRuntime») : Py.M Bool := do
   return (← (do if «self».«reachable» then Py.«logic».«inference».«discovery».«DetectedRuntime».«has_models» «self» else pure false))
@@ -87,24 +87,24 @@ def Py.«logic».«inference».«discovery».«probe_runtime» [Py.Funcs] («pro
   let mut «settings» : Py.«logic».«inference».«settings».«InferenceSettings» := default
   let mut «models» : (List Py.«logic».«inference».«catalog».«ModelInfo») := default
   «url» := (← (do if (← Py.__bool__ «base_url») then pure «base_url» else pure «provider».«default_base_url»))
-  if !(Py.truthy «url») then
+  if (← (do let __v1 ← Py.__bool__ «url»; pure ((!__v1)))) then
     return ({ «provider» := «provider».«name», «base_url» := "", «reachable» := false, «models» := [], «error» := "no conventional address to probe; configure base_url explicitly", «description» := «provider».«description» } : Py.«logic».«inference».«discovery».«DetectedRuntime»)
   «settings» := (← (do let __o := ({ «base_url» := «url», «model» := "", «api_key» := «api_key», «provider» := «provider».«name», «context_limit» := none, «temperature» := (Float.ofScientific 200000000000000011102230246251565404236316680908203125 true 54), «timeout» := (some Py.«logic».«inference».«settings».«DEFAULT_REQUEST_TIMEOUT»), «discovery_timeout» := «timeout», «stream» := true, «request_extras» := Py.Dict.empty } : Py.«logic».«inference».«settings».«InferenceSettings»); Py.«logic».«inference».«settings».«InferenceSettings».«__post_init__» __o))
   try
-    «models» := (← (do let __o := (← Py.«logic».«inference».«registry».«create_model_catalog» «settings»); match Py.Value.typeName __o with | "logic.inference.catalog.OpenAICompatibleCatalog" => Py.«logic».«inference».«catalog».«OpenAICompatibleCatalog».«list_models» __o | "logic.inference.ollama.OllamaCatalog" => Py.«logic».«inference».«ollama».«OllamaCatalog».«list_models» __o | "logic.inference.ollama_cloud.OllamaCloudCatalog" => Py.«logic».«inference».«ollama_cloud».«OllamaCloudCatalog».«list_models» __o | _ => (do let __v2 ← Py.ext "logic.inference.catalog.ModelCatalog.list_models" [__o]; (Py.fromValue __v2 : Py.M (List Py.«logic».«inference».«catalog».«ModelInfo»)))))
-  catch __e1 =>
-    if __e1.isa "AutoSEError" then
-      let «exc» := __e1
+    «models» := (← (do let __o := (← Py.«logic».«inference».«registry».«create_model_catalog» «settings»); match Py.Value.typeName __o with | "logic.inference.catalog.OpenAICompatibleCatalog" => Py.«logic».«inference».«catalog».«OpenAICompatibleCatalog».«list_models» __o | "logic.inference.ollama.OllamaCatalog" => Py.«logic».«inference».«ollama».«OllamaCatalog».«list_models» __o | "logic.inference.ollama_cloud.OllamaCloudCatalog" => Py.«logic».«inference».«ollama_cloud».«OllamaCloudCatalog».«list_models» __o | _ => (do let __v3 ← Py.ext "logic.inference.catalog.ModelCatalog.list_models" [__o]; (Py.fromValue __v3 : Py.M (List Py.«logic».«inference».«catalog».«ModelInfo»)))))
+  catch __e2 =>
+    if __e2.isa "AutoSEError" then
+      let «exc» := __e2
       return ({ «provider» := «provider».«name», «base_url» := «settings».«base_url», «reachable» := false, «models» := [], «error» := «exc».msg, «description» := «provider».«description» } : Py.«logic».«inference».«discovery».«DetectedRuntime»)
-    else if __e1.isa "Exception" then
-      let «exc» := __e1
+    else if __e2.isa "Exception" then
+      let «exc» := __e2
       return ({ «provider» := «provider».«name», «base_url» := «settings».«base_url», «reachable» := false, «models» := [], «error» := ("unexpected probe failure: " ++ «exc».msg), «description» := «provider».«description» } : Py.«logic».«inference».«discovery».«DetectedRuntime»)
     else
-      throw __e1
+      throw __e2
   return ({ «provider» := «provider».«name», «base_url» := «settings».«base_url», «reachable» := true, «models» := «models», «error» := "", «description» := «provider».«description» } : Py.«logic».«inference».«discovery».«DetectedRuntime»)
 
 def Py.«logic».«inference».«discovery».«discover_local_runtimes».«<lambda>0» [Py.Funcs] («timeout» : Float) («provider» : Py.Value) : Py.M Py.«logic».«inference».«discovery».«DetectedRuntime» := do
-  return (← (do let __v4 ← (Py.fromValue «provider» : Py.M Py.«logic».«inference».«registry».«Provider»); Py.«logic».«inference».«discovery».«probe_runtime» __v4 "" «timeout» ""))
+  return (← (do let __v5 ← (Py.fromValue «provider» : Py.M Py.«logic».«inference».«registry».«Provider»); Py.«logic».«inference».«discovery».«probe_runtime» __v5 "" «timeout» ""))
 
 def Py.«logic».«inference».«discovery».«discover_local_runtimes».«<lambda>1» [Py.Funcs] («timeout» : Float) («provider» : Py.Value) : Py.M Py.«logic».«inference».«discovery».«DetectedRuntime» := do
   return (← (do let __v6 ← (Py.fromValue «provider» : Py.M Py.«logic».«inference».«registry».«Provider»); Py.«logic».«inference».«discovery».«probe_runtime» __v6 "" «timeout» ""))
@@ -115,22 +115,22 @@ def Py.«logic».«inference».«discovery».«discover_local_runtimes» [Py.Fun
   let mut «results» : (List Py.«logic».«inference».«discovery».«DetectedRuntime») := default
   let mut «shared» : (List String) := default
   «providers» := (← Py.«logic».«inference».«registry».«discoverable_providers»)
-  if !(Py.truthy «providers») then
+  if (← (do let __v1 ← Py.__bool__ «providers»; pure ((!__v1)))) then
     return []
-  let __cm3 ← (do let __v2 ← (do let __v1 ← Py.len «providers»; pure ((Py.toValue (__v1 : Int)))); Py.ext "concurrent.futures.thread.ThreadPoolExecutor" [(Py.Value.dict [(Py.Value.str "max_workers", __v2)])])
-  «pool» := (← Py.ext "concurrent.futures.thread.ThreadPoolExecutor.__enter__" [__cm3])
-  let __tok3 ← Py.token
+  let __cm4 ← (do let __v3 ← (do let __v2 ← Py.len «providers»; pure ((Py.toValue (__v2 : Int)))); Py.ext "concurrent.futures.thread.ThreadPoolExecutor" [(Py.Value.dict [(Py.Value.str "max_workers", __v3)])])
+  «pool» := (← Py.ext "concurrent.futures.thread.ThreadPoolExecutor.__enter__" [__cm4])
+  let __tok4 ← Py.token
   try
-    «results» := (← (do let __v7 ← Py.ext "concurrent.futures.thread.ThreadPoolExecutor.map" [«pool», (Py.Value.record "builtins.function" [("__qualname__", Py.Value.str "logic.inference.discovery.discover_local_runtimes.<locals>.<lambda>"), ("__lean__", Py.Value.str "Py.«logic».«inference».«discovery».«discover_local_runtimes».«<lambda>1»"), ("__captured__", Py.Value.list [(Py.toValue («timeout» : Float))])]), (Py.Value.tuple ((«providers» : (List Py.«logic».«inference».«registry».«Provider»)).map Py.toValue))]; (Py.fromValue __v7 : Py.M (List Py.«logic».«inference».«discovery».«DetectedRuntime»))))
+    «results» := (← (do ((← (do let __v7 ← Py.ext "concurrent.futures.thread.ThreadPoolExecutor.map" [«pool», (Py.Value.record "builtins.function" [("__qualname__", Py.Value.str "logic.inference.discovery.discover_local_runtimes.<locals>.<lambda>"), ("__lean__", Py.Value.str "Py.«logic».«inference».«discovery».«discover_local_runtimes».«<lambda>1»"), ("__captured__", Py.Value.list [(Py.toValue («timeout» : Float))]), ("__kwdefaults__", Py.Value.dict [])]), (Py.Value.tuple ((«providers» : (List Py.«logic».«inference».«registry».«Provider»)).map Py.toValue))]; Py.Gen.toList (Py.Value.iterGen __v7)))).mapM (fun __x8 => (Py.fromValue __x8 : Py.M Py.«logic».«inference».«discovery».«DetectedRuntime»))))
     pure ()
-  catch __e3 =>
-    Py.markExited __tok3
-    if !(Py.truthy (← Py.ext "concurrent.futures.thread.ThreadPoolExecutor.__exit__" [__cm3, (Py.Value.str __e3.cls)])) then
-      throw __e3
+  catch __e4 =>
+    Py.markExited __tok4
+    if !(Py.truthy (← Py.ext "concurrent.futures.thread.ThreadPoolExecutor.__exit__" [__cm4, (Py.Value.str __e4.cls)])) then
+      throw __e4
   finally
-    if !(← Py.exitedQ __tok3) then
-      let _ ← Py.ext "concurrent.futures.thread.ThreadPoolExecutor.__exit__" [__cm3, Py.Value.none]
+    if !(← Py.exitedQ __tok4) then
+      let _ ← Py.ext "concurrent.futures.thread.ThreadPoolExecutor.__exit__" [__cm4, Py.Value.none]
   «shared» := (Py.dedup ((«providers».filter (fun «provider» => «provider».«shared»)).map (fun «provider» => «provider».«name»)))
-  if !«include_unreachable» then
+  if (!«include_unreachable») then
     «results» := ((«results».filter (fun «runtime» => «runtime».«reachable»)).map (fun «runtime» => «runtime»))
-  return (← Py.sortByKey (fun («r» : Py.«logic».«inference».«discovery».«DetectedRuntime») => ((do let __v15 ← (do let __v14 ← (do let __v13 ← Py.«logic».«inference».«discovery».«DetectedRuntime».«usable» «r»; pure (!__v13)); pure ((__v14, («shared».contains «r».«provider»), !«r».«reachable», «r».«provider»))); pure ((Py.toValue (__v15 : (Bool × Bool × Bool × String))))) : Py.M Py.Value)) false «results»)
+  return (← Py.sortByKey (fun («r» : Py.«logic».«inference».«discovery».«DetectedRuntime») => ((do let __v16 ← (do let __v15 ← (do let __v14 ← Py.«logic».«inference».«discovery».«DetectedRuntime».«usable» «r»; pure (!__v14)); pure ((__v15, («shared».contains «r».«provider»), !«r».«reachable», «r».«provider»))); pure ((Py.toValue (__v16 : (Bool × Bool × Bool × String))))) : Py.M Py.Value)) false «results»)

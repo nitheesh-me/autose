@@ -2,7 +2,7 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
-import PyExtracted.Src.Gui.Bridge
+import PyExtracted.Src.Gui.Automation
 import PyExtracted.Src.Logic.Tiers
 
 set_option linter.unusedVariables false

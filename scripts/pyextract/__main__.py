@@ -15,8 +15,10 @@ import argparse
 import collections
 import json
 import os
+import re
 import sys
 import traceback
+from pathlib import Path
 from typing import Any
 
 from .frontend import ROOT, SRC, load
@@ -29,6 +31,7 @@ from .lean import (
     Unsupported,
     _owner,
     lean_name,
+    lean_str,
 )
 
 OUT = ROOT / "spec" / "PyExtracted"
@@ -45,6 +48,7 @@ def translate_const(tr: Translator, full: str) -> FnResult:
             raise Unsupported("untyped-const", full)
         ft = FnTranslator(tr, None, res)  # type: ignore[arg-type]
         ft.assigned = set()
+        ft.const_name = full  # type: ignore[attr-defined]
         lt = tr.ty(var.type, full)
         res.ret = lt
         if ft.is_ext_const(var):
@@ -228,13 +232,17 @@ def main(argv: list[str] | None = None) -> int:
     manifest["instances"] = sorted(insts)
     status = build_status(items, types)
 
+    # Everything goes under --out (the status file too, unless it is the default): a partial run
+    # into another directory leaves spec/ alone.
+    out = Path(args.out).resolve()
+    status_path = STATUS if out == OUT.resolve() else out / "EXTRACTION-STATUS.md"
     if args.check:
         stale = []
         for path, text in files.items():
-            p = OUT / path
+            p = out / path
             if not p.exists() or p.read_text() != text:
                 stale.append(path)
-        old = json.loads((OUT / "manifest.json").read_text()) if (OUT / "manifest.json").exists() else None
+        old = json.loads((out / "manifest.json").read_text()) if (out / "manifest.json").exists() else None
         if old != json.loads(json.dumps(manifest)):
             stale.append("manifest.json")
         if stale:
@@ -243,22 +251,22 @@ def main(argv: list[str] | None = None) -> int:
         print("pyextract: up to date")
         return 0
 
-    OUT.mkdir(parents=True, exist_ok=True)
+    out.mkdir(parents=True, exist_ok=True)
     keep = {"Prelude.lean", "Unicode.lean", "Object.lean", "Builtins.lean"}  # hand-written: the runtime
-    for p in OUT.rglob("*.lean"):
-        rel = str(p.relative_to(OUT))
+    for p in out.rglob("*.lean"):
+        rel = str(p.relative_to(out))
         if rel not in files and rel not in keep:
             p.unlink()
     for path, text in files.items():
-        p = OUT / path
+        p = out / path
         p.parent.mkdir(parents=True, exist_ok=True)
         if not p.exists() or p.read_text() != text:
             p.write_text(text)
-    (OUT / "manifest.json").write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n")
-    STATUS.write_text(status)
+    (out / "manifest.json").write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n")
+    status_path.write_text(status)
     ok = sum(1 for r in items.values() if r.ok)
     print(f"pyextract: {ok}/{len(items)} definitions translated "
-          f"({sum(1 for t in types.values() if t.ok)}/{len(types)} types); see {STATUS.relative_to(ROOT)}")
+          f"({sum(1 for t in types.values() if t.ok)}/{len(types)} types); see {status_path}")
     return 0
 
 
@@ -319,7 +327,14 @@ def emit(tr: Translator, items: dict[str, FnResult], types: dict[str, TypeResult
                         types[d].ok = False
                         types[d].reason = "recursive type"
                 continue
-            if recursive:
+            if recursive and any(r.gen_loop for r in fns):
+                # A loop over a generator in the group: `partial def` (see FnResult.gen_loop).
+                body.append("mutual\n" if len(c) > 1 else "")
+                for r in fns:
+                    body.append(_partial(r.lean))
+                if len(c) > 1:
+                    body.append("end\n")
+            elif recursive:
                 body.append("mutual\n" if len(c) > 1 else "")
                 for r in fns:
                     body.append(r.lean.rstrip("\n") + "\npartial_fixpoint\n")
@@ -403,22 +418,46 @@ def class_model_arms(classes: list[str]) -> list[str]:
     return arms
 
 
+def _decode_arg(i: int, t: Any) -> str:
+    """A table call's argument `i` as the parameter's type. A container parameter held by value
+    reads a heap container it is given (a reference the caller holds) as what it holds now."""
+    a = f"(args.getD {i} Py.Value.none)"
+    if t.kind in ("list", "dict", "opt", "tuple"):
+        a = f"(← Py.deref {a})"
+    return f"let a{i} ← (Py.fromValue {a} : Py.M {t.lean()})"
+
+
+def _partial(lean: str) -> str:
+    """The function's own `def` (after any lifted ones before it) as a `partial def`."""
+    lines = lean.rstrip("\n").split("\n")
+    for i in range(len(lines) - 1, -1, -1):
+        if lines[i].startswith("def "):
+            lines[i] = "partial " + lines[i]
+            break
+    return "\n".join(lines) + "\n"
+
+
 def emit_funcs(items: dict[str, FnResult], size: int = 200) -> str:
     """The function table (Builtins.lean, Py.Funcs): every translated function by its qualified
     name, its arguments decoded from values and its result encoded; the wrong number of arguments
     is CPython's TypeError. One `partial def` per chunk of arms, mutually recursive (a table entry
     may itself call through the table)."""
     arms = []
+    specs: list[str] = []
     # Only functions some translated code names as a value can be called through the table.
     wanted = {f for r in items.values() if r.ok for f in r.fn_values}
     for full, r in sorted(items.items()):
         if full not in wanted:
             continue
         if not r.ok or r.kind in ("global", "outside-global", "const") or r.generator or \
-                r.varargs or r.varkw or r.kwonly or r.ret is None or not r.lean.lstrip().startswith("def "):
+                r.ret is None or not r.lean.lstrip().startswith("def "):
             continue
+        if (r.varargs or r.varkw or r.kwonly) and r.param_spec is None:
+            continue  # (called only bound by its parameters, which need their defaults as values)
+        if r.param_spec is not None:
+            specs.append(f'  | "{full}" => some ({lean_str(full[len(r.module) + 1:])}, {r.param_spec})')
         n = len(r.params)
-        decode = "; ".join(f"let a{i} ← (Py.fromValue (args.getD {i} Py.Value.none) : Py.M {t.lean()})"
+        decode = "; ".join(_decode_arg(i, t)
                            for i, (_, t) in enumerate(r.params))
         call = lean_name(full) + "".join(f" a{i}" for i in range(n))
         body = (decode + "; " if decode else "") + f"let __r ← {call}; pure (Py.toValue __r)"
@@ -430,22 +469,45 @@ def emit_funcs(items: dict[str, FnResult], size: int = 200) -> str:
             continue
         for lname, ptys, _ret in r.lifted:
             n = len(ptys)
-            decode = "; ".join(f"let a{i} ← (Py.fromValue (args.getD {i} Py.Value.none) : Py.M {t.lean()})"
+            decode = "; ".join(_decode_arg(i, t)
                                for i, t in enumerate(ptys))
             call = lname + "".join(f" a{i}" for i in range(n))
             body = (decode + "; " if decode else "") + f"let __r ← {call}; pure (Py.toValue __r)"
             arms.append(f'  | "{lname}" => if args.length != {n} then '
                         f'Py.builtinRaise "TypeError" "<lambda>() takes {n} arguments" else do {body}')
+            if lname in r.lifted_specs:
+                q, spec = r.lifted_specs[lname]
+                specs.append(f'  | "{lname}" => some ({lean_str(q)}, {spec})')
+    # Generator objects (Py.newGenObj): each such generator function's generator, by name.
+    gen_arms = []
+    wanted_gen = {f for r in items.values() if r.ok for f in r.gen_values}
+    for full, r in sorted(items.items()):
+        if full not in wanted_gen or not r.ok or not r.generator:
+            continue
+        n = len(r.params)
+        decode = "; ".join(_decode_arg(i, t)
+                           for i, (_, t) in enumerate(r.params))
+        call = lean_name(full) + "".join(f" a{i}" for i in range(n))
+        g = f"(Py.GenR.map Py.toValue Py.toValue ({call}))" if r.generator_returns else \
+            f"(Py.Gen.toGenR (Py.Gen.map Py.toValue ({call})))"
+        gen_arms.append(f'  | "{full}" => if args.length != {n} then none else some ⟨fun k b => do '
+                        f'{decode + "; " if decode else ""}{g}.run k b⟩')
     parts = [arms[i:i + size] for i in range(0, len(arms), size)] or [[]]
     out = ["/- Generated by `scripts/pyextract` — the function table: every translated function by name. -/",
-           "import PyExtracted.All", "", "set_option maxHeartbeats 0", "", "namespace Py.Table", "", "mutual"]
+           "import PyExtracted.All", "", "set_option maxHeartbeats 0", "", "namespace Py.Table", "",
+           "/-- Each table function's parameters, for binding a call by Python's rules (Py.bindArgs). -/",
+           "def params (n : String) : Option (String × List Py.Param) :=", "  match n with", *specs, "  | _ => none", "",
+           "mutual"]
     for i, part in enumerate(parts):
         nxt = f"call{i + 1} n args" if i + 1 < len(parts) else \
             'Py.builtinRaise "TypeError" s!"\'{n}\' is not a function this model can call"'
         out += [f"partial def call{i} (n : String) (args : List Py.Value) : Py.M Py.Value :=",
-                "  letI : Py.Funcs := ⟨call0⟩",
+                "  letI : Py.Funcs := ⟨call0, params, gen0⟩",
                 "  match n with", *part, f"  | _ => {nxt}", ""]
-    out += ["end", "", "end Py.Table", "", "instance : Py.Funcs := ⟨Py.Table.call0⟩", ""]
+    out += ["partial def gen0 (n : String) (args : List Py.Value) : Option (Py.GenR Py.Value Py.Value) :=",
+            "  letI : Py.Funcs := ⟨call0, params, gen0⟩",
+            "  match n with", *gen_arms, "  | _ => none", ""]
+    out += ["end", "", "end Py.Table", "", "instance : Py.Funcs := ⟨Py.Table.call0, Py.Table.params, Py.Table.gen0⟩", ""]
     return "\n".join(out)
 
 
@@ -455,12 +517,28 @@ def emit_harness(items: dict[str, FnResult], insts: dict[str, Any] | None = None
     for full, r in sorted(items.items()):
         if not r.ok or r.kind in ("global", "outside-global"):
             continue
-        if not r.params and ":= do" not in r.lean:
+        if not r.params and ":= do" not in r.lean and not r.generator:
             arms.append(f'  | "{full}" => pure (Json.mkObj [("ok", Lean.toJson {lean_name(full)}), ("trace", Json.arr #[])])')
             continue
         binds = "; ".join(f"let a{i} ← arg args {i}" for i in range(len(r.params)))
         call = lean_name(full) + "".join(f" a{i}" for i in range(len(r.params)))
-        if r.generator:
+        if r.ret is not None and r.ret.kind == "iter" and not r.generator:
+            # An iterator returned: its items, taken to the end (as the tests take Python's).
+            el = r.ret.args[0].lean()
+            call = (f"(do let __v ← {call}; let __g := Py.Value.iterGen __v; "
+                    f"Py.Gen.toList (Py.Gen.take 100 (Py.Gen.mapM (fun __x => (Py.fromValue __x : Py.M {el})) __g)))")
+        elif r.ret is not None and (r.ret.kind == "cref" or (r.ret.kind == "list" and r.ret.args and
+                                                             r.ret.args[0].kind == "cref")):
+            # References returned (alias_returns): what they hold, as the declared type (as Python's
+            # result is compared).
+            inner = r.ret.args[0] if r.ret.kind == "cref" else r.ret.args[0].args[0]
+            ty = f"(Option {inner.lean()})" if r.ret.kind == "cref" and r.ret.pyname == "opt" else \
+                inner.lean() if r.ret.kind == "cref" else f"(List {inner.lean()})"
+            call = f"(do let __v ← {call}; let __d ← Py.deref (Py.toValue __v); (Py.fromValue __d : Py.M {ty}))"
+        elif r.generator and r.generator_returns:
+            # Run to its end: the items it yields, then the value it returns.
+            call = f"Py.GenR.toListR ({call})"
+        elif r.generator:
             call = f"Py.Gen.toList ({call})"  # a generator, run to its end: the items it yields
         arms.append(f'  | "{full}" => do {binds + "; " if binds else ""}pure (runM ({call}) oracle heap globals)')
     return "\n".join([
@@ -583,10 +661,17 @@ def build_manifest(items: dict[str, FnResult], types: dict[str, TypeResult], fil
             e["params"] = [[n, t.json()] for n, t in r.params]
             e["ret"] = r.ret.json() if r.ret else None
             e["source_sha"] = r.source_sha
+            flagged = sorted(set(re.findall(r'castError "((?:[^"\\]|\\.)*)"', r.lean or "")))
+            if flagged:
+                e["flags"] = flagged  # steps reached here that the model flags as not modelled
             if r.partial_loop:
                 e["while_loop"] = True
             if r.generator:
                 e["generator"] = True
+            if r.generator_returns:
+                e["generator_returns"] = True
+            if r.ret is not None and r.ret.kind == "iter" and not r.generator:
+                e["iterator"] = True
             if r.state:
                 e["state"] = True
             if r.stub:
@@ -681,16 +766,43 @@ def build_status(items: dict[str, FnResult], types: dict[str, TypeResult]) -> st
              "Generated by `uv run python -m scripts.pyextract`; see `spec/EXTRACTION.md` for the design.", "",
              f"**{ok} / {total}** definitions (functions, methods, module constants) translate mechanically; "
              f"**{sum(1 for t in types.values() if t.ok)} / {len(types)}** classes.", "",
-             "## What blocks the rest", "",
-             "Each untranslated definition is charged to the root construct that keeps it out (following "
-             "calls to untranslated functions). Fix from the top.", "",
-             "| Blocker | Definitions kept out | Directly |", "|---|---:|---:|"]
-    for k, n in transitive.most_common(60):
-        lines.append(f"| `{k}` | {n} | {direct.get(k, 0)} |")
-    lines += ["", "## By module", "", "| Module | Translated | Of |", "|---|---:|---:|"]
-    for m, (a, b) in sorted(by_mod.items()):
-        lines.append(f"| `{m}` | {a} | {b} |")
-    return "\n".join(lines) + "\n"
+             "## What blocks the rest", ""]
+    if transitive:
+        lines += ["Each untranslated definition is charged to the root construct that keeps it out (following "
+                  "calls to untranslated functions). Fix from the top.", "",
+                  "| Blocker | Definitions kept out | Directly |", "|---|---:|---:|"]
+        for k, n in transitive.most_common():
+            lines.append(f"| `{k}` | {n} | {direct.get(k, 0)} |")
+        lines.append(f"| **Total** | **{sum(transitive.values())}** | "
+                     f"**{sum(direct.get(k, 0) for k in transitive)}** |")
+    else:
+        lines.append("Nothing: every definition translates.")
+    # What a translated definition may still reach that the model does not follow: a step that
+    # flags the example as not modelled (Value.castError; the differential tests set it aside).
+    flags = collections.Counter()
+    for r in items.values():
+        if r.ok and r.lean:
+            for m in re.findall(r'castError "((?:[^"\\]|\\.)*)"', r.lean):
+                flags[m] += 1
+    lines += ["", "## Not modelled at run time", "",
+              "A translated definition can still reach a step the model does not follow. It is then flagged "
+              "(`Py.Value.castError`) rather than given a meaning, and the differential tests set that "
+              "example aside. The runtime (`Prelude.lean`, `Builtins.lean`) flags further cases of its own.",
+              "", "| Step flagged in generated code | Sites |", "|---|---:|"]
+    for m, n in flags.most_common():
+        lines.append(f"| {m} | {n} |")
+    lines += [f"| **Total** | **{sum(flags.values())}** |"]
+    lines += ["", "## By module", ""]
+    open_mods = {m: v for m, v in by_mod.items() if v[0] < v[1]}
+    done_mods = {m: v for m, v in by_mod.items() if v[0] == v[1]}
+    for title, mods in (("Still to finish", open_mods), ("Complete", done_mods)):
+        if not mods:
+            continue
+        lines += [f"### {title} ({len(mods)} modules)", "", "| Module | Translated | Of |", "|---|---:|---:|"]
+        for m, (a, b) in sorted(mods.items()):
+            lines.append(f"| `{m}` | {a} | {b} |")
+        lines += [f"| **Total** | **{sum(a for a, _ in mods.values())}** | **{sum(b for _, b in mods.values())}** |", ""]
+    return "\n".join(lines).rstrip("\n") + "\n"
 
 
 if __name__ == "__main__":

@@ -34,7 +34,7 @@ def Py.«logic».«prompt_overrides».«format_prompt» («template» : String) 
 
 def Py.«logic».«prompt_overrides».«resolve_prompt» («name» : String) («default·py» : String) («overrides» : (Option (Py.Dict String String))) : Py.M String := do
   let mut «override» : (Option String) := default
-  if !(Py.truthy «overrides») then
+  if (← (do let __v1 ← Py.__bool__ «overrides»; pure ((!__v1)))) then
     return («default·py»)
   «override» := ((Py.narrow «overrides»).get? «name»)
-  return (← (do let __v1 ← Py.__bool__ (if «override».isSome then (Py.toValue ((Py.Str.strip (Py.narrow «override»)) : String)) else (Py.toValue («override».isSome : Bool))); pure ((if __v1 then (Py.narrow «override») else «default·py»))))
+  return (← (do let __v2 ← (do if «override».isSome then Py.__bool__ (Py.Str.strip (Py.narrow «override»)) else pure false); pure ((if __v2 then (Py.narrow «override») else «default·py»))))

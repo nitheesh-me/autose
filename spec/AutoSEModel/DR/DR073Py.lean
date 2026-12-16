@@ -127,7 +127,7 @@ theorem open_browser_argv (exe url : String) :
           · refine triple_bind (triple_readGlobal "sys.executable" (.str exe) (fun g hg => hg))
               (fun v2 h2 => ?_)
             subst h2
-            exact triple_weaken (triple_fromValue_string _) (fun s hs => by cases hs; rfl) (fun _ h => h)
+            exact triple_weaken (triple_fromValue_str _) (fun s hs => by subst hs; rfl) (fun _ h => h)
           · subst h3; exact triple_pure_eq _
         · subst h4; exact triple_pure_eq _
       · subst h5; exact triple_pure_eq _

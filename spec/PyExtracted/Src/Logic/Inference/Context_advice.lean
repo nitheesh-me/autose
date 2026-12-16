@@ -131,12 +131,12 @@ def Py.«logic».«inference».«context_advice».«advise_context» («info» :
     «target» := (max «min_usable» (min «comfortable» «ceiling»))
     «reachable» := (← (do let __v4 ← (do let __v3 ← (do if (← Py.__bool__ «maximum») then pure (Py.toValue (decide ((Py.narrow «maximum») < «min_usable») : Bool)) else pure (Py.toValue («maximum» : (Option Int)))); pure (Py.truthy __v3)); pure (!__v4)))
     return (← (do let __v9 ← (do let __v5 ← Py.formatInt (Py.narrow «served») ","; let __v6 ← Py.formatInt «min_usable» ","; pure ((__v5 ++ " tokens" ++ «assumed» ++ " is below the " ++ __v6 ++ " AutoSE needs to work."))); let __v10 ← (do let __v8 ← (do if «reachable» then pure "" else (do let __v7 ← Py.Value.format (Py.toValue («maximum» : (Option Int))) ","; pure ((" The model supports at most " ++ __v7 ++ " tokens, so no setting makes it usable: pick a model with a larger window.")))); pure ((("Tool schemas and the stage prompt fill most of the window before the request is counted, so each round would evict the files the previous one read." ++ «spill») ++ __v8))); let __v11 ← (do if «reachable» then Py.«logic».«inference».«context_advice».«context_remedy» «provider» «target» «adjustable» else pure ""); pure (({ «level» := "blocking", «served» := (some (Py.narrow «served»)), «maximum» := «maximum», «recommended» := (if «reachable» then (some «target») else none), «summary» := __v9, «detail» := __v10, «remedy» := __v11, «adjustable» := «adjustable» } : Py.«logic».«inference».«context_advice».«ContextAdvice»))))
-  if (decide ((Py.narrow «served») < «comfortable») && decide ((Py.narrow «served») < «ceiling»)) then
+  if ((decide ((Py.narrow «served») < «comfortable»)) && (decide ((Py.narrow «served») < «ceiling»))) then
     «target» := (min «comfortable» «ceiling»)
     return (← (do let __v15 ← (do let __v12 ← Py.formatInt (Py.narrow «served») ","; pure ((__v12 ++ " tokens" ++ «assumed» ++ " works, but multi-stage runs will keep dropping earlier reads."))); let __v16 ← (do if decide («target» ≥ «comfortable») then (do let __v13 ← Py.formatInt «target» ","; pure ((__v13 ++ " gives every craft and forge stage room to read and still answer." ++ «spill»))) else (do let __v14 ← Py.formatInt «target» ","; pure ((__v14 ++ ", the model's maximum, gives craft and forge stages more room to read and answer." ++ «spill»)))); let __v17 ← Py.«logic».«inference».«context_advice».«context_remedy» «provider» «target» «adjustable»; pure (({ «level» := "warning", «served» := (some (Py.narrow «served»)), «maximum» := «maximum», «recommended» := (some «target»), «summary» := __v15, «detail» := __v16, «remedy» := __v17, «adjustable» := «adjustable» } : Py.«logic».«inference».«context_advice».«ContextAdvice»))))
   «keep» := (← (do if «adjustable» then Py.«logic».«inference».«context_advice».«context_remedy» «provider» (Py.narrow «served») true else pure ""))
   «budgeted» := "AutoSE budgets every request to fit the served window, so nothing is silently dropped."
-  if («maximum».isSome && decide ((Py.narrow «served») < (Py.narrow «maximum»))) then
+  if («maximum».isSome && (decide ((Py.narrow «served») < (Py.narrow «maximum»)))) then
     «summary» := (← (do let __v18 ← Py.formatInt (Py.narrow «served») ","; let __v19 ← Py.formatInt (Py.narrow «maximum») ","; pure (("Serving " ++ __v18 ++ " of the model's " ++ __v19 ++ " tokens — enough for AutoSE"))))
     if «on_cpu» then
       return ({ «level» := "info", «served» := (some (Py.narrow «served»)), «maximum» := (some (Py.narrow «maximum»)), «recommended» := none, «summary» := («summary» ++ ", and the right cap for this machine."), «detail» := («budgeted» ++ «spill» ++ " Keep it."), «remedy» := «keep», «adjustable» := «adjustable» } : Py.«logic».«inference».«context_advice».«ContextAdvice»)
@@ -145,3 +145,39 @@ def Py.«logic».«inference».«context_advice».«advise_context» («info» :
     «larger» := (min ((Py.narrow «served») * 2) (Py.narrow «maximum»))
     return (← (do let __v20 ← (do if (← Py.__bool__ «keep») then pure «keep» else Py.«logic».«inference».«context_advice».«context_remedy» «provider» «larger» false); pure (({ «level» := "info", «served» := (some (Py.narrow «served»)), «maximum» := (some (Py.narrow «maximum»)), «recommended» := (some «larger»), «summary» := («summary» ++ "."), «detail» := («budgeted» ++ " The whole model is on the GPU, so a larger window is an option for longer runs if memory allows."), «remedy» := __v20, «adjustable» := «adjustable» } : Py.«logic».«inference».«context_advice».«ContextAdvice»))))
   return (← (do let __v22 ← (do let __v21 ← Py.formatInt (Py.narrow «served») ","; pure (("Serving " ++ __v21 ++ " tokens" ++ «assumed» ++ "."))); pure (({ «level» := "ok", «served» := (some (Py.narrow «served»)), «maximum» := «maximum», «recommended» := none, «summary» := __v22, «detail» := "The full window the model supports, or more than AutoSE needs.", «remedy» := «keep», «adjustable» := «adjustable» } : Py.«logic».«inference».«context_advice».«ContextAdvice»))))
+
+def Py.«logic».«inference».«context_advice».«window_choices» («info» : Py.«logic».«inference».«catalog».«ModelInfo») («min_usable» : Int) («comfortable» : Int) («lowest» : (Option Int)) : Py.M (List Py.«logic».«inference».«context_advice».«WindowChoice») := do
+  let mut «ceiling» : Int := default
+  let mut «gpu» : (Option Float) := default
+  let mut «larger_note» : String := default
+  let mut «start» : Int := default
+  let mut «suggested» : Int := default
+  let mut «offered» : (List Py.Value) := default
+  let mut «choices» : (List Py.«logic».«inference».«context_advice».«WindowChoice») := default
+  let mut «note» : String := default
+  «ceiling» := (← (do if (← Py.__bool__ «info».«max_context_length») then pure (Py.narrow «info».«max_context_length») else pure Py.«logic».«inference».«context_advice».«_UNKNOWN_MAXIMUM_CAP»))
+  «gpu» := «info».«gpu_fraction»
+  «larger_note» := (if («gpu».isSome && (decide ((Py.narrow «gpu») < Py.«logic».«inference».«context_advice».«_FULLY_ON_GPU»))) then "more room for long runs, but slower — the model already spills to the CPU" else (if «gpu».isSome then "more room for long runs; may push part of the model onto the CPU" else "more room for long runs; uses more memory"))
+  «start» := (if «lowest».isNone then «min_usable» else (Py.narrow «lowest»))
+  «suggested» := (max «min_usable» (min «comfortable» «ceiling»))
+  «offered» := (← (do let __v28 ← (do let __v26 ← (do let __v24 ← (do let __v22 ← (do let __v20 ← (List.flatten <$> ((← (do let __v19 ← (Py.readGlobal "logic.inference.context_advice._POWERS_OF_TWO"); (Py.fromValue __v19 : Py.M (List Py.Value))))).mapM (fun «t» => (do if (← (do pure ((← Py.Value.cmpOp "<=" (Py.toValue («start» : Int)) «t») && (← Py.Value.cmpOp "<=" «t» (Py.toValue («ceiling» : Int)))))) then pure [«t»] else pure []))); pure ((Py.dedup __v20))); pure ((Py.dedup (__v22 ++ ((if (decide (0 < «min_usable») && decide («min_usable» ≤ «ceiling»)) then Py.dedup [«min_usable»] else []).map (fun __x21 => (Py.toValue (__x21 : Int)))))))); pure ((Py.dedup (__v24 ++ ((if (decide (0 < «suggested») && decide («suggested» ≤ «ceiling»)) then Py.dedup [«suggested»] else []).map (fun __x23 => (Py.toValue (__x23 : Int)))))))); let __v27 ← (do let __v25 ← Py.__bool__ «info».«context_length»; pure ((if __v25 then Py.dedup [(Py.toValue ((Py.narrow «info».«context_length») : Int))] else []))); pure ((Py.dedup (__v26 ++ __v27)))); Py.sortByKey (fun (__x : Py.Value) => (pure __x : Py.M Py.Value)) false __v28))
+  «choices» := []
+  for «tokens» in «offered» do
+    if (← Py.Value.cmpOp "<" «tokens» (Py.toValue («min_usable» : Int))) then
+      «note» := "below AutoSE's minimum — too small for AutoSE to work in"
+    else
+      if (← Py.Value.cmpOp "<" «tokens» (Py.toValue («start» : Int))) then
+        «note» := "below AutoSE's default minimum — the floor is off, so a run goes ahead"
+      else
+        if («tokens» == (Py.toValue («start» : Int))) then
+          «note» := (← (do let __v29 ← Py.Value.cmpOp "<" «tokens» (Py.toValue («comfortable» : Int)); pure ((if __v29 then "AutoSE's minimum — multi-stage runs will drop earlier reads" else "AutoSE's minimum, as configured — no run here goes ahead in less"))))
+        else
+          if (← Py.Value.cmpOp "<" «tokens» (Py.toValue («comfortable» : Int))) then
+            «note» := (if («tokens» == (Py.toValue («info».«max_context_length» : (Option Int)))) then "tight for craft and forge, but the most this model holds" else "tight for craft and forge; fine for quick questions")
+          else
+            if («tokens» == (Py.toValue («comfortable» : Int))) then
+              «note» := "room for every stage to read and answer"
+            else
+              «note» := «larger_note»
+    «choices» := (← (do let __v31 ← (do let __v30 ← (Py.fromValue «tokens» : Py.M Int); pure (({ «tokens» := __v30, «note» := «note», «current» := («tokens» == (Py.toValue («info».«context_length» : (Option Int)))), «recommended» := («tokens» == (Py.toValue («suggested» : Int))) } : Py.«logic».«inference».«context_advice».«WindowChoice»))); pure («choices» ++ [__v31])))
+  return «choices»

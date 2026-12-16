@@ -425,6 +425,10 @@ def build(inp: Inputs, models: Any = None) -> dict[str, Any]:
     # -- claims ---------------------------------------------------------------------------
     corr_claims = {c["id"]: c for d in p1.get("drs", []) for c in d.get("claims", [])}
     cov_claims = {c["id"]: c for c in (inp.coverage_json or {}).get("claims", [])}
+    # Bridges (`@[py_refines]`): the translated function proved to compute what its mirror does.
+    for row in (inp.coverage_json or {}).get("python", []):
+        if row.get("bridged") and row["python"] in functions:
+            functions[row["python"]]["bridged_by"] = list(row["bridged"])
     claims: dict[str, dict[str, Any]] = {}
     tests_by_claim: dict[str, list[str]] = defaultdict(list)
     for tid, t in tests.items():
@@ -596,7 +600,10 @@ def build(inp: Inputs, models: Any = None) -> dict[str, Any]:
         "branch_pct": round(100 * br["hit"] / br["total"], 1) if br.get("total") else None,
         "state_fields": t2.get("state_fields_modelled"),
         "dead_code": len(dead),
+        "bridges": (inp.coverage_json or {}).get("summary", {}).get("bridges"),
+        "claims_on_extracted": (inp.coverage_json or {}).get("summary", {}).get("claims_on_extracted"),
     }
+    cov_sum = (inp.coverage_json or {}).get("summary", {})
     entry = history_entry(commit, inp.generated, stats)
     history, previous = update_history(inp.history, entry)
     delta = trends(entry, previous)
@@ -619,6 +626,10 @@ def build(inp: Inputs, models: Any = None) -> dict[str, Any]:
               href="corr/index.html"),
         _tile("state_fields", "State fields modelled", stats, delta, history, "up",
               total=t2.get("state_fields"), href="corr/index.html#state"),
+        _tile("bridges", "Mirrors bridged to the translation", stats, delta, history, "up",
+              total=cov_sum.get("bridgeable"), href="extract/index.html#bridges"),
+        _tile("claims_on_extracted", "Claims holding of the translated Python", stats, delta,
+              history, "up", total=cov_sum.get("claims_proved"), href="extract/index.html#bridges"),
         _tile("dead_code", "Dead-code candidates", stats, delta, history, "down",
               detail="from the strict gate" if dead_source == "strict"
               else "`# pragma: no cover` lines inside functions",

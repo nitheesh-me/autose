@@ -108,15 +108,15 @@ def Py.«logic».«common».«approval».«ApprovalRequest».«summary» («self
   let mut «value» : Py.Value := default
   for «key» in Py.«logic».«common».«approval».«_SUMMARY_KEYS» do
     «value» := («self».«arguments».getD «key» Py.Value.none)
-    if (← (do let __v3 ← (do if (Py.Value.isa «value» "str") then (do let __v2 ← (do let __v1 ← (Py.fromValue «value» : Py.M String); pure ((Py.Str.strip __v1))); pure ((Py.toValue (__v2 : String)))) else pure (Py.toValue ((Py.Value.isa «value» "str") : Bool))); Py.__bool__ __v3)) then
-      return (← (do let __v4 ← (Py.fromValue «value» : Py.M String); pure ((Py.Str.strip __v4))))
+    if (← (do if (Py.Value.isa «value» "str") then (do let __v2 ← (do let __v1 ← (Py.fromValue «value» : Py.M String); pure ((Py.Str.strip __v1))); Py.__bool__ __v2) else pure false)) then
+      return (← (do let __v3 ← (Py.fromValue «value» : Py.M String); pure ((Py.Str.strip __v3))))
   try
-    return (← (do let __v9 ← (do let __v8 ← (do let __v7 ← (do let __v6 ← (Py.fromValue (Py.toValue («self».«arguments» : (Py.Dict String Py.Value))) : Py.M (Py.Dict Py.Value Py.Value)); pure ((Py.Dict.ofList ((__v6.entries))))); pure ((Py.toValue (__v7 : (Py.Dict Py.Value Py.Value))))); Py.ext "json.dumps" [__v8, (Py.Value.dict [(Py.Value.str "ensure_ascii", (Py.toValue (false : Bool))), (Py.Value.str "sort_keys", (Py.toValue (true : Bool)))])]); (Py.fromValue __v9 : Py.M String)))
-  catch __e5 =>
-    if __e5.isa "TypeError" || __e5.isa "ValueError" then
+    return (← (do let __v8 ← (do let __v7 ← (do let __v6 ← (do let __v5 ← (Py.fromValue (Py.toValue («self».«arguments» : (Py.Dict String Py.Value))) : Py.M (Py.Dict Py.Value Py.Value)); pure ((Py.Dict.ofList ((__v5.entries))))); pure ((Py.toValue (__v6 : (Py.Dict Py.Value Py.Value))))); Py.ext "json.dumps" [__v7, (Py.Value.dict [(Py.Value.str "ensure_ascii", (Py.toValue (false : Bool))), (Py.Value.str "sort_keys", (Py.toValue (true : Bool)))])]); (Py.fromValue __v8 : Py.M String)))
+  catch __e4 =>
+    if __e4.isa "TypeError" || __e4.isa "ValueError" then
       return (← Py.__repr__ (Py.Dict.ofList ((«self».«arguments».entries))))
     else
-      throw __e5
+      throw __e4
   Py.builtinRaise "RuntimeError" "fell off the end"
 
 def Py.«logic».«common».«approval».«ApprovalRequest».«to_dict» («self» : Py.«logic».«common».«approval».«ApprovalRequest») : Py.M (Py.Dict String Py.Value) := do
@@ -125,7 +125,7 @@ def Py.«logic».«common».«approval».«ApprovalRequest».«to_dict» («self
 
 def Py.«logic».«common».«approval».«AutoApproveGate».«__init__» («self» : Py.Value) («authorized_by» : String) : Py.M Unit := do
   let mut «self» := «self»
-  if (!(Py.truthy «authorized_by») || !(Py.truthy (Py.Str.strip «authorized_by»))) then
+  if (← (do if (← (do let __v1 ← Py.__bool__ «authorized_by»; pure ((!__v1)))) then pure true else (do let __v2 ← Py.__bool__ (Py.Str.strip «authorized_by»); pure ((!__v2))))) then
     (do let __x0 := "AutoApproveGate requires an explicit 'authorized_by' identifying who opted into unattended approval for this run."; let __m := __x0; Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   Py.setAttr «self» "_authorized_by" (Py.toValue ((Py.Str.strip «authorized_by») : String))
   return ()

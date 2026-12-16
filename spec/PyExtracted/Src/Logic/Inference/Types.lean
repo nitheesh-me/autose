@@ -153,22 +153,22 @@ def Py.«logic».«inference».«types».«ToolCall».«from_payload» («payloa
   if (Py.Value.isa «raw» "dict") then
     return (← (do let __v9 ← (do let __v5 ← (do let __v4 ← (Py.fromValue «raw» : Py.M (Py.Dict Py.Value Py.Value)); (Py.fromValue (Py.toValue (__v4 : (Py.Dict Py.Value Py.Value))) : Py.M (Py.Dict String Py.Value))); pure ((Py.Dict.ofList ((__v5.entries))))); let __v10 ← (do let __v8 ← (do let __v7 ← (do let __v6 ← (Py.fromValue «raw» : Py.M (Py.Dict Py.Value Py.Value)); pure ((Py.toValue (__v6 : (Py.Dict Py.Value Py.Value))))); Py.ext "json.dumps" [__v7, (Py.Value.dict [(Py.Value.str "ensure_ascii", (Py.toValue (false : Bool)))])]); (Py.fromValue __v8 : Py.M String)); pure (({ «id» := «call_id», «name» := «name», «arguments» := __v9, «raw_arguments» := __v10, «parse_error» := "" } : Py.«logic».«inference».«types».«ToolCall»))))
   «raw_text» := (← (do if (Py.Value.isa «raw» "str") then (Py.fromValue «raw» : Py.M String) else Py.Value.strM «raw»))
-  if !(Py.truthy (Py.Str.strip «raw_text»)) then
+  if (← (do let __v11 ← Py.__bool__ (Py.Str.strip «raw_text»); pure ((!__v11)))) then
     return ({ «id» := «call_id», «name» := «name», «arguments» := (Py.Dict.ofList []), «raw_arguments» := «raw_text», «parse_error» := "" } : Py.«logic».«inference».«types».«ToolCall»)
   try
     «parsed» := (← Py.ext "json.loads" [(Py.toValue («raw_text» : String))])
-  catch __e11 =>
-    if __e11.isa "JSONDecodeError" then
-      let «exc» := __e11
+  catch __e12 =>
+    if __e12.isa "JSONDecodeError" then
+      let «exc» := __e12
       return ({ «id» := «call_id», «name» := «name», «arguments» := Py.Dict.empty, «raw_arguments» := «raw_text», «parse_error» := ("could not parse tool arguments as JSON: " ++ «exc».msg) } : Py.«logic».«inference».«types».«ToolCall»)
     else
-      throw __e11
-  if !(Py.Value.isa «parsed» "dict") then
+      throw __e12
+  if (!(Py.Value.isa «parsed» "dict")) then
     return ({ «id» := «call_id», «name» := «name», «arguments» := Py.Dict.empty, «raw_arguments» := «raw_text», «parse_error» := "tool arguments must be a JSON object" } : Py.«logic».«inference».«types».«ToolCall»)
-  return (← (do let __v13 ← (do let __v12 ← (Py.fromValue «parsed» : Py.M (Py.Dict Py.Value Py.Value)); (Py.fromValue (Py.toValue (__v12 : (Py.Dict Py.Value Py.Value))) : Py.M (Py.Dict String Py.Value))); pure (({ «id» := «call_id», «name» := «name», «arguments» := __v13, «raw_arguments» := «raw_text», «parse_error» := "" } : Py.«logic».«inference».«types».«ToolCall»))))
+  return (← (do let __v14 ← (do let __v13 ← (Py.fromValue «parsed» : Py.M (Py.Dict Py.Value Py.Value)); (Py.fromValue (Py.toValue (__v13 : (Py.Dict Py.Value Py.Value))) : Py.M (Py.Dict String Py.Value))); pure (({ «id» := «call_id», «name» := «name», «arguments» := __v14, «raw_arguments» := «raw_text», «parse_error» := "" } : Py.«logic».«inference».«types».«ToolCall»))))
 
 def Py.«logic».«inference».«types».«Usage».«from_payload» («payload» : (Option (Py.Dict Py.Value Py.Value))) : Py.M Py.«logic».«inference».«types».«Usage» := do
-  if !«payload».isSome then
+  if (!«payload».isSome) then
     return ({ «prompt_tokens» := 0, «completion_tokens» := 0 } : Py.«logic».«inference».«types».«Usage»)
   return (← (do let __v3 ← (do let __v1 ← (do if (← Py.__bool__ ((Py.narrow «payload»).getD (Py.toValue ("prompt_tokens" : String)) Py.Value.none)) then pure ((Py.narrow «payload»).getD (Py.toValue ("prompt_tokens" : String)) Py.Value.none) else pure (Py.toValue (0 : Int))); Py.Value.toInt __v1); let __v4 ← (do let __v2 ← (do if (← Py.__bool__ ((Py.narrow «payload»).getD (Py.toValue ("completion_tokens" : String)) Py.Value.none)) then pure ((Py.narrow «payload»).getD (Py.toValue ("completion_tokens" : String)) Py.Value.none) else pure (Py.toValue (0 : Int))); Py.Value.toInt __v2); pure (({ «prompt_tokens» := __v3, «completion_tokens» := __v4 } : Py.«logic».«inference».«types».«Usage»))))
 

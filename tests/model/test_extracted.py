@@ -19,8 +19,10 @@ import enum
 import functools
 import importlib
 import inspect
+import itertools
 import json
 import os
+import select
 import struct
 import subprocess
 import sys
@@ -34,7 +36,7 @@ import pytest
 hypothesis = pytest.importorskip("hypothesis")
 from hypothesis import HealthCheck, Phase, assume, given, settings  # noqa: E402
 from hypothesis import strategies as st  # noqa: E402
-from hypothesis.errors import Unsatisfiable  # noqa: E402
+from hypothesis.errors import Frozen, Unsatisfiable  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 # Held apart: a function's local `from importlib import import_module` has its stand-in installed
@@ -49,6 +51,8 @@ if not MANIFEST.exists():
 MAN = json.loads(MANIFEST.read_text())
 FUNCS = {k: v for k, v in MAN["functions"].items() if v["ok"]}
 ONLY = os.environ.get("EXTRACTED", "")
+#: Examples drawn per definition (fewer for a quick run over what changed).
+EXAMPLES = int(os.environ.get("EXTRACTED_EXAMPLES", "30"))
 # A Protocol stub returns None; where its declared type cannot hold that, the model flags the call
 # (castError): nothing to compare.
 SELECTED = sorted(k for k in FUNCS if FUNCS[k].get("kind") not in ("global", "outside-global")
@@ -58,7 +62,14 @@ SELECTED = sorted(k for k in FUNCS if FUNCS[k].get("kind") not in ("global", "ou
 
 
 class Lean:
+    #: Seconds one call may take: past it the model is taken to loop (the process is restarted, so
+    #: later calls are not answered with this one's reply, and the test fails naming it).
+    DEADLINE = 60
+
     def __init__(self) -> None:
+        self.start()
+
+    def start(self) -> None:
         self.proc = subprocess.Popen([str(BINARY)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
 
     def __call__(self, fn: str, args: list[Any], oracle: list[dict] | None = None,
@@ -67,6 +78,12 @@ class Lean:
         self.proc.stdin.write(json.dumps({"fn": fn, "args": args, "oracle": oracle or [], "heap": heap or [],
                                           "globals": globals_ or []}) + "\n")
         self.proc.stdin.flush()
+        ready, _, _ = select.select([self.proc.stdout], [], [], self.DEADLINE)
+        if not ready:
+            self.proc.kill()
+            self.proc.wait()
+            self.start()
+            raise AssertionError(f"the Lean model of {fn} did not answer within {self.DEADLINE}s")
         return json.loads(self.proc.stdout.readline())
 
 
@@ -436,6 +453,9 @@ def encode(ty: dict, v: Any) -> Any:
 
 def encode_any(v: Any) -> Any:
     """A dynamic value as ``Py.Value``'s tagged JSON."""
+    if isinstance(v, str) and type(v) is not str and type(v).__module__.split(".")[0] in ("gui", "logic", "tui"):
+        # A src/ str subclass's object (NothingStarted): its text tagged with its class, as in Lean.
+        return {"record": [f"{type(v).__module__}.{type(v).__qualname__}", [["__str__", str.__str__(v)]]]}
     if v is None or isinstance(v, (bool, str)):
         return v
     if isinstance(v, int):
@@ -449,7 +469,25 @@ def encode_any(v: Any) -> Any:
         heap = (MAN["types"].get(full) or {}).get("kind") == "object"
         if not heap and (full.startswith("builtins.") or full.split(".")[0] in ("gui", "logic", "tui")):
             return encode_exception(v)  # (one with fields of its own is the heap object it is, below)
+    if type(v) is object:
+        # A module's `object()` sentinel: named by the constant holding it, as Lean names it.
+        for mod in list(sys.modules.values()):
+            if getattr(mod, "__name__", "").split(".")[0] in ("gui", "logic", "tui"):
+                for k, x in vars(mod).items():
+                    if x is v:
+                        return {"record": ["builtins.object", [["__id__", f"{mod.__name__}.{k}"]]]}
     if isinstance(v, list):
+        return {"list": [encode_any(x) for x in v]}
+    if isinstance(v, types.GeneratorType) and v.gi_code.co_name != "<genexpr>":
+        # A generator function's generator object: the model holds it on its heap, not as its
+        # items, and running it here would run its body. Not comparable yet: set aside.
+        if World.current is not None:
+            World.current.unmodelled = True
+        return None
+    if isinstance(v, types.GeneratorType):
+        # A generator expression handed to an outside call (`Counter(c for c in s)`): the stand-in
+        # takes its items, run here and now (the model passes the list it built, its work done
+        # before the call is recorded, exceptions included).
         return {"list": [encode_any(x) for x in v]}
     if isinstance(v, tuple):
         return {"tuple": [encode_any(x) for x in v]}
@@ -624,7 +662,7 @@ def canonical(roots: list[Any], heap: list[list]) -> tuple[list[Any], list[list]
                 # A function object is which function it is (Lean's lifted closure also carries
                 # its Lean name and captured values, which Python's object keeps out of sight).
                 return {"record": ["builtins.function",
-                                   [walk(p) for p in j["record"][1] if p[0] not in ("__lean__", "__captured__")]]}
+                                   [walk(p) for p in j["record"][1] if p[0] not in ("__lean__", "__captured__", "__kwdefaults__")]]}
             return {k: walk(v) for k, v in j.items()}
         if isinstance(j, list):
             return [walk(x) for x in j]
@@ -665,6 +703,8 @@ class World:
         self.sites = sites or {}
         self.calls: list[list] = []
         self.answers: list[dict] = []
+        #: An answer this harness cannot hand to the Lean side (see `call`).
+        self.unmodelled = False
         self.next_id = 1
 
     def new_handle(self, ty: dict) -> Handle:
@@ -680,7 +720,8 @@ class World:
         if len(self.calls) >= self.BUDGET:
             raise CallBudget(name)
         # ``str()`` of a dynamic value reaches ``__str__`` without a site the translator saw.
-        site = (self.sites.get(name) or EXT_SITES.get(name)) or {"kind": "method", "raises": [], "targets": [],
+        site = (self.sites.get(name) or self.sites.get("*." + name.rsplit(".", 1)[-1]) or
+                EXT_SITES.get(name)) or {"kind": "method", "raises": [], "targets": [],
                                        "ret": {"kind": "str"} if name.endswith(".__str__") else None}
         if site["ret"] is None:
             raise AssertionError(f"outside call {name} has no site")
@@ -704,8 +745,20 @@ class World:
         # sources use (locks, files) never suppress an exception: `__exit__` answers None.
         answer = st.integers(0, 40) if name.endswith(".__len__") else \
             st.none() if name.endswith(".__exit__") else strategy(ret, self.module)
-        value = drawn(self.data, answer, f"{name} returns")
+        try:
+            value = drawn(self.data, answer, f"{name} returns")
+        except Frozen:
+            # Asked again after the example's data ran out (a `finally` after the read loop that
+            # exhausted it): over budget, as the call limit is.
+            raise CallBudget(name) from None
+        heap = getattr(Heap, "current", None)
+        n = len(heap.objs) if heap is not None else 0
         self.answers.append({"ret": encode_any(value)})
+        if heap is not None and len(heap.objs) > n:
+            # The answer holds a src/ object first seen here: the Lean side is given the heap from
+            # before the call, so it would meet a reference it was never given. Not comparable yet
+            # (installing such objects as the answers are replayed is still to do).
+            self.unmodelled = True
         return value
 
 
@@ -729,15 +782,28 @@ class Handle:
         self.cls, self.id, self.ret = cls, hid, ret
 
     def __getattr__(self, attr: str) -> Any:
-        if attr.startswith("__"):
+        if attr.startswith("__") or (attr.startswith("_") and attr.endswith("_")):
+            # (and the printers' hooks, `_repr_pretty_`, `_ipython_display_`: reporting an example
+            # must not draw outside answers, or the replay draws differently)
             raise AttributeError(attr)
         name = f"{self.cls}.{attr}"
-        site = (_world().sites.get(name) or EXT_SITES.get(name))
+        site = (_world().sites.get(name) or _world().sites.get(f"*.{attr}") or EXT_SITES.get(name))
         if site is None:
-            raise AttributeError(name)
+            # An attribute read on a value the code only knows dynamically (`response.headers` with
+            # `response: Any`): the model reads it by the object's class at run time, an outside
+            # read of any value (the translator's dyn_attr, its arm for any outside object).
+            site = _world().sites[name] = {"kind": "attr", "raises": [], "targets": [], "ret": {"kind": "any"}}
         if site["kind"] == "attr":
             return _world().call(name, [self])
         return lambda *a, **k: _world().call(name, [self, *a], k)
+
+    def __setattr__(self, attr: str, value: Any) -> None:
+        if attr in Handle.__slots__:
+            object.__setattr__(self, attr, value)
+            return
+        name = f"{self.cls}.__setattr__"
+        _world().sites.setdefault(name, {"kind": "method", "raises": [], "targets": [], "ret": {"kind": "unit"}})
+        _world().call(name, [self, attr, value])
 
     def __call__(self, *a: Any, **k: Any) -> Any:
         return _world().call("callable.__call__", [self, *a], k)
@@ -872,28 +938,35 @@ def outside_world(functions: list[str]) -> Any:
             mod = _import_module(module)
             missing = glob not in mod.__dict__
             old = mod.__dict__.get(glob)
-            saved.append((mod, glob, missing, old))
             if () in table:
                 whole = table[()]
                 proxy = FuncProxy(whole.name, {p: v for p, v in table.items() if p}) \
                     if isinstance(whole, FuncProxy) else whole
             else:
-                proxy = ModuleProxy(old if old is not None else getattr(builtins, glob), table)
+                # (a module the function imports in its own body, `import time` inside it, is no
+                # global of its module: the module of that name stands behind the proxy)
+                base = old if old is not None else getattr(builtins, glob, None) or _import_module(glob)
+                proxy = ModuleProxy(base, table)
             setattr(mod, glob, proxy)
+            saved.append((mod, glob, missing, old))  # (only once installed: restored below)
         yield
     finally:
+        # Each stand-in is taken out on its own: one that cannot be must not leave the rest in
+        # place for the tests that follow.
         for cell, factory in reversed(cells):
             cell.cell_contents = factory
         for base, attr, old_attr in reversed(patched):
-            if old_attr is _INHERITED:
-                delattr(base, attr)  # it was inherited: back to that
-            else:
-                setattr(base, attr, old_attr)
+            with contextlib.suppress(AttributeError, TypeError):
+                if old_attr is _INHERITED:
+                    delattr(base, attr)  # it was inherited: back to that
+                else:
+                    setattr(base, attr, old_attr)
         for mod, glob, missing, old in reversed(saved):
-            if missing:
-                delattr(mod, glob)
-            else:
-                setattr(mod, glob, old)
+            with contextlib.suppress(AttributeError, TypeError):
+                if missing:
+                    delattr(mod, glob)
+                else:
+                    setattr(mod, glob, old)
 
 
 def normalise(ty: dict | None, j: Any) -> Any:
@@ -934,7 +1007,7 @@ def renumber_new(j: Any, n_before: int) -> Any:
         if isinstance(x, dict) and set(x) == {"record"} and x["record"][0] == "builtins.function":
             # which function (Lean's lifted closure also carries its Lean name and captures)
             return {"record": ["builtins.function",
-                               [walk(p) for p in x["record"][1] if p[0] not in ("__lean__", "__captured__")]]}
+                               [walk(p) for p in x["record"][1] if p[0] not in ("__lean__", "__captured__", "__kwdefaults__")]]}
         if isinstance(x, dict):
             return {a: walk(b) for a, b in x.items()}
         if isinstance(x, list):
@@ -981,9 +1054,21 @@ def call_python(full: str, entry: dict, args: list[Any]) -> Any:
     result = _call_python(full, entry, args)
     # A generator function's result is the items it yields, iterated to the end at once (as the
     # Lean side runs it: Py.Gen.toList).
+    if entry.get("iterator"):
+        # An iterator returned: its items, at most 100 (it may be endless; the Lean side takes as many).
+        return list(itertools.islice(result, 100))
     if entry.get("generator"):
         # An @contextmanager function returns its generator wrapped: the items are the generator's.
-        return list(getattr(result, "gen", result))
+        gen = getattr(result, "gen", result)
+        if entry.get("generator_returns"):
+            # One that returns a value: its items, then that value (StopIteration's), as a pair.
+            items = []
+            while True:
+                try:
+                    items.append(next(gen))
+                except StopIteration as stop:
+                    return (items, stop.value)
+        return list(gen)
     return result
 
 
@@ -1052,7 +1137,7 @@ def test_extracted_agrees_with_python(full: str, lean: Lean) -> None:
 
     # No shrinking: objects drawn several levels deep (a SessionBridge holding sessions holding
     # agents) make it search without end; a failure still fails, with the example as drawn.
-    @settings(max_examples=30, deadline=None, database=None, phases=[Phase.explicit, Phase.generate],
+    @settings(max_examples=EXAMPLES, deadline=None, database=None, phases=[Phase.explicit, Phase.generate],
               suppress_health_check=list(HealthCheck), derandomize=True)
     @given(st.data())
     def check(data: st.DataObject) -> None:
@@ -1069,7 +1154,13 @@ def test_extracted_agrees_with_python(full: str, lean: Lean) -> None:
             inout = set(entry.get("inout", []))
 
             def enc_arg(p: list, a: Any) -> Any:
-                return Heap.current.box(a, p[1]["kind"]) if p[0] in inout else encode(p[1], a)
+                if p[1].get("as_value"):
+                    return encode_any(a)  # held by the Lean side as a dynamic value (an iterator)
+                if p[0] not in inout:
+                    return encode(p[1], a)
+                if p[1]["kind"] == "opt":  # an optional container: None, or the container on the heap
+                    return None if a is None else Heap.current.box(a, p[1]["args"][0]["kind"])
+                return Heap.current.box(a, p[1]["kind"])
             before = [enc_arg(p, a) for p, a in zip(params, args, strict=False)]
             state_enc = {g: encode_any(v) for g, v in state.items()}  # a Py.Value, as globals are
             before_heap = copy.deepcopy(Heap.current.objs)  # a snapshot: encoding during the call appends
@@ -1113,11 +1204,14 @@ def test_extracted_agrees_with_python(full: str, lean: Lean) -> None:
         globs = [[g, state_enc[g] if g in state_enc else encode_any(got)]
                  for f in closure(full) for g in FUNCS[f].get("globals", [])
                  if g in state_enc or (got := _resolve_or(g, _ABSENT)) is not _ABSENT]  # absent: none given
+        assume(not world.unmodelled)
         reply = lean(full, before, world.answers, before_heap, globs)
         assert "error" not in reply, reply
         got = ("ok", reply["ok"]) if "ok" in reply else ("raise", reply.get("raise"))
         for g, want_g in globals_after.items():
-            assert reply.get("globals", {}).get(g) == want_g, ("module state differs after the call", full, g)
+            # (objects the call made compared by first appearance, as the trace and heap are)
+            assert renumber_new(reply.get("globals", {}).get(g), len(before_heap)) == \
+                renumber_new(want_g, len(before_heap)), ("module state differs after the call", full, g)
         # Lean casts an `Any` to the type mypy expects at once; Python does not check, so a stand-in
         # answer of the wrong shape only fails on the Lean side. Such examples prove nothing.
         assume(not reply.get("cast_failed"))
@@ -1125,14 +1219,17 @@ def test_extracted_agrees_with_python(full: str, lean: Lean) -> None:
             # A result holding heap objects is compared below, through the canonical heap: the two
             # sides number their objects independently.
             if '"ref"' not in json.dumps(entry["ret"]):
-                assert normalise(entry["ret"], got[1]) == normalise(entry["ret"], want[1]), (full, args)
+                # (a function object by which function it is: renumber_new, as in the trace)
+                n0 = len(before_heap)
+                assert renumber_new(normalise(entry["ret"], got[1]), n0) == \
+                    renumber_new(normalise(entry["ret"], want[1]), n0), (full, args)
         else:
             assert got == want, (full, args, reply)
         # Objects the call creates are numbered on each side by its own heap; in the trace they are
         # compared by first appearance (objects from before the call keep their shared numbers).
         n_before = len(before_heap)
         assert renumber_new(reply.get("trace", []), n_before) == renumber_new(world.calls, n_before), \
-            ("outside calls differ", full, args)
+            ("outside calls differ", full, args, {k: reply.get(k) for k in ("raise", "msg") if k in reply})
         # (the result normalised by its declared type: a set's items in a fixed order)
         got_roots = before + ([normalise(entry["ret"], reply["ok"])] if "ok" in reply else [])
         want_roots = after_args + ([normalise(entry["ret"], want[1])] if want[0] == "ok" else [])

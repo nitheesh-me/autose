@@ -29,13 +29,13 @@ def Py.«logic».«credentials».«CredentialStore».«_keys» («self» : Py.Va
   let mut «value» : Py.Value := default
   «document» := (← (do let __v1 ← Py.«logic».«credentials».«CredentialStore».«path» «self»; Py.«logic».«user_config».«read_yaml_mapping» __v1))
   «section» := («document».getD "providers" Py.Value.none)
-  if !(Py.Value.isa «section» "dict") then
+  if (!(Py.Value.isa «section» "dict")) then
     return (Py.Dict.ofList [])
   «keys» := (Py.Dict.ofList [])
   for («name», «entry») in (← (do let __v2 ← (Py.fromValue «section» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v2.items)))) do
     «value» := (← (do if (Py.Value.isa «entry» "dict") then (do let __v3 ← (Py.fromValue «entry» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v3.getD (Py.toValue ("api_key" : String)) Py.Value.none))) else pure (Py.toValue (() : Unit))))
-    if (← (do let __v6 ← (do if (Py.Value.isa «value» "str") then (do let __v5 ← (do let __v4 ← (Py.fromValue «value» : Py.M String); pure ((Py.Str.strip __v4))); pure ((Py.toValue (__v5 : String)))) else pure (Py.toValue ((Py.Value.isa «value» "str") : Bool))); Py.__bool__ __v6)) then
-      «keys» := (← (do let __v10 ← (do let __v8 ← (do let __v7 ← Py.Value.strM «name»; pure ((Py.Str.strip __v7))); pure ((Py.Str.lower __v8))); let __v11 ← (do let __v9 ← (Py.fromValue «value» : Py.M String); pure ((Py.Str.strip __v9))); pure («keys».set __v10 __v11)))
+    if (← (do if (Py.Value.isa «value» "str") then (do let __v5 ← (do let __v4 ← (Py.fromValue «value» : Py.M String); pure ((Py.Str.strip __v4))); Py.__bool__ __v5) else pure false)) then
+      «keys» := (← (do let __v9 ← (do let __v7 ← (do let __v6 ← Py.Value.strM «name»; pure ((Py.Str.strip __v6))); pure ((Py.Str.lower __v7))); let __v10 ← (do let __v8 ← (Py.fromValue «value» : Py.M String); pure ((Py.Str.strip __v8))); pure («keys».set __v9 __v10)))
   return «keys»
 
 def Py.«logic».«credentials».«CredentialStore».«_keys_or_empty» («self» : Py.Value) : Py.M (Py.Dict String String) := do
@@ -54,7 +54,7 @@ def Py.«logic».«credentials».«_HEADER» : String :=
 def Py.«logic».«credentials».«CredentialStore».«_write» («self» : Py.Value) («keys» : (Py.Dict String String)) : Py.M Unit := do
   let mut «document» : (Py.Dict String (Py.Dict String (Py.Dict String String))) := default
   pure ()
-  «document» := (← (do let __v4 ← (do let __v3 ← (List.flatten <$> ((Py.sorted «keys».keys)).mapM (fun «name» => ((fun __x => [__x]) <$> (do let __v2 ← (do let __v1 ← Py.Dict.getItem «keys» «name»; pure ((Py.Dict.ofList [("api_key", __v1)]))); pure ((«name», __v2)))))); pure ((Py.Dict.ofList __v3))); pure ((Py.Dict.ofList [("providers", __v4)]))))
+  «document» := (← (do let __v4 ← (do let __v3 ← (List.flatten <$> ((Py.sorted «keys».keys)).mapM (fun «name» => ((fun __x => [__x]) <$> (do let __v2 ← (do let __v1 ← Py.Dict.getItem «keys» «name» (Py.Value.pyRepr (Py.toValue («name» : String))); pure ((Py.Dict.ofList [("api_key", __v1)]))); pure ((«name», __v2)))))); pure ((Py.Dict.ofList __v3))); pure ((Py.Dict.ofList [("providers", __v4)]))))
   let _ ← (do let __c5 ← Py.«logic».«credentials».«CredentialStore».«path» «self»; let __c8 ← (do let __v7 ← (do let __v6 ← Py.ext "yaml.safe_dump" [(Py.toValue («document» : (Py.Dict String (Py.Dict String (Py.Dict String String))))), (Py.Value.dict [(Py.Value.str "sort_keys", (Py.toValue (false : Bool)))])]; (Py.fromValue __v6 : Py.M String)); pure ((Py.«logic».«credentials».«_HEADER» ++ __v7))); Py.«logic».«user_config».«atomic_write_text» __c5 __c8 384 : Py.M Unit)
   return ()
 
@@ -72,9 +72,10 @@ def Py.«logic».«credentials».«CredentialStore».«delete» («self» : Py.V
     «keys» := (← Py.«logic».«credentials».«CredentialStore».«_keys_or_empty» «self»)
     if !(«keys».contains «name») then
       return false
-    if !(«keys».contains «name») then
-      Py.builtinRaise "KeyError" ""
-    «keys» := «keys».erase «name»
+    let __dk2 := «name»
+    if !(«keys».contains __dk2) then
+      Py.builtinRaise "KeyError" (Py.Value.pyRepr (Py.toValue __dk2))
+    «keys» := «keys».erase __dk2
     let _ ← Py.«logic».«credentials».«CredentialStore».«_write» «self» «keys»
     pure ()
   catch __e1 =>
@@ -125,13 +126,13 @@ def Py.«logic».«credentials».«_MAX_KEY_LENGTH» : Int :=
 def Py.«logic».«credentials».«validate_api_key» («key» : String) : Py.M String := do
   let mut «value» : String := default
   «value» := (← (do let __v1 ← (do if (← Py.__bool__ «key») then pure «key» else pure ""); pure ((Py.Str.strip __v1))))
-  if !(Py.truthy «value») then
+  if (← (do let __v2 ← Py.__bool__ «value»; pure ((!__v2)))) then
     (do let __x0 := "the API key is empty"; let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
-  if (← (do let __v2 ← Py.len «value»; pure (decide (__v2 > Py.«logic».«credentials».«_MAX_KEY_LENGTH»)))) then
+  if (← (do let __v3 ← Py.len «value»; pure (decide (__v3 > Py.«logic».«credentials».«_MAX_KEY_LENGTH»)))) then
     (do let __x0 := "that is too long to be an API key"; let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
-  if (← (Py.anyM («value».toList.map String.singleton) (fun «char» => (do if (Py.Str.isspace «char») then pure true else (do let __v7 ← (do let __v6 ← Py.ext "unicodedata.category" [(Py.toValue («char» : String))]; (Py.fromValue __v6 : Py.M String)); pure ((← Py.__eq__ __v7 "Cc"))))))) then
+  if (← (Py.anyM («value».toList.map String.singleton) (fun «char» => (do if (Py.Str.isspace «char») then pure true else (do let __v8 ← (do let __v7 ← Py.ext "unicodedata.category" [(Py.toValue («char» : String))]; (Py.fromValue __v7 : Py.M String)); pure ((← Py.__eq__ __v8 "Cc"))))))) then
     (do let __x0 := "an API key cannot contain spaces or control characters"; let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
-  if (← (Py.anyM («value».toList.map String.singleton) (fun «char» => (do let __v10 ← Py.ord «char»; pure (decide (__v10 > 255)))))) then
+  if (← (Py.anyM («value».toList.map String.singleton) (fun «char» => (do let __v11 ← Py.ord «char»; pure (decide (__v11 > 255)))))) then
     (do let __x0 := "an API key cannot contain invisible or non-Latin characters (such as a zero-width space), which cannot be sent in a request header"; let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   return «value»
 
@@ -140,24 +141,24 @@ def Py.«logic».«credentials».«CredentialStore».«save» («self» : Py.Val
   let mut «value» : String := default
   let mut «keys» : (Py.Dict String String) := default
   «name» := (← Py.«logic».«credentials».«_name» «provider»)
-  if !(Py.truthy «name») then
+  if (← (do let __v1 ← Py.__bool__ «name»; pure ((!__v1)))) then
     (do let __x0 := "which provider is this key for?"; let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   «value» := (← Py.«logic».«credentials».«validate_api_key» «key»)
-  let __cm1 ← Py.getAttr «self» "_lock"
-  let _ ← Py.ext "_thread.LockType.__enter__" [__cm1]
-  let __tok1 ← Py.token
+  let __cm2 ← Py.getAttr «self» "_lock"
+  let _ ← Py.ext "_thread.LockType.__enter__" [__cm2]
+  let __tok2 ← Py.token
   try
     «keys» := (← Py.«logic».«credentials».«CredentialStore».«_keys_or_empty» «self»)
     «keys» := «keys».set «name» «value»
     let _ ← Py.«logic».«credentials».«CredentialStore».«_write» «self» «keys»
     pure ()
-  catch __e1 =>
-    Py.markExited __tok1
-    if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
-      throw __e1
+  catch __e2 =>
+    Py.markExited __tok2
+    if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm2, (Py.Value.str __e2.cls)])) then
+      throw __e2
   finally
-    if !(← Py.exitedQ __tok1) then
-      let _ ← Py.ext "_thread.LockType.__exit__" [__cm1, Py.Value.none]
+    if !(← Py.exitedQ __tok2) then
+      let _ ← Py.ext "_thread.LockType.__exit__" [__cm2, Py.Value.none]
   return ()
 
 def Py.«logic».«credentials».«CredentialStore».«stamp» («self» : Py.Value) : Py.M (Option (Int × Int × Int)) := do
@@ -212,23 +213,23 @@ instance : Py.FromValue Py.«logic».«credentials».«KeyView» where
   | v => v.castError "expected logic.credentials.KeyView, got"
 
 def Py.«logic».«credentials».«mask_key» («key» : String) : Py.M String := do
-  if !(Py.truthy «key») then
+  if (← (do let __v1 ← Py.__bool__ «key»; pure ((!__v1)))) then
     return ""
-  return (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.len «key»; pure (decide (__v1 ≥ 12))); pure ((if __v2 then (Py.Str.slice «key» (some (-4)) none) else ""))); pure (("••••" ++ __v3))))
+  return (← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.len «key»; pure (decide (__v2 ≥ 12))); pure ((if __v3 then (Py.Str.slice «key» (some (-4)) none) else ""))); pure (("••••" ++ __v4))))
 
 def Py.«logic».«credentials».«CredentialStore».«view» («self» : Py.Value) («provider» : String) («configured» : String) («configured_source» : String) : Py.M Py.«logic».«credentials».«KeyView» := do
   let mut «stored» : String := default
   let mut «environment» : String := default
   «stored» := (← Py.«logic».«credentials».«CredentialStore».«stored» «self» «provider»)
-  if (← (do let __v3 ← (do if (← Py.__bool__ «configured») then (do let __b2 ← Py.__eq__ «configured_source» "environment"; (do if __b2 then pure (Py.toValue (__b2 : Bool)) else (do if (← Py.__bool__ «stored») then (do let __v1 ← (do pure (!(← Py.__eq__ «stored» «configured»))); pure ((Py.toValue (__v1 : Bool)))) else pure (Py.toValue («stored» : String))))) else pure (Py.toValue («configured» : String))); Py.__bool__ __v3)) then
-    return (← (do let __v4 ← Py.«logic».«credentials».«mask_key» «configured»; let __v5 ← Py.«logic».«credentials».«mask_key» «stored»; let __v6 ← (do if (← Py.__bool__ «stored») then Py.__eq__ «stored» «configured» else pure false); pure (({ «has_key» := true, «masked» := __v4, «source» := «configured_source», «saved» := __v5, «saved_is_shown» := __v6 } : Py.«logic».«credentials».«KeyView»))))
+  if (← (do if (← Py.__bool__ «configured») then (do if (← Py.__eq__ «configured_source» "environment") then pure true else (do if (← Py.__bool__ «stored») then (do pure (!(← Py.__eq__ «stored» «configured»))) else pure false)) else pure false)) then
+    return (← (do let __v1 ← Py.«logic».«credentials».«mask_key» «configured»; let __v2 ← Py.«logic».«credentials».«mask_key» «stored»; let __v3 ← (do if (← Py.__bool__ «stored») then Py.__eq__ «stored» «configured» else pure false); pure (({ «has_key» := true, «masked» := __v1, «source» := «configured_source», «saved» := __v2, «saved_is_shown» := __v3 } : Py.«logic».«credentials».«KeyView»))))
   if (← Py.__bool__ «stored») then
-    return (← (do let __v7 ← Py.«logic».«credentials».«mask_key» «stored»; pure (({ «has_key» := true, «masked» := __v7, «source» := "stored", «saved» := "", «saved_is_shown» := false } : Py.«logic».«credentials».«KeyView»))))
+    return (← (do let __v4 ← Py.«logic».«credentials».«mask_key» «stored»; pure (({ «has_key» := true, «masked» := __v4, «source» := "stored", «saved» := "", «saved_is_shown» := false } : Py.«logic».«credentials».«KeyView»))))
   «environment» := (← Py.«logic».«credentials».«CredentialStore».«environment» «self» «provider»)
   if (← Py.__bool__ «environment») then
-    return (← (do let __v8 ← Py.«logic».«credentials».«mask_key» «environment»; pure (({ «has_key» := true, «masked» := __v8, «source» := "environment", «saved» := "", «saved_is_shown» := false } : Py.«logic».«credentials».«KeyView»))))
+    return (← (do let __v5 ← Py.«logic».«credentials».«mask_key» «environment»; pure (({ «has_key» := true, «masked» := __v5, «source» := "environment", «saved» := "", «saved_is_shown» := false } : Py.«logic».«credentials».«KeyView»))))
   if (← Py.__bool__ «configured») then
-    return (← (do let __v9 ← Py.«logic».«credentials».«mask_key» «configured»; pure (({ «has_key» := true, «masked» := __v9, «source» := «configured_source», «saved» := "", «saved_is_shown» := false } : Py.«logic».«credentials».«KeyView»))))
+    return (← (do let __v6 ← Py.«logic».«credentials».«mask_key» «configured»; pure (({ «has_key» := true, «masked» := __v6, «source» := «configured_source», «saved» := "", «saved_is_shown» := false } : Py.«logic».«credentials».«KeyView»))))
   return ({ «has_key» := false, «masked» := "", «source» := "", «saved» := "", «saved_is_shown» := false } : Py.«logic».«credentials».«KeyView»)
 
 instance : Py.PyObject Py.«logic».«credentials».«KeyView» where
@@ -267,13 +268,13 @@ def Py.«logic».«credentials».«ProviderKey».«check» («self» : Py.Value)
     return false
   «fresh» := (← (do let __v8 ← (do let __v6 ← Py.getAttr «self» "_store"; Py.Value.asObject __v6 ["logic.credentials.CredentialStore"]); let __v9 ← (do let __v7 ← Py.getAttr «self» "provider"; (Py.fromValue __v7 : Py.M String)); Py.«logic».«credentials».«CredentialStore».«resolve» __v8 __v9))
   «key» := (← (do if (← Py.__bool__ «fresh») then pure «fresh» else (do let __v10 ← Py.getAttr «self» "_elsewhere"; (Py.fromValue __v10 : Py.M String))))
-  if (← (do let __v16 ← (do if (← Py.__bool__ «fresh») then (do let __v15 ← (do if (← (do let __v12 ← (do let __v11 ← Py.getAttr «self» "_seen"; (Py.fromValue __v11 : Py.M String)); pure (!(← Py.__eq__ «fresh» __v12)))) then (do let __v14 ← (do let __v13 ← Py.getAttr «self» "key"; (Py.fromValue __v13 : Py.M String)); pure (!(← Py.__eq__ «key» __v14))) else pure false); pure ((Py.toValue (__v15 : Bool)))) else pure (Py.toValue («fresh» : String))); Py.__bool__ __v16)) then
-    let _ ← (do let __v19 ← (do let __v17 ← Py.getAttr «self» "_store"; Py.Value.asObject __v17 ["logic.credentials.CredentialStore"]); let __v20 ← (do let __v18 ← Py.getAttr «self» "provider"; (Py.fromValue __v18 : Py.M String)); Py.«logic».«credentials».«CredentialStore».«usable» __v19 __v20)
+  if (← (do if (← Py.__bool__ «fresh») then (do if (← (do let __v12 ← (do let __v11 ← Py.getAttr «self» "_seen"; (Py.fromValue __v11 : Py.M String)); pure (!(← Py.__eq__ «fresh» __v12)))) then (do let __v14 ← (do let __v13 ← Py.getAttr «self» "key"; (Py.fromValue __v13 : Py.M String)); pure (!(← Py.__eq__ «key» __v14))) else pure false) else pure false)) then
+    let _ ← (do let __v17 ← (do let __v15 ← Py.getAttr «self» "_store"; Py.Value.asObject __v15 ["logic.credentials.CredentialStore"]); let __v18 ← (do let __v16 ← Py.getAttr «self» "provider"; (Py.fromValue __v16 : Py.M String)); Py.«logic».«credentials».«CredentialStore».«usable» __v17 __v18)
   Py.setAttr «self» "_stamp" (Py.toValue («stamp» : (Option (Int × Int × Int))))
-  if (← (do let __v22 ← (do let __v21 ← Py.getAttr «self» "_seen"; (Py.fromValue __v21 : Py.M String)); pure ((← Py.__eq__ «fresh» __v22)))) then
+  if (← (do let __v20 ← (do let __v19 ← Py.getAttr «self» "_seen"; (Py.fromValue __v19 : Py.M String)); pure ((← Py.__eq__ «fresh» __v20)))) then
     return false
   Py.setAttr «self» "_seen" (Py.toValue («fresh» : String))
-  if (← (do let __v24 ← (do let __v23 ← Py.getAttr «self» "key"; (Py.fromValue __v23 : Py.M String)); pure ((← Py.__eq__ «key» __v24)))) then
+  if (← (do let __v22 ← (do let __v21 ← Py.getAttr «self» "key"; (Py.fromValue __v21 : Py.M String)); pure ((← Py.__eq__ «key» __v22)))) then
     return false
   Py.setAttr «self» "key" (Py.toValue («key» : String))
   return true

@@ -64,7 +64,7 @@ def Py.«logic».«tiers».«TierSpec».«is_multi_stage» («self» : Py.«logi
   return (← (do let __v1 ← Py.len «self».«stages»; pure (decide (__v1 > 1))))
 
 def Py.«logic».«tiers».«TierSpec».«rank» («self» : Py.«logic».«tiers».«TierSpec») : Py.M Int := do
-  return (← Py.Dict.getItem Py.«logic».«tiers».«TIER_RANK» «self».«name»)
+  return (← Py.Dict.getItem Py.«logic».«tiers».«TIER_RANK» «self».«name» (Py.Value.pyRepr (Py.toValue («self».«name» : String))))
 
 def Py.«logic».«tiers».«__all__» : (List String) :=
   ["SPARK", "CRAFT", "FORGE", "TIERS", "TIER_RANK", "DEFAULT_TIER", "TierSpec", "TIER_SPECS", "is_tier", "normalise_tier", "ratchet", "describe_tier"]
@@ -85,6 +85,6 @@ def Py.«logic».«tiers».«is_tier» («value» : String) : Py.M Bool := do
 def Py.«logic».«tiers».«ratchet» («current» : (Option String)) («proposed» : String) : Py.M String := do
   let mut «proposed» := «proposed»
   «proposed» := (← Py.«logic».«tiers».«normalise_tier» «proposed» Py.«logic».«tiers».«DEFAULT_TIER»)
-  if («current».isNone || !(Py.«logic».«tiers».«TIER_RANK».contains (Py.narrow «current»))) then
+  if («current».isNone || (!(Py.«logic».«tiers».«TIER_RANK».contains (Py.narrow «current»)))) then
     return «proposed»
-  return (← (do let __v3 ← (do let __v1 ← Py.Dict.getItem Py.«logic».«tiers».«TIER_RANK» (Py.narrow «current»); let __v2 ← Py.Dict.getItem Py.«logic».«tiers».«TIER_RANK» «proposed»; pure (decide (__v1 ≥ __v2))); pure ((if __v3 then (Py.narrow «current») else «proposed»))))
+  return (← (do let __v3 ← (do let __v1 ← Py.Dict.getItem Py.«logic».«tiers».«TIER_RANK» (Py.narrow «current») (Py.Value.pyRepr (Py.toValue ((Py.narrow «current») : String))); let __v2 ← Py.Dict.getItem Py.«logic».«tiers».«TIER_RANK» «proposed» (Py.Value.pyRepr (Py.toValue («proposed» : String))); pure (decide (__v1 ≥ __v2))); pure ((if __v3 then (Py.narrow «current») else «proposed»))))

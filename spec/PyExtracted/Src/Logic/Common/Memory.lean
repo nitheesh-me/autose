@@ -26,8 +26,8 @@ def Py.«logic».«common».«memory».«AgentMemory».«add_assistant» («self
   let mut «content» : Py.Value := default
   let _ ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "messages"; (Py.fromValue __v1 : Py.M (List (Py.Dict Py.Value Py.Value)))); pure ((__v2 ++ [«message»]))); pure ((Py.toValue (__v3 : (List (Py.Dict Py.Value Py.Value)))))); Py.setAttr «self» "messages" __v4)
   «content» := («message».getD (Py.toValue ("content" : String)) Py.Value.none)
-  if (← (do let __v7 ← (do if (Py.Value.isa «content» "str") then (do let __v6 ← (do let __v5 ← (Py.fromValue «content» : Py.M String); pure ((Py.Str.strip __v5))); pure ((Py.toValue (__v6 : String)))) else pure (Py.toValue ((Py.Value.isa «content» "str") : Bool))); Py.__bool__ __v7)) then
-    let _ ← (do let __v9 ← (do let __v8 ← (Py.fromValue «content» : Py.M String); pure ((Py.toValue (__v8 : String)))); Py.setAttr «self» "last_content" __v9)
+  if (← (do if (Py.Value.isa «content» "str") then (do let __v6 ← (do let __v5 ← (Py.fromValue «content» : Py.M String); pure ((Py.Str.strip __v5))); Py.__bool__ __v6) else pure false)) then
+    let _ ← (do let __v8 ← (do let __v7 ← (Py.fromValue «content» : Py.M String); pure ((Py.toValue (__v7 : String)))); Py.setAttr «self» "last_content" __v8)
   return ()
 
 def Py.«logic».«common».«memory».«AgentMemory».«add_skipped_tool_result» («self» : Py.Value) («tool_call_id» : String) («content» : String) : Py.M Unit := do
@@ -148,7 +148,7 @@ def Py.«logic».«common».«memory».«RequestMemory».«__init__» («self» 
   return ()
 
 def Py.«logic».«common».«memory».«RequestMemory».«artifacts» («self» : Py.Value) : Py.M (Py.Dict String String) := do
-  return (← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_artifacts"; (Py.fromValue __v2 : Py.M (Py.Dict String String))); pure ((Py.Dict.ofList ((__v3.entries))))))
+  return (← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_artifacts"; (Py.fromValue __v3 : Py.M (Py.Dict String String))); pure ((Py.Dict.ofList ((__v4.entries))))))
 
 def Py.«logic».«common».«memory».«RequestMemory».«attempts_for» («self» : Py.Value) («stage» : String) : Py.M (List Py.«logic».«common».«memory».«Attempt») := do
   return (← (List.flatten <$> ((← (do let __v2 ← Py.getAttr «self» "_attempts"; (Py.fromValue __v2 : Py.M (List Py.«logic».«common».«memory».«Attempt»))))).mapM (fun «item» => (do if (← Py.__eq__ «item».«stage» «stage») then pure [«item»] else pure []))))
@@ -213,9 +213,9 @@ def Py.«logic».«common».«memory».«RequestMemory».«retry_digest» («sel
   let mut «attempts» : (List Py.«logic».«common».«memory».«Attempt») := default
   let mut «lines» : String := default
   «attempts» := (← Py.«logic».«common».«memory».«RequestMemory».«attempts_for» «self» «stage»)
-  if !(Py.truthy «attempts») then
+  if (← (do let __v1 ← Py.__bool__ «attempts»; pure ((!__v1)))) then
     return ""
-  «lines» := (← (do let __v1 ← (List.flatten <$> («attempts»).mapM (fun «item» => ((fun __x => [__x]) <$> Py.«logic».«common».«memory».«Attempt».«render» «item»))); pure ((Py.Str.join "\n" __v1))))
+  «lines» := (← (do let __v2 ← (List.flatten <$> («attempts»).mapM (fun «item» => ((fun __x => [__x]) <$> Py.«logic».«common».«memory».«Attempt».«render» «item»))); pure ((Py.Str.join "\n" __v2))))
   return ("You have already attempted this stage. Do not repeat these approaches:\n" ++ «lines»)
 
 

@@ -113,7 +113,7 @@ def Py.«logic».«requirements».«keep_planned_text» («planned» : (List Py.
     «kept» := «kept» ++ [{ «item» with «description» := (Py.narrow «text») }]
   return («kept», «changed»)
 
-def Py.«logic».«requirements».«parse_requirements» («text» : String) («allowed_statuses» : (List String)) : Py.M (List Py.«logic».«requirements».«Requirement») := do
+def Py.«logic».«requirements».«parse_requirements» [Py.Funcs] («text» : String) («allowed_statuses» : (List String)) : Py.M (List Py.«logic».«requirements».«Requirement») := do
   let mut «headings» : (List Py.Value) := default
   let mut «start» : Int := default
   let mut «next_heading» : Py.Value := default
@@ -133,8 +133,8 @@ def Py.«logic».«requirements».«parse_requirements» («text» : String) («
   let mut «evidence_match» : Py.Value := default
   let mut «evidence» : Py.Value := default
   let mut «description» : Py.Value := default
-  «headings» := (← (do let __v6 ← (do let __v5 ← (do let __v4 ← (do if (← Py.__bool__ «text») then pure «text» else pure ""); pure ((Py.toValue (__v4 : String)))); Py.ext "re.Pattern.finditer" [(Py.Value.handle "re.Pattern" 1091344188), __v5]); (Py.fromValue __v6 : Py.M (List Py.Value))))
-  if !(Py.truthy «headings») then
+  «headings» := (← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do if (← Py.__bool__ «text») then pure «text» else pure ""); pure ((Py.toValue (__v3 : String)))); Py.ext "re.Pattern.finditer" [(Py.Value.handle "re.Pattern" 1091344188), __v4]); Py.Gen.toList (Py.Value.iterGen __v5)))
+  if (← (do let __v6 ← Py.__bool__ «headings»; pure ((!__v6)))) then
     (do let __x0 := "Missing the '## REQUIREMENTS STATUS' section. End the response with exactly one such section, one line per requirement."; let __m := __x0; Py.raise "RequirementsFormatError" ["RequirementsFormatError", "ValueError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   «start» := (← (do let __v8 ← (do let __v7 ← Py.List.getItem «headings» (-1); Py.ext "re.Match.end" [__v7]); (Py.fromValue __v8 : Py.M Int)))
   «next_heading» := (← Py.ext "re.Pattern.search" [(Py.Value.handle "re.Pattern" 3866797037), (Py.toValue («text» : String)), (Py.toValue («start» : Int))])
@@ -144,38 +144,38 @@ def Py.«logic».«requirements».«parse_requirements» («text» : String) («
   «seen» := []
   for «raw_line» in (Py.Str.splitlines «section») do
     «line» := (Py.Str.strip «raw_line»)
-    if !(Py.truthy «line») then
+    if (← (do let __v12 ← Py.__bool__ «line»; pure ((!__v12)))) then
       continue
     «match» := (← Py.ext "re.Pattern.fullmatch" [(Py.Value.handle "re.Pattern" 3768566304), (Py.toValue («line» : String))])
-    if (← (do if !(Py.truthy «match») then (do let __v12 ← Py.len «canonical»; pure ((← Py.__eq__ __v12 1))) else pure false)) then
+    if (← (do if (← (do let __v13 ← Py.__bool__ «match»; pure ((!__v13)))) then (do let __v14 ← Py.len «canonical»; pure ((← Py.__eq__ __v14 1))) else pure false)) then
       «bare» := (← Py.ext "re.Pattern.fullmatch" [(Py.Value.handle "re.Pattern" 2394099540), (Py.toValue («line» : String))])
       if (← Py.__bool__ «bare») then
         «_ds_1» := («canonical».values)
-        if (← (do let __v13 ← Py.len «_ds_1»; pure (decide (__v13 < 1)))) then
-          (do let __x0 ← (do let __v15 ← (do let __v14 ← Py.len «_ds_1»; pure (Py.PyStr.str __v14)); pure (("not enough values to unpack (expected 1, got " ++ __v15 ++ ")"))); let __m := __x0; Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
-        if (← (do let __v16 ← Py.len «_ds_1»; pure (decide (__v16 > 1)))) then
+        if (← (do let __v15 ← Py.len «_ds_1»; pure (decide (__v15 < 1)))) then
+          (do let __x0 ← (do let __v17 ← (do let __v16 ← Py.len «_ds_1»; pure (Py.PyStr.str __v16)); pure (("not enough values to unpack (expected 1, got " ++ __v17 ++ ")"))); let __m := __x0; Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+        if (← (do let __v18 ← Py.len «_ds_1»; pure (decide (__v18 > 1)))) then
           (do let __x0 := "too many values to unpack (expected 1)"; let __m := __x0; Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
         «only» := (← Py.List.getItem «_ds_1» 0)
-        «line» := (← (do let __v19 ← (do let __v17 ← Py.ext "re.Match.group" [«bare», (Py.toValue ("id" : String))]; Py.Value.strM __v17); let __v20 ← (do let __v18 ← Py.ext "re.Match.group" [«bare», (Py.toValue ("body" : String))]; Py.Value.strM __v18); pure (("- " ++ __v19 ++ " [" ++ «only» ++ "] — " ++ __v20))))
+        «line» := (← (do let __v21 ← (do let __v19 ← Py.ext "re.Match.group" [«bare», (Py.toValue ("id" : String))]; Py.Value.strM __v19); let __v22 ← (do let __v20 ← Py.ext "re.Match.group" [«bare», (Py.toValue ("body" : String))]; Py.Value.strM __v20); pure (("- " ++ __v21 ++ " [" ++ «only» ++ "] — " ++ __v22))))
         «match» := (← Py.ext "re.Pattern.fullmatch" [(Py.Value.handle "re.Pattern" 3768566304), (Py.toValue («line» : String))])
-    if !(Py.truthy «match») then
+    if (← (do let __v23 ← Py.__bool__ «match»; pure ((!__v23)))) then
       if (← Py.__bool__ «requirements») then
         break
-      (do let __x0 ← (do let __v21 ← Py.__repr__ «line»; pure (("Malformed ledger line: " ++ __v21 ++ ". Expected '- R1 [Status] — description'."))); let __m := __x0; Py.raise "RequirementsFormatError" ["RequirementsFormatError", "ValueError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+      (do let __x0 ← (do let __v24 ← Py.__repr__ «line»; pure (("Malformed ledger line: " ++ __v24 ++ ". Expected '- R1 [Status] — description'."))); let __m := __x0; Py.raise "RequirementsFormatError" ["RequirementsFormatError", "ValueError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
     «requirement_id» := (← Py.ext "re.Match.group" [«match», (Py.toValue ("id" : String))])
-    if (← (do Py.Value.hashCheck «requirement_id»; Py.Value.contains (Py.toValue «seen») «requirement_id»)) then
-      (do let __x0 ← (do let __v22 ← Py.Value.strM «requirement_id»; pure (("Duplicate requirement ID: " ++ __v22))); let __m := __x0; Py.raise "RequirementsFormatError" ["RequirementsFormatError", "ValueError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
-    «status» := (← (do let __v26 ← (do let __v25 ← (do let __v24 ← (do let __v23 ← Py.ext "re.Match.group" [«match», (Py.toValue ("status" : String))]; (Py.fromValue __v23 : Py.M String)); pure ((Py.Str.strip __v24))); pure ((Py.Str.casefold __v25))); pure ((«canonical».get? __v26))))
+    if (← (do Py.Value.hashCheck «requirement_id»; Py.Value.contains (Py.toValue («seen» : (List String))) «requirement_id»)) then
+      (do let __x0 ← (do let __v25 ← Py.Value.strM «requirement_id»; pure (("Duplicate requirement ID: " ++ __v25))); let __m := __x0; Py.raise "RequirementsFormatError" ["RequirementsFormatError", "ValueError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+    «status» := (← (do let __v29 ← (do let __v28 ← (do let __v27 ← (do let __v26 ← Py.ext "re.Match.group" [«match», (Py.toValue ("status" : String))]; (Py.fromValue __v26 : Py.M String)); pure ((Py.Str.strip __v27))); pure ((Py.Str.casefold __v28))); pure ((«canonical».get? __v29))))
     if «status».isNone then
       «allowed» := (Py.Str.join ", " (Py.sorted («canonical».values)))
-      (do let __x0 ← (do let __v29 ← Py.Value.strM «requirement_id»; let __v30 ← (do let __v28 ← (do let __v27 ← Py.ext "re.Match.group" [«match», (Py.toValue ("status" : String))]; (Py.fromValue __v27 : Py.M String)); pure ((Py.Str.strip __v28))); pure (("Requirement " ++ __v29 ++ " has status '" ++ __v30 ++ "'; this stage may only use: " ++ «allowed» ++ "."))); let __m := __x0; Py.raise "RequirementsFormatError" ["RequirementsFormatError", "ValueError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
-    «body» := (← (do let __v33 ← (do let __v32 ← (do let __v31 ← Py.ext "re.Match.group" [«match», (Py.toValue ("body" : String))]; (Py.fromValue __v31 : Py.M String)); pure ((Py.Str.strip __v32))); pure ((Py.toValue (__v33 : String)))))
+      (do let __x0 ← (do let __v32 ← Py.Value.strM «requirement_id»; let __v33 ← (do let __v31 ← (do let __v30 ← Py.ext "re.Match.group" [«match», (Py.toValue ("status" : String))]; (Py.fromValue __v30 : Py.M String)); pure ((Py.Str.strip __v31))); pure (("Requirement " ++ __v32 ++ " has status '" ++ __v33 ++ "'; this stage may only use: " ++ «allowed» ++ "."))); let __m := __x0; Py.raise "RequirementsFormatError" ["RequirementsFormatError", "ValueError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+    «body» := (← (do let __v36 ← (do let __v35 ← (do let __v34 ← Py.ext "re.Match.group" [«match», (Py.toValue ("body" : String))]; (Py.fromValue __v34 : Py.M String)); pure ((Py.Str.strip __v35))); pure ((Py.toValue (__v36 : String)))))
     «evidence_match» := (← Py.ext "re.Pattern.search" [(Py.Value.handle "re.Pattern" 4097851857), «body»])
-    «evidence» := (← (do if (← Py.__bool__ «evidence_match») then (do let __v36 ← (do let __v35 ← (do let __v34 ← Py.ext "re.Match.group" [«evidence_match», (Py.toValue ("evidence" : String))]; (Py.fromValue __v34 : Py.M String)); pure ((Py.Str.strip __v35))); pure ((Py.toValue (__v36 : String)))) else pure (Py.toValue ("" : String))))
-    «description» := (← (do let __v42 ← (do let __v41 ← (do let __v40 ← (do if (← Py.__bool__ «evidence_match») then (do let __v39 ← (do let __v38 ← (do let __v37 ← Py.ext "re.Match.start" [«evidence_match»]; (Py.fromValue __v37 : Py.M Int)); pure ((some __v38))); Py.Value.slice «body» none __v39) else pure «body»); (Py.fromValue __v40 : Py.M String)); pure ((Py.Str.strip __v41))); pure ((Py.toValue (__v42 : String)))))
-    «requirements» := (← (do let __v46 ← (do let __v43 ← (Py.fromValue «requirement_id» : Py.M String); let __v44 ← (Py.fromValue «description» : Py.M String); let __v45 ← (Py.fromValue «evidence» : Py.M String); pure (({ «id» := __v43, «description» := __v44, «status» := (Py.narrow «status»), «evidence» := __v45 } : Py.«logic».«requirements».«Requirement»))); pure («requirements» ++ [__v46])))
-    «seen» := (← (do let __v47 ← (Py.fromValue «requirement_id» : Py.M String); pure ((if «seen».contains __v47 then «seen» else «seen» ++ [__v47]))))
-  if !(Py.truthy «requirements») then
+    «evidence» := (← (do if (← Py.__bool__ «evidence_match») then (do let __v39 ← (do let __v38 ← (do let __v37 ← Py.ext "re.Match.group" [«evidence_match», (Py.toValue ("evidence" : String))]; (Py.fromValue __v37 : Py.M String)); pure ((Py.Str.strip __v38))); pure ((Py.toValue (__v39 : String)))) else pure (Py.toValue ("" : String))))
+    «description» := (← (do let __v45 ← (do let __v44 ← (do let __v43 ← (do if (← Py.__bool__ «evidence_match») then (do let __v42 ← (do let __v41 ← (do let __v40 ← Py.ext "re.Match.start" [«evidence_match»]; (Py.fromValue __v40 : Py.M Int)); pure ((some __v41))); Py.Value.slice «body» none __v42) else pure «body»); (Py.fromValue __v43 : Py.M String)); pure ((Py.Str.strip __v44))); pure ((Py.toValue (__v45 : String)))))
+    «requirements» := (← (do let __v49 ← (do let __v46 ← (Py.fromValue «requirement_id» : Py.M String); let __v47 ← (Py.fromValue «description» : Py.M String); let __v48 ← (Py.fromValue «evidence» : Py.M String); pure (({ «id» := __v46, «description» := __v47, «status» := (Py.narrow «status»), «evidence» := __v48 } : Py.«logic».«requirements».«Requirement»))); pure («requirements» ++ [__v49])))
+    «seen» := (← (do let __v50 ← (Py.fromValue «requirement_id» : Py.M String); pure ((if «seen».contains __v50 then «seen» else «seen» ++ [__v50]))))
+  if (← (do let __v51 ← Py.__bool__ «requirements»; pure ((!__v51)))) then
     (do let __x0 := "The requirements ledger is empty. List at least one requirement."; let __m := __x0; Py.raise "RequirementsFormatError" ["RequirementsFormatError", "ValueError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   return «requirements»
 
@@ -198,12 +198,12 @@ def Py.«logic».«requirements».«require_same_ids» («expected» : (List Py.
     «problems» := «problems» ++ [("invented " ++ (Py.Str.join ", " «added»))]
   (do let __x0 := (("The requirement IDs changed: " ++ (Py.Str.join "; " «problems»)) ++ ". Echo back exactly the IDs you were given, updating only status and evidence."); let __m := __x0; Py.raise "RequirementsFormatError" ["RequirementsFormatError", "ValueError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
 
-def Py.«logic».«requirements».«strip_requirements_section» («text» : String) : Py.M String := do
+def Py.«logic».«requirements».«strip_requirements_section» [Py.Funcs] («text» : String) : Py.M String := do
   let mut «headings» : (List Py.Value) := default
   let mut «heading» : Py.Value := default
   let mut «next_heading» : Py.Value := default
-  «headings» := (← (do let __v6 ← (do let __v5 ← (do let __v4 ← (do if (← Py.__bool__ «text») then pure «text» else pure ""); pure ((Py.toValue (__v4 : String)))); Py.ext "re.Pattern.finditer" [(Py.Value.handle "re.Pattern" 1091344188), __v5]); (Py.fromValue __v6 : Py.M (List Py.Value))))
-  if !(Py.truthy «headings») then
+  «headings» := (← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do if (← Py.__bool__ «text») then pure «text» else pure ""); pure ((Py.toValue (__v3 : String)))); Py.ext "re.Pattern.finditer" [(Py.Value.handle "re.Pattern" 1091344188), __v4]); Py.Gen.toList (Py.Value.iterGen __v5)))
+  if (← (do let __v6 ← Py.__bool__ «headings»; pure ((!__v6)))) then
     return «text»
   «heading» := (← Py.List.getItem «headings» (-1))
   «next_heading» := (← (do let __v9 ← (do let __v8 ← (do let __v7 ← Py.ext "re.Match.end" [«heading»]; (Py.fromValue __v7 : Py.M Int)); pure ((Py.toValue (__v8 : Int)))); Py.ext "re.Pattern.search" [(Py.Value.handle "re.Pattern" 3866797037), (Py.toValue («text» : String)), __v9]))
@@ -214,13 +214,13 @@ def Py.«logic».«requirements».«strip_requirements_section» («text» : Str
 def Py.«logic».«requirements».«summarise» («requirements» : (List Py.«logic».«requirements».«Requirement»)) : Py.M String := do
   let mut «counts» : (Py.Dict String Int) := default
   let mut «parts» : (List String) := default
-  if !(Py.truthy «requirements») then
+  if (← (do let __v1 ← Py.__bool__ «requirements»; pure ((!__v1)))) then
     return "no requirements"
   «counts» := (Py.Dict.ofList [])
   for «item» in «requirements» do
     «counts» := «counts».set «item».«status» ((«counts».getD «item».«status» 0) + 1)
   «parts» := (← (List.flatten <$> ((← Py.sortByKey (fun (__x : (String × Int)) => (pure (Py.toValue (__x : (String × Int))) : Py.M Py.Value)) false («counts».items))).mapM (fun («status», «count») => pure [(Py.PyStr.str «count» ++ " " ++ (Py.Str.lower «status»))])))
-  return (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.len «requirements»; pure (Py.PyStr.str __v1)); pure ((__v2 ++ " requirement(s): "))); pure ((__v3 ++ (Py.Str.join ", " «parts»)))))
+  return (← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.len «requirements»; pure (Py.PyStr.str __v2)); pure ((__v3 ++ " requirement(s): "))); pure ((__v4 ++ (Py.Str.join ", " «parts»)))))
 
 def Py.«logic».«requirements».«unverified_ids» («requirements» : (List Py.«logic».«requirements».«Requirement»)) : Py.M (List String) := do
-  return (← (List.flatten <$> («requirements»).mapM (fun «item» => (do if (← (do let __v1 ← Py.«logic».«requirements».«Requirement».«is_verified» «item»; pure (!__v1))) then pure [«item».«id»] else pure []))))
+  return (← (List.flatten <$> («requirements»).mapM (fun «item» => (do if (← (do let __v1 ← Py.«logic».«requirements».«Requirement».«is_verified» «item»; pure ((!__v1)))) then pure [«item».«id»] else pure []))))

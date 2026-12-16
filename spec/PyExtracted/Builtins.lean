@@ -143,6 +143,11 @@ def Value.identical? : Value → Value → Option Bool
   | .ref _ a, .ref _ b => some (a == b)
   | .handle c i, .handle d j => some (c == d && i == j)
   | .enumv c a, .enumv d b => some (c == d && a == b)
+  -- Classes as values are singletons, by qualified name.
+  | .record "builtins.type" a, .record "builtins.type" b => some (a == b)
+  -- A module's `object()` sentinel: itself only.
+  | .record "builtins.object" a, .record "builtins.object" b => some (a == b)
+  | .record "builtins.object" _, _ | _, .record "builtins.object" _ => some false
   -- A singleton or an object against anything else: never the same object (`True is 1` is False).
   | .none, _ | _, .none | .bool _, _ | _, .bool _ | .ref _ _, _ | _, .ref _ _
   | .handle _ _, _ | _, .handle _ _ | .enumv _ _, _ | _, .enumv _ _ => some false
@@ -296,6 +301,46 @@ closes the generator at its yield. -/
 instance {α : Type} : ForIn M (Gen α) α where
   forIn g b f := reopened (g.run (closingThrough f) b)
 
+/-- How a generator's run ended: its consumer stopped it (left its loop), or its body finished,
+with the value it returned (`return v` in a generator: `StopIteration.value`). -/
+inductive GenEnd (β ρ : Type) where
+  | stopped (b : β)
+  | finished (b : β) (r : ρ)
+
+/-- A generator of `α`s that returns a `ρ` when it finishes (`Generator[α, None, ρ]`). -/
+structure GenR (α ρ : Type) where
+  run : {β : Type} → (α → β → M (ForInStep β)) → β → M (GenEnd β ρ)
+
+/-- (A local's starting value before it is assigned: never iterated.) -/
+instance {α ρ : Type} : Inhabited (GenR α ρ) := ⟨⟨fun _ b => pure (.stopped b)⟩⟩
+instance {α : Type} : Inhabited (Gen α) := ⟨⟨fun _ b => pure b⟩⟩
+
+/-- A generator whose call evaluates `m` (an argument with effects) first, when it is iterated. -/
+def GenR.after {γ α ρ : Type} (m : M γ) (g : γ → GenR α ρ) : GenR α ρ :=
+  ⟨fun k b => do let c ← m; (g c).run k b⟩
+
+/-- The items alone (its return value dropped), as `for` and `list()` see it. -/
+def GenR.toGen {α ρ : Type} (g : GenR α ρ) : Gen α :=
+  ⟨fun k b => do
+    match ← g.run k b with
+    | .stopped b => pure b
+    | .finished b _ => pure b⟩
+
+instance {α ρ : Type} : ForIn M (GenR α ρ) α where
+  forIn g b f := forIn g.toGen b f
+
+/-- Run to its end: the items, in order, and the value it returned. -/
+def GenR.toListR {α ρ : Type} (g : GenR α ρ) : M (List α × ρ) := do
+  match ← g.run (fun a acc => pure (.yield (acc ++ [a]))) [] with
+  | .finished xs r => pure (xs, r)
+  | .stopped _ => builtinRaise "RuntimeError" "a generator stopped by a consumer that never stops"
+
+/-- `next(g)` until `StopIteration`, its `value`: every item taken, then what the body returned. -/
+def GenR.drain {α ρ : Type} (g : GenR α ρ) : M ρ := do
+  match ← g.run (fun _ (u : Unit) => pure (.yield u)) () with
+  | .finished _ r => pure r
+  | .stopped _ => builtinRaise "RuntimeError" "a generator stopped by a consumer that never stops"
+
 /-- How a `with` body ended: fell through, returned a value, or left by `break` / `continue`. -/
 inductive Flow (ρ : Type) where
   | next | ret (v : ρ) | brk | cont
@@ -443,6 +488,19 @@ where
   bad : M Value := builtinRaise "TypeError"
     s!"unsupported operand type(s) for {op}: '{a.typeName}' and '{b.typeName}'"
 
+/-- `sum(xs)` of dynamic values: `0 + x₁ + x₂ + …`, each `+` as Python dispatches it. -/
+def Value.sumOf (xs : List Value) : M Value := xs.foldlM (fun acc x => Value.binop "+" acc x) (.int 0)
+
+/-- `sep.join(xs)` of dynamic values: each must be a str (CPython's TypeError names the first
+that is not, by position). -/
+def Str.joinValues (sep : String) (xs : List Value) : M String := do
+  let mut out : List String := []
+  for (x, i) in xs.zip (List.range xs.length) do
+    match x with
+    | .str t => out := out ++ [t]
+    | v => builtinRaise "TypeError" s!"sequence item {i}: expected str instance, {v.typeName} found"
+  pure (Str.join sep out)
+
 /-! ## Sets (lists without repeats; compared unordered) -/
 
 def setDiff {α : Type} (eq : α → α → Bool) (a b : List α) : List α := a.filter fun x => !b.any (eq x)
@@ -460,6 +518,12 @@ exist (`Funcs.lean`); only the functions that call a callable value take it, `[P
 /-- The function table: a translated function by its qualified name, called with its arguments. -/
 class Funcs where
   call : String → List Value → M Value
+  /-- A function's `__qualname__` (CPython's messages name it) and parameters (names, kinds,
+  defaults), when the table knows them. -/
+  params : String → Option (String × List Param) := fun _ => none
+  /-- A generator function's generator, from its arguments as values (its items and what it
+  returns as values). -/
+  gen : String → List Value → Option (GenR Value Value) := fun _ _ => none
 
 /-- A bound method as a value (`getattr(obj, name)`, `obj.method` passed on): the object and the
 function the class gives that name, by qualified name. -/
@@ -469,31 +533,182 @@ def methodValue (self : Value) (qual : String) : Value :=
 /-- `f(args)` for a callable value `f`: a src/ function's object (or a bound method) runs it
 through the function table; an outside object's is an outside call; a builtin value is not
 callable (TypeError). -/
-def callValue [Funcs] (f : Value) (args : List Value) : M Value :=
+def callValueKw [Funcs] (f : Value) (pos : List Value) (kws : List (String × Value)) : M Value :=
+  -- A src/ function through the table: its arguments bound by Python's rules when its parameters
+  -- are known (defaults, keywords, `*args`, `**kwargs`, CPython's TypeErrors), else positionally.
+  let viaTable (n : String) (pre : List Value) : M Value := do
+    match Funcs.params n with
+    | some (q, ps) => Funcs.call n (pre ++ (← bindArgs q ps pos kws))
+    | none =>
+      if kws.isEmpty then Funcs.call n (pre ++ pos)
+      else Value.castError "a call with keywords of a function whose parameters are not known" (.str n)
+  let kwv : List Value := if kws.isEmpty then [] else [.dict (kws.map fun (k, v) => (.str k, v))]
   match f with
+  | .record "builtins.generator.close" [("__self__", g)] => do
+    -- `gen.close()`: one not started, or finished, just ends; one suspended inside would run its
+    -- `finally` blocks (GeneratorExit), which the model does not resume into (flagged).
+    if !pos.isEmpty || !kws.isEmpty then
+      builtinRaise "TypeError" s!"generator.close() takes no arguments ({pos.length} given)"
+    else
+    match ← getAttr g "__state__" with
+    | .str "new" | .str "done" => do setAttr g "__state__" (.str "done"); pure .none
+    | _ => Value.castError "closing a generator suspended inside" g
   | .record "builtins.method" fs =>
     -- A bound method: its function, the object first.
     match fs.lookup "__self__", fs.lookup "__func__" with
-    | some o, some (.record _ gs) => match gs.lookup "__qualname__" with
-      | some (.str n) => Funcs.call n (o :: args)
-      | _ => Value.castError "a method value without its function" f
+    | some o, some (.record _ gs) =>
+      (match gs.lookup "__qualname__" with
+       | some (.str n) => do
+         match Funcs.params n with
+         | some (q, ps) => Funcs.call n (o :: (← bindArgs q (ps.drop 1) pos kws))
+         | none =>
+           if kws.isEmpty then Funcs.call n (o :: pos)
+           else Value.castError "a call with keywords of a function whose parameters are not known" f
+       | _ => Value.castError "a method value without its function" f)
     | _, _ => Value.castError "a method value without its function" f
   | .record "builtins.function" fs =>
-    -- A lambda or nested def is lifted under its own name, its captured values passed first.
+    -- A lambda or nested def is lifted under its own name, its captured values passed first; the
+    -- defaults it was made with (evaluated when its `def` ran) fill its parameters.
     let caps := match fs.lookup "__captured__" with | some (.list cs) => cs | _ => []
+    let made := match fs.lookup "__kwdefaults__" with | some (.dict ds) => ds | _ => []
     match fs.lookup "__lean__", fs.lookup "__qualname__" with
-    | some (.str n), _ => Funcs.call n (caps ++ args)
+    | some (.str n), _ => do
+      match Funcs.params n with
+      | some (q, ps) =>
+        let ps := ps.map fun p => (match made.find? (fun (k, _) => k == .str p.name) with
+          | some (_, d) => { p with dflt := some d }
+          | none => p)
+        Funcs.call n (caps ++ (← bindArgs q ps pos kws))
+      | none => viaTable n caps
     | _, some (.str n) =>
       -- A src/ function through the table; an outside module's (`time.monotonic` passed on) is
       -- the outside call by that name.
-      if ["gui.", "logic.", "tui."].any (fun (p : String) => n.startsWith p) then Funcs.call n args else ext n args
-    | _, _ => ext "callable.__call__" (f :: args)
+      if ["gui.", "logic.", "tui."].any (fun (p : String) => n.startsWith p) then viaTable n []
+      else ext n (pos ++ kwv)
+    | _, _ => ext "callable.__call__" (f :: pos ++ kwv)
   -- An outside object: its own `__call__`, answered by the outside world.
-  | .handle _ _ => ext "callable.__call__" (f :: args)
+  | .handle _ _ => ext "callable.__call__" (f :: pos ++ kwv)
   -- A src/ object or class called: its `__call__` or constructor, not reached this way.
   | v@(.ref _ _) | v@(.record _ _) => Value.castError "calling this object is not modelled" v
   -- Builtin values are not callable: CPython's TypeError.
   | v => builtinRaise "TypeError" s!"'{v.typeName}' object is not callable"
+
+/-- An outside call with keywords spread at run time (`f(**d)`): the keywords as one dict after
+the positional values, when there are any. -/
+def extKw (name : String) (pos : List Value) (kws : List (String × Value)) : M Value :=
+  ext name (pos ++ (if kws.isEmpty then [] else [.dict (kws.map fun (k, v) => (.str k, v))]))
+
+/-- `dataclasses.fields(x)`: a record's fields in order, as `Field` objects with their `name`. -/
+def Value.dataclassFields (v : Value) : M Value :=
+  match v with
+  | .record c fs =>
+    if c.startsWith "builtins." then
+      builtinRaise "TypeError" "must be called with a dataclass type or instance"
+    else pure (.tuple (fs.map fun (k, _) => .record "dataclasses.Field" [("name", .str k)]))
+  | _ => builtinRaise "TypeError" "must be called with a dataclass type or instance"
+
+/-- `replace(x, **changes)` on a record's fields: each change to the field it names (an unknown
+one is `__init__`'s TypeError, as `C(**fields)` raises it). -/
+def Value.replaceFields (cls : String) (fs : List (String × Value)) (kws : List (String × Value)) :
+    M (List (String × Value)) := do
+  let mut out := fs
+  for (k, v) in kws do
+    if out.any (·.1 == k) then out := out.map fun (k', x) => if k' == k then (k', v) else (k', x)
+    else builtinRaise "TypeError" s!"{cls}.__init__() got an unexpected keyword argument '{k}'"
+  pure out
+
+/-- `**v` at a call for a dynamic `v`: a dict's items with str keys (CPython's TypeErrors). -/
+def Value.kwItems (v : Value) : M (List (String × Value)) :=
+  match v with
+  | .dict es => es.mapM fun (k, x) => match k with
+    | .str s => pure (s, x)
+    | _ => builtinRaise "TypeError" "keywords must be strings"
+  | v => builtinRaise "TypeError" s!"argument after ** must be a mapping, not {v.typeName}"
+
+/-- Each item through `f`. -/
+def Gen.map {α β : Type} (f : α → β) (g : Gen α) : Gen β :=
+  ⟨fun k b => g.run (fun a acc => k (f a) acc) b⟩
+
+/-- Each item through `f`, an action (a cast from a value). -/
+def Gen.mapM {α β : Type} (f : α → M β) (g : Gen α) : Gen β :=
+  ⟨fun k b => g.run (fun a acc => do k (← f a) acc) b⟩
+
+/-- A list's items, as a generator. -/
+def Gen.ofList {α : Type} (xs : List α) : Gen α :=
+  ⟨fun k b => do
+    let mut acc := b
+    for x in xs do
+      match ← k x acc with
+      | .done r => return r
+      | .yield r => acc := r
+    return acc⟩
+
+/-! ### Generator objects
+
+A generator function called where its generator is kept as a value (in a field, passed on as an
+`Iterator`): an object on the heap holding the function, the arguments the call evaluated, and its
+state. Iterating it runs the body through the function table (`Funcs.gen`), lazily, the consumer
+taking each item as it is yielded. A loop that leaves it early leaves it suspended; resuming a
+suspended one is not modelled (flagged), since the body cannot be re-entered mid-way here. -/
+
+/-- The object a generator function's call makes (nothing of its body runs yet). -/
+def newGenObj (name : String) (args : List Value) : M Value := do
+  let g ← alloc "builtins.generator"
+  setAttr g "__lean__" (.str name)
+  setAttr g "__args__" (.list args)
+  setAttr g "__state__" (.str "new")
+  pure g
+
+/-- A generator's items and result through `f` and `r`. -/
+def GenR.map {α β ρ σ : Type} (f : α → β) (r : ρ → σ) (g : GenR α ρ) : GenR β σ :=
+  ⟨fun k b => do
+    match ← g.run (fun a acc => k (f a) acc) b with
+    | .stopped b' => pure (.stopped b')
+    | .finished b' x => pure (.finished b' (r x))⟩
+
+/-- A generator that returns nothing (None, as a value). -/
+def Gen.toGenR {α : Type} (g : Gen α) : GenR α Value :=
+  ⟨fun {β} k b => do
+    -- Whether the consumer stopped it, or it ran to its end.
+    let r ← g.run (fun a (acc : β × Bool) => do
+        match ← k a acc.1 with
+        | .done b' => pure (.done (b', true))
+        | .yield b' => pure (.yield (b', false))) (b, false)
+    pure (if r.2 then .stopped r.1 else .finished r.1 .none)⟩
+
+/-- Iterating a generator object: its body, run once (to the value it returns). -/
+def genObjRunR [Funcs] (g : Value) : GenR Value Value :=
+  ⟨fun k b => do
+    match ← getAttr g "__state__" with
+    | .str "new" =>
+      let n ← match ← getAttr g "__lean__" with
+        | .str n => pure n
+        | _ => Value.castError "a generator object" g
+      let args ← match ← getAttr g "__args__" with
+        | .list xs => pure xs
+        | _ => Value.castError "a generator object" g
+      match Funcs.gen n args with
+      | Option.none => Value.castError "a generator this model cannot run" g
+      | some G =>
+        setAttr g "__state__" (.str "running")
+        let r ← tryCatch (G.run (fun a acc => do
+            let st ← k a acc
+            match st with
+            | .done _ => setAttr g "__state__" (.str "suspended")
+            | .yield _ => pure ()
+            pure st) b)
+          fun e => do setAttr g "__state__" (.str "done"); throw e
+        if (← getAttr g "__state__") == .str "running" then setAttr g "__state__" (.str "done")
+        pure r
+    | .str "done" => pure (.finished b .none)
+    | .str "running" => builtinRaise "ValueError" "generator already executing"
+    | _ => Value.castError "resuming a generator a loop left" g⟩
+
+/-- Iterating a generator object, its items only. -/
+def genObjRun [Funcs] (g : Value) : Gen Value := (genObjRunR g).toGen
+
+/-- `f(args)` for a callable value `f`, positional arguments only (Py.callValueKw). -/
+def callValue [Funcs] (f : Value) (args : List Value) : M Value := callValueKw f args []
 
 /-- `a, b, … = v` for a dynamic `v`: its `n` items, CPython's ValueError when there are more or
 fewer, its TypeError for a value that is not iterable. Iterating an object (an outside one, or a
@@ -541,6 +756,54 @@ def foreverLoop {β : Type} (f : Unit → β → M (ForInStep β)) (b : β) : M 
   | .done b' => pure b'
   | .yield b' => foreverLoop f b'
 partial_fixpoint
+
+/-- The first `n` items (`itertools.islice(g, n)`; the rest never asked for). -/
+def Gen.take {α : Type} (n : Nat) (g : Gen α) : Gen α :=
+  ⟨fun {β} k b => do
+    if n == 0 then pure b else
+    let r ← g.run (fun a (acc : β × Nat) => do
+        match ← k a acc.1 with
+        | .done b' => pure (.done (b', acc.2 + 1))
+        | .yield b' => pure (if acc.2 + 1 ≥ n then .done (b', acc.2 + 1) else .yield (b', acc.2 + 1))) (b, 0)
+    pure r.1⟩
+
+/-- `itertools.count(start, step)`: start, start + step, … without end. -/
+def countLoop {β : Type} (i step : Int) (k : Value → β → M (ForInStep β)) (b : β) : M β := do
+  match ← k (.int i) b with
+  | .done b' => pure b'
+  | .yield b' => countLoop (i + step) step k b'
+partial_fixpoint
+
+/-- `for x in v` for a dynamic `v`: a generator object lazily, an iterator (an outside one, a
+`seq_iterator`) through `next`, any other iterable by its items. -/
+partial def Value.iterGen [Funcs] (v : Value) : Gen Value :=
+  match v with
+  | .ref "builtins.generator" _ => genObjRun v
+  | .record "itertools.count" [("start", .int a), ("step", .int d)] => ⟨fun k b => countLoop a d k b⟩
+  | .record "itertools.islice" [("it", it), ("stop", .int n)] => Gen.take n.toNat (Value.iterGen it)
+  | .record "itertools.islice" [("it", it), ("stop", .none)] => Value.iterGen it
+  | .ref _ _ | .handle _ _ => ⟨fun k b => do
+    let it ← Py.iter v
+    Py.iterLoop it k b⟩
+  | v => ⟨fun k b => do (Gen.ofList (← Value.iter v)).run k b⟩
+
+/-- A dynamic iterable as a generator that returns a value: a generator object's own return
+value; anything else returns None. -/
+def Value.iterGenR [Funcs] (v : Value) : GenR Value Value :=
+  match v with
+  | .ref "builtins.generator" _ => genObjRunR v
+  | v => (Value.iterGen v).toGenR
+
+/-- `iter(f, sentinel)`: `f()` called for each item, until it returns the sentinel (`==`). -/
+def callIterLoop [Funcs] {β : Type} (f sentinel : Value) (k : Value → β → M (ForInStep β)) (b : β) : M β := do
+  let x ← callValue f []
+  if Value.pyEq x sentinel then pure b else
+  match ← k x b with
+  | .done b' => pure b'
+  | .yield b' => callIterLoop f sentinel k b'
+partial_fixpoint
+
+def iterCall [Funcs] (f sentinel : Value) : Gen Value := ⟨fun k b => callIterLoop f sentinel k b⟩
 
 instance : ForIn M Forever Unit where
   forIn _ b f := foreverLoop f b
@@ -895,6 +1158,12 @@ def Bytes.fromhex (s : String) : M Bytes :=
 
 
 
+/-- `xs.insert(i, x)`: clamped to the ends, as Python does. -/
+def List.pyInsert {α} (xs : _root_.List α) (i : Int) (x : α) : _root_.List α :=
+  let n : Int := xs.length
+  let j := if i < 0 then max 0 (i + n) else min i n
+  xs.insertIdx j.toNat x
+
 /-- `xs.remove(x)`: the first item equal to `x` removed; CPython's ValueError when there is none. -/
 def List.removeFirst {α} [BEq α] (xs : _root_.List α) (x : α) : M (_root_.List α) :=
   match xs.idxOf? x with
@@ -909,6 +1178,13 @@ def Str.rfind (s p : String) : Int :=
   let r := Str.find (String.ofList s.toList.reverse) (String.ofList p.toList.reverse)
   if r < 0 then -1 else (s.length : Int) - p.length - r
 
+/-- `s.rfind(p, start, end)`: the last occurrence in `s[start:end]`, as an index of `s`. -/
+def Str.rfindIn (s p : String) (start stop : Option Int) : Int :=
+  let (a, b) := Str.adjustIndices s.length start stop
+  if b - a < p.length then -1 else
+  let r := Str.rfind (Str.slab s a b) p
+  if r < 0 then -1 else r + a
+
 /-- `s.index(p)` / `s.rindex(p)`: `find` / `rfind`, with CPython's ValueError when `p` does not
 occur. -/
 def Str.index (s p : String) : M Int :=
@@ -918,6 +1194,20 @@ def Str.index (s p : String) : M Int :=
 def Str.rindex (s p : String) : M Int :=
   let r := Str.rfind s p
   if r < 0 then builtinRaise "ValueError" "substring not found" else pure r
+
+/-- `s.split(None, maxsplit)`: CPython's `split_whitespace` — at most `maxsplit` splits on runs of
+whitespace (none negative: all); the rest, its leading whitespace dropped, is the last item. -/
+def Str.splitWsMax (s : String) (maxsplit : Int) : List String :=
+  if maxsplit < 0 then Str.splitWs s else
+  let rec go (cs : List Char) (left : Nat) : List String :=
+    let cs := cs.dropWhile Str.isSpaceChar
+    if cs.isEmpty then [] else
+    match left with
+    | 0 => [String.ofList cs]
+    | left + 1 =>
+      let (w, rest) := cs.span (fun c => !Str.isSpaceChar c)
+      String.ofList w :: go rest left
+  go s.toList maxsplit.toNat
 
 /-- `s.split(sep, maxsplit)`: at most `maxsplit` splits from the left (a negative one: no limit);
 CPython's ValueError for an empty separator. -/
@@ -1040,6 +1330,45 @@ def List.updateAt {α} (xs : _root_.List α) (i : Int) (f : α → M α) : M (_r
     | some x => do pure (xs.set j (← f x))
     | none => builtinRaise "IndexError" "list index out of range"
   | none => builtinRaise "IndexError" "list index out of range"
+
+/-- `sep.join(xs)` for bytes. -/
+def Bytes.join (sep : Bytes) (xs : List Bytes) : Bytes := ⟨sep.data.intercalate (xs.map (·.data))⟩
+
+/-- `bytes.isspace` for one byte: space, \t, \n, \r, \x0b, \x0c. -/
+def Bytes.isSpaceByte (c : UInt8) : Bool :=
+  c == 32 || c == 9 || c == 10 || c == 13 || c == 11 || c == 12
+
+/-- `b.lstrip()`, `b.rstrip()`, `b.strip()`: ASCII whitespace off the start, the end, both. -/
+def Bytes.lstrip (b : Bytes) : Bytes := ⟨b.data.dropWhile Bytes.isSpaceByte⟩
+def Bytes.rstrip (b : Bytes) : Bytes := ⟨(b.data.reverse.dropWhile Bytes.isSpaceByte).reverse⟩
+def Bytes.strip (b : Bytes) : Bytes := Bytes.rstrip (Bytes.lstrip b)
+
+/-- `b.split(sep)` with an explicit separator: CPython's ValueError for an empty one. -/
+def Bytes.split (b sep : Bytes) : M (List Bytes) :=
+  if sep.data.isEmpty then builtinRaise "ValueError" "empty separator" else
+  let rec go (fuel : Nat) (cur : List UInt8) : List UInt8 → List (List UInt8)
+    | [] => [cur.reverse]
+    | l@(c :: rest) =>
+      match fuel with
+      | 0 => [cur.reverse ++ l]
+      | fuel + 1 =>
+        if sep.data.isPrefixOf l then cur.reverse :: go fuel [] (l.drop sep.data.length)
+        else go fuel (c :: cur) rest
+  pure ((go (b.data.length + 1) [] b.data).map Bytes.mk)
+
+/-- `b.split(sep, maxsplit)`: at most `maxsplit` splits from the left (a negative one: no limit). -/
+def Bytes.splitMax (b sep : Bytes) (maxsplit : Int) : M (List Bytes) := do
+  if sep.data.isEmpty then builtinRaise "ValueError" "empty separator" else
+  if maxsplit < 0 then Bytes.split b sep else
+  let rec go (fuel left : Nat) (cur : List UInt8) (l : List UInt8) : List (List UInt8) :=
+    match fuel, left, l with
+    | 0, _, l => [cur.reverse ++ l]
+    | _, 0, l => [cur.reverse ++ l]
+    | _, _, [] => [cur.reverse]
+    | fuel + 1, left + 1, l@(c :: rest) =>
+      if sep.data.isPrefixOf l then cur.reverse :: go fuel left [] (l.drop sep.data.length)
+      else go fuel (left + 1) (c :: cur) rest
+  pure ((go (b.data.length + 1) maxsplit.toNat [] b.data).map Bytes.mk)
 
 /-- `a in b` for bytes: `a` occurs in `b` as a contiguous run (an empty `a` always does). -/
 def Bytes.contains (b a : Bytes) : Bool :=

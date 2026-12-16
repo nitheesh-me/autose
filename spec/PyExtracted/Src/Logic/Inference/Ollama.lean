@@ -58,7 +58,7 @@ def Py.«logic».«inference».«ollama».«_positive_int» («value» : Py.Valu
       throw __e1
   return (if decide («number» > 0) then (some «number») else none)
 
-def Py.«logic».«inference».«ollama».«OllamaCatalog».«_loaded» («self» : Py.Value) : Py.M (Py.Dict String Py.«logic».«inference».«ollama».«_Loaded») := do
+def Py.«logic».«inference».«ollama».«OllamaCatalog».«_loaded» [Py.Funcs] («self» : Py.Value) : Py.M (Py.Dict String Py.«logic».«inference».«ollama».«_Loaded») := do
   let mut «payload» : (Py.Dict Py.Value Py.Value) := default
   let mut «entries» : Py.Value := default
   let mut «loaded» : (Py.Dict String Py.«logic».«inference».«ollama».«_Loaded») := default
@@ -75,19 +75,19 @@ def Py.«logic».«inference».«ollama».«OllamaCatalog».«_loaded» («self�
     else
       throw __e1
   «entries» := («payload».getD (Py.toValue ("models" : String)) Py.Value.none)
-  if !(Py.Value.isa «entries» "list") then
+  if (!(Py.Value.isa «entries» "list")) then
     return (Py.Dict.ofList [])
   «loaded» := (Py.Dict.ofList [])
   for «entry» in (← (Py.fromValue «entries» : Py.M (List Py.Value))) do
-    if !(Py.Value.isa «entry» "dict") then
+    if (!(Py.Value.isa «entry» "dict")) then
       continue
     «name» := (← (do let __b9 ← (do let __v7 ← (Py.fromValue «entry» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v7.getD (Py.toValue ("name" : String)) Py.Value.none))); (do if (← Py.__bool__ __b9) then pure __b9 else (do let __v8 ← (Py.fromValue «entry» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v8.getD (Py.toValue ("model" : String)) Py.Value.none))))))
     «length» := (← (do let __v11 ← (do let __v10 ← (Py.fromValue «entry» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v10.getD (Py.toValue ("context_length" : String)) Py.Value.none))); Py.«logic».«inference».«ollama».«_positive_int» __v11))
-    if (← (do let __v12 ← (do if (← Py.__bool__ «name») then pure (Py.toValue («length» : (Option Int))) else pure «name»); Py.__bool__ __v12)) then
-      «size» := (← (do let __v14 ← (do let __v13 ← (Py.fromValue «entry» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v13.getD (Py.toValue ("size" : String)) Py.Value.none))); Py.«logic».«inference».«ollama».«_positive_int» __v14))
-      «in_vram» := (← (do let __v15 ← (Py.fromValue «entry» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v15.getD (Py.toValue ("size_vram" : String)) Py.Value.none))))
-      «fraction» := (← (do if (← (do let __v16 ← (do if (← Py.__bool__ «size») then pure (Py.toValue ((Py.Value.isa «in_vram» "int" || Py.Value.isa «in_vram» "float") : Bool)) else pure (Py.toValue («size» : (Option Int)))); Py.__bool__ __v16)) then (do let __v20 ← (do let __v19 ← (do let __v18 ← (do let __v17 ← Py.Value.toFloat «in_vram»; Py.fdiv __v17 (Float.ofInt (Py.narrow «size»))); pure ((Py.fmax (0.0 : Float) __v18))); pure ((Py.fmin (1.0 : Float) __v19))); pure ((some __v20))) else pure none))
-      «loaded» := (← (do let __v21 ← Py.Value.strM «name»; pure («loaded».set __v21 ({ «context_length» := (Py.narrow «length»), «gpu_fraction» := «fraction» } : Py.«logic».«inference».«ollama».«_Loaded»))))
+    if (← (do if (← Py.__bool__ «name») then Py.__bool__ «length» else pure false)) then
+      «size» := (← (do let __v13 ← (do let __v12 ← (Py.fromValue «entry» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v12.getD (Py.toValue ("size" : String)) Py.Value.none))); Py.«logic».«inference».«ollama».«_positive_int» __v13))
+      «in_vram» := (← (do let __v14 ← (Py.fromValue «entry» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v14.getD (Py.toValue ("size_vram" : String)) Py.Value.none))))
+      «fraction» := (← (do if (← (do let __v15 ← Py.__bool__ «size»; pure ((__v15 && (Py.Value.isa «in_vram» "int" || Py.Value.isa «in_vram» "float"))))) then (do let __v19 ← (do let __v18 ← (do let __v17 ← (do let __v16 ← Py.Value.toFloat «in_vram»; Py.fdiv __v16 (Float.ofInt (Py.narrow «size»))); pure ((Py.fmax (0.0 : Float) __v17))); pure ((Py.fmin (1.0 : Float) __v18))); pure ((some __v19))) else pure none))
+      «loaded» := (← (do let __v20 ← Py.Value.strM «name»; pure («loaded».set __v20 ({ «context_length» := (Py.narrow «length»), «gpu_fraction» := «fraction» } : Py.«logic».«inference».«ollama».«_Loaded»))))
   return «loaded»
 
 instance : Py.PyObject Py.«logic».«inference».«ollama».«_Loaded» where
@@ -113,45 +113,45 @@ def Py.«logic».«inference».«ollama».«OllamaCatalog».«_to_model_info» (
   let mut «measured» : (Option Int) := default
   let mut «assumed» : Int := default
   «name» := (← (do if (← Py.__bool__ («entry».getD (Py.toValue ("name" : String)) Py.Value.none)) then pure («entry».getD (Py.toValue ("name" : String)) Py.Value.none) else pure («entry».getD (Py.toValue ("model" : String)) Py.Value.none)))
-  if !(Py.truthy «name») then
+  if (← (do let __v1 ← Py.__bool__ «name»; pure ((!__v1)))) then
     return none
   «raw_details» := («entry».getD (Py.toValue ("details" : String)) Py.Value.none)
   «details» := (← (do if (Py.Value.isa «raw_details» "dict") then (Py.fromValue «raw_details» : Py.M (Py.Dict Py.Value Py.Value)) else pure (Py.Dict.ofList [])))
   «capabilities» := («entry».getD (Py.toValue ("capabilities" : String)) Py.Value.none)
   «maximum» := (← Py.«logic».«inference».«ollama».«_positive_int» («details».getD (Py.toValue ("context_length" : String)) Py.Value.none))
-  «observed» := (← (do let __v1 ← (do if (← Py.__bool__ «loaded») then pure (Py.narrow «loaded») else pure (Py.Dict.ofList [])); let __v2 ← Py.Value.strM «name»; pure ((__v1.get? __v2))))
-  «measured» := (← (do let __v3 ← Py.__bool__ «observed»; pure ((if __v3 then (some (Py.narrow «observed»).«context_length») else none))))
-  «assumed» := (← (do let __v4 ← Py.__bool__ «maximum»; pure ((if __v4 then (min Py.«logic».«inference».«ollama».«OLLAMA_DEFAULT_SERVED_CONTEXT» (Py.narrow «maximum»)) else Py.«logic».«inference».«ollama».«OLLAMA_DEFAULT_SERVED_CONTEXT»))))
-  return (← (do let __v20 ← (do let __v12 ← Py.Value.strM «name»; let __v13 ← (do let __v5 ← (do if (← Py.__bool__ «measured») then pure (Py.narrow «measured») else pure «assumed»); pure ((some __v5))); let __v14 ← (do if (Py.Value.isa «capabilities» "list") then (do let __v7 ← (do let __v6 ← (Py.fromValue «capabilities» : Py.M (List Py.Value)); pure ((__v6.contains (Py.toValue (Py.«logic».«inference».«ollama».«_TOOLS_CAPABILITY» : String))))); pure ((some __v7))) else pure none); let __v15 ← (do let __v8 ← (do if (← Py.__bool__ («details».getD (Py.toValue ("parameter_size" : String)) Py.Value.none)) then pure («details».getD (Py.toValue ("parameter_size" : String)) Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v8); let __v16 ← (do let __v9 ← (do if (← Py.__bool__ («details».getD (Py.toValue ("quantization_level" : String)) Py.Value.none)) then pure («details».getD (Py.toValue ("quantization_level" : String)) Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v9); let __v17 ← Py.«logic».«inference».«ollama».«_positive_int» («entry».getD (Py.toValue ("size" : String)) Py.Value.none); let __v18 ← (do let __v10 ← (do if (← Py.__bool__ («details».getD (Py.toValue ("family" : String)) Py.Value.none)) then pure («details».getD (Py.toValue ("family" : String)) Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v10); let __v19 ← (do let __v11 ← Py.__bool__ «observed»; pure ((if __v11 then (Py.narrow «observed»).«gpu_fraction» else none))); pure (({ «name» := __v12, «context_length» := __v13, «context_length_measured» := «measured».isSome, «max_context_length» := «maximum», «supports_tools» := __v14, «parameter_size» := __v15, «quantization» := __v16, «size_bytes» := __v17, «family» := __v18, «gpu_fraction» := __v19 } : Py.«logic».«inference».«catalog».«ModelInfo»))); pure ((some __v20))))
+  «observed» := (← (do let __v2 ← (do if (← Py.__bool__ «loaded») then pure (Py.narrow «loaded») else pure (Py.Dict.ofList [])); let __v3 ← Py.Value.strM «name»; pure ((__v2.get? __v3))))
+  «measured» := (← (do let __v4 ← Py.__bool__ «observed»; pure ((if __v4 then (some (Py.narrow «observed»).«context_length») else none))))
+  «assumed» := (← (do let __v5 ← Py.__bool__ «maximum»; pure ((if __v5 then (min Py.«logic».«inference».«ollama».«OLLAMA_DEFAULT_SERVED_CONTEXT» (Py.narrow «maximum»)) else Py.«logic».«inference».«ollama».«OLLAMA_DEFAULT_SERVED_CONTEXT»))))
+  return (← (do let __v21 ← (do let __v13 ← Py.Value.strM «name»; let __v14 ← (do let __v6 ← (do if (← Py.__bool__ «measured») then pure (Py.narrow «measured») else pure «assumed»); pure ((some __v6))); let __v15 ← (do if (Py.Value.isa «capabilities» "list") then (do let __v8 ← (do let __v7 ← (Py.fromValue «capabilities» : Py.M (List Py.Value)); pure ((__v7.contains (Py.toValue (Py.«logic».«inference».«ollama».«_TOOLS_CAPABILITY» : String))))); pure ((some __v8))) else pure none); let __v16 ← (do let __v9 ← (do if (← Py.__bool__ («details».getD (Py.toValue ("parameter_size" : String)) Py.Value.none)) then pure («details».getD (Py.toValue ("parameter_size" : String)) Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v9); let __v17 ← (do let __v10 ← (do if (← Py.__bool__ («details».getD (Py.toValue ("quantization_level" : String)) Py.Value.none)) then pure («details».getD (Py.toValue ("quantization_level" : String)) Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v10); let __v18 ← Py.«logic».«inference».«ollama».«_positive_int» («entry».getD (Py.toValue ("size" : String)) Py.Value.none); let __v19 ← (do let __v11 ← (do if (← Py.__bool__ («details».getD (Py.toValue ("family" : String)) Py.Value.none)) then pure («details».getD (Py.toValue ("family" : String)) Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v11); let __v20 ← (do let __v12 ← Py.__bool__ «observed»; pure ((if __v12 then (Py.narrow «observed»).«gpu_fraction» else none))); pure (({ «name» := __v13, «context_length» := __v14, «context_length_measured» := «measured».isSome, «max_context_length» := «maximum», «supports_tools» := __v15, «parameter_size» := __v16, «quantization» := __v17, «size_bytes» := __v18, «family» := __v19, «gpu_fraction» := __v20 } : Py.«logic».«inference».«catalog».«ModelInfo»))); pure ((some __v21))))
 
-def Py.«logic».«inference».«ollama».«OllamaCatalog».«list_models» («self» : Py.Value) : Py.M (List Py.«logic».«inference».«catalog».«ModelInfo») := do
+def Py.«logic».«inference».«ollama».«OllamaCatalog».«list_models» [Py.Funcs] («self» : Py.Value) : Py.M (List Py.«logic».«inference».«catalog».«ModelInfo») := do
   let mut «payload» : (Py.Dict Py.Value Py.Value) := default
   let mut «entries» : Py.Value := default
   let mut «loaded» : (Py.Dict String Py.«logic».«inference».«ollama».«_Loaded») := default
   let mut «models» : (List (Option Py.«logic».«inference».«catalog».«ModelInfo»)) := default
   «payload» := (← (do let __c2 ← (do let __v1 ← Py.«logic».«inference».«ollama».«OllamaCatalog».«root» «self»; pure ((__v1 ++ "/api/tags"))); let __c5 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_settings"; (Py.fromValue __v3 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v4.«discovery_timeout»)); Py.«logic».«inference».«catalog».«fetch_json» __c2 none none (some __c5) : Py.M (Py.Dict Py.Value Py.Value)))
   «entries» := («payload».getD (Py.toValue ("models" : String)) Py.Value.none)
-  if !(Py.Value.isa «entries» "list") then
+  if (!(Py.Value.isa «entries» "list")) then
     return []
   «loaded» := (← Py.«logic».«inference».«ollama».«OllamaCatalog».«_loaded» «self»)
   «models» := (← (List.flatten <$> ((← (Py.fromValue «entries» : Py.M (List Py.Value)))).mapM (fun «entry» => (do if (Py.Value.isa «entry» "dict") then ((fun __x => [__x]) <$> (do let __c6 ← (Py.fromValue «entry» : Py.M (Py.Dict Py.Value Py.Value)); Py.«logic».«inference».«ollama».«OllamaCatalog».«_to_model_info» __c6 (some «loaded») : Py.M (Option Py.«logic».«inference».«catalog».«ModelInfo»))) else pure []))))
   return (← Py.sortByKey (fun («model» : Py.«logic».«inference».«catalog».«ModelInfo») => (pure (Py.toValue («model».«name» : String)) : Py.M Py.Value)) false ((«models».filter (fun «model» => «model».isSome)).map (fun «model» => (Py.narrow «model»))))
 
-def Py.«logic».«inference».«ollama».«OllamaCatalog».«loaded_window» («self» : Py.Value) («name» : String) : Py.M (Option Py.«logic».«inference».«catalog».«LoadedWindow») := do
+def Py.«logic».«inference».«ollama».«OllamaCatalog».«loaded_window» [Py.Funcs] («self» : Py.Value) («name» : String) : Py.M (Option Py.«logic».«inference».«catalog».«LoadedWindow») := do
   let mut «loaded» : (Py.Dict String Py.«logic».«inference».«ollama».«_Loaded») := default
   let mut «found» : (Option Py.«logic».«inference».«ollama».«_Loaded») := default
   «loaded» := (← Py.«logic».«inference».«ollama».«OllamaCatalog».«_loaded» «self»)
   «found» := («loaded».get? «name»)
-  if («found».isNone && !(Py.Str.contains «name» ":")) then
+  if («found».isNone && (!(Py.Str.contains «name» ":"))) then
     «found» := («loaded».get? («name» ++ ":latest"))
   if «found».isNone then
     return none
   return (some ({ «context_length» := (Py.narrow «found»).«context_length», «gpu_fraction» := (Py.narrow «found»).«gpu_fraction» } : Py.«logic».«inference».«catalog».«LoadedWindow»))
 
-def Py.«logic».«inference».«ollama».«OllamaCatalog».«served_context_lengths» («self» : Py.Value) : Py.M (Py.Dict String Int) := do
+def Py.«logic».«inference».«ollama».«OllamaCatalog».«served_context_lengths» [Py.Funcs] («self» : Py.Value) : Py.M (Py.Dict String Int) := do
   return (← (do let __v2 ← (List.flatten <$> ((← (do let __v1 ← Py.«logic».«inference».«ollama».«OllamaCatalog».«_loaded» «self»; pure ((__v1.items))))).mapM (fun («name», «loaded») => pure [(«name», «loaded».«context_length»)])); pure ((Py.Dict.ofList __v2))))
 
-def Py.«logic».«inference».«ollama».«OllamaCatalog».«version» («self» : Py.Value) : Py.M String := do
+def Py.«logic».«inference».«ollama».«OllamaCatalog».«version» [Py.Funcs] («self» : Py.Value) : Py.M String := do
   let mut «payload» : (Py.Dict Py.Value Py.Value) := default
   «payload» := (← (do let __c2 ← (do let __v1 ← Py.«logic».«inference».«ollama».«OllamaCatalog».«root» «self»; pure ((__v1 ++ "/api/version"))); let __c5 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_settings"; (Py.fromValue __v3 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v4.«discovery_timeout»)); Py.«logic».«inference».«catalog».«fetch_json» __c2 none none (some __c5) : Py.M (Py.Dict Py.Value Py.Value)))
   return (← (do let __v6 ← (do if (← Py.__bool__ («payload».getD (Py.toValue ("version" : String)) Py.Value.none)) then pure («payload».getD (Py.toValue ("version" : String)) Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v6))

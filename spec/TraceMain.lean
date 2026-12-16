@@ -13,6 +13,7 @@ def tagJson : AutoSE.Trace.Tag → Json
   | .refutes id issue =>
     Json.mkObj [("kind", "refutes"), ("claim", id),
                 ("issue", match issue with | some n => toJson n | none => Json.null)]
+  | .refines py => Json.mkObj [("kind", "refines"), ("python", py)]
 
 unsafe def main : IO Unit := do
   enableInitializersExecution

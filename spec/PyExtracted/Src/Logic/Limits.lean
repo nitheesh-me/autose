@@ -21,6 +21,9 @@ def Py.«logic».«limits».«count_limit» («value» : (Option Int)) («minimu
     return none
   return (some (max «minimum» (Py.narrow «value»)))
 
+def Py.«logic».«limits».«counted» («limit» : (Option Int)) : Py.M Py.Value := do
+  return (← (do if !(Py.Value.isa (Py.toValue («limit» : (Option Int))) "int" || (Py.toValue («limit» : (Option Int))).isNone) || (match (Py.toValue («limit» : (Option Int))) with | .int n => decide (n < 0) | _ => false) then Py.builtinRaise "ValueError" "Stop argument for islice() must be None or an integer: 0 <= x <= sys.maxsize." else pure (Py.Value.record "itertools.islice" [("it", (Py.Value.record "itertools.count" [("start", Py.Value.int 1), ("step", Py.Value.int 1)])), ("stop", (Py.toValue («limit» : (Option Int))))])))
+
 def Py.«logic».«limits».«describe_limit» («value» : (Option Float)) («unit» : String) : Py.M String := do
   let mut «number» : String := default
   if (← Py.«logic».«limits».«is_unlimited» «value») then
@@ -29,6 +32,6 @@ def Py.«logic».«limits».«describe_limit» («value» : (Option Float)) («u
   return (Py.Str.strip («number» ++ " " ++ «unit»))
 
 def Py.«logic».«limits».«duration_limit» («value» : (Option Float)) : Py.M (Option Float) := do
-  if (← (do let __v1 ← Py.«logic».«limits».«is_unlimited» «value»; pure ((__v1 || !(Py.truthy «value»))))) then
+  if (← (do if (← Py.«logic».«limits».«is_unlimited» «value») then pure true else (do let __v1 ← Py.__bool__ «value»; pure ((!__v1))))) then
     return none
   return (some (Py.narrow «value»))

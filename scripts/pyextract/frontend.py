@@ -23,6 +23,8 @@ class Program:
     paths: dict[str, pathlib.Path]
     #: The original `src/` files, for line ranges and source hashes.
     originals: dict[str, pathlib.Path]
+    #: Every module mypy loaded (the standard library's too), to look outside classes up.
+    modules: dict[str, MypyFile] | None = None
 
 
 def module_name(path: pathlib.Path, root: pathlib.Path = SRC) -> str:
@@ -56,8 +58,11 @@ def load(modules: list[str] | None = None, root: pathlib.Path = SRC) -> Program:
     options.python_version = (3, 11)
     options.follow_imports = "silent"
     options.ignore_missing_imports = True
+    # The bodies of unannotated functions typed too (their parameters `Any`), as mypy reads them.
+    options.check_untyped_defs = True
     sources = [BuildSource(str(p), m, None) for m, p in chosen.items()]
     result = build.build(sources, options)
     trees = {m: result.graph[m].tree for m in chosen if m in result.graph}
     return Program(trees=trees, types=result.types, paths=chosen,
-                   originals={m: originals.get(m, p) for m, p in chosen.items()})
+                   originals={m: originals.get(m, p) for m, p in chosen.items()},
+                   modules={m: st.tree for m, st in result.graph.items() if st.tree is not None})

@@ -17,7 +17,7 @@ def Py.«logic».«inference».«base».«ChatModel».«model» («self» : Py.V
   pure ()
   Py.Value.castError "a Protocol method body returns None" Py.Value.none
 
-def Py.«logic».«inference».«base».«ChatModel».«stream» («self» : Py.Value) («messages» : (List (Py.Dict Py.Value Py.Value))) («tools» : (Option (List (Py.Dict Py.Value Py.Value)))) («max_output_tokens» : (Option Int)) («reasoning_effort» : (Option String)) : Py.M (List Py.«logic».«inference».«types».«StreamChunk») := do
+def Py.«logic».«inference».«base».«ChatModel».«stream» («self» : Py.Value) («messages» : (List (Py.Dict Py.Value Py.Value))) («tools» : (Option (List (Py.Dict Py.Value Py.Value)))) («max_output_tokens» : (Option Int)) («reasoning_effort» : (Option String)) : Py.M Py.Value := do
   pure ()
   Py.Value.castError "a Protocol method body returns None" Py.Value.none
 

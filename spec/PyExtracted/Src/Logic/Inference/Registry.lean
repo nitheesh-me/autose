@@ -61,7 +61,7 @@ def Py.«logic».«inference».«registry».«__all__» : (List String) :=
   ["Provider", "register_provider", "get_provider", "available_providers", "local_providers", "create_chat_model", "create_model_catalog"]
 
 def Py.«logic».«inference».«registry».«available_providers»  : Py.M (Py.Dict String Py.«logic».«inference».«registry».«Provider») := do
-  return (← (do let __v3 ← (do let __v2 ← (Py.readGlobal "logic.inference.registry._PROVIDERS"); (Py.fromValue __v2 : Py.M (Py.Dict String Py.«logic».«inference».«registry».«Provider»))); pure ((Py.Dict.ofList ((__v3.entries))))))
+  return (← (do let __v4 ← (do let __v3 ← (Py.readGlobal "logic.inference.registry._PROVIDERS"); (Py.fromValue __v3 : Py.M (Py.Dict String Py.«logic».«inference».«registry».«Provider»))); pure ((Py.Dict.ofList ((__v4.entries))))))
 
 def Py.«logic».«inference».«registry».«get_provider» («name» : String) : Py.M Py.«logic».«inference».«registry».«Provider» := do
   let mut «key» : String := default
@@ -85,15 +85,15 @@ def Py.«logic».«inference».«registry».«local_providers»  : Py.M (List Py
 
 def Py.«logic».«inference».«registry».«discoverable_providers»  : Py.M (List Py.«logic».«inference».«registry».«Provider») := do
   let mut «shared» : (List Py.«logic».«inference».«registry».«Provider») := default
-  «shared» := (← (do let __v8 ← (List.flatten <$> ((← (do let __v6 ← (do let __v5 ← (Py.readGlobal "logic.inference.registry._PROVIDERS"); (Py.fromValue __v5 : Py.M (Py.Dict String Py.«logic».«inference».«registry».«Provider»))); pure ((__v6.values))))).mapM (fun «p» => (do if (← Py.__bool__ (if «p».«shared» then (Py.toValue («p».«default_base_url» : String)) else (Py.toValue («p».«shared» : Bool)))) then pure [«p»] else pure []))); Py.sortByKey (fun («provider» : Py.«logic».«inference».«registry».«Provider») => (pure (Py.toValue («provider».«name» : String)) : Py.M Py.Value)) false __v8))
+  «shared» := (← (do let __v8 ← (List.flatten <$> ((← (do let __v6 ← (do let __v5 ← (Py.readGlobal "logic.inference.registry._PROVIDERS"); (Py.fromValue __v5 : Py.M (Py.Dict String Py.«logic».«inference».«registry».«Provider»))); pure ((__v6.values))))).mapM (fun «p» => (do if (← (do if «p».«shared» then Py.__bool__ «p».«default_base_url» else pure false)) then pure [«p»] else pure []))); Py.sortByKey (fun («provider» : Py.«logic».«inference».«registry».«Provider») => (pure (Py.toValue («provider».«name» : String)) : Py.M Py.Value)) false __v8))
   return (← (do let __v9 ← Py.«logic».«inference».«registry».«local_providers»; pure ((__v9 ++ «shared»))))
 
 def Py.«logic».«inference».«registry».«register_provider» («provider» : Py.«logic».«inference».«registry».«Provider») («replace» : Bool) : Py.M Unit := do
   let mut «key» : String := default
   «key» := (Py.Str.lower (Py.Str.strip «provider».«name»))
-  if !(Py.truthy «key») then
+  if (← (do let __v1 ← Py.__bool__ «key»; pure ((!__v1)))) then
     (do let __x0 := "provider name must not be empty"; let __m := __x0; Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
-  if (← (do let __v3 ← (do let __v2 ← (do let __v1 ← (Py.readGlobal "logic.inference.registry._PROVIDERS"); (Py.fromValue __v1 : Py.M (Py.Dict String Py.«logic».«inference».«registry».«Provider»))); pure ((__v2.contains «key»))); pure ((__v3 && !«replace»)))) then
+  if (← (do let __v4 ← (do let __v3 ← (do let __v2 ← (Py.readGlobal "logic.inference.registry._PROVIDERS"); (Py.fromValue __v2 : Py.M (Py.Dict String Py.«logic».«inference».«registry».«Provider»))); pure ((__v3.contains «key»))); pure ((__v4 && (!«replace»))))) then
     (do let __x0 := ("inference provider '" ++ «key» ++ "' is already registered"); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
-  let _ ← (do let __v5 ← (do let __v4 ← (Py.readGlobal "logic.inference.registry._PROVIDERS"); (Py.fromValue __v4 : Py.M (Py.Dict String Py.«logic».«inference».«registry».«Provider»))); Py.writeGlobal "logic.inference.registry._PROVIDERS" (Py.toValue ((__v5.set «key» «provider») : (Py.Dict String Py.«logic».«inference».«registry».«Provider»))))
+  let _ ← (do let __v6 ← (do let __v5 ← (Py.readGlobal "logic.inference.registry._PROVIDERS"); (Py.fromValue __v5 : Py.M (Py.Dict String Py.«logic».«inference».«registry».«Provider»))); Py.writeGlobal "logic.inference.registry._PROVIDERS" (Py.toValue ((__v6.set «key» «provider») : (Py.Dict String Py.«logic».«inference».«registry».«Provider»))))
   return ()

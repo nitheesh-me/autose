@@ -209,11 +209,26 @@ def Quiet (α : Type) [FromValue α] : Prop :=
 
 theorem quiet_value : Quiet Value := fun v _ _ => triple_pure v trivial
 
+/-- The text a value is as a `str`: a string, or a tagged string's (a `str` subclass's object). -/
+def _root_.Py.Value.asStr? : Value → Option String
+  | .str s => some s
+  | v => v.tagged?
+
 theorem triple_fromValue_string {G : List (String × Value) → Prop} {P : Call → Prop} (v : Value) :
-    Triple G (fromValue v : M String) (fun s => v = .str s) P := by
-  cases v <;> first
-    | exact triple_pure _ rfl
-    | exact triple_castError _ _
+    Triple G (fromValue v : M String) (fun s => v.asStr? = some s) P := by
+  cases v with
+  | str s => exact triple_pure _ rfl
+  | record c fs =>
+    show Triple G (match (Value.record c fs).tagged? with
+      | some s => pure s | Option.none => (Value.record c fs).castError "expected str, got") _ P
+    cases h : (Value.record c fs).tagged? with
+    | some s => exact triple_pure _ (by simp [Py.Value.asStr?, h])
+    | none => exact triple_castError _ _
+  | _ => exact triple_castError _ _
+
+/-- Casting a `str` itself: its text. -/
+theorem triple_fromValue_str {G : List (String × Value) → Prop} {P : Call → Prop} (x : String) :
+    Triple G (fromValue (Value.str x) : M String) (fun s => s = x) P := triple_pure _ rfl
 
 theorem quiet_string : Quiet String := fun v _ _ =>
   triple_weaken (triple_fromValue_string v) (fun _ _ => trivial) (fun _ h => h)

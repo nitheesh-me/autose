@@ -813,7 +813,15 @@ class Site:
             return ""
         if x["ok"]:
             href = f' href="{e(x["lean_url"])}"' if x["lean_url"] else ""
-            return f'<a class="tag t-ok"{href} title="translated mechanically to Lean">extracted</a>'
+            chip = f'<a class="tag t-ok"{href} title="translated mechanically to Lean">extracted</a>'
+            fn = self.m.get("functions", {}).get(name, {})
+            if fn.get("bridged_by"):
+                chip += (' <a class="tag t-ok" href="../extract/index.html#bridges" title="proved to compute '
+                         f'what its mirror does: {e(", ".join(fn["bridged_by"]))}">bridged</a>')
+            if x.get("flags"):
+                chip += (' <a class="tag t-xfail" href="../extract/index.html#flags" title="'
+                         + e("; ".join(x["flags"])) + '">not modelled: ' + str(len(x["flags"])) + "</a>")
+            return chip
         return (f'<a class="tag t-xfail" href="../extract/index.html" title="{e(x["reason"])}">'
                 f'not extracted: {e(x["root"] or x["reason"].split(":")[0])}</a>')
 
@@ -1414,6 +1422,8 @@ missed. Sort by a column; filter by name. The bar shows executed (dark) and part
                     extra.append("heap object")
                 if r["while_loop"]:
                     extra.append("<code>while</code> (runs; not yet provable)")
+                if r.get("flags"):
+                    extra.append("not modelled: " + "; ".join(e(f) for f in r["flags"]))
                 if extra:
                     detail += '<br><span class="small muted">' + " · ".join(extra) + "</span>"
             else:
@@ -1436,11 +1446,14 @@ missed. Sort by a column; filter by name. The bar shows executed (dark) and part
 </header>
 {tiles}
 {self.grammar_sections(x)}
-<section><h2>What blocks the rest</h2>
-<p class="small muted">Each refused definition is charged to the root construct that keeps it out, following calls to
-refused functions. Fixing from the top brings in the most code.</p>
-<table class="data"><thead><tr><th>Blocker</th><th class="num">Kept out</th><th class="num">Directly</th></tr></thead>
-<tbody>{blockers}</tbody></table></section>
+{self.blockers_section(blockers)}
+{self.bridges_section(root)}
+<section id="flags"><h2>Not modelled at run time</h2>
+<p class="small muted">A translated definition can still reach a step the model does not follow: it is flagged
+(<code>Py.Value.castError</code>) rather than given a meaning, and the differential tests set such an example aside.
+{x.get("with_flags", 0)} of {x["ok"]} translated definitions hold one; the runtime flags further cases of its own.</p>
+<table class="data"><thead><tr><th>Step flagged in generated code</th><th class="num">Definitions</th></tr></thead>
+<tbody>{"".join(f'<tr><td>{e(f["step"])}</td><td class="num">{f["definitions"]}</td></tr>' for f in x.get("flags", []))}</tbody></table></section>
 <section><h2>By module</h2>
 <table class="data"><thead><tr><th>Module</th><th>Translated</th></tr></thead><tbody>{mods}</tbody></table></section>
 <section><h2>Every definition</h2>
@@ -1464,6 +1477,31 @@ refused functions. Fixing from the top brings in the most code.</p>
 </script></section>"""
         self.page("extract/index.html", "Extraction", "extract", body,
                   [("Overview", "index.html"), ("Extraction", "")], wide=True)
+
+    @staticmethod
+    def blockers_section(blockers: str) -> str:
+        if not blockers:
+            return ('<section><h2>What blocks the rest</h2><p class="doc">Nothing: every definition '
+                    "translates.</p></section>")
+        return f"""<section><h2>What blocks the rest</h2>
+<p class="small muted">Each refused definition is charged to the root construct that keeps it out, following calls to
+refused functions. Fixing from the top brings in the most code.</p>
+<table class="data"><thead><tr><th>Blocker</th><th class="num">Kept out</th><th class="num">Directly</th></tr></thead>
+<tbody>{blockers}</tbody></table></section>"""
+
+    def bridges_section(self, root: str) -> str:
+        """The mirrors proved equal to their translation (`@[py_refines]`), and what that carries."""
+        tiles = {t["key"]: t for t in self.m["summary"]["tiles"]}
+        b, c = tiles.get("bridges", {}), tiles.get("claims_on_extracted", {})
+        rows = "".join(
+            f'<tr><td>{self.fn_link(n, root)}</td><td>{", ".join(f"<code>{e(d)}</code>" for d in f["bridged_by"])}</td></tr>'
+            for n, f in sorted(self.m["functions"].items()) if f.get("bridged_by"))
+        return f"""<section id="bridges"><h2>Bridges to the model</h2>
+<p class="doc">A bridge (<code>@[py_refines]</code>) proves that the translated function computes what its hand-written
+mirror computes, on every input. A claim proved of the mirrors then holds of the translated Python.
+<b>{b.get("value", 0)}</b> of {b.get("total", "?")} mirrors with a translation are bridged;
+<b>{c.get("value", 0)}</b> of {c.get("total", "?")} proved claims hold of the translated code.</p>
+<table class="data"><thead><tr><th>Python</th><th>Bridge theorem</th></tr></thead><tbody>{rows}</tbody></table></section>"""
 
     # -- Code explorer --------------------------------------------------------------------
 

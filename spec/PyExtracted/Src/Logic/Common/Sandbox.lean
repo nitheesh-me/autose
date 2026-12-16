@@ -3,6 +3,7 @@ import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
 import PyExtracted.Src.Logic.Common.Environment
+import PyExtracted.Src.Logic.User_config
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -180,7 +181,7 @@ def Py.«logic».«common».«sandbox».«_account_home»  : Py.M String := do
   Py.builtinRaise "RuntimeError" "fell off the end"
 
 def Py.«logic».«common».«sandbox».«_bwrap»  : Py.M (Option String) := do
-  if (← (do let __v3 ← (do let __v2 ← (do let __v1 ← (Py.readGlobal "sys.platform"); (Py.fromValue __v1 : Py.M String)); pure ((Py.Str.startswith __v2 "linux"))); pure (!__v3))) then
+  if (← (do let __v3 ← (do let __v2 ← (do let __v1 ← (Py.readGlobal "sys.platform"); (Py.fromValue __v1 : Py.M String)); pure ((Py.Str.startswith __v2 "linux"))); pure ((!__v3)))) then
     Py.Value.platformDead
   return (← (do let __v4 ← Py.ext "shutil.which" [(Py.toValue ("bwrap" : String))]; (Py.fromValue __v4 : Py.M (Option String))))
 
@@ -189,7 +190,7 @@ def Py.«logic».«common».«sandbox».«_command_flags» («network» : Bool) 
   «flags» := ["--unshare-pid", "--unshare-ipc", "--unshare-uts", "--unshare-cgroup-try"]
   if «die_with_parent» then
     «flags» := «flags» ++ ["--die-with-parent"]
-  if !«network» then
+  if (!«network») then
     «flags» := «flags» ++ ["--unshare-net"]
   return «flags»
 
@@ -216,71 +217,11 @@ def Py.«logic».«common».«sandbox».«_flags» («table» : (List Py.«logic
                 «flags» := («flags» ++ ["--proc", «mount».«path»])
               else
                 if (← Py.__eq__ «mount».«kind» Py.«logic».«common».«sandbox».«HIDE») then
-                  if (← (do if (← (do let __v1 ← Py.ext "os.path.isdir" [(Py.toValue («mount».«path» : String))]; (Py.fromValue __v1 : Py.M Bool))) then (do let __v3 ← (do let __v2 ← Py.ext "os.path.islink" [(Py.toValue («mount».«path» : String))]; (Py.fromValue __v2 : Py.M Bool)); pure (!__v3)) else pure false)) then
+                  if (← (do if (← (do let __v1 ← Py.ext "os.path.isdir" [(Py.toValue («mount».«path» : String))]; (Py.fromValue __v1 : Py.M Bool))) then (do let __v3 ← (do let __v2 ← Py.ext "os.path.islink" [(Py.toValue («mount».«path» : String))]; (Py.fromValue __v2 : Py.M Bool)); pure ((!__v3))) else pure false)) then
                     «flags» := («flags» ++ ["--tmpfs", «mount».«path», "--remount-ro", «mount».«path»])
                   else
                     «flags» := («flags» ++ ["--ro-bind", "/dev/null", «mount».«path»])
   return «flags»
-
-
-def Py.«logic».«common».«sandbox».«_probe» («network» : Bool) : Py.M ((Option String) × String) := do
-  let mut «bwrap» : (Option String) := default
-  let mut «why» : String := default
-  let mut «result» : ((Option String) × String) := default
-  let mut «argv» : (List String) := default
-  let mut «_ds_7» : Bool := default
-  let mut «done» : Py.Value := default
-  let mut «said» : (List String) := default
-  let __cm1 := (Py.Value.handle "_thread.LockType" 2283052644)
-  let _ ← Py.ext "_thread.LockType.__enter__" [__cm1]
-  let __tok1 ← Py.token
-  try
-    if (← (do let __v3 ← (do let __v2 ← (Py.readGlobal "logic.common.sandbox._probed"); (Py.fromValue __v2 : Py.M (Py.Dict Bool ((Option String) × String)))); pure ((__v3.contains «network»)))) then
-      return (← (do let __v5 ← (do let __v4 ← (Py.readGlobal "logic.common.sandbox._probed"); (Py.fromValue __v4 : Py.M (Py.Dict Bool ((Option String) × String)))); Py.Dict.getItem __v5 «network»))
-    pure ()
-  catch __e1 =>
-    Py.markExited __tok1
-    if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
-      throw __e1
-  finally
-    if !(← Py.exitedQ __tok1) then
-      let _ ← Py.ext "_thread.LockType.__exit__" [__cm1, Py.Value.none]
-  «bwrap» := (← Py.«logic».«common».«sandbox».«_bwrap»)
-  if «bwrap».isNone then
-    «why» := (← (do if (← (do let __v7 ← (do let __v6 ← (Py.readGlobal "sys.platform"); (Py.fromValue __v6 : Py.M String)); pure ((Py.Str.startswith __v7 "linux")))) then pure "bubblewrap (bwrap) is not installed" else (do let __v9 ← (do let __v8 ← (Py.readGlobal "sys.platform"); (Py.fromValue __v8 : Py.M String)); pure (("there is no sandbox backend on " ++ __v9)))))
-    «result» := (let __t10 := ((), «why»); (none, __t10.2))
-  else
-    «argv» := (← (do let __v12 ← (do let __v11 ← Py.«logic».«common».«sandbox».«_command_flags» «network» true; pure (([(Py.narrow «bwrap»), "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc"] ++ __v11))); pure ((__v12 ++ ["--", "/bin/sh", "-c", ":"]))))
-    «_ds_7» := false
-    try
-      «done» := (← (do let __v17 ← (do let __v15 ← (do let __v14 ← (Py.readGlobal "subprocess.DEVNULL"); (Py.fromValue __v14 : Py.M Int)); pure ((Py.toValue (__v15 : Int)))); let __v18 ← (do let __v16 ← Py.«logic».«common».«environment».«child_environment» false; pure ((Py.toValue (__v16 : (Py.Dict String String))))); Py.ext "subprocess.run" [(Py.toValue («argv» : (List String))), (Py.Value.dict [(Py.Value.str "capture_output", (Py.toValue (true : Bool))), (Py.Value.str "text", (Py.toValue (true : Bool))), (Py.Value.str "timeout", (Py.toValue (10 : Int))), (Py.Value.str "stdin", __v17), (Py.Value.str "start_new_session", (Py.toValue (true : Bool))), (Py.Value.str "env", __v18)])]))
-      «_ds_7» := true
-    catch __e13 =>
-      if __e13.isa "OSError" || __e13.isa "SubprocessError" then
-        let «exc» := __e13
-        «result» := (let __t19 := ((), ("bwrap could not start (" ++ «exc».msg ++ ")")); (none, __t19.2))
-      else
-        throw __e13
-    if «_ds_7» then
-      if (← (do let __v21 ← (do let __v20 ← Py.ext "subprocess.CompletedProcess.returncode" [«done»]; (Py.fromValue __v20 : Py.M Int)); pure ((← Py.__eq__ __v21 0)))) then
-        «result» := (let __t22 := ((Py.narrow «bwrap»), ""); ((some __t22.1), __t22.2))
-      else
-        «said» := (← (do let __v26 ← (do let __v25 ← (do let __b24 ← (do let __v23 ← Py.ext "subprocess.CompletedProcess.stderr" [«done»]; (Py.fromValue __v23 : Py.M String)); (do if (← Py.__bool__ __b24) then pure __b24 else pure "")); pure ((Py.Str.strip __v25))); pure ((Py.Str.splitlines __v26))))
-        «result» := (← (do let __t33 ← (do let __v32 ← (do let __v31 ← (do let __v30 ← (do if (← Py.__bool__ «said») then (do let __v27 ← Py.List.getItem «said» (-1); pure ((Py.toValue (__v27 : String)))) else (do let __v29 ← (do let __v28 ← Py.ext "subprocess.CompletedProcess.returncode" [«done»]; (Py.fromValue __v28 : Py.M Int)); pure ((Py.toValue (__v29 : Int))))); Py.Value.strM __v30); pure (("bwrap cannot make a sandbox here (" ++ __v31 ++ ")"))); pure (((), __v32))); pure (none, __t33.2)))
-  let __cm34 := (Py.Value.handle "_thread.LockType" 2283052644)
-  let _ ← Py.ext "_thread.LockType.__enter__" [__cm34]
-  let __tok34 ← Py.token
-  try
-    let _ ← (do let __v36 ← (do let __v35 ← (Py.readGlobal "logic.common.sandbox._probed"); (Py.fromValue __v35 : Py.M (Py.Dict Bool ((Option String) × String)))); Py.writeGlobal "logic.common.sandbox._probed" (Py.toValue ((__v36.set «network» «result») : (Py.Dict Bool ((Option String) × String)))))
-    pure ()
-  catch __e34 =>
-    Py.markExited __tok34
-    if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm34, (Py.Value.str __e34.cls)])) then
-      throw __e34
-  finally
-    if !(← Py.exitedQ __tok34) then
-      let _ ← Py.ext "_thread.LockType.__exit__" [__cm34, Py.Value.none]
-  return «result»
 
 
 def Py.«logic».«common».«sandbox».«_real» («path» : Py.Value) : Py.M String := do
@@ -301,7 +242,7 @@ def Py.«logic».«common».«sandbox».«_repository_mounts» [Py.Funcs] («roo
   let mut «parent» : String := default
   «found» := []
   «marker» := (← (do let __v1 ← Py.ext "os.path.join" [(Py.toValue («root» : String)), (Py.toValue (".git" : String))]; (Py.fromValue __v1 : Py.M String)))
-  if (← (do if (← (do let __v2 ← Py.ext "os.path.isfile" [(Py.toValue («marker» : String))]; (Py.fromValue __v2 : Py.M Bool))) then (do let __v4 ← (do let __v3 ← Py.ext "os.path.islink" [(Py.toValue («marker» : String))]; (Py.fromValue __v3 : Py.M Bool)); pure (!__v4)) else pure false)) then
+  if (← (do if (← (do let __v2 ← Py.ext "os.path.isfile" [(Py.toValue («marker» : String))]; (Py.fromValue __v2 : Py.M Bool))) then (do let __v4 ← (do let __v3 ← Py.ext "os.path.islink" [(Py.toValue («marker» : String))]; (Py.fromValue __v3 : Py.M Bool)); pure ((!__v4))) else pure false)) then
     try
       «line» := (← (do let __v8 ← (do let __v7 ← (do let __v6 ← Py.ext "pathlib.Path" [(Py.toValue («marker» : String))]; Py.ext "pathlib.Path.read_text" [__v6, (Py.Value.dict [(Py.Value.str "encoding", (Py.toValue ("utf-8" : String))), (Py.Value.str "errors", (Py.toValue ("replace" : String)))])]); (Py.fromValue __v7 : Py.M String)); pure ((Py.Str.strip __v8))))
     catch __e5 =>
@@ -315,18 +256,138 @@ def Py.«logic».«common».«sandbox».«_repository_mounts» [Py.Funcs] («roo
       for «index» in (← (do let __v13 ← (do let __v12 ← Py.len «parts»; pure ((__v12 - 2))); Py.rangeOf __v13 0 (-1))) do
         if (← (do if (← (do let __v14 ← Py.List.getItem «parts» «index»; pure ((← Py.__eq__ __v14 ".git")))) then (do let __v15 ← Py.List.getItem «parts» («index» + 1); pure (([("worktrees", "modules").1, ("worktrees", "modules").2].contains __v15))) else pure false)) then
           «git_dir» := (Py.Str.join "/" (Py.List.slice «parts» none (some («index» + 1))))
-          if (← (do if (← (do let __v16 ← Py.callValue «exists» [(Py.toValue («git_dir» : String))]; (Py.fromValue __v16 : Py.M Bool))) then (do let __v17 ← Py.«logic».«common».«sandbox».«_under» «root» «git_dir»; pure (!__v17)) else pure false)) then
+          if (← (do if (← (do let __v16 ← Py.callValue «exists» [(Py.toValue («git_dir» : String))]; (Py.fromValue __v16 : Py.M Bool))) then (do let __v17 ← Py.«logic».«common».«sandbox».«_under» «root» «git_dir»; pure ((!__v17))) else pure false)) then
             «found» := «found» ++ [«git_dir»]
           break
   «parent» := (← (do let __v18 ← Py.ext "os.path.dirname" [(Py.toValue («root» : String))]; (Py.fromValue __v18 : Py.M String)))
   for _ in Py.forever do
-    if !(← (do let __v20 ← (do if (← Py.__bool__ «parent») then (do let __v19 ← (do pure (!(← Py.__eq__ «parent» "/"))); pure ((Py.toValue (__v19 : Bool)))) else pure (Py.toValue («parent» : String))); Py.__bool__ __v20)) then break
-    if (← (do let __v24 ← (do let __v23 ← (do let __v22 ← (do let __v21 ← Py.ext "os.path.join" [(Py.toValue («parent» : String)), (Py.toValue (".git" : String))]; (Py.fromValue __v21 : Py.M String)); pure ((Py.toValue (__v22 : String)))); Py.callValue «exists» [__v23]); (Py.fromValue __v24 : Py.M Bool))) then
-      if (← (do let __v26 ← (Py.anyM «homes» (fun «home» => Py.«logic».«common».«sandbox».«_under» «home» «parent»)); pure (!__v26))) then
+    if !(← (do if (← Py.__bool__ «parent») then (do pure (!(← Py.__eq__ «parent» "/"))) else pure false)) then break
+    if (← (do let __v22 ← (do let __v21 ← (do let __v20 ← (do let __v19 ← Py.ext "os.path.join" [(Py.toValue («parent» : String)), (Py.toValue (".git" : String))]; (Py.fromValue __v19 : Py.M String)); pure ((Py.toValue (__v20 : String)))); Py.callValue «exists» [__v21]); (Py.fromValue __v22 : Py.M Bool))) then
+      if (← (do let __v24 ← (Py.anyM «homes» (fun «home» => Py.«logic».«common».«sandbox».«_under» «home» «parent»)); pure ((!__v24)))) then
         «found» := «found» ++ [«parent»]
       break
-    «parent» := (← (do let __v27 ← Py.ext "os.path.dirname" [(Py.toValue («parent» : String))]; (Py.fromValue __v27 : Py.M String)))
+    «parent» := (← (do let __v25 ← Py.ext "os.path.dirname" [(Py.toValue («parent» : String))]; (Py.fromValue __v25 : Py.M String)))
   return «found»
+
+def Py.«logic».«common».«sandbox».«_policy_inputs» [Py.Funcs] («root» : String) («settings» : Py.«logic».«common».«sandbox».«SandboxSettings») («exists» : Py.Value) : Py.M Py.«logic».«common».«sandbox».«_Inputs» := do
+  let mut «homes» : Py.Value := default
+  let mut «home» : String := default
+  let mut «_ds_1» : Py.Value := default
+  let mut «path» : String := default
+  let mut «tools» : Py.Value := default
+  let mut «_ds_4» : Py.Value := default
+  let mut «caches» : Py.Value := default
+  let mut «secrets» : (List String) := default
+  let mut «hidden» : (List String) := default
+  let mut «_ds_7» : Py.Value := default
+  let mut «_ds_8» : Py.Value := default
+  let mut «_ds_9» : Py.Value := default
+  let mut «_ds_10» : (List String) := default
+  let mut «_ds_11» : (List String) := default
+  let mut «_ds_12» : (List String) := default
+  let mut «_ds_14» : Py.Value := default
+  let mut «_ds_13» : Py.Value := default
+  «homes» := (← Py.box "builtins.list" (Py.toValue ([] : (List String))))
+  for «given» in (← (do let __v4 ← (do let __v2 ← (do let __v1 ← Py.ext "os._Environ.get" [(Py.Value.handle "os._Environ" 4252822117), (Py.toValue ("HOME" : String)), (Py.toValue ("" : String))]; (Py.fromValue __v1 : Py.M String)); let __v3 ← Py.«logic».«common».«sandbox».«_account_home»; pure ((__v2, __v3))); pure ([__v4.1, __v4.2]))) do
+    if (← (do if (← Py.__bool__ «given») then (do let __v5 ← Py.ext "os.path.isabs" [(Py.toValue («given» : String))]; (Py.fromValue __v5 : Py.M Bool)) else pure false)) then
+      «home» := (← Py.«logic».«common».«sandbox».«_real» (Py.toValue («given» : String)))
+      if (← (do if (← (do pure (!(← Py.__eq__ «home» "/")))) then (do if (← (do let __v6 ← Py.callValue «exists» [(Py.toValue («home» : String))]; (Py.fromValue __v6 : Py.M Bool))) then (do let __v7 ← (do let __v ← Py.deref «homes»; (Py.fromValue __v : Py.M (List String))); pure (!(__v7.contains «home»))) else pure false) else pure false)) then
+        let _ ← Py.cAppend «homes» (Py.toValue («home» : String))
+  «_ds_1» := (← Py.box "builtins.list" (Py.toValue ([] : (List String))))
+  for __item in Py.PyIter.mk (← Py.iter «homes») do
+    let «_ds_2» ← (Py.fromValue __item : Py.M String)
+    for «_ds_3» in [Py.«logic».«common».«sandbox».«HOME_TOOLS».1, Py.«logic».«common».«sandbox».«HOME_TOOLS».2.1, Py.«logic».«common».«sandbox».«HOME_TOOLS».2.2.1, Py.«logic».«common».«sandbox».«HOME_TOOLS».2.2.2.1, Py.«logic».«common».«sandbox».«HOME_TOOLS».2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_TOOLS».2.2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_TOOLS».2.2.2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_TOOLS».2.2.2.2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_TOOLS».2.2.2.2.2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_TOOLS».2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_TOOLS».2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_TOOLS».2.2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_TOOLS».2.2.2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_TOOLS».2.2.2.2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_TOOLS».2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_TOOLS».2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_TOOLS».2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_TOOLS».2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_TOOLS».2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_TOOLS».2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_TOOLS».2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_TOOLS».2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_TOOLS».2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_TOOLS».2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_TOOLS».2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_TOOLS».2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_TOOLS».2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2] do
+      «path» := (← (do let __v8 ← Py.ext "os.path.join" [(Py.toValue («_ds_2» : String)), (Py.toValue («_ds_3» : String))]; (Py.fromValue __v8 : Py.M String)))
+      if (← (do let __v9 ← Py.callValue «exists» [(Py.toValue («path» : String))]; (Py.fromValue __v9 : Py.M Bool))) then
+        let _ ← Py.cAppend «_ds_1» (Py.toValue («path» : String))
+  «tools» := «_ds_1»
+  «_ds_4» := (← Py.box "builtins.list" (Py.toValue ([] : (List String))))
+  for __item in Py.PyIter.mk (← Py.iter «homes») do
+    let «_ds_5» ← (Py.fromValue __item : Py.M String)
+    for «_ds_6» in [Py.«logic».«common».«sandbox».«HOME_CACHES».1, Py.«logic».«common».«sandbox».«HOME_CACHES».2.1, Py.«logic».«common».«sandbox».«HOME_CACHES».2.2.1, Py.«logic».«common».«sandbox».«HOME_CACHES».2.2.2.1, Py.«logic».«common».«sandbox».«HOME_CACHES».2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_CACHES».2.2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_CACHES».2.2.2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_CACHES».2.2.2.2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_CACHES».2.2.2.2.2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_CACHES».2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_CACHES».2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_CACHES».2.2.2.2.2.2.2.2.2.2.2] do
+      «path» := (← (do let __v10 ← Py.ext "os.path.join" [(Py.toValue («_ds_5» : String)), (Py.toValue («_ds_6» : String))]; (Py.fromValue __v10 : Py.M String)))
+      if (← (do if (← (do let __v11 ← Py.callValue «exists» [(Py.toValue («path» : String))]; (Py.fromValue __v11 : Py.M Bool))) then (do let __v12 ← Py.ext "os.path.isdir" [(Py.toValue («path» : String))]; (Py.fromValue __v12 : Py.M Bool)) else pure false)) then
+        let _ ← Py.cAppend «_ds_4» (Py.toValue («path» : String))
+  «caches» := «_ds_4»
+  «secrets» := (← (List.flatten <$> ((← (do let __v ← Py.deref «homes»; (Py.fromValue __v : Py.M (List String))))).mapM (fun «home» => (List.flatten <$> ([Py.«logic».«common».«sandbox».«HOME_SECRETS».1, Py.«logic».«common».«sandbox».«HOME_SECRETS».2.1, Py.«logic».«common».«sandbox».«HOME_SECRETS».2.2.1, Py.«logic».«common».«sandbox».«HOME_SECRETS».2.2.2.1, Py.«logic».«common».«sandbox».«HOME_SECRETS».2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_SECRETS».2.2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_SECRETS».2.2.2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_SECRETS».2.2.2.2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_SECRETS».2.2.2.2.2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_SECRETS».2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_SECRETS».2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_SECRETS».2.2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_SECRETS».2.2.2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_SECRETS».2.2.2.2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_SECRETS».2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_SECRETS».2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_SECRETS».2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_SECRETS».2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«sandbox».«HOME_SECRETS».2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2]).mapM (fun «name» => ((fun __x => [__x]) <$> (do let __v13 ← Py.ext "os.path.join" [(Py.toValue («home» : String)), (Py.toValue («name» : String))]; (Py.fromValue __v13 : Py.M String))))))))
+  pure ()
+  «secrets» := (← (do let __v16 ← (do let __v15 ← (do let __v14 ← Py.«logic».«user_config».«user_config_dir»; Py.ext "pathlib.Path.__str__" [__v14]); (Py.fromValue __v15 : Py.M String)); pure («secrets» ++ [__v16])))
+  «secrets» := (← (do let __v18 ← (List.flatten <$> («settings».«hide»).mapM (fun «path» => ((fun __x => [__x]) <$> (do let __v17 ← Py.ext "os.path.expanduser" [(Py.toValue («path» : String))]; (Py.fromValue __v17 : Py.M String))))); pure ((«secrets» ++ __v18))))
+  «hidden» := (← (do let __v29 ← (do ((← (do let __v27 ← (do let __v26 ← (do let __v25 ← (List.flatten <$> («secrets»).mapM (fun «path» => (do if (← (do let __v24 ← Py.callValue «exists» [(Py.toValue («path» : String))]; (Py.fromValue __v24 : Py.M Bool))) then ((fun __x => [__x]) <$> Py.«logic».«common».«sandbox».«_real» (Py.toValue («path» : String))) else pure []))); pure ((Py.dedup __v25))); pure ((__v26.map (fun (x : String) => Py.toValue x)))); pure ((Py.setDiff (fun x y => Py.Value.pyEq x y) __v27 (Py.dedup [(Py.toValue ("/" : String))])))))).mapM (fun __x28 => (Py.fromValue __x28 : Py.M String))); pure ((Py.sorted __v29))))
+  «_ds_7» := «homes»
+  «_ds_8» := «tools»
+  «_ds_9» := «caches»
+  «_ds_10» := (← (List.flatten <$> (Py.«logic».«common».«sandbox».«RUN_KEEP»).mapM (fun «path» => (do if (← (do let __v30 ← Py.callValue «exists» [(Py.toValue («path» : String))]; (Py.fromValue __v30 : Py.M Bool))) then ((fun __x => [__x]) <$> Py.«logic».«common».«sandbox».«_real» (Py.toValue («path» : String))) else pure []))))
+  «_ds_11» := (← (do let __v36 ← (do let __c31 ← (do let __v ← Py.deref «homes»; (Py.fromValue __v : Py.M (List String))); Py.«logic».«common».«sandbox».«_repository_mounts» «root» __c31 «exists» : Py.M (List String)); let __v37 ← (List.flatten <$> ((← (List.flatten <$> («settings».«expose»).mapM (fun «given» => ((fun __x => [__x]) <$> (do let __v34 ← (do let __v33 ← (do let __v32 ← Py.ext "os.path.expanduser" [(Py.toValue («given» : String))]; (Py.fromValue __v32 : Py.M String)); pure ((Py.toValue (__v33 : String)))); Py.«logic».«common».«sandbox».«_real» __v34)))))).mapM (fun «path» => (do if (← (do if (← (do let __v35 ← Py.callValue «exists» [(Py.toValue («path» : String))]; (Py.fromValue __v35 : Py.M Bool))) then (do pure (!(← Py.__eq__ «path» "/"))) else pure false)) then pure [«path»] else pure []))); pure ((__v36 ++ __v37))))
+  «_ds_12» := (← (List.flatten <$> ((← (do let __v39 ← (do let __v38 ← Py.ext "os.path.join" [(Py.toValue («root» : String)), (Py.toValue (".git" : String))]; (Py.fromValue __v38 : Py.M String)); pure ([__v39])))).mapM (fun «git» => (do if (← (do if (← (do let __v40 ← Py.ext "os.path.isdir" [(Py.toValue («git» : String))]; (Py.fromValue __v40 : Py.M Bool))) then (do let __v42 ← (do let __v41 ← Py.ext "os.path.islink" [(Py.toValue («git» : String))]; (Py.fromValue __v41 : Py.M Bool)); pure ((!__v42))) else pure false)) then pure [«git»] else pure []))))
+  «_ds_14» := (← Py.box "builtins.list" (Py.toValue ([] : (List String))))
+  for «_ds_15» in [(".git", ".git/config", ".git/hooks").1, (".git", ".git/config", ".git/hooks").2.1, (".git", ".git/config", ".git/hooks").2.2] do
+    if (← (do let __v47 ← (do let __v46 ← (do let __v45 ← (do let __v44 ← (do let __v43 ← Py.ext "os.path.join" [(Py.toValue («root» : String)), (Py.toValue (".git" : String))]; (Py.fromValue __v43 : Py.M String)); pure ((Py.toValue (__v44 : String)))); Py.ext "os.path.islink" [__v45]); (Py.fromValue __v46 : Py.M Bool)); pure ((!__v47)))) then
+      «path» := (← (do let __v48 ← Py.ext "os.path.join" [(Py.toValue («root» : String)), (Py.toValue («_ds_15» : String))]; (Py.fromValue __v48 : Py.M String)))
+      if (← (do if (← (do let __v49 ← Py.callValue «exists» [(Py.toValue («path» : String))]; (Py.fromValue __v49 : Py.M Bool))) then (do if (← (do let __v51 ← (do let __v50 ← Py.ext "os.path.islink" [(Py.toValue («path» : String))]; (Py.fromValue __v50 : Py.M Bool)); pure ((!__v51)))) then (do if (← (do pure (!(← Py.__eq__ «_ds_15» ".git")))) then pure true else (do let __v52 ← Py.ext "os.path.isfile" [(Py.toValue («path» : String))]; (Py.fromValue __v52 : Py.M Bool))) else pure false) else pure false)) then
+        let _ ← Py.cAppend «_ds_14» (Py.toValue («path» : String))
+  «_ds_13» := «_ds_14»
+  return (← (do let __v54 ← (do let __v ← Py.deref «_ds_7»; (Py.fromValue __v : Py.M (List String))); let __v55 ← (do let __v ← Py.deref «_ds_8»; (Py.fromValue __v : Py.M (List String))); let __v56 ← (do let __v ← Py.deref «_ds_9»; (Py.fromValue __v : Py.M (List String))); let __v57 ← (do let __v ← Py.deref «_ds_13»; (Py.fromValue __v : Py.M (List String))); let __v58 ← (List.flatten <$> («hidden»).mapM (fun «path» => (do if (← (do let __v53 ← Py.«logic».«common».«sandbox».«_under» «root» «path»; pure ((!__v53)))) then pure [«path»] else pure []))); pure (({ «homes» := __v54, «tools» := __v55, «caches» := __v56, «run_keep» := «_ds_10», «shown» := «_ds_11», «pinned» := «_ds_12», «protected» := __v57, «hidden» := __v58 } : Py.«logic».«common».«sandbox».«_Inputs»))))
+
+def Py.«logic».«common».«sandbox».«_probe» («network» : Bool) : Py.M ((Option String) × String) := do
+  let mut «bwrap» : (Option String) := default
+  let mut «why» : String := default
+  let mut «result» : ((Option String) × String) := default
+  let mut «argv» : (List String) := default
+  let mut «_ds_16» : Bool := default
+  let mut «done» : Py.Value := default
+  let mut «said» : (List String) := default
+  let __cm1 := (Py.Value.handle "_thread.LockType" 2283052644)
+  let _ ← Py.ext "_thread.LockType.__enter__" [__cm1]
+  let __tok1 ← Py.token
+  try
+    if (← (do let __v3 ← (do let __v2 ← (Py.readGlobal "logic.common.sandbox._probed"); (Py.fromValue __v2 : Py.M (Py.Dict Bool ((Option String) × String)))); pure ((__v3.contains «network»)))) then
+      return (← (do let __v5 ← (do let __v4 ← (Py.readGlobal "logic.common.sandbox._probed"); (Py.fromValue __v4 : Py.M (Py.Dict Bool ((Option String) × String)))); Py.Dict.getItem __v5 «network» (Py.Value.pyRepr (Py.toValue («network» : Bool)))))
+    pure ()
+  catch __e1 =>
+    Py.markExited __tok1
+    if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
+      throw __e1
+  finally
+    if !(← Py.exitedQ __tok1) then
+      let _ ← Py.ext "_thread.LockType.__exit__" [__cm1, Py.Value.none]
+  «bwrap» := (← Py.«logic».«common».«sandbox».«_bwrap»)
+  if «bwrap».isNone then
+    «why» := (← (do if (← (do let __v7 ← (do let __v6 ← (Py.readGlobal "sys.platform"); (Py.fromValue __v6 : Py.M String)); pure ((Py.Str.startswith __v7 "linux")))) then pure "bubblewrap (bwrap) is not installed" else (do let __v9 ← (do let __v8 ← (Py.readGlobal "sys.platform"); (Py.fromValue __v8 : Py.M String)); pure (("there is no sandbox backend on " ++ __v9)))))
+    «result» := (let __t10 := ((), «why»); (none, __t10.2))
+  else
+    «argv» := (← (do let __v12 ← (do let __v11 ← Py.«logic».«common».«sandbox».«_command_flags» «network» true; pure (([(Py.narrow «bwrap»), "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc"] ++ __v11))); pure ((__v12 ++ ["--", "/bin/sh", "-c", ":"]))))
+    «_ds_16» := false
+    try
+      «done» := (← (do let __v17 ← (do let __v15 ← (do let __v14 ← (Py.readGlobal "subprocess.DEVNULL"); (Py.fromValue __v14 : Py.M Int)); pure ((Py.toValue (__v15 : Int)))); let __v18 ← (do let __v16 ← Py.«logic».«common».«environment».«child_environment» false; pure ((Py.toValue (__v16 : (Py.Dict String String))))); Py.ext "subprocess.run" [(Py.toValue («argv» : (List String))), (Py.Value.dict [(Py.Value.str "capture_output", (Py.toValue (true : Bool))), (Py.Value.str "text", (Py.toValue (true : Bool))), (Py.Value.str "timeout", (Py.toValue (10 : Int))), (Py.Value.str "stdin", __v17), (Py.Value.str "start_new_session", (Py.toValue (true : Bool))), (Py.Value.str "env", __v18)])]))
+      «_ds_16» := true
+    catch __e13 =>
+      if __e13.isa "OSError" || __e13.isa "SubprocessError" then
+        let «exc» := __e13
+        «result» := (let __t19 := ((), ("bwrap could not start (" ++ «exc».msg ++ ")")); (none, __t19.2))
+      else
+        throw __e13
+    if «_ds_16» then
+      if (← (do let __v21 ← (do let __v20 ← Py.ext "subprocess.CompletedProcess.returncode" [«done»]; (Py.fromValue __v20 : Py.M Int)); pure ((← Py.__eq__ __v21 0)))) then
+        «result» := (let __t22 := ((Py.narrow «bwrap»), ""); ((some __t22.1), __t22.2))
+      else
+        «said» := (← (do let __v26 ← (do let __v25 ← (do let __b24 ← (do let __v23 ← Py.ext "subprocess.CompletedProcess.stderr" [«done»]; (Py.fromValue __v23 : Py.M String)); (do if (← Py.__bool__ __b24) then pure __b24 else pure "")); pure ((Py.Str.strip __v25))); pure ((Py.Str.splitlines __v26))))
+        «result» := (← (do let __t33 ← (do let __v32 ← (do let __v31 ← (do let __v30 ← (do if (← Py.__bool__ «said») then (do let __v27 ← Py.List.getItem «said» (-1); pure ((Py.toValue (__v27 : String)))) else (do let __v29 ← (do let __v28 ← Py.ext "subprocess.CompletedProcess.returncode" [«done»]; (Py.fromValue __v28 : Py.M Int)); pure ((Py.toValue (__v29 : Int))))); Py.Value.strM __v30); pure (("bwrap cannot make a sandbox here (" ++ __v31 ++ ")"))); pure (((), __v32))); pure (none, __t33.2)))
+  let __cm34 := (Py.Value.handle "_thread.LockType" 2283052644)
+  let _ ← Py.ext "_thread.LockType.__enter__" [__cm34]
+  let __tok34 ← Py.token
+  try
+    let _ ← (do let __v36 ← (do let __v35 ← (Py.readGlobal "logic.common.sandbox._probed"); (Py.fromValue __v35 : Py.M (Py.Dict Bool ((Option String) × String)))); Py.writeGlobal "logic.common.sandbox._probed" (Py.toValue ((__v36.set «network» «result») : (Py.Dict Bool ((Option String) × String)))))
+    pure ()
+  catch __e34 =>
+    Py.markExited __tok34
+    if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm34, (Py.Value.str __e34.cls)])) then
+      throw __e34
+  finally
+    if !(← Py.exitedQ __tok34) then
+      let _ ← Py.ext "_thread.LockType.__exit__" [__cm34, Py.Value.none]
+  return «result»
+
 
 
 def Py.«logic».«common».«sandbox».«current_settings»  : Py.M Py.«logic».«common».«sandbox».«SandboxSettings» := do
@@ -365,6 +426,22 @@ def Py.«logic».«common».«sandbox».«auto_approval_notice» («settings» :
   if (← (do if «found».«active» then pure true else Py.__eq__ «found».«settings».«mode» "require")) then
     return none
   return (some "Auto-approval is on and commands do not run in a sandbox here: a command the shell check does not recognise can reach outside the workspace with nobody reading it first. Turn auto-approval off to be asked, or install bubblewrap.")
+
+def Py.«logic».«common».«sandbox».«configure» («settings» : Py.«logic».«common».«sandbox».«SandboxSettings») : Py.M Unit := do
+  let __cm1 := (Py.Value.handle "_thread.LockType" 2283052644)
+  let _ ← Py.ext "_thread.LockType.__enter__" [__cm1]
+  let __tok1 ← Py.token
+  try
+    Py.writeGlobal "logic.common.sandbox._settings" (Py.toValue («settings» : Py.«logic».«common».«sandbox».«SandboxSettings»))
+    pure ()
+  catch __e1 =>
+    Py.markExited __tok1
+    if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
+      throw __e1
+  finally
+    if !(← Py.exitedQ __tok1) then
+      let _ ← Py.ext "_thread.LockType.__exit__" [__cm1, Py.Value.none]
+  return ()
 
 def Py.«logic».«common».«sandbox».«mount_table» («root» : String) («homes» : (List String)) («tools» : (List String)) («caches» : (List String)) («run_keep» : (List String)) («shown» : (List String)) («pinned» : (List String)) («protected» : (List String)) («hidden» : (List String)) : Py.M (List Py.«logic».«common».«sandbox».«Mount») := do
   let mut «table» : (List Py.«logic».«common».«sandbox».«Mount») := default
@@ -412,3 +489,26 @@ def Py.«logic».«common».«sandbox».«resolve_mount» («table» : (List Py.
     if (← Py.«logic».«common».«sandbox».«_under» «path» «mount».«path») then
       «found» := (some «mount»)
   return «found»
+
+def Py.«logic».«common».«sandbox».«table_for» [Py.Funcs] («root» : Py.Value) («settings» : (Option Py.«logic».«common».«sandbox».«SandboxSettings»)) : Py.M (List Py.«logic».«common».«sandbox».«Mount») := do
+  let mut «real» : String := default
+  let mut «found» : Py.«logic».«common».«sandbox».«_Inputs» := default
+  «real» := (← Py.«logic».«common».«sandbox».«_real» «root»)
+  «found» := (← (do let __c1 ← (do if (← Py.__bool__ «settings») then pure (Py.narrow «settings») else Py.«logic».«common».«sandbox».«current_settings»); Py.«logic».«common».«sandbox».«_policy_inputs» «real» __c1 (Py.Value.record "builtins.function" [("__qualname__", Py.Value.str "genericpath.exists")]) : Py.M Py.«logic».«common».«sandbox».«_Inputs»))
+  return (← Py.«logic».«common».«sandbox».«mount_table» «real» «found».«homes» «found».«tools» «found».«caches» «found».«run_keep» «found».«shown» «found».«pinned» «found».«protected» «found».«hidden»)
+
+def Py.«logic».«common».«sandbox».«wrap» [Py.Funcs] («argv» : (List String)) («root» : Py.Value) («cwd» : Py.Value) («die_with_parent» : Bool) : Py.M (Option (List String)) := do
+  let mut «settings» : Py.«logic».«common».«sandbox».«SandboxSettings» := default
+  let mut «bwrap» : (Option String) := default
+  let mut «_» : Py.Value := default
+  «settings» := (← Py.«logic».«common».«sandbox».«current_settings»)
+  if (← Py.__eq__ «settings».«mode» "off") then
+    return none
+  let __t1 ← Py.«logic».«common».«sandbox».«_probe» «settings».«network»
+  «bwrap» := __t1.1
+  if «bwrap».isNone then
+    return none
+  return (← (do let __v12 ← (do let __v11 ← (do let __v9 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.«logic».«common».«sandbox».«table_for» «root» (some «settings»); Py.«logic».«common».«sandbox».«_flags» __v3); pure (([(Py.narrow «bwrap»)] ++ __v4))); let __v6 ← Py.«logic».«common».«sandbox».«_command_flags» «settings».«network» «die_with_parent»; pure ((__v5 ++ __v6))); let __v10 ← (do let __v8 ← (do let __v7 ← (do if (← Py.__bool__ «cwd») then pure «cwd» else pure «root»); Py.«logic».«common».«sandbox».«_real» __v7); pure (["--chdir", __v8, "--"])); pure ((__v9 ++ __v10))); pure ((__v11 ++ «argv»))); pure ((some __v12))))
+
+def Py.«logic».«common».«sandbox».«shell» [Py.Funcs] («command» : String) («root» : Py.Value) («cwd» : Py.Value) («die_with_parent» : Bool) : Py.M (Option (List String)) := do
+  return (← Py.«logic».«common».«sandbox».«wrap» ["/bin/sh", "-c", «command»] «root» «cwd» «die_with_parent»)

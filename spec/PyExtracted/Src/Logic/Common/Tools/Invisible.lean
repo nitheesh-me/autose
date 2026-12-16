@@ -17,3 +17,20 @@ def Py.«logic».«common».«tools».«invisible».«_is_invisible» («ch» : 
   let mut «category» : String := default
   «category» := (← (do let __v1 ← Py.ext "unicodedata.category" [(Py.toValue («ch» : String))]; (Py.fromValue __v1 : Py.M String)))
   return (← (do if (← (do if (← Py.__eq__ «category» "Zs") then (do pure (!(← Py.__eq__ «ch» " "))) else pure false)) then pure true else (do if (← (do let __v2 ← Py.ord «ch»; pure (decide (__v2 > 127)))) then Py.__eq__ «category» "Cf" else pure false)))
+
+def Py.«logic».«common».«tools».«invisible».«invisible_note» («text» : String) («first_line» : Int) : Py.M String := do
+  let mut «counts» : Py.Value := default
+  let mut «names» : String := default
+  let mut «first» : Int := default
+  let mut «line» : Int := default
+  let mut «start» : Int := default
+  let mut «before» : String := default
+  «counts» := (← (do let __v2 ← (do let __v1 ← (List.flatten <$> ((«text».toList.map String.singleton)).mapM (fun «ch» => (do if (← Py.«logic».«common».«tools».«invisible».«_is_invisible» «ch») then pure [«ch»] else pure []))); pure ((Py.toValue (__v1 : (List String))))); Py.ext "collections.Counter" [__v2]))
+  if (← (do let __v3 ← Py.__bool__ «counts»; pure ((!__v3)))) then
+    return ""
+  «names» := (← (do let __v16 ← (List.flatten <$> ((← (do let __v10 ← Py.ext "collections.Counter.most_common" [«counts»]; (Py.fromValue __v10 : Py.M (List (String × Int)))))).mapM (fun («ch», «n») => ((fun __x => [__x]) <$> (do let __v14 ← (do let __v11 ← Py.ord «ch»; Py.formatInt __v11 "04X"); let __v15 ← (do let __v13 ← (do let __v12 ← Py.ext "unicodedata.name" [(Py.toValue («ch» : String)), (Py.toValue ("unnamed" : String))]; (Py.fromValue __v12 : Py.M String)); pure ((Py.Str.lower __v13))); pure (("U+" ++ __v14 ++ " " ++ __v15 ++ " (" ++ Py.PyStr.str «n» ++ "x)")))))); pure ((Py.Str.join ", " __v16))))
+  «first» := (← (do let __v19 ← (List.flatten <$> ((← (do let __v18 ← Py.ext "collections.Counter.__iter__" [«counts»]; (Py.fromValue __v18 : Py.M (List String))))).mapM (fun «ch» => pure [(Py.Str.find «text» «ch»)])); Py.min? __v19))
+  «line» := («first_line» + (Py.Str.countIn «text» "\n" (some 0) (some «first»)))
+  «start» := ((Py.Str.rfindIn «text» "\n" (some 0) (some «first»)) + 1)
+  «before» := (Py.Str.slice «text» (some (max «start» («first» - 12))) (some «first»))
+  return (← (do let __v24 ← Py.__repr__ «before»; let __v25 ← (do let __v23 ← (do let __v22 ← (do let __v21 ← (do let __v20 ← Py.ext "collections.Counter.most_common" [«counts», (Py.toValue (1 : Int))]; (Py.fromValue __v20 : Py.M (List (String × Int)))); Py.List.getItem __v21 0); pure (__v22.1)); Py.«logic».«common».«tools».«invisible».«_escape» __v23); pure (("\n\n[Note: this text holds characters that do not show: " ++ «names» ++ ". The first is on line " ++ Py.PyStr.str «line» ++ ", right after " ++ __v24 ++ ". A pattern that should match those lines must allow for them, e.g. " ++ __v25 ++ "? in a regex.]"))))

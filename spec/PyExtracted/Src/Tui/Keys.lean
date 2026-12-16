@@ -18,9 +18,9 @@ def Py.«tui».«keys».«KeyReader».«__init__» («self» : Py.Value) («stre
   let _ ← Py.ext "atexit.register" [(Py.methodValue «self» "tui.keys.KeyReader.stop")]
   return ()
 
-def Py.«tui».«keys».«KeyReader».«_fd» («self» : Py.Value) : Py.M (Option Int) := do
+def Py.«tui».«keys».«KeyReader».«_fd» [Py.Funcs] («self» : Py.Value) : Py.M (Option Int) := do
   try
-    return (← (do let __v2 ← (do let __o := (← Py.getAttr «self» "_stream"); match __o with | .handle __c _ => (do Py.ext (__c ++ ".fileno") [__o]) | __v => Py.Value.castError "the method fileno of a value, dynamically" __v); (Py.fromValue __v2 : Py.M (Option Int))))
+    return (← (do let __v2 ← (do let __o := (← Py.getAttr «self» "_stream"); match __o with | .handle __c _ => (do let __f ← Py.ext (__c ++ ".fileno") [__o]; Py.callValueKw __f [] []) | .none => Py.builtinRaise "AttributeError" "'NoneType' object has no attribute 'fileno'" | __v => Py.Value.castError "the method fileno of a value, dynamically" __v); (Py.fromValue __v2 : Py.M (Option Int))))
   catch __e1 =>
     if __e1.isa "AttributeError" || __e1.isa "ValueError" || __e1.isa "OSError" then
       return none
@@ -31,11 +31,11 @@ def Py.«tui».«keys».«KeyReader».«_fd» («self» : Py.Value) : Py.M (Opti
 def Py.«tui».«keys».«KeyReader».«active» («self» : Py.Value) : Py.M Bool := do
   return (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_saved"; (Py.fromValue __v1 : Py.M (Option (List Py.Value)))); pure (__v2.isSome)))
 
-def Py.«tui».«keys».«KeyReader».«available» («self» : Py.Value) : Py.M Bool := do
+def Py.«tui».«keys».«KeyReader».«available» [Py.Funcs] («self» : Py.Value) : Py.M Bool := do
   if (← (do let __v1 ← (Py.readGlobal "tui.keys.termios"); pure (__v1.isNone))) then
-    return false
+    return (← Py.Value.castError "code the type checker finds unreachable" Py.Value.none)
   try
-    return (← (do let __v7 ← (do let __b6 ← (do let __v5 ← Py.getAttr «self» "_stream"; pure (!__v5.isNone)); (do if __b6 then (do let __o := (← Py.getAttr «self» "_stream"); match __o with | .handle __c _ => (do Py.ext (__c ++ ".isatty") [__o]) | __v => Py.Value.castError "the method isatty of a value, dynamically" __v) else pure (Py.toValue (__b6 : Bool)))); Py.__bool__ __v7))
+    return (← (do if (← (do let __v5 ← Py.getAttr «self» "_stream"; pure (!__v5.isNone))) then (do let __v6 ← (do let __o := (← Py.getAttr «self» "_stream"); match __o with | .handle __c _ => (do let __f ← Py.ext (__c ++ ".isatty") [__o]; Py.callValueKw __f [] []) | .none => Py.builtinRaise "AttributeError" "'NoneType' object has no attribute 'isatty'" | __v => Py.Value.castError "the method isatty of a value, dynamically" __v); Py.__bool__ __v6) else pure false))
   catch __e2 =>
     if __e2.isa "AttributeError" || __e2.isa "ValueError" then
       return false
@@ -43,11 +43,11 @@ def Py.«tui».«keys».«KeyReader».«available» («self» : Py.Value) : Py.M
       throw __e2
   Py.builtinRaise "RuntimeError" "fell off the end"
 
-def Py.«tui».«keys».«KeyReader».«read» («self» : Py.Value) : Py.M String := do
+def Py.«tui».«keys».«KeyReader».«read» [Py.Funcs] («self» : Py.Value) : Py.M String := do
   let mut «fd» : (Option Int) := default
   let mut «chunks» : (List String) := default
   let mut «data» : Py.Bytes := default
-  if (← (do let __v1 ← Py.«tui».«keys».«KeyReader».«active» «self»; pure (!__v1))) then
+  if (← (do let __v1 ← Py.«tui».«keys».«KeyReader».«active» «self»; pure ((!__v1)))) then
     return ""
   «fd» := (← Py.«tui».«keys».«KeyReader».«_fd» «self»)
   if «fd».isNone then
@@ -57,9 +57,9 @@ def Py.«tui».«keys».«KeyReader».«read» («self» : Py.Value) : Py.M Stri
     for _ in Py.forever do
       if !(← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.ext "select.select" [(Py.toValue ([(Py.narrow «fd»)] : (List Int))), (Py.toValue ([] : (List Unit))), (Py.toValue ([] : (List Unit))), (Py.toValue (0 : Int))]; (Py.fromValue __v3 : Py.M ((List Int) × (List Unit) × (List Unit)))); pure (__v4.1)); Py.__bool__ __v5)) then break
       «data» := (← (do let __v6 ← Py.ext "os.read" [(Py.toValue ((Py.narrow «fd») : Int)), (Py.toValue (1024 : Int))]; (Py.fromValue __v6 : Py.M Py.Bytes)))
-      if !(Py.truthy «data») then
+      if (← (do let __v7 ← Py.__bool__ «data»; pure ((!__v7)))) then
         break
-      «chunks» := (← (do let __v7 ← Py.Bytes.decode «data» "utf-8" "ignore"; pure («chunks» ++ [__v7])))
+      «chunks» := (← (do let __v8 ← Py.Bytes.decode «data» "utf-8" "ignore"; pure («chunks» ++ [__v8])))
   catch __e2 =>
     if __e2.isa "OSError" then
       return (Py.Str.join "" «chunks»)
@@ -67,11 +67,11 @@ def Py.«tui».«keys».«KeyReader».«read» («self» : Py.Value) : Py.M Stri
       throw __e2
   return (Py.Str.join "" «chunks»)
 
-def Py.«tui».«keys».«KeyReader».«start» («self» : Py.Value) : Py.M Unit := do
+def Py.«tui».«keys».«KeyReader».«start» [Py.Funcs] («self» : Py.Value) : Py.M Unit := do
   let mut «self» := «self»
   let mut «fd» : (Option Int) := default
   let mut «saved» : (List Py.Value) := default
-  if (← (do if (← Py.«tui».«keys».«KeyReader».«active» «self») then pure true else (do let __v1 ← Py.«tui».«keys».«KeyReader».«available» «self»; pure (!__v1)))) then
+  if (← (do if (← Py.«tui».«keys».«KeyReader».«active» «self») then pure true else (do let __v1 ← Py.«tui».«keys».«KeyReader».«available» «self»; pure ((!__v1))))) then
     return ()
   «fd» := (← Py.«tui».«keys».«KeyReader».«_fd» «self»)
   if «fd».isNone then
@@ -87,7 +87,7 @@ def Py.«tui».«keys».«KeyReader».«start» («self» : Py.Value) : Py.M Uni
   Py.setAttr «self» "_saved" (Py.toValue ((some «saved») : (Option (List Py.Value))))
   return ()
 
-def Py.«tui».«keys».«KeyReader».«stop» («self» : Py.Value) : Py.M Unit := do
+def Py.«tui».«keys».«KeyReader».«stop» [Py.Funcs] («self» : Py.Value) : Py.M Unit := do
   let mut «self» := «self»
   let mut «_ds_1» : (List Py.Value) := default
   let mut «_ds_2» : Unit := default

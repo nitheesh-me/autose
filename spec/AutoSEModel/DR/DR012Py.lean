@@ -86,9 +86,10 @@ open Py Py.Effects
 
 abbrev AReq := Py.«logic».«common».«approval».«ApprovalRequest»
 /-- An argument's text when it is a string with something besides whitespace, stripped. -/
-def strNE : Value → Option String
-  | .str s => if Py.Str.strip s = "" then none else some (Py.Str.strip s)
-  | _ => none
+def strNE (v : Value) : Option String :=
+  match v.asStr? with
+  | some s => if Py.Str.strip s = "" then none else some (Py.Str.strip s)
+  | none => none
 
 /-- The first of `_SUMMARY_KEYS` whose argument is such a string, stripped. -/
 def firstKey (r : AReq) : Option String :=
@@ -106,31 +107,28 @@ def SStepQ (v0 : Value) : SStep → Prop
 /-- One step of the loop over `_SUMMARY_KEYS`. -/
 theorem summary_step (v : Value) :
     Triple (fun _ => True) (do
-      let d ← (do
-        let v3 ← (if v.isa "str" = true then (do
-            let v2 ← (do let v1 ← (fromValue v : M String); pure (Py.Str.strip v1)); pure (toValue v2))
-          else pure (toValue (v.isa "str")))
-        Py.__bool__ v3)
+      let d ← (if v.isa "str" = true then (do
+            let v2 ← (do let v1 ← (fromValue v : M String); pure (Py.Str.strip v1)); Py.__bool__ v2)
+          else pure false)
       if d = true then (do
           let s ← (do let v4 ← (fromValue v : M String); pure (Py.Str.strip v4))
           pure (ForInStep.done (some s, v)))
       else pure (ForInStep.yield ((none : Option String), v)) : M SStep) (SStepQ v) (fun _ => True) := by
   by_cases hs : v.isa "str" = true
-  · simp only [hs, ite_true, bind_assoc, pure_bind, Py.bool_value]
+  · simp only [hs, ite_true, bind_assoc, pure_bind, Py.bool_string]
     refine triple_bind (triple_fromValue_string v) fun s hv => ?_
-    subst hv
     by_cases he : Py.Str.strip s = ""
-    · have : (toValue (Py.Str.strip s)).truthy = false := by simp [toValue, Value.truthy, he]
+    · have : Py.truthy (Py.Str.strip s) = false := by simp [Py.truthy, Truthy.truthy, he]
       simp only [this, Bool.false_eq_true, ite_false]
-      exact triple_pure _ ⟨rfl, by simp [strNE, he]⟩
-    · have : (toValue (Py.Str.strip s)).truthy = true := by simp [toValue, Value.truthy, he]
+      exact triple_pure _ ⟨rfl, by simp [strNE, hv, he]⟩
+    · have : Py.truthy (Py.Str.strip s) = true := by simp [Py.truthy, Truthy.truthy, he]
       simp only [this, ite_true]
       refine triple_bind (triple_fromValue_string _) fun s' hs' => triple_pure _ ?_
-      cases hs'; simp [SStepQ, strNE, he]
+      rw [hv] at hs'; cases hs'; simp [SStepQ, strNE, hv, he]
   · have hb : (v.isa "str") = false := by simpa using hs
-    simp only [hb, Bool.false_eq_true, ite_false, pure_bind, Py.bool_value]
+    simp only [hb, Bool.false_eq_true, ite_false, pure_bind]
     refine triple_pure _ ⟨rfl, ?_⟩
-    cases v <;> simp_all [strNE, Value.isa, Value.typeName]
+    cases v <;> simp_all [strNE, Value.isa, Value.typeName, Py.Value.asStr?, Value.tagged?]
 
 /-- DR-012.c2 on the extracted `ApprovalRequest.summary`: the user is shown the concrete call. When
 any of `command`, `url`, `query`, `path` holds a string with something besides whitespace, the

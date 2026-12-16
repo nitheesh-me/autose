@@ -3,8 +3,13 @@ import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
 import PyExtracted.Src.Gui
+import PyExtracted.Src.Gui.Automation
+import PyExtracted.Src.Gui.Service
 import PyExtracted.Src.Logic
 import PyExtracted.Src.Logic.Common.Environment
+import PyExtracted.Src.Logic.Common.Sandbox
+import PyExtracted.Src.Logic.Credentials
+import PyExtracted.Src.Logic.Inference.Ollama_chat
 import PyExtracted.Src.Logic.Tiers
 
 set_option linter.unusedVariables false
@@ -59,3 +64,87 @@ def Py.«gui».«cli».«parse_args» («argv» : (Option (List String))) : Py.M
   let _ ← Py.ext "argparse.ArgumentParser.add_argument" [«parser», (Py.toValue ("--verbose" : String)), (Py.Value.dict [(Py.Value.str "action", (Py.toValue ("store_true" : String))), (Py.Value.str "help", (Py.toValue ("log every HTTP request to stderr" : String)))])]
   let _ ← Py.ext "argparse.ArgumentParser.add_argument" [«parser», (Py.toValue ("--version" : String)), (Py.Value.dict [(Py.Value.str "action", (Py.toValue ("version" : String))), (Py.Value.str "version", (Py.toValue (("autose dashboard " ++ Py.«logic».«__version__») : String)))])]
   return (← Py.ext "argparse.ArgumentParser.parse_args" [«parser», (Py.toValue («argv» : (Option (List String))))])
+
+def Py.«gui».«cli».«serve» [Py.Funcs] («config» : Py.«logic».«config».«AutoSEConfig») («config_path» : Py.Value) («host» : String) («port» : Int) («tier» : (Option String)) («resume» : (Option String)) («open_browser» : Bool) («verbose» : Bool) («service» : Bool) : Py.M Int := do
+  let mut «open_browser» := «open_browser»
+  let mut «bridge» : Py.Value := default
+  let mut «token» : String := default
+  let mut «dashboard» : Py.Value := default
+  let mut «workspace» : Py.Value := default
+  let mut «opening» : (Py.Dict String Py.Value) := default
+  pure ()
+  pure ()
+  «bridge» := (← (do let __o ← Py.alloc "gui.bridge.SessionBridge"; let _ ← Py.«gui».«bridge».«SessionBridge».«__init__» __o «config» «config_path» «tier» «resume» Py.«gui».«bridge».«APPROVAL_TIMEOUT_SECONDS» Py.Value.none (Py.Value.record "builtins.function" [("__qualname__", Py.Value.str "time.time")]) Py.«gui».«automation».«TICK_SECONDS» (Py.Value.record "builtins.function" [("__qualname__", Py.Value.str "logic.automation.run_watch_command")]); pure __o))
+  if «service» then
+    pure ()
+    «token» := (← Py.«gui».«service».«stable_token» Py.Value.none)
+    «open_browser» := false
+  else
+    «token» := (← (do let __v1 ← Py.ext "secrets.token_urlsafe" [(Py.toValue (24 : Int))]; (Py.fromValue __v1 : Py.M String)))
+  try
+    «dashboard» := (← Py.«gui».«server».«create_dashboard» «bridge» «host» «port» «token» «verbose»)
+  catch __e2 =>
+    if __e2.isa "OSError" then
+      let «exc» := __e2
+      let _ ← (do let __v4 ← (do let __v3 ← (Py.readGlobal "sys.stderr"); Py.ext "builtins.print" [(Py.toValue (("cannot serve on " ++ «host» ++ ":" ++ Py.PyStr.str «port» ++ " — " ++ «exc».msg) : String)), (Py.Value.dict [(Py.Value.str "file", __v3)])]); (Py.fromValue __v4 : Py.M Unit))
+      return Py.«gui».«cli».«EXIT_CONFIGURATION»
+    else
+      throw __e2
+  «workspace» := (← Py.«logic».«config».«AutoSEConfig».«resolve_workspace_root» «config»)
+  let _ ← (do let __v5 ← Py.ext "builtins.print" [(Py.toValue (("AutoSE dashboard " ++ Py.«logic».«__version__») : String))]; (Py.fromValue __v5 : Py.M Unit))
+  let _ ← (do let __v12 ← (do let __v11 ← (do let __v10 ← (do let __v9 ← (do let __v8 ← Py.ext "pathlib.Path.__str__" [«workspace»]; (Py.fromValue __v8 : Py.M String)); pure (("  workspace  " ++ __v9))); pure ((Py.toValue (__v10 : String)))); Py.ext "builtins.print" [__v11]); (Py.fromValue __v12 : Py.M Unit))
+  let _ ← (do let __v17 ← (do let __v16 ← (do let __v15 ← (do let __v14 ← Py.«gui».«server».«Dashboard».«url» «dashboard»; pure (("  open       " ++ __v14))); pure ((Py.toValue (__v15 : String)))); Py.ext "builtins.print" [__v16]); (Py.fromValue __v17 : Py.M Unit))
+  if !([("127.0.0.1", "localhost", "::1").1, ("127.0.0.1", "localhost", "::1").2.1, ("127.0.0.1", "localhost", "::1").2.2].contains «host») then
+    let _ ← (do let __v18 ← Py.ext "builtins.print" [(Py.toValue ("  warning    this is reachable from the network. Anyone with the URL can drive an agent inside that workspace." : String))]; (Py.fromValue __v18 : Py.M Unit))
+  if «service» then
+    let _ ← (do let __v19 ← Py.ext "builtins.print" [(Py.toValue ("  token      kept across restarts; delete the token file to rotate it" : String))]; (Py.fromValue __v19 : Py.M Unit))
+  let _ ← (do let __v20 ← Py.ext "builtins.print" [(Py.toValue ("  stop       ctrl-c" : String))]; (Py.fromValue __v20 : Py.M Unit))
+  let _ ← (do let __o := (← (Py.readGlobal "sys.stdout")); match __o with | .ref "logic.inference.openai_compatible._ControlTokenFilter" _ => (do (do let __v21 ← Py.«logic».«inference».«openai_compatible».«_ControlTokenFilter».«flush» __o; pure ((Py.toValue (__v21 : String))))) | .handle __c _ => (do let __f ← Py.ext (__c ++ ".flush") [__o]; Py.callValueKw __f [] []) | .none => Py.builtinRaise "AttributeError" "'NoneType' object has no attribute 'flush'" | __v => Py.Value.castError "the method flush of a value, dynamically" __v)
+  «opening» := (← Py.«gui».«bridge».«SessionBridge».«snapshot» «bridge»)
+  if (← (do let __v23 ← (do let __v22 ← Py.Dict.getItem «opening» "ready" (Py.Value.pyRepr (Py.toValue ("ready" : String))); Py.__bool__ __v22); pure ((!__v23)))) then
+    let _ ← (do let __v30 ← (do let __v29 ← (do let __v28 ← (do let __v27 ← (do let __v26 ← Py.Dict.getItem «opening» "problem" (Py.Value.pyRepr (Py.toValue ("problem" : String))); Py.Value.strM __v26); pure (("  note       no model yet — " ++ __v27))); pure ((Py.toValue (__v28 : String)))); Py.ext "builtins.print" [__v29]); (Py.fromValue __v30 : Py.M Unit))
+  if «open_browser» then
+    let _ ← (do let __v35 ← (do let __v34 ← (do let __v33 ← (do let __v32 ← (do let __v31 ← Py.«gui».«server».«Dashboard».«url» «dashboard»; pure ([__v31])); pure ((Py.Value.tuple ((__v32 : (List String)).map Py.toValue)))); Py.ext "threading.Thread" [(Py.Value.dict [(Py.Value.str "target", (Py.Value.record "builtins.function" [("__qualname__", Py.Value.str "gui.cli._open_browser")])), (Py.Value.str "args", __v33), (Py.Value.str "daemon", (Py.toValue (true : Bool)))])]); Py.ext "threading.Thread.start" [__v34]); (Py.fromValue __v35 : Py.M Unit))
+  let _ ← Py.«gui».«bridge».«SessionBridge».«start_automation» «bridge»
+  try
+    let __w38 ← Py.withGen Py.«logic».«common».«processes».«exit_cleanly_on_termination» (fun (__x38 : Unit) => (do
+        let _ ← (do let __v37 ← Py.ext "socketserver.BaseServer.serve_forever" [«dashboard»]; (Py.fromValue __v37 : Py.M Unit))
+        return ((Py.Flow.next : Py.Flow Int), ()) : Py.M (Py.Flow Int × (Unit))))
+    match __w38.1 with
+    | .ret __v => return __v
+    | _ => pure ()
+  catch __e36 =>
+    if __e36.isa "KeyboardInterrupt" then
+      let _ ← (do let __v39 ← Py.ext "builtins.print" []; (Py.fromValue __v39 : Py.M Unit))
+    else
+      throw __e36
+  finally
+    let _ ← Py.«gui».«server».«Dashboard».«stop» «dashboard»
+    let _ ← (do let __v40 ← Py.ext "socketserver.ThreadingMixIn.server_close" [«dashboard»]; (Py.fromValue __v40 : Py.M Unit))
+  return Py.«gui».«cli».«EXIT_OK»
+
+def Py.«gui».«cli».«main» [Py.Funcs] («argv» : (Option (List String))) : Py.M Int := do
+  let mut «args» : Py.Value := default
+  let mut «config» : Py.«logic».«config».«AutoSEConfig» := default
+  let mut «unconfined» : (Option String) := default
+  «args» := (← Py.«gui».«cli».«parse_args» «argv»)
+  if (← (do let __v1 ← Py.ext "argparse.Namespace.install_service" [«args»]; Py.__bool__ __v1)) then
+    pure ()
+    return (← (do let __c4 ← (do if (← (do let __v2 ← Py.ext "argparse.Namespace.workspace" [«args»]; pure (!__v2.isNone))) then (do let __v3 ← Py.ext "argparse.Namespace.workspace" [«args»]; Py.ext "pathlib.Path" [__v3]) else Py.ext "pathlib.Path.cwd" []); let __c5 ← Py.ext "argparse.Namespace.port" [«args»]; let __c6 ← Py.ext "argparse.Namespace.host" [«args»]; (do let __v7 ← (Py.fromValue __c5 : Py.M Int); let __v8 ← (Py.fromValue __c6 : Py.M String); Py.«gui».«service».«install_service» __c4 __v7 __v8 none none (Py.Value.record "builtins.function" [("__qualname__", Py.Value.str "builtins.print")])) : Py.M Int))
+  try
+    «config» := (← (do let __c10 ← Py.ext "argparse.Namespace.config" [«args»]; let __c11 ← Py.ext "argparse.Namespace.workspace" [«args»]; Py.«logic».«config».«load_config» __c10 __c11 none : Py.M Py.«logic».«config».«AutoSEConfig»))
+  catch __e9 =>
+    if __e9.isa "ConfigurationError" then
+      let «exc» := __e9
+      let _ ← (do let __v13 ← (do let __v12 ← (Py.readGlobal "sys.stderr"); Py.ext "builtins.print" [(Py.toValue (("configuration: " ++ «exc».msg) : String)), (Py.Value.dict [(Py.Value.str "file", __v12)])]); (Py.fromValue __v13 : Py.M Unit))
+      return Py.«gui».«cli».«EXIT_CONFIGURATION»
+    else
+      throw __e9
+  if (← (do if (← (do let __v14 ← Py.ext "argparse.Namespace.workspace" [«args»]; pure (!__v14.isNone))) then pure true else (do let __v15 ← Py.ext "argparse.Namespace.auto_approve" [«args»]; Py.__bool__ __v15))) then
+    «config» := (← (do let __v19 ← (do if (← (do let __v16 ← Py.ext "argparse.Namespace.workspace" [«args»]; pure (!__v16.isNone))) then (do let __v17 ← Py.ext "argparse.Namespace.workspace" [«args»]; Py.ext "pathlib.Path" [__v17]) else pure «config».«workspace_root»); let __v20 ← (do let __v18 ← (do if «config».«auto_approve» then pure (Py.toValue («config».«auto_approve» : Bool)) else Py.ext "argparse.Namespace.auto_approve" [«args»]); (Py.fromValue __v18 : Py.M Bool)); let __v21 ← (do if (← Py.__bool__ «config».«auto_approve_authorized_by») then pure «config».«auto_approve_authorized_by» else Py.«gui».«cli».«_invoking_user»); pure ({ «config» with «workspace_root» := __v19, «auto_approve» := __v20, «auto_approve_authorized_by» := __v21 })))
+  for «message» in «config».«warnings» do
+    let _ ← (do let __v23 ← (do let __v22 ← (Py.readGlobal "sys.stderr"); Py.ext "builtins.print" [(Py.toValue (("warning: " ++ «message») : String)), (Py.Value.dict [(Py.Value.str "file", __v22)])]); (Py.fromValue __v23 : Py.M Unit))
+  «unconfined» := (← (do if «config».«auto_approve» then Py.«logic».«common».«sandbox».«auto_approval_notice» none else pure none))
+  if (← Py.__bool__ «unconfined») then
+    let _ ← (do let __v25 ← (do let __v24 ← (Py.readGlobal "sys.stderr"); Py.ext "builtins.print" [(Py.toValue (("warning: " ++ (Py.narrow «unconfined»)) : String)), (Py.Value.dict [(Py.Value.str "file", __v24)])]); (Py.fromValue __v25 : Py.M Unit))
+  return (← (do let __c26 ← Py.ext "argparse.Namespace.config" [«args»]; let __c27 ← Py.ext "argparse.Namespace.host" [«args»]; let __c28 ← Py.ext "argparse.Namespace.port" [«args»]; let __c29 ← Py.ext "argparse.Namespace.tier" [«args»]; let __c30 ← Py.ext "argparse.Namespace.resume" [«args»]; let __c31 ← Py.ext "argparse.Namespace.open_browser" [«args»]; let __c32 ← Py.ext "argparse.Namespace.verbose" [«args»]; let __c33 ← Py.ext "argparse.Namespace.service" [«args»]; (do let __v34 ← (Py.fromValue __c27 : Py.M String); let __v35 ← (Py.fromValue __c28 : Py.M Int); let __v36 ← (Py.fromValue __c29 : Py.M (Option String)); let __v37 ← (Py.fromValue __c30 : Py.M (Option String)); let __v38 ← (Py.fromValue __c31 : Py.M Bool); let __v39 ← (Py.fromValue __c32 : Py.M Bool); let __v40 ← (Py.fromValue __c33 : Py.M Bool); Py.«gui».«cli».«serve» «config» __c26 __v34 __v35 __v36 __v37 __v38 __v39 __v40) : Py.M Int))

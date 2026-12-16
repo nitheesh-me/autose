@@ -287,7 +287,14 @@ def QuietS (α : Type) [FromValue α] : Prop := ∀ v : Value, Still (fromValue 
 
 theorem quietS_value : QuietS Value := fun _ => still_pure _
 theorem quietS_string : QuietS String := fun v => by
-  cases v <;> first | exact still_pure _ | exact still_castError _ _
+  cases v with
+  | record c fs =>
+    show Still (match (Value.record c fs).tagged? with
+      | some s => pure s | Option.none => (Value.record c fs).castError "expected str, got")
+    cases (Value.record c fs).tagged? with
+    | some s => exact still_pure _
+    | none => exact still_castError _ _
+  | _ => first | exact still_pure _ | exact still_castError _ _
 theorem quietS_int : QuietS Int := fun v => by
   cases v <;> first | exact still_pure _ | exact still_castError _ _
 theorem quietS_unit : QuietS Unit := fun v => by

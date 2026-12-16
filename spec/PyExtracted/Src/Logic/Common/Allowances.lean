@@ -33,6 +33,175 @@ instance : Py.PyObject Py.«logic».«common».«allowances».«Allowance» wher
     if !(← Py.__eq__ a.«pattern» b.«pattern») then return false
     return true
 
+structure Py.«logic».«common».«allowances».«AllowanceOffer» where
+  «allowance» : (Option Py.«logic».«common».«allowances».«Allowance»)
+  «reason» : String
+  deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«common».«allowances».«AllowanceOffer» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«common».«allowances».«AllowanceOffer» := ⟨fun x => .record "logic.common.allowances.AllowanceOffer" [("allowance", Py.toValue x.«allowance»), ("reason", Py.toValue x.«reason»)]⟩
+
+instance : Py.FromValue Py.«logic».«common».«allowances».«AllowanceOffer» where
+  fromValue
+  | .record _ fs => do pure { «allowance» := (← Py.fieldOf "logic.common.allowances.AllowanceOffer" fs "allowance"), «reason» := (← Py.fieldOf "logic.common.allowances.AllowanceOffer" fs "reason") }
+  | v => v.castError "expected logic.common.allowances.AllowanceOffer, got"
+
+def Py.«logic».«common».«allowances».«NO_SANDBOX_REASON» : String :=
+  "commands do not run in a sandbox here, so every command is shown to you"
+
+def Py.«logic».«common».«allowances».«_default_cwd» («arguments» : (Py.Dict String Py.Value)) : Py.M Bool := do
+  let mut «cwd» : Py.Value := default
+  «cwd» := («arguments».getD "cwd" Py.Value.none)
+  return («cwd».isNone || ([("", ".").1, ("", ".").2].any (fun __i => Py.Value.pyEq «cwd» (Py.toValue __i))))
+
+def Py.«logic».«common».«allowances».«_BEFORE_PAREN» : (Py.Dict String String) :=
+  (Py.Dict.ofList [("<", "<(…) (a command's output)"), (">", ">(…) (a command's input)"), ("@", "@(…) (a file-name pattern)"), ("+", "+(…) (a file-name pattern)")])
+
+def Py.«logic».«common».«allowances».«_DOUBLED» : (Py.Dict String String) :=
+  (Py.Dict.ofList [("<", "<< (a here-document, whose body the shell expands)"), ("(", "(( (arithmetic, which the shell evaluates)")])
+
+def Py.«logic».«common».«allowances».«_EXPANDS» : (Py.Dict String String) :=
+  (Py.Dict.ofList [("$", "$ (a variable or a command's output)"), ("`", "` (a command's output)"), ("*", "* (a file-name pattern)"), ("?", "? (a file-name pattern)"), ("[", "[ (a file-name pattern)"), ("{", "{ (braces, as in {a,b})"), ("~", "~ (a home directory)"), ("\\", "\\ (an escape)"), ("!", "! (history or negation)")])
+
+def Py.«logic».«common».«allowances».«_EXPANDS_QUOTED» : (List String) :=
+  (Py.dedup ("$`\\".toList.map String.singleton))
+
+def Py.«logic».«common».«allowances».«_WORD_BREAK» : (List String) :=
+  (Py.dedup (" \t\n;&|()<>".toList.map String.singleton))
+
+def Py.«logic».«common».«allowances».«_contexts» («command» : String) : Py.M ((List String) × String) := do
+  let mut «contexts» : (List String) := default
+  let mut «state» : String := default
+  let mut «at_start» : Bool := default
+  «contexts» := []
+  «state» := ""
+  «at_start» := true
+  for «char» in («command».toList.map String.singleton) do
+    if (← Py.__bool__ «state») then
+      «contexts» := «contexts» ++ [«state»]
+      if (← (do if (← Py.__eq__ «state» "#") then Py.__eq__ «char» "\n" else pure false)) then
+        «state» := ""
+        «at_start» := true
+      else
+        if (← (do if (Py.Str.contains "'\"" «state») then Py.__eq__ «char» «state» else pure false)) then
+          «state» := ""
+    else
+      if (← (do if (Py.Str.contains "'\"" «char») then pure true else (do let __v1 ← Py.__eq__ «char» "#"; pure ((__v1 && «at_start»))))) then
+        «contexts» := «contexts» ++ [«char»]
+        «state» := «char»
+        «at_start» := false
+      else
+        «contexts» := «contexts» ++ [""]
+        «at_start» := (Py.«logic».«common».«allowances».«_WORD_BREAK».contains «char»)
+  return (← (do let __v3 ← (do let __v2 ← Py.__eq__ «state» "#"; pure ((if __v2 then "" else «state»))); pure ((«contexts», __v3))))
+
+def Py.«logic».«common».«allowances».«_once_reason» («command» : String) : Py.M String := do
+  let mut «contexts» : (List String) := default
+  let mut «still_open» : String := default
+  let mut «what» : String := default
+  let __t1 ← Py.«logic».«common».«allowances».«_contexts» «command»
+  «contexts» := __t1.1
+  «still_open» := __t1.2
+  for («index», («char», «where»)) in (← (do let __v2 ← Py.zipStrict («command».toList.map String.singleton) «contexts»; pure ((Py.List.enumerate __v2)))) do
+    «what» := ""
+    if (← (do let __v3 ← Py.__eq__ «where» ""; pure ((__v3 && (Py.«logic».«common».«allowances».«_EXPANDS».contains «char»))))) then
+      «what» := (← Py.Dict.getItem Py.«logic».«common».«allowances».«_EXPANDS» «char» (Py.Value.pyRepr (Py.toValue («char» : String))))
+    else
+      if (← (do if (← Py.__eq__ «where» "") then (do if (Py.«logic».«common».«allowances».«_BEFORE_PAREN».contains «char») then Py.__eq__ (Py.Str.slice «command» (some («index» + 1)) (some («index» + 2))) "(" else pure false) else pure false)) then
+        «what» := (← Py.Dict.getItem Py.«logic».«common».«allowances».«_BEFORE_PAREN» «char» (Py.Value.pyRepr (Py.toValue («char» : String))))
+      else
+        if (← (do if (← Py.__eq__ «where» "") then (do if (Py.«logic».«common».«allowances».«_DOUBLED».contains «char») then Py.__eq__ (Py.Str.slice «command» (some («index» + 1)) (some («index» + 2))) «char» else pure false) else pure false)) then
+          «what» := (← Py.Dict.getItem Py.«logic».«common».«allowances».«_DOUBLED» «char» (Py.Value.pyRepr (Py.toValue («char» : String))))
+        else
+          if (← (do let __v4 ← Py.__eq__ «where» "\""; pure ((__v4 && (Py.«logic».«common».«allowances».«_EXPANDS_QUOTED».contains «char»))))) then
+            «what» := (← Py.Dict.getItem Py.«logic».«common».«allowances».«_EXPANDS» «char» (Py.Value.pyRepr (Py.toValue («char» : String))))
+    if (← Py.__bool__ «what») then
+      return ("it expands " ++ «what» ++ ", whose result is not in the command's text and can change from one run to the next")
+  if (← Py.__bool__ «still_open») then
+    return "a quote in it is not closed"
+  return ""
+
+def Py.«logic».«common».«allowances».«_BLANKS» : String :=
+  " \t"
+
+def Py.«logic».«common».«allowances».«_ENDS» : String :=
+  " \t\n"
+
+def Py.«logic».«common».«allowances».«normalise» («command» : String) : Py.M String := do
+  let mut «text» : String := default
+  let mut «contexts» : (List String) := default
+  let mut «_still_open» : String := default
+  let mut «out» : (List String) := default
+  let mut «blank» : Bool := default
+  «text» := (Py.Str.stripChars «command» Py.«logic».«common».«allowances».«_ENDS»)
+  if (Py.Str.contains «text» "\n") then
+    return «text»
+  let __t1 ← Py.«logic».«common».«allowances».«_contexts» «text»
+  «contexts» := __t1.1
+  «_still_open» := __t1.2
+  «out» := []
+  «blank» := false
+  for («char», «where») in (← Py.zipStrict («text».toList.map String.singleton) «contexts») do
+    if (← (do let __v2 ← Py.__eq__ «where» ""; pure ((__v2 && (Py.Str.contains Py.«logic».«common».«allowances».«_BLANKS» «char»))))) then
+      if (!«blank») then
+        «out» := «out» ++ [" "]
+      «blank» := true
+    else
+      «out» := «out» ++ [«char»]
+      «blank» := false
+  return (Py.Str.join "" «out»)
+
+def Py.«logic».«common».«allowances».«_offer» («request» : Py.«logic».«common».«approval».«ApprovalRequest») : Py.M Py.«logic».«common».«allowances».«AllowanceOffer» := do
+  let mut «tool» : String := default
+  let mut «command» : Py.Value := default
+  let mut «reason» : String := default
+  let mut «url» : Py.Value := default
+  let mut «host» : (Option String) := default
+  «tool» := «request».«tool_name»
+  if (← Py.__eq__ «tool» "run_command") then
+    «command» := («request».«arguments».getD "command" Py.Value.none)
+    if (← (do if (!(Py.Value.isa «command» "str")) then pure true else (do let __v3 ← (do let __v2 ← (do let __v1 ← (Py.fromValue «command» : Py.M String); pure ((Py.Str.strip __v1))); Py.__bool__ __v2); pure ((!__v3))))) then
+      return ({ «allowance» := none, «reason» := "there is no command to describe" } : Py.«logic».«common».«allowances».«AllowanceOffer»)
+    if (← (do let __v4 ← Py.«logic».«common».«allowances».«_default_cwd» «request».«arguments»; pure ((!__v4)))) then
+      return ({ «allowance» := none, «reason» := "it runs in another directory (cwd), which an allowance does not hold" } : Py.«logic».«common».«allowances».«AllowanceOffer»)
+    «reason» := (← (do let __v5 ← (Py.fromValue «command» : Py.M String); Py.«logic».«common».«allowances».«_once_reason» __v5))
+    if (← Py.__bool__ «reason») then
+      return ({ «allowance» := none, «reason» := «reason» } : Py.«logic».«common».«allowances».«AllowanceOffer»)
+    return (← (do let __v9 ← (do let __v8 ← (do let __v7 ← (do let __v6 ← (Py.fromValue «command» : Py.M String); Py.«logic».«common».«allowances».«normalise» __v6); pure (({ «tool» := «tool», «pattern» := __v7 } : Py.«logic».«common».«allowances».«Allowance»))); pure ((some __v8))); pure (({ «allowance» := __v9, «reason» := "" } : Py.«logic».«common».«allowances».«AllowanceOffer»))))
+  if (← Py.__eq__ «tool» "fetch_url") then
+    «url» := («request».«arguments».getD "url" Py.Value.none)
+    «host» := (← (do if (Py.Value.isa «url» "str") then (do let __v13 ← (do let __v12 ← (do let __v11 ← (do let __v10 ← (Py.fromValue «url» : Py.M String); pure ((Py.toValue (__v10 : String)))); Py.ext "urllib.parse.urlparse" [__v11]); Py.ext "urllib.parse.ParseResult.hostname" [__v12]); (Py.fromValue __v13 : Py.M (Option String))) else pure none))
+    if (← (do let __v14 ← Py.__bool__ «host»; pure ((!__v14)))) then
+      return ({ «allowance» := none, «reason» := "the address has no host" } : Py.«logic».«common».«allowances».«AllowanceOffer»)
+    return ({ «allowance» := (some ({ «tool» := «tool», «pattern» := (Py.Str.lower (Py.narrow «host»)) } : Py.«logic».«common».«allowances».«Allowance»)), «reason» := "" } : Py.«logic».«common».«allowances».«AllowanceOffer»)
+  return ({ «allowance» := (some ({ «tool» := «tool», «pattern» := "" } : Py.«logic».«common».«allowances».«Allowance»)), «reason» := "" } : Py.«logic».«common».«allowances».«AllowanceOffer»)
+
+def Py.«logic».«common».«allowances».«commands_confined»  : Py.M Bool := do
+  return (← (do let __v1 ← Py.«logic».«common».«sandbox».«status» none; pure (__v1.«active»)))
+
+def Py.«logic».«common».«allowances».«offer_for» («request» : Py.«logic».«common».«approval».«ApprovalRequest») («confined» : (Option Bool)) : Py.M Py.«logic».«common».«allowances».«AllowanceOffer» := do
+  let mut «confined» := «confined»
+  if (← Py.__eq__ «request».«tool_name» "run_command") then
+    if «confined».isNone then
+      «confined» := (← (do let __v1 ← Py.«logic».«common».«allowances».«commands_confined»; pure ((some __v1))))
+    if (!(Py.narrow «confined»)) then
+      return ({ «allowance» := none, «reason» := Py.«logic».«common».«allowances».«NO_SANDBOX_REASON» } : Py.«logic».«common».«allowances».«AllowanceOffer»)
+  return (← Py.«logic».«common».«allowances».«_offer» «request»)
+
+def Py.«logic».«common».«allowances».«standing_for» («request» : Py.«logic».«common».«approval».«ApprovalRequest») («allowances» : (List Py.«logic».«common».«allowances».«Allowance»)) («confined» : (Option Bool)) : Py.M (Option Py.«logic».«common».«allowances».«Allowance») := do
+  let mut «offered» : (Option Py.«logic».«common».«allowances».«Allowance») := default
+  let mut «have» : (Py.Dict (String × String) Py.«logic».«common».«allowances».«Allowance») := default
+  «offered» := (← (do let __v1 ← Py.«logic».«common».«allowances».«offer_for» «request» «confined»; pure (__v1.«allowance»)))
+  if «offered».isNone then
+    return none
+  «have» := (Py.Dict.ofList («allowances».map (fun «item» => ((«item».«tool», «item».«pattern»), «item»))))
+  return («have».get? ((Py.narrow «offered»).«tool», (Py.narrow «offered»).«pattern»))
+
+def Py.«logic».«common».«allowances».«Allowance».«covers» («self» : Py.«logic».«common».«allowances».«Allowance») («request» : Py.«logic».«common».«approval».«ApprovalRequest») («confined» : (Option Bool)) : Py.M Bool := do
+  return (← (do let __v1 ← Py.«logic».«common».«allowances».«standing_for» «request» [«self»] «confined»; pure ((← Py.isIdentical (Py.toValue (__v1 : (Option Py.«logic».«common».«allowances».«Allowance»))) (Py.toValue («self» : Py.«logic».«common».«allowances».«Allowance»))))))
+
 def Py.«logic».«common».«allowances».«Allowance».«key» («self» : Py.«logic».«common».«allowances».«Allowance») : Py.M String := do
   return («self».«tool» ++ ":" ++ «self».«pattern»)
 
@@ -48,21 +217,6 @@ def Py.«logic».«common».«allowances».«Allowance».«label» («self» : P
 
 def Py.«logic».«common».«allowances».«Allowance».«to_dict» («self» : Py.«logic».«common».«allowances».«Allowance») : Py.M (Py.Dict String String) := do
   return (← (do let __v1 ← Py.«logic».«common».«allowances».«Allowance».«key» «self»; let __v2 ← Py.«logic».«common».«allowances».«Allowance».«label» «self»; pure ((Py.Dict.ofList [("id", __v1), ("tool", «self».«tool»), ("pattern", «self».«pattern»), ("label", __v2)]))))
-
-structure Py.«logic».«common».«allowances».«AllowanceOffer» where
-  «allowance» : (Option Py.«logic».«common».«allowances».«Allowance»)
-  «reason» : String
-  deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
-
-instance : Py.Opaque Py.«logic».«common».«allowances».«AllowanceOffer» := ⟨⟩
-
-/-- As a dynamic value: field by field. -/
-instance : Py.ToValue Py.«logic».«common».«allowances».«AllowanceOffer» := ⟨fun x => .record "logic.common.allowances.AllowanceOffer" [("allowance", Py.toValue x.«allowance»), ("reason", Py.toValue x.«reason»)]⟩
-
-instance : Py.FromValue Py.«logic».«common».«allowances».«AllowanceOffer» where
-  fromValue
-  | .record _ fs => do pure { «allowance» := (← Py.fieldOf "logic.common.allowances.AllowanceOffer" fs "allowance"), «reason» := (← Py.fieldOf "logic.common.allowances.AllowanceOffer" fs "reason") }
-  | v => v.castError "expected logic.common.allowances.AllowanceOffer, got"
 
 instance : Py.PyObject Py.«logic».«common».«allowances».«AllowanceOffer» where
   typeName := "AllowanceOffer"
@@ -84,146 +238,12 @@ def Py.«logic».«common».«allowances».«AllowanceOffer».«to_dict» («sel
     return none
   return (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.«logic».«common».«allowances».«Allowance».«to_dict» (Py.narrow «self».«allowance»); (Py.fromValue (Py.toValue (__v1 : (Py.Dict String String))) : Py.M (Py.Dict String Py.Value))); pure ((Py.Dict.ofList ((__v2.entries))))); pure ((some __v3))))
 
-def Py.«logic».«common».«allowances».«NO_SANDBOX_REASON» : String :=
-  "commands do not run in a sandbox here, so every command is shown to you"
-
-def Py.«logic».«common».«allowances».«_BEFORE_PAREN» : (Py.Dict String String) :=
-  (Py.Dict.ofList [("<", "<(…) (a command's output)"), (">", ">(…) (a command's input)"), ("@", "@(…) (a file-name pattern)"), ("+", "+(…) (a file-name pattern)")])
-
-def Py.«logic».«common».«allowances».«_BLANKS» : String :=
-  " \t"
-
-def Py.«logic».«common».«allowances».«_DOUBLED» : (Py.Dict String String) :=
-  (Py.Dict.ofList [("<", "<< (a here-document, whose body the shell expands)"), ("(", "(( (arithmetic, which the shell evaluates)")])
-
-def Py.«logic».«common».«allowances».«_ENDS» : String :=
-  " \t\n"
-
-def Py.«logic».«common».«allowances».«_EXPANDS» : (Py.Dict String String) :=
-  (Py.Dict.ofList [("$", "$ (a variable or a command's output)"), ("`", "` (a command's output)"), ("*", "* (a file-name pattern)"), ("?", "? (a file-name pattern)"), ("[", "[ (a file-name pattern)"), ("{", "{ (braces, as in {a,b})"), ("~", "~ (a home directory)"), ("\\", "\\ (an escape)"), ("!", "! (history or negation)")])
-
-def Py.«logic».«common».«allowances».«_EXPANDS_QUOTED» : (List String) :=
-  (Py.dedup ("$`\\".toList.map String.singleton))
-
 
 def Py.«logic».«common».«allowances».«_WHOLE_TOOLS» : (List String) :=
   (Py.dedup Py.«logic».«common».«allowances».«_TOOL_PHRASES».keys)
 
-def Py.«logic».«common».«allowances».«_WORD_BREAK» : (List String) :=
-  (Py.dedup (" \t\n;&|()<>".toList.map String.singleton))
-
 def Py.«logic».«common».«allowances».«__all__» : (List String) :=
   ["Allowance", "AllowanceOffer", "allowance_for_rule", "commands_confined", "normalise", "offer_for", "standing_for"]
-
-def Py.«logic».«common».«allowances».«_contexts» («command» : String) : Py.M ((List String) × String) := do
-  let mut «contexts» : (List String) := default
-  let mut «state» : String := default
-  let mut «at_start» : Bool := default
-  let mut «_ds_1» : String := default
-  let mut «_ds_2» : Bool := default
-  «contexts» := []
-  «state» := ""
-  «at_start» := true
-  for «char» in («command».toList.map String.singleton) do
-    if (← Py.__bool__ «state») then
-      «contexts» := «contexts» ++ [«state»]
-      if (← (do if (← Py.__eq__ «state» "#") then Py.__eq__ «char» "\n" else pure false)) then
-        «state» := ""
-        «at_start» := true
-      else
-        if (← (do if (Py.Str.contains "'\"" «state») then Py.__eq__ «char» «state» else pure false)) then
-          «state» := ""
-    else
-      if (← (do if (Py.Str.contains "'\"" «char») then pure true else (do let __v1 ← Py.__eq__ «char» "#"; pure ((__v1 && «at_start»))))) then
-        «contexts» := «contexts» ++ [«char»]
-        «_ds_1» := «char»
-        «_ds_2» := false
-        «state» := «_ds_1»
-        «at_start» := «_ds_2»
-      else
-        «contexts» := «contexts» ++ [""]
-        «at_start» := (Py.«logic».«common».«allowances».«_WORD_BREAK».contains «char»)
-  return (← (do let __v3 ← (do let __v2 ← Py.__eq__ «state» "#"; pure ((if __v2 then "" else «state»))); pure ((«contexts», __v3))))
-
-def Py.«logic».«common».«allowances».«_default_cwd» («arguments» : (Py.Dict String Py.Value)) : Py.M Bool := do
-  let mut «cwd» : Py.Value := default
-  «cwd» := («arguments».getD "cwd" Py.Value.none)
-  return («cwd».isNone || ([("", ".").1, ("", ".").2].any (fun __i => Py.Value.pyEq «cwd» (Py.toValue __i))))
-
-def Py.«logic».«common».«allowances».«_once_reason» («command» : String) : Py.M String := do
-  let mut «contexts» : (List String) := default
-  let mut «still_open» : String := default
-  let mut «what» : String := default
-  let __t1 ← Py.«logic».«common».«allowances».«_contexts» «command»
-  «contexts» := __t1.1
-  «still_open» := __t1.2
-  for («index», («char», «where»)) in (← (do let __v2 ← Py.zipStrict («command».toList.map String.singleton) «contexts»; pure ((Py.List.enumerate __v2)))) do
-    «what» := ""
-    if (← (do let __v3 ← Py.__eq__ «where» ""; pure ((__v3 && (Py.«logic».«common».«allowances».«_EXPANDS».contains «char»))))) then
-      «what» := (← Py.Dict.getItem Py.«logic».«common».«allowances».«_EXPANDS» «char»)
-    else
-      if (← (do if (← Py.__eq__ «where» "") then (do if (Py.«logic».«common».«allowances».«_BEFORE_PAREN».contains «char») then Py.__eq__ (Py.Str.slice «command» (some («index» + 1)) (some («index» + 2))) "(" else pure false) else pure false)) then
-        «what» := (← Py.Dict.getItem Py.«logic».«common».«allowances».«_BEFORE_PAREN» «char»)
-      else
-        if (← (do if (← Py.__eq__ «where» "") then (do if (Py.«logic».«common».«allowances».«_DOUBLED».contains «char») then Py.__eq__ (Py.Str.slice «command» (some («index» + 1)) (some («index» + 2))) «char» else pure false) else pure false)) then
-          «what» := (← Py.Dict.getItem Py.«logic».«common».«allowances».«_DOUBLED» «char»)
-        else
-          if (← (do let __v4 ← Py.__eq__ «where» "\""; pure ((__v4 && (Py.«logic».«common».«allowances».«_EXPANDS_QUOTED».contains «char»))))) then
-            «what» := (← Py.Dict.getItem Py.«logic».«common».«allowances».«_EXPANDS» «char»)
-    if (← Py.__bool__ «what») then
-      return ("it expands " ++ «what» ++ ", whose result is not in the command's text and can change from one run to the next")
-  if (← Py.__bool__ «still_open») then
-    return "a quote in it is not closed"
-  return ""
-
-def Py.«logic».«common».«allowances».«normalise» («command» : String) : Py.M String := do
-  let mut «text» : String := default
-  let mut «contexts» : (List String) := default
-  let mut «_still_open» : String := default
-  let mut «out» : (List String) := default
-  let mut «blank» : Bool := default
-  «text» := (Py.Str.stripChars «command» Py.«logic».«common».«allowances».«_ENDS»)
-  if (Py.Str.contains «text» "\n") then
-    return «text»
-  let __t1 ← Py.«logic».«common».«allowances».«_contexts» «text»
-  «contexts» := __t1.1
-  «_still_open» := __t1.2
-  «out» := []
-  «blank» := false
-  for («char», «where») in (← Py.zipStrict («text».toList.map String.singleton) «contexts») do
-    if (← (do let __v2 ← Py.__eq__ «where» ""; pure ((__v2 && (Py.Str.contains Py.«logic».«common».«allowances».«_BLANKS» «char»))))) then
-      if !«blank» then
-        «out» := «out» ++ [" "]
-      «blank» := true
-    else
-      «out» := «out» ++ [«char»]
-      «blank» := false
-  return (Py.Str.join "" «out»)
-
-def Py.«logic».«common».«allowances».«_offer» («request» : Py.«logic».«common».«approval».«ApprovalRequest») : Py.M Py.«logic».«common».«allowances».«AllowanceOffer» := do
-  let mut «tool» : String := default
-  let mut «command» : Py.Value := default
-  let mut «reason» : String := default
-  let mut «url» : Py.Value := default
-  let mut «host» : (Option String) := default
-  «tool» := «request».«tool_name»
-  if (← Py.__eq__ «tool» "run_command") then
-    «command» := («request».«arguments».getD "command" Py.Value.none)
-    if (← (do if !(Py.Value.isa «command» "str") then pure true else (do let __v3 ← (do let __v2 ← (do let __v1 ← (Py.fromValue «command» : Py.M String); pure ((Py.Str.strip __v1))); pure (Py.truthy __v2)); pure (!__v3)))) then
-      return ({ «allowance» := none, «reason» := "there is no command to describe" } : Py.«logic».«common».«allowances».«AllowanceOffer»)
-    if (← (do let __v4 ← Py.«logic».«common».«allowances».«_default_cwd» «request».«arguments»; pure (!__v4))) then
-      return ({ «allowance» := none, «reason» := "it runs in another directory (cwd), which an allowance does not hold" } : Py.«logic».«common».«allowances».«AllowanceOffer»)
-    «reason» := (← (do let __v5 ← (Py.fromValue «command» : Py.M String); Py.«logic».«common».«allowances».«_once_reason» __v5))
-    if (← Py.__bool__ «reason») then
-      return ({ «allowance» := none, «reason» := «reason» } : Py.«logic».«common».«allowances».«AllowanceOffer»)
-    return (← (do let __v9 ← (do let __v8 ← (do let __v7 ← (do let __v6 ← (Py.fromValue «command» : Py.M String); Py.«logic».«common».«allowances».«normalise» __v6); pure (({ «tool» := «tool», «pattern» := __v7 } : Py.«logic».«common».«allowances».«Allowance»))); pure ((some __v8))); pure (({ «allowance» := __v9, «reason» := "" } : Py.«logic».«common».«allowances».«AllowanceOffer»))))
-  if (← Py.__eq__ «tool» "fetch_url") then
-    «url» := («request».«arguments».getD "url" Py.Value.none)
-    «host» := (← (do if (Py.Value.isa «url» "str") then (do let __v13 ← (do let __v12 ← (do let __v11 ← (do let __v10 ← (Py.fromValue «url» : Py.M String); pure ((Py.toValue (__v10 : String)))); Py.ext "urllib.parse.urlparse" [__v11]); Py.ext "urllib.parse.ParseResult.hostname" [__v12]); (Py.fromValue __v13 : Py.M (Option String))) else pure none))
-    if !(Py.truthy «host») then
-      return ({ «allowance» := none, «reason» := "the address has no host" } : Py.«logic».«common».«allowances».«AllowanceOffer»)
-    return ({ «allowance» := (some ({ «tool» := «tool», «pattern» := (Py.Str.lower (Py.narrow «host»)) } : Py.«logic».«common».«allowances».«Allowance»)), «reason» := "" } : Py.«logic».«common».«allowances».«AllowanceOffer»)
-  return ({ «allowance» := (some ({ «tool» := «tool», «pattern» := "" } : Py.«logic».«common».«allowances».«Allowance»)), «reason» := "" } : Py.«logic».«common».«allowances».«AllowanceOffer»)
 
 def Py.«logic».«common».«allowances».«allowance_for_rule» («tool» : String) («pattern» : String) : Py.M Py.«logic».«common».«allowances».«Allowance» := do
   let mut «pattern» := «pattern»
@@ -231,7 +251,7 @@ def Py.«logic».«common».«allowances».«allowance_for_rule» («tool» : St
   let mut «host» : String := default
   if (← Py.__eq__ «tool» "run_command") then
     «pattern» := (Py.Str.stripChars «pattern» Py.«logic».«common».«allowances».«_ENDS»)
-    if !(Py.truthy «pattern») then
+    if (← (do let __v1 ← Py.__bool__ «pattern»; pure ((!__v1)))) then
       (do let __x0 := "name the command, for example: pytest -q"; let __m := __x0; Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
     «offer» := (← Py.«logic».«common».«allowances».«_offer» ({ «tool_name» := «tool», «arguments» := (Py.Dict.ofList [("command", (Py.toValue («pattern» : String)))]) } : Py.«logic».«common».«approval».«ApprovalRequest»))
     if «offer».«allowance».isNone then
@@ -241,31 +261,10 @@ def Py.«logic».«common».«allowances».«allowance_for_rule» («tool» : St
   if (← Py.__eq__ «tool» "fetch_url") then
     «host» := (Py.Str.lower «pattern»)
     if (Py.Str.contains «host» "://") then
-      «host» := (← (do let __b3 ← (do let __v2 ← (do let __v1 ← Py.ext "urllib.parse.urlparse" [(Py.toValue («host» : String))]; Py.ext "urllib.parse.ParseResult.hostname" [__v1]); (Py.fromValue __v2 : Py.M (Option String))); (do if (← Py.__bool__ __b3) then pure (Py.narrow __b3) else pure "")))
-    if (← (do let __v5 ← (do let __v4 ← Py.ext "re.Pattern.match" [(Py.Value.handle "re.Pattern" 1711100446), (Py.toValue («host» : String))]; pure (Py.truthy __v4)); pure (!__v5))) then
+      «host» := (← (do let __b4 ← (do let __v3 ← (do let __v2 ← Py.ext "urllib.parse.urlparse" [(Py.toValue («host» : String))]; Py.ext "urllib.parse.ParseResult.hostname" [__v2]); (Py.fromValue __v3 : Py.M (Option String))); (do if (← Py.__bool__ __b4) then pure (Py.narrow __b4) else pure "")))
+    if (← (do let __v6 ← (do let __v5 ← Py.ext "re.Pattern.match" [(Py.Value.handle "re.Pattern" 1711100446), (Py.toValue («host» : String))]; Py.__bool__ __v5); pure ((!__v6)))) then
       (do let __x0 := "name a host, for example: docs.python.org"; let __m := __x0; Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
     return ({ «tool» := «tool», «pattern» := «host» } : Py.«logic».«common».«allowances».«Allowance»)
   if (Py.«logic».«common».«allowances».«_WHOLE_TOOLS».contains «tool») then
     return ({ «tool» := «tool», «pattern» := "" } : Py.«logic».«common».«allowances».«Allowance»)
   (do let __x0 := («tool» ++ " cannot be allowed by a rule"); let __m := __x0; Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
-
-def Py.«logic».«common».«allowances».«commands_confined»  : Py.M Bool := do
-  return (← (do let __v1 ← Py.«logic».«common».«sandbox».«status» none; pure (__v1.«active»)))
-
-def Py.«logic».«common».«allowances».«offer_for» («request» : Py.«logic».«common».«approval».«ApprovalRequest») («confined» : (Option Bool)) : Py.M Py.«logic».«common».«allowances».«AllowanceOffer» := do
-  let mut «confined» := «confined»
-  if (← Py.__eq__ «request».«tool_name» "run_command") then
-    if «confined».isNone then
-      «confined» := (← (do let __v1 ← Py.«logic».«common».«allowances».«commands_confined»; pure ((some __v1))))
-    if !(Py.narrow «confined») then
-      return ({ «allowance» := none, «reason» := Py.«logic».«common».«allowances».«NO_SANDBOX_REASON» } : Py.«logic».«common».«allowances».«AllowanceOffer»)
-  return (← Py.«logic».«common».«allowances».«_offer» «request»)
-
-def Py.«logic».«common».«allowances».«standing_for» («request» : Py.«logic».«common».«approval».«ApprovalRequest») («allowances» : (List Py.«logic».«common».«allowances».«Allowance»)) («confined» : (Option Bool)) : Py.M (Option Py.«logic».«common».«allowances».«Allowance») := do
-  let mut «offered» : (Option Py.«logic».«common».«allowances».«Allowance») := default
-  let mut «have» : (Py.Dict (String × String) Py.«logic».«common».«allowances».«Allowance») := default
-  «offered» := (← (do let __v1 ← Py.«logic».«common».«allowances».«offer_for» «request» «confined»; pure (__v1.«allowance»)))
-  if «offered».isNone then
-    return none
-  «have» := (Py.Dict.ofList («allowances».map (fun «item» => ((«item».«tool», «item».«pattern»), «item»))))
-  return («have».get? ((Py.narrow «offered»).«tool», (Py.narrow «offered»).«pattern»))

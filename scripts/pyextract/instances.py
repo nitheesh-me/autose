@@ -17,6 +17,7 @@ it inherits from another class), a field whose type has no instance, or an excep
 
 from __future__ import annotations
 
+import os
 from typing import Any
 
 from mypy import nodes as N
@@ -48,9 +49,36 @@ def _changes_generated_methods(info: N.TypeInfo) -> bool:
             return True
     for st in info.defn.defs.body:
         if isinstance(st, N.AssignmentStmt) and isinstance(st.rvalue, N.CallExpr) and \
-                any(n in ("repr", "compare") for n in st.rvalue.arg_names if n):
+                any(n in ("repr", "compare") for n in st.rvalue.arg_names if n) and \
+                _field_flag(st, "repr") is None and _field_flag(st, "compare") is None:
             return True
     return False
+
+
+def _field_flag(st: N.AssignmentStmt, flag: str) -> bool | None:
+    """`x: T = field(..., repr=False)`: the literal value `field()` is given for `flag` (`repr`,
+    `compare`); None when it is given something else (so the option is refused)."""
+    call = st.rvalue
+    assert isinstance(call, N.CallExpr)
+    for n, a in zip(call.arg_names, call.args, strict=True):
+        if n == flag:
+            if isinstance(a, N.NameExpr) and a.fullname in ("builtins.True", "builtins.False"):
+                return a.fullname == "builtins.True"
+            return None
+    return True
+
+
+def _field_options(info: N.TypeInfo, flag: str) -> dict[str, bool]:
+    """Each dataclass field's `field(flag=…)` option (`repr`, `compare`); True by default."""
+    out: dict[str, bool] = {}
+    for st in info.defn.defs.body:
+        if isinstance(st, N.AssignmentStmt) and isinstance(st.rvalue, N.CallExpr) and \
+                isinstance(st.rvalue.callee, N.NameExpr) and st.rvalue.callee.fullname == "dataclasses.field":
+            v = _field_flag(st, flag)
+            for lv in st.lvalues:
+                if isinstance(lv, N.NameExpr):
+                    out[lv.name] = v is not False
+    return out
 
 
 def has_instance(t: LTy, ok: set[str]) -> bool:
@@ -89,6 +117,9 @@ def build_instances(tr: Translator, items: dict[str, FnResult],
         if not drop:
             break
         ok -= drop
+    if os.environ.get("PYEXTRACT_INSTANCE_REASONS"):
+        for k in sorted(reasons):
+            print("instance refused:", k, "|", reasons[k])
     out = {}
     for full in sorted(ok):
         out[full] = _instance(tr, full, candidates[full], items)
@@ -150,20 +181,23 @@ def _instance(tr: Translator, full: str, t: TypeResult, items: dict[str, FnResul
         fields = t.fields
         named_tuple = info.tuple_type is not None
         shown = info.name if named_tuple else full[len(t.module) + 1:]
+        # (a dataclass field given `repr=False` / `compare=False` is left out of that method)
+        shown_fields = [(k, ft) for k, ft in fields if _field_options(info, "repr").get(k, True)]
+        compared = [(k, ft) for k, ft in fields if _field_options(info, "compare").get(k, True)]
         if own["__repr__"]:
             lines.append(f"  __repr__ x := {own['__repr__']} x")
         else:
             parts = " ++ \", \" ++ ".join(
                 f"{lean_str(k + '=')} ++ (← Py.tupleRepr x.{ident(k)})" if t.kind == "list" and t.name == "tuple"
-                else f"{lean_str(k + '=')} ++ (← Py.__repr__ x.{ident(k)})" for k, t in fields) or '""'
+                else f"{lean_str(k + '=')} ++ (← Py.__repr__ x.{ident(k)})" for k, t in shown_fields) or '""'
             lines.append(f"  __repr__ x := do return {lean_str(shown + '(')} ++ {parts} ++ \")\"")
         if own["__str__"]:
             lines.append(f"  __str__ x := {own['__str__']} x")
         if own["__eq__"]:
             lines.append(f"  __eq__ a b := {own['__eq__']} a (Py.toValue b)")
-        elif fields:
+        elif compared:
             lines.append("  __eq__ a b := do")
-            for k, _ in fields:
+            for k, _ in compared:
                 lines.append(f"    if !(← Py.__eq__ a.{ident(k)} b.{ident(k)}) then return false")
             lines.append("    return true")
         else:

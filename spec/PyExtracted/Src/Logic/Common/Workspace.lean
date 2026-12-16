@@ -164,7 +164,7 @@ def Py.«logic».«common».«workspace».«Workspace».«resolve» («self» : 
   let mut «normed» : Py.Value := default
   let mut «resolved» : Py.Value := default
   «candidate» := (← Py.ext "pathlib.Path" [«path»])
-  if (← (do if (← (do let __v2 ← (do let __v1 ← Py.ext "pathlib.Path.is_absolute" [«candidate»]; (Py.fromValue __v1 : Py.M Bool)); pure (!__v2))) then (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.ext "pathlib.Path.__truediv__" [«self».«root», «candidate»]; Py.ext "pathlib.Path.exists" [__v3]); (Py.fromValue __v4 : Py.M Bool)); pure (!__v5)) else pure false)) then
+  if (← (do if (← (do let __v2 ← (do let __v1 ← Py.ext "pathlib.Path.is_absolute" [«candidate»]; (Py.fromValue __v1 : Py.M Bool)); pure ((!__v2)))) then (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.ext "pathlib.Path.__truediv__" [«self».«root», «candidate»]; Py.ext "pathlib.Path.exists" [__v3]); (Py.fromValue __v4 : Py.M Bool)); pure ((!__v5))) else pure false)) then
     «rooted» := (← (do let __v6 ← Py.ext "pathlib.Path" [(Py.toValue ("/" : String))]; Py.ext "pathlib.Path.__truediv__" [__v6, «candidate»]))
     «normed» := (← (do let __v9 ← (do let __v8 ← (do let __v7 ← Py.ext "os.path.normpath" [«rooted»]; (Py.fromValue __v7 : Py.M String)); pure ((Py.toValue (__v8 : String)))); Py.ext "pathlib.Path" [__v9]))
     for __it in [(«normed», «rooted»).1, («normed», «rooted»).2] do
@@ -204,7 +204,7 @@ def Py.«logic».«common».«workspace».«Workspace».«display» («self» : 
   Py.builtinRaise "RuntimeError" "fell off the end"
 
 def Py.«logic».«common».«workspace».«Workspace».«git_refusal» («self» : Py.«logic».«common».«workspace».«Workspace») («path» : Py.Value) : Py.M String := do
-  if (← (do let __v1 ← Py.«logic».«common».«workspace».«Workspace».«_in_git_folder» «self» «path»; pure (!__v1))) then
+  if (← (do let __v1 ← Py.«logic».«common».«workspace».«Workspace».«_in_git_folder» «self» «path»; pure ((!__v1)))) then
     return ""
   return (← (do let __v2 ← Py.«logic».«common».«workspace».«Workspace».«display» «self» «path»; pure (("Error: " ++ __v2 ++ " is in git's own folder; the agent does not write there, since git runs programs its config names. Say what you need and the person can make the change."))))
 
@@ -213,7 +213,7 @@ def Py.«logic».«common».«workspace».«Workspace».«in_settings» («self�
 
 def Py.«logic».«common».«workspace».«Workspace».«settings_refusal» («self» : Py.«logic».«common».«workspace».«Workspace») («path» : Py.Value) («reading» : Bool) : Py.M String := do
   let mut «verb» : String := default
-  if (← (do let __v1 ← Py.«logic».«common».«workspace».«Workspace».«in_settings» «self» «path»; pure (!__v1))) then
+  if (← (do let __v1 ← Py.«logic».«common».«workspace».«Workspace».«in_settings» «self» «path»; pure ((!__v1)))) then
     return ""
   «verb» := (if «reading» then "read" else "write")
   return (← (do let __v4 ← Py.«logic».«common».«workspace».«Workspace».«display» «self» «path»; let __v5 ← (do let __v3 ← (do let __v2 ← Py.«logic».«common».«workspace».«_settings_folder»; Py.ext "pathlib.Path.__str__" [__v2]); (Py.fromValue __v3 : Py.M String)); pure (("Error: " ++ __v4 ++ " is in AutoSE's own settings folder (" ++ __v5 ++ "); the agent does not " ++ «verb» ++ " there. Say what you need from it and the person can look or make the change."))))

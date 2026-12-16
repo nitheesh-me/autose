@@ -11,6 +11,9 @@ set_option maxRecDepth 4096
 -- logic.common.tool_output
 
 
+def Py.«logic».«common».«tool_output».«DEFAULT_MAX_TOOL_OUTPUT_CHARS» : Int :=
+  4000
+
 def Py.«logic».«common».«tool_output».«MIN_TOOL_OUTPUT_CHARS» : Int :=
   300
 
@@ -74,12 +77,12 @@ def Py.«logic».«common».«tool_output».«FileToolOutputStore».«_prepare_d
   let _ ← Py.«logic».«common».«tool_output».«FileToolOutputStore».«_ensure_ignored» «directory»
   return «directory»
 
-def Py.«logic».«common».«tool_output».«FileToolOutputStore».«_rotate» («self» : Py.Value) («directory» : Py.Value) («keep» : Py.Value) : Py.M Unit := do
+def Py.«logic».«common».«tool_output».«FileToolOutputStore».«_rotate» [Py.Funcs] («self» : Py.Value) («directory» : Py.Value) («keep» : Py.Value) : Py.M Unit := do
   let mut «others» : (List Py.Value) := default
   if (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_max_artifacts"; (Py.fromValue __v1 : Py.M (Option Int))); pure (__v2.isNone))) then
     return ()
   try
-    «others» := (← (List.flatten <$> ((← (do let __v4 ← Py.ext "pathlib.Path.glob" [«directory», (Py.toValue ("*.txt" : String))]; (Py.fromValue __v4 : Py.M (List Py.Value))))).mapM (fun «path» => (do if (← (do if (← (do pure (!(← Py.__eq__ «path» «keep»)))) then (do if (← (do let __v5 ← Py.ext "pathlib.Path.is_file" [«path»]; (Py.fromValue __v5 : Py.M Bool))) then (do let __v7 ← (do let __v6 ← Py.ext "pathlib.Path.is_symlink" [«path»]; (Py.fromValue __v6 : Py.M Bool)); pure (!__v7)) else pure false) else pure false)) then pure [«path»] else pure []))))
+    «others» := (← (List.flatten <$> ((← (do let __v4 ← Py.ext "pathlib.Path.glob" [«directory», (Py.toValue ("*.txt" : String))]; Py.Gen.toList (Py.Value.iterGen __v4)))).mapM (fun «path» => (do if (← (do if (← (do pure (!(← Py.__eq__ «path» «keep»)))) then (do if (← (do let __v5 ← Py.ext "pathlib.Path.is_file" [«path»]; (Py.fromValue __v5 : Py.M Bool))) then (do let __v7 ← (do let __v6 ← Py.ext "pathlib.Path.is_symlink" [«path»]; (Py.fromValue __v6 : Py.M Bool)); pure ((!__v7))) else pure false) else pure false)) then pure [«path»] else pure []))))
     «others» := (← Py.sortByKey (fun («p» : Py.Value) => ((do let __v14 ← (do let __v12 ← (do let __v10 ← (do let __v9 ← Py.ext "pathlib.Path.stat" [«p»]; Py.ext "os.stat_result.st_mtime_ns" [__v9]); (Py.fromValue __v10 : Py.M Int)); let __v13 ← (do let __v11 ← Py.ext "pathlib.Path.name" [«p»]; (Py.fromValue __v11 : Py.M String)); pure ((__v12, __v13))); pure ((Py.toValue (__v14 : (Int × String))))) : Py.M Py.Value)) true «others»)
     for «stale» in (← (do let __v20 ← (do let __v19 ← (do let __v18 ← (do let __v17 ← (do let __v16 ← (do let __v15 ← Py.getAttr «self» "_max_artifacts"; (Py.fromValue __v15 : Py.M (Option Int))); pure ((Py.narrow __v16))); pure ((__v17 - 1))); pure ((max 0 __v18))); pure ((some __v19))); pure ((Py.List.slice «others» __v20 none)))) do
       let _ ← (do let __v21 ← Py.ext "pathlib.Path.unlink" [«stale», (Py.Value.dict [(Py.Value.str "missing_ok", (Py.toValue (true : Bool)))])]; (Py.fromValue __v21 : Py.M Unit))
@@ -115,7 +118,7 @@ def Py.«logic».«common».«tool_output».«FileToolOutputStore».«_write_new
       let _ ← Py.ext "_io.TextIOWrapper.__exit__" [__cm12, Py.Value.none]
   return ()
 
-def Py.«logic».«common».«tool_output».«FileToolOutputStore».«save» («self» : Py.Value) («tool_name» : String) («arguments» : (Py.Dict String Py.Value)) («result» : String) : Py.M (Option String) := do
+def Py.«logic».«common».«tool_output».«FileToolOutputStore».«save» [Py.Funcs] («self» : Py.Value) («tool_name» : String) («arguments» : (Py.Dict String Py.Value)) («result» : String) : Py.M (Option String) := do
   let mut «directory» : Py.Value := default
   let mut «artifact» : Py.Value := default
   try
@@ -123,10 +126,10 @@ def Py.«logic».«common».«tool_output».«FileToolOutputStore».«save» («
     «artifact» := (← (do let __v3 ← (do let __v2 ← Py.«logic».«common».«tool_output».«FileToolOutputStore».«_artifact_name» «tool_name» «arguments» «result»; pure ((Py.toValue (__v2 : String)))); Py.ext "pathlib.Path.__truediv__" [«directory», __v3]))
     if (← (do let __v4 ← Py.ext "pathlib.Path.is_symlink" [«artifact»]; (Py.fromValue __v4 : Py.M Bool))) then
       return none
-    if (← (do let __v6 ← (do let __v5 ← Py.ext "pathlib.Path.exists" [«artifact»]; (Py.fromValue __v5 : Py.M Bool)); pure (!__v6))) then
+    if (← (do let __v6 ← (do let __v5 ← Py.ext "pathlib.Path.exists" [«artifact»]; (Py.fromValue __v5 : Py.M Bool)); pure ((!__v6)))) then
       let _ ← Py.«logic».«common».«tool_output».«FileToolOutputStore».«_write_new» «artifact» «result»
     else
-      if (← (do let __v8 ← (do let __v7 ← Py.ext "pathlib.Path.is_file" [«artifact»]; (Py.fromValue __v7 : Py.M Bool)); pure (!__v8))) then
+      if (← (do let __v8 ← (do let __v7 ← Py.ext "pathlib.Path.is_file" [«artifact»]; (Py.fromValue __v7 : Py.M Bool)); pure ((!__v8)))) then
         return none
     let _ ← Py.«logic».«common».«tool_output».«FileToolOutputStore».«_rotate» «self» «directory» «artifact»
     return (← (do let __v11 ← (do let __v10 ← (do let __v9 ← Py.getAttr «self» "_workspace"; (Py.fromValue __v9 : Py.M Py.«logic».«common».«workspace».«Workspace»)); Py.«logic».«common».«workspace».«Workspace».«display» __v10 «artifact»); pure ((some __v11))))
@@ -140,7 +143,7 @@ def Py.«logic».«common».«tool_output».«FileToolOutputStore».«save» («
 def Py.«logic».«common».«tool_output».«NullToolOutputStore».«save» («self» : Py.Value) («tool_name» : String) («arguments» : (Py.Dict String Py.Value)) («result» : String) : Py.M (Option String) := do
   return none
 
-def Py.«logic».«common».«tool_output».«BoundedToolOutput».«apply» («self» : Py.Value) («tool_name» : String) («arguments» : (Py.Dict String Py.Value)) («result» : String) : Py.M (String × (Option String)) := do
+def Py.«logic».«common».«tool_output».«BoundedToolOutput».«apply» [Py.Funcs] («self» : Py.Value) («tool_name» : String) («arguments» : (Py.Dict String Py.Value)) («result» : String) : Py.M (String × (Option String)) := do
   let mut «location» : (Option String) := default
   if (← (do if (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_max_chars"; (Py.fromValue __v1 : Py.M (Option Int))); pure (__v2.isNone))) then pure true else (do let __v5 ← Py.len «result»; let __v6 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_max_chars"; (Py.fromValue __v3 : Py.M (Option Int))); pure ((Py.narrow __v4))); pure (decide (__v5 ≤ __v6))))) then
     return (let __t7 := («result», ()); (__t7.1, none))
@@ -161,8 +164,8 @@ def Py.«logic».«common».«tool_output».«BoundedToolOutput».«clamped» (�
 def Py.«logic».«common».«tool_output».«BoundedToolOutput».«max_chars» («self» : Py.Value) : Py.M (Option Int) := do
   return (← (do let __v1 ← Py.getAttr «self» "_max_chars"; (Py.fromValue __v1 : Py.M (Option Int))))
 
-def Py.«logic».«common».«tool_output».«DEFAULT_MAX_TOOL_OUTPUT_CHARS» : Int :=
-  4000
+def Py.«logic».«common».«tool_output».«TOOL_OUTPUT_DIRECTORY» : String :=
+  ".autose/tool-output"
 
 def Py.«logic».«common».«tool_output».«FileToolOutputStore».«__init__» («self» : Py.Value) («workspace» : Py.«logic».«common».«workspace».«Workspace») («directory» : String) («max_artifacts» : (Option Int)) : Py.M Unit := do
   let mut «self» := «self»
@@ -170,9 +173,6 @@ def Py.«logic».«common».«tool_output».«FileToolOutputStore».«__init__»
   Py.setAttr «self» "_directory" (Py.toValue («directory» : String))
   let _ ← (do let __v2 ← (do let __v1 ← Py.«logic».«limits».«count_limit» «max_artifacts» 1; pure ((Py.toValue (__v1 : (Option Int))))); Py.setAttr «self» "_max_artifacts" __v2)
   return ()
-
-def Py.«logic».«common».«tool_output».«TOOL_OUTPUT_DIRECTORY» : String :=
-  ".autose/tool-output"
 
 def Py.«logic».«common».«tool_output».«ToolOutputStore».«save» («self» : Py.Value) («tool_name» : String) («arguments» : (Py.Dict String Py.Value)) («result» : String) : Py.M (Option String) := do
   pure ()

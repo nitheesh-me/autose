@@ -2,6 +2,7 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
+import PyExtracted.Src.Logic.Yaml_edit
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -19,7 +20,7 @@ def Py.«logic».«user_config».«__all__» : (List String) :=
 def Py.«logic».«user_config».«_means» («text» : String) («expected» : (Py.Dict String Py.Value)) : Py.M Bool := do
   pure ()
   try
-    return (← (do let __v3 ← Py.ext "yaml.safe_load" [(Py.toValue («text» : String))]; pure ((__v3 == (Py.toValue «expected»)))))
+    return (← (do let __v3 ← Py.ext "yaml.safe_load" [(Py.toValue («text» : String))]; pure ((__v3 == (Py.toValue («expected» : (Py.Dict String Py.Value)))))))
   catch __e1 =>
     if __e1.isa "YAMLError" then
       return false
@@ -40,12 +41,12 @@ def Py.«logic».«user_config».«_parse_mapping» («text» : String) («path�
       throw __e1
   if «loaded».isNone then
     return (Py.Dict.ofList [])
-  if !(Py.Value.isa «loaded» "dict") then
+  if (!(Py.Value.isa «loaded» "dict")) then
     (do let __x0 ← (do let __v5 ← (do let __v4 ← Py.ext "pathlib.Path.__str__" [«path»]; (Py.fromValue __v4 : Py.M String)); pure ((__v5 ++ " must contain a YAML mapping at the top level"))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   return (← (do let __v6 ← (Py.fromValue «loaded» : Py.M (Py.Dict Py.Value Py.Value)); (Py.fromValue (Py.toValue (__v6 : (Py.Dict Py.Value Py.Value))) : Py.M (Py.Dict String Py.Value))))
 
 def Py.«logic».«user_config».«_read_text» («path» : Py.Value) : Py.M String := do
-  if (← (do let __v2 ← (do let __v1 ← Py.ext "pathlib.Path.is_file" [«path»]; (Py.fromValue __v1 : Py.M Bool)); pure (!__v2))) then
+  if (← (do let __v2 ← (do let __v1 ← Py.ext "pathlib.Path.is_file" [«path»]; (Py.fromValue __v1 : Py.M Bool)); pure ((!__v2)))) then
     return ""
   try
     return (← (do let __v4 ← Py.ext "pathlib.Path.read_text" [«path», (Py.Value.dict [(Py.Value.str "encoding", (Py.toValue ("utf-8" : String)))])]; (Py.fromValue __v4 : Py.M String)))
@@ -56,6 +57,28 @@ def Py.«logic».«user_config».«_read_text» («path» : Py.Value) : Py.M Str
     else
       throw __e3
   Py.builtinRaise "RuntimeError" "fell off the end"
+
+def Py.«logic».«user_config».«_with_updates» («document» : (Py.Dict String Py.Value)) («updates» : (Py.Dict String Py.Value)) («path» : Py.Value) : Py.M (Py.Dict String Py.Value) := do
+  let mut «result» : Py.Value := default
+  let mut «keys» : (List String) := default
+  let mut «node» : Py.Value := default
+  let mut «child» : Py.Value := default
+  let mut «where» : String := default
+  «result» := (← Py.boxDeep (← (do let __v2 ← (do let __v1 ← Py.Value.deepCopy (Py.toValue («document» : (Py.Dict String Py.Value))); (Py.fromValue __v1 : Py.M (Py.Dict String Py.Value))); pure ((Py.toValue (__v2 : (Py.Dict String Py.Value)))))))
+  for («dotted», «value») in («updates».items) do
+    «keys» := (← Py.Str.split «dotted» ".")
+    «node» := «result»
+    for («depth», «key») in (Py.List.enumerate (Py.List.slice «keys» none (some (-1)))) do
+      «child» := (← (do let __v3 ← (do let __v ← Py.deref «node»; (Py.fromValue __v : Py.M (Py.Dict String Py.Value))); pure ((__v3.getD «key» Py.Value.none))))
+      if «child».isNone then
+        «child» := (← Py.boxDeep (Py.toValue ((Py.Dict.ofList []) : (Py.Dict Py.Value Py.Value))))
+        let _ ← (do let __v5 ← (do let __v4 ← (Py.fromValue «child» : Py.M (Py.Dict Py.Value Py.Value)); pure ((Py.toValue (__v4 : (Py.Dict Py.Value Py.Value))))); Py.cSetItem «node» (Py.toValue («key» : String)) __v5)
+      if (!(Py.Value.isa «child» "dict")) then
+        «where» := (Py.Str.join "." (Py.List.slice «keys» none (some («depth» + 1))))
+        (do let __x0 ← (do let __v7 ← (do let __v6 ← Py.ext "pathlib.Path.__str__" [«path»]; (Py.fromValue __v6 : Py.M String)); pure ((__v7 ++ ": '" ++ «where» ++ "' must be a mapping"))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+      «node» := (← Py.Value.asRef «child»)
+    let _ ← (do let __v9 ← (do let __v8 ← Py.List.getItem «keys» (-1); pure ((Py.toValue (__v8 : String)))); Py.cSetItem «node» __v9 «value»)
+  return (← (do let __v ← Py.deref «result»; (Py.fromValue __v : Py.M (Py.Dict String Py.Value))))
 
 def Py.«logic».«user_config».«ensure_private_dir» («directory» : Py.Value) : Py.M Unit := do
   if (← (do let __v1 ← Py.ext "pathlib.Path.exists" [«directory»]; (Py.fromValue __v1 : Py.M Bool))) then
@@ -119,6 +142,23 @@ def Py.«logic».«user_config».«atomic_write_text» («path» : Py.Value) («
 def Py.«logic».«user_config».«read_yaml_mapping» («path» : Py.Value) : Py.M (Py.Dict String Py.Value) := do
   return (← (do let __c1 ← Py.«logic».«user_config».«_read_text» «path»; Py.«logic».«user_config».«_parse_mapping» __c1 «path» : Py.M (Py.Dict String Py.Value)))
 
+def Py.«logic».«user_config».«update_yaml_scalars» («path» : Py.Value) («updates» : (Py.Dict String Py.Value)) («new_file_mode» : Int) : Py.M Bool := do
+  let mut «text» : String := default
+  let mut «expected» : (Py.Dict String Py.Value) := default
+  let mut «edited» : (Option String) := default
+  let mut «kept» : Bool := default
+  let mut «output» : String := default
+  let mut «mode» : Int := default
+  pure ()
+  «text» := (← Py.«logic».«user_config».«_read_text» «path»)
+  «expected» := (← (do let __c1 ← Py.«logic».«user_config».«_parse_mapping» «text» «path»; Py.«logic».«user_config».«_with_updates» __c1 «updates» «path» : Py.M (Py.Dict String Py.Value)))
+  «edited» := (← Py.«logic».«yaml_edit».«set_scalars» «text» «updates»)
+  «kept» := (← (do if «edited».isSome then Py.«logic».«user_config».«_means» (Py.narrow «edited») «expected» else pure false))
+  «output» := (← (do if («kept» && «edited».isSome) then pure (Py.narrow «edited») else (do let __v2 ← Py.ext "yaml.safe_dump" [(Py.toValue («expected» : (Py.Dict String Py.Value))), (Py.Value.dict [(Py.Value.str "sort_keys", (Py.toValue (false : Bool))), (Py.Value.str "allow_unicode", (Py.toValue (true : Bool)))])]; (Py.fromValue __v2 : Py.M String))))
+  «mode» := (← (do if (← (do let __v3 ← Py.ext "pathlib.Path.exists" [«path»]; (Py.fromValue __v3 : Py.M Bool))) then (do let __v8 ← (do let __v7 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← Py.ext "pathlib.Path.stat" [«path»]; Py.ext "os.stat_result.st_mode" [__v4]); (Py.fromValue __v5 : Py.M Int)); pure ((Py.toValue (__v6 : Int)))); Py.ext "stat.S_IMODE" [__v7]); (Py.fromValue __v8 : Py.M Int)) else pure «new_file_mode»))
+  let _ ← Py.«logic».«user_config».«atomic_write_text» «path» «output» «mode»
+  return «kept»
+
 def Py.«logic».«user_config».«user_config_dir»  : Py.M Py.Value := do
   let mut «appdata» : (Option String) := default
   let mut «xdg» : (Option String) := default
@@ -134,3 +174,21 @@ def Py.«logic».«user_config».«user_config_dir»  : Py.M Py.Value := do
 
 def Py.«logic».«user_config».«user_config_file»  : Py.M Py.Value := do
   return (← (do let __v1 ← Py.«logic».«user_config».«user_config_dir»; Py.ext "pathlib.Path.__truediv__" [__v1, (Py.toValue (Py.«logic».«user_config».«USER_CONFIG_FILENAME» : String))]))
+
+def Py.«logic».«user_config».«save_default_inference» («provider» : String) («model» : String) («base_url» : String) («path» : Py.Value) : Py.M Py.Value := do
+  let mut «provider» := «provider»
+  let mut «model» := «model»
+  let mut «base_url» := «base_url»
+  let mut «target» : Py.Value := default
+  «provider» := (← (do let __v2 ← (do let __v1 ← (do if (← Py.__bool__ «provider») then pure «provider» else pure ""); pure ((Py.Str.strip __v1))); pure ((Py.Str.lower __v2))))
+  «model» := (← (do let __v3 ← (do if (← Py.__bool__ «model») then pure «model» else pure ""); pure ((Py.Str.strip __v3))))
+  «base_url» := (← (do let __v5 ← (do let __v4 ← (do if (← Py.__bool__ «base_url») then pure «base_url» else pure ""); pure ((Py.Str.strip __v4))); pure ((Py.Str.rstripChars __v5 "/"))))
+  if (← (do let __v6 ← Py.__bool__ «provider»; pure ((!__v6)))) then
+    (do let __x0 := "a default needs a provider"; let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+  if (← (do let __v7 ← Py.__bool__ «model»; pure ((!__v7)))) then
+    (do let __x0 := "a default needs a model"; let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+  if (← (do let __v8 ← Py.__bool__ «base_url»; pure ((!__v8)))) then
+    (do let __x0 := («provider» ++ " has no conventional address; give a base_url"); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+  «target» := (← (do if (← Py.__bool__ «path») then pure «path» else Py.«logic».«user_config».«user_config_file»))
+  let _ ← Py.«logic».«user_config».«update_yaml_scalars» «target» (Py.Dict.ofList [("inference.provider", (Py.toValue («provider» : String))), ("inference.base_url", (Py.toValue («base_url» : String))), ("inference.model", (Py.toValue («model» : String)))]) 384
+  return «target»

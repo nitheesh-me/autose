@@ -97,6 +97,7 @@ theorem extracted_keeps_planned_text (planned downstream : List Req) :
 end
 
 /-- The extracted `_text_kept_feedback` is the model's `textKeptFeedback`. -/
+@[py_refines "logic.workflows.staged._text_kept_feedback"]
 theorem text_kept_feedback_refines (ids : List String) :
     Py.«logic».«workflows».«staged».«_text_kept_feedback» ids =
       pure (String.ofList (AutoSE.Pipeline.Ledger.textKeptFeedback (ids.map String.toList))) := by
@@ -104,7 +105,8 @@ theorem text_kept_feedback_refines (ids : List String) :
   cases ids with
   | nil => rfl
   | cons a rest =>
-    simp only [Py.truthy, List.isEmpty_cons, Bool.false_eq_true, ite_false, Py.Str.join_eq_intercalate,
+    simp only [Py.bool_list, pure_bind, Py.truthy, List.isEmpty_cons, Bool.false_eq_true, ite_false,
+      Py.Str.join_eq_intercalate,
       Bool.not_false, Bool.not_true, List.map_cons]
     congr 1
     apply String.ext

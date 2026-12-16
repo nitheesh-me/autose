@@ -11,6 +11,7 @@ import PyExtracted.Src.Logic.Persistence
 namespace AutoSE.DR.DR_026
 
 /-- The extracted `_safe_id` is the model's `safeId`. -/
+@[py_refines "logic.persistence._safe_id"]
 theorem safe_id_refines (s : String) :
     Py.«logic».«persistence».«_safe_id» s = pure (AutoSE.Session.Store.safeId s) := by
   have hf : (s.toList.map String.singleton).filter
@@ -163,19 +164,20 @@ theorem is_format_only_version (v : Value) (w w' : World)
     (h : Py.run (Py.«logic».«persistence».«_is_format» v) w = some (.ok true, w')) :
     v = .int Py.«logic».«persistence».«SESSION_FORMAT_VERSION» := by
   unfold Py.«logic».«persistence».«_is_format» at h
-  cases v
-  case int i =>
-    simp [Value.isa, Value.typeName, fromValue, Py.eq_int, run_bind, run_pure] at h
-    simp [h]
-  all_goals simp [Value.isa, Value.typeName, run_bind, run_pure] at h
-  all_goals
-    split at h
-    · split at h
-      · simp [run_pure] at h
-      · simp only [fromValue, map_eq_pure_bind, Value.castError, Value.typeError, Py.builtinRaise,
+  by_cases h1 : v.isa "int" = true
+  · by_cases h2 : v.isa "bool" = true
+    · simp [h1, h2, run_bind, run_pure] at h
+    · cases v
+      case int i =>
+        simp [Value.isa, Value.typeName, fromValue, Py.eq_int, run_bind, run_pure] at h
+        simp [h]
+      case bool b => simp [Value.isa, Value.typeName] at h2
+      all_goals
+        simp only [h1, h2, ite_true, Bool.not_false, Bool.false_eq_true, ite_false, run_bind] at h
+        simp only [fromValue, map_eq_pure_bind, Value.castError, Value.typeError, Py.builtinRaise,
           Py.raise, run_bind, run_modify, run_throw] at h
         cases h
-    · simp [run_pure] at h
+  · simp [h1, run_bind, run_pure] at h
 
 end
 

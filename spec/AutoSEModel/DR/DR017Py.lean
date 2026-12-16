@@ -33,8 +33,8 @@ theorem resolve_target_refines (s : Stage) (av : List Stage) :
   unfold Py.«logic».«workflows».«verdict».«_resolve_target» resolveTarget
   simp only [Py.bool_string, Py.bool_list, Py.bool_value, pure_bind, hs, ite_true, tv, d1, d2]
   by_cases h1 : s ∈ av
-  · simp only [h1, decide_true, ite_true]
-  · simp only [h1, decide_false, Bool.false_eq_true, ite_false]
+  · simp only [h1, decide_true, Bool.and_self, ite_true]
+  · simp only [h1, decide_false, Bool.and_false, Bool.false_eq_true, ite_false]
     by_cases h2 : Stage.execute ∈ av
     · simp only [h2, decide_true, ite_true]; rfl
     · simp only [h2, decide_false, Bool.false_eq_true, ite_false]

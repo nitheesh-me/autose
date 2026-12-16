@@ -23,7 +23,7 @@ def Py.«gui».«service».«__all__» : (List String) :=
 def Py.«gui».«service».«_quote» («argument» : String) : Py.M String := do
   let mut «text» : String := default
   «text» := (Py.Str.replace «argument» "%" "%%")
-  if (← (do let __v1 ← (do if (← Py.__bool__ «text») then pure (Py.toValue (!(((" \t\"\\'$;".toList.map String.singleton).map (fun «ch» => (Py.toValue ((Py.Str.contains «text» «ch») : Bool)))).any Py.truthy) : Bool)) else pure (Py.toValue («text» : String))); Py.__bool__ __v1)) then
+  if (← (do let __v1 ← Py.__bool__ «text»; pure ((__v1 && (!(((" \t\"\\'$;".toList.map String.singleton).map (fun «ch» => (Py.toValue ((Py.Str.contains «text» «ch») : Bool)))).any Py.truthy)))))) then
     return «text»
   return (("\"" ++ (Py.Str.replace (Py.Str.replace «text» "\\" "\\\\") "\"" "\\\"")) ++ "\"")
 
@@ -52,11 +52,11 @@ def Py.«gui».«service».«install_service» [Py.Funcs] («workspace» : Py.Va
   let mut «text» : String := default
   let mut «existed» : Bool := default
   «platform» := (← (do let __v2 ← (do if (← Py.__bool__ «platform») then pure (Py.narrow «platform») else (do let __v1 ← (Py.readGlobal "sys.platform"); (Py.fromValue __v1 : Py.M String))); pure ((some __v2))))
-  if !(Py.Str.startswith (Py.narrow «platform») "linux") then
+  if (!(Py.Str.startswith (Py.narrow «platform») "linux")) then
     let _ ← (do let __v3 ← Py.callValue «out» [(Py.toValue (("--install-service writes a systemd user unit, which is Linux only; it is not supported here (" ++ (Py.narrow «platform») ++ "). Run `autose --web --service` from your own startup mechanism instead.") : String))]; (Py.fromValue __v3 : Py.M Unit))
     return 2
   «root» := (← (do let __v4 ← Py.ext "pathlib.Path.expanduser" [«workspace»]; Py.ext "pathlib.Path.resolve" [__v4]))
-  if (← (do let __v6 ← (do let __v5 ← Py.ext "pathlib.Path.is_dir" [«root»]; (Py.fromValue __v5 : Py.M Bool)); pure (!__v6))) then
+  if (← (do let __v6 ← (do let __v5 ← Py.ext "pathlib.Path.is_dir" [«root»]; (Py.fromValue __v5 : Py.M Bool)); pure ((!__v6)))) then
     let _ ← (do let __v11 ← (do let __v10 ← (do let __v9 ← (do let __v8 ← (do let __v7 ← Py.ext "pathlib.Path.__str__" [«root»]; (Py.fromValue __v7 : Py.M String)); pure (("--install-service: " ++ __v8 ++ " is not a directory"))); pure ((Py.toValue (__v9 : String)))); Py.callValue «out» [__v10]); (Py.fromValue __v11 : Py.M Unit))
     return 2
   «target» := (← Py.«gui».«service».«unit_path»)
@@ -84,7 +84,7 @@ def Py.«gui».«service».«stable_token» («directory» : Py.Value) : Py.M St
       «existing» := ""
     else
       throw __e2
-  if (← (do let __v6 ← (do let __v5 ← Py.len «existing»; pure (decide (__v5 ≥ Py.«gui».«service».«_MIN_TOKEN_LENGTH»))); pure ((__v6 && ((Py.Str.isprintable «existing») && !(Py.Str.contains «existing» " ")))))) then
+  if (← (do let __v6 ← (do let __v5 ← Py.len «existing»; pure (decide (__v5 ≥ Py.«gui».«service».«_MIN_TOKEN_LENGTH»))); pure ((__v6 && ((Py.Str.isprintable «existing») && (!(Py.Str.contains «existing» " "))))))) then
     try
       if (← (do let __v14 ← (do let __v13 ← (do let __v12 ← (do let __v11 ← (do let __v10 ← (do let __v9 ← (do let __v8 ← Py.ext "pathlib.Path.stat" [«path»]; Py.ext "os.stat_result.st_mode" [__v8]); (Py.fromValue __v9 : Py.M Int)); pure ((Py.toValue (__v10 : Int)))); Py.ext "stat.S_IMODE" [__v11]); (Py.fromValue __v12 : Py.M Int)); pure ((Py.iand __v13 63))); Py.__bool__ __v14)) then
         let _ ← (do let __v15 ← Py.ext "pathlib.Path.chmod" [«path», (Py.toValue (384 : Int))]; (Py.fromValue __v15 : Py.M Unit))

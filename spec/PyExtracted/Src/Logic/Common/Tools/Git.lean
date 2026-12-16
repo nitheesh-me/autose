@@ -2,6 +2,8 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
+import PyExtracted.Src.Logic.Common.Repository
+import PyExtracted.Src.Logic.Common.Workspace
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -57,6 +59,46 @@ def Py.«logic».«common».«tools».«git».«_annotate_status» («output» :
     «lines» := (← (do let __v3 ← (do let __v2 ← (do if (← Py.__bool__ (Py.Str.join ", " «parts»)) then pure (Py.Str.join ", " «parts») else pure "unchanged"); pure (("  " ++ (Py.Str.slice «line» none (some 2)) ++ "  " ++ «name» ++ "  (" ++ __v2 ++ ")"))); pure («lines» ++ [__v3])))
   return (Py.Str.join "\n" «lines»)
 
+def Py.«logic».«common».«tools».«git».«_git» [Py.Funcs] («workspace» : Py.«logic».«common».«workspace».«Workspace») («arguments» : (List String)) : Py.M (Bool × String) := do
+  let mut «ok» : Bool := default
+  let mut «output» : String := default
+  let __t1 ← (do let __s ← Py.bindArgs "run_git" [{ name := "root", kind := .posOrKw, dflt := none }, { name := "arguments", kind := .varPos, dflt := none }] ([«workspace».«root»] ++ [(Py.toValue ("--literal-pathspecs" : String))] ++ («arguments».map Py.toValue)) ([]); Py.«logic».«common».«repository».«run_git» (← (Py.fromValue (__s.getD 0 Py.Value.none) : Py.M Py.Value)) (← (Py.fromValue (__s.getD 1 Py.Value.none) : Py.M (List String))) : Py.M (Bool × String))
+  «ok» := __t1.1
+  «output» := __t1.2
+  if «ok» then
+    return (true, «output»)
+  if (Py.Str.contains (Py.Str.lower «output») "not a git repository") then
+    return (false, Py.«logic».«common».«tools».«git».«_NOT_A_REPOSITORY»)
+  if (Py.Str.startswith «output» "Error:") then
+    return (false, «output»)
+  return (← (do let __v3 ← (do let __v2 ← (do if (← Py.__bool__ «output») then pure «output» else pure "no detail"); pure (("Error: git failed: " ++ __v2))); pure ((false, __v3))))
+
+def Py.«logic».«common».«tools».«git».«_scope» [Py.Funcs] («workspace» : Py.«logic».«common».«workspace».«Workspace») : Py.M (List String) := do
+  let mut «ok» : Bool := default
+  let mut «prefix» : String := default
+  let __t1 ← Py.«logic».«common».«repository».«run_git» «workspace».«root» ["rev-parse", "--show-prefix"]
+  «ok» := __t1.1
+  «prefix» := __t1.2
+  return (← (do let __v3 ← (do if «ok» then (do let __v2 ← Py.__bool__ (Py.Str.strip «prefix»); pure ((!__v2))) else pure false); pure ((if __v3 then [] else ["--", "."]))))
+
+def Py.«logic».«common».«tools».«git».«_pathspec» [Py.Funcs] («path» : String) («workspace» : Py.«logic».«common».«workspace».«Workspace») : Py.M Py.Value := do
+  let mut «resolved» : Py.Value := default
+  let mut «refusal» : String := default
+  if (← (do let __v1 ← Py.__bool__ «path»; pure ((!__v1)))) then
+    return (← (do let __v2 ← Py.«logic».«common».«tools».«git».«_scope» «workspace»; pure ((Py.toValue (__v2 : (List String))))))
+  try
+    «resolved» := (← Py.«logic».«common».«workspace».«Workspace».«resolve» «workspace» (Py.toValue («path» : String)))
+  catch __e3 =>
+    if __e3.isa "WorkspaceEscapeError" then
+      let «exc» := __e3
+      return (Py.toValue (("Error: " ++ «exc».msg) : String))
+    else
+      throw __e3
+  «refusal» := (← Py.«logic».«common».«workspace».«Workspace».«settings_refusal» «workspace» «resolved» true)
+  if (← Py.__bool__ «refusal») then
+    return (Py.toValue («refusal» : String))
+  return (← (do let __v5 ← (do let __v4 ← Py.«logic».«common».«workspace».«Workspace».«display» «workspace» «resolved»; pure (["--", __v4])); pure ((Py.toValue (__v5 : (List String))))))
+
 def Py.«logic».«common».«tools».«git».«_repository_may_hold» («folder» : Py.Value) («root» : Py.Value) : Py.M Bool := do
   let mut «around» : (List (Int × Int)) := default
   let mut «info» : Py.Value := default
@@ -93,3 +135,109 @@ def Py.«logic».«common».«tools».«git».«_within_folded» («inner» : Py
   «a» := (← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "pathlib.Path.__str__" [«inner»]; (Py.fromValue __v1 : Py.M String)); pure ((Py.Str.casefold __v2))); pure ((Py.Str.rstripChars __v3 "/"))); pure ((__v4 ++ "/"))))
   «b» := (← (do let __v8 ← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.ext "pathlib.Path.__str__" [«outer»]; (Py.fromValue __v5 : Py.M String)); pure ((Py.Str.casefold __v6))); pure ((Py.Str.rstripChars __v7 "/"))); pure ((__v8 ++ "/"))))
   return (Py.Str.startswith «a» «b»)
+
+def Py.«logic».«common».«tools».«git».«_without_settings» [Py.Funcs] («output» : String) («workspace» : Py.«logic».«common».«workspace».«Workspace») («arguments» : (List String)) («pathspec» : (List String)) : Py.M String := do
+  let mut «settings» : Py.«logic».«common».«workspace».«SettingsFolder» := default
+  let mut «ok» : Bool := default
+  let mut «top_text» : String := default
+  let mut «top» : Py.Value := default
+  let mut «listed» : String := default
+  let mut «names» : (List String) := default
+  let mut «hidden» : (List String) := default
+  let mut «shown» : (List String) := default
+  let mut «note» : String := default
+  let mut «rest» : String := default
+  «settings» := (← Py.«logic».«common».«workspace».«SettingsFolder».«find»)
+  if (← (do if «settings».«path».isNone then pure true else (do let __v1 ← Py.«logic».«common».«tools».«git».«_repository_may_hold» «settings».«path» «workspace».«root»; pure ((!__v1))))) then
+    return «output»
+  let __t2 ← Py.«logic».«common».«repository».«run_git» «workspace».«root» ["rev-parse", "--show-toplevel"]
+  «ok» := __t2.1
+  «top_text» := __t2.2
+  if (← (do if (!«ok») then pure true else (do let __v3 ← Py.__bool__ (Py.Str.strip «top_text»); pure ((!__v3))))) then
+    return «output»
+  «top» := (← Py.ext "pathlib.Path" [(Py.toValue ((Py.Str.strip «top_text») : String))])
+  let __t4 ← (do let __s ← Py.bindArgs "_git" [{ name := "workspace", kind := .posOrKw, dflt := none }, { name := "arguments", kind := .varPos, dflt := none }] ([(Py.toValue («workspace» : Py.«logic».«common».«workspace».«Workspace»))] ++ («arguments».map Py.toValue) ++ [(Py.toValue ("--name-only" : String))] ++ [(Py.toValue ("-z" : String))] ++ («pathspec».map Py.toValue)) ([]); Py.«logic».«common».«tools».«git».«_git» (← (Py.fromValue (__s.getD 0 Py.Value.none) : Py.M Py.«logic».«common».«workspace».«Workspace»)) (← (Py.fromValue (__s.getD 1 Py.Value.none) : Py.M (List String))) : Py.M (Bool × String))
+  «ok» := __t4.1
+  «listed» := __t4.2
+  if (!«ok») then
+    return "Error: could not check which files the diff covers."
+  «names» := (← (List.flatten <$> ((← Py.Str.split «listed» "\x00")).mapM (fun «name» => (do if (← Py.__bool__ «name») then pure [«name»] else pure []))))
+  «hidden» := (← (List.flatten <$> («names»).mapM (fun «name» => (do if (← (do if (← (do let __v5 ← Py.ext "pathlib.Path.__truediv__" [«top», (Py.toValue («name» : String))]; Py.«logic».«common».«workspace».«SettingsFolder».«holds» «settings» __v5)) then pure true else (do let __c6 ← Py.ext "pathlib.Path.__truediv__" [«top», (Py.toValue («name» : String))]; Py.«logic».«common».«tools».«git».«_within_folded» «settings».«path» __c6 : Py.M Bool))) then pure [«name»] else pure []))))
+  if (← (do let __v7 ← Py.__bool__ «hidden»; pure ((!__v7)))) then
+    return «output»
+  «shown» := (← (List.flatten <$> («names»).mapM (fun «name» => (do if !(«hidden».contains «name») then ((fun __x => [__x]) <$> (do let __v9 ← (do let __v8 ← Py.ext "pathlib.Path.__truediv__" [«top», (Py.toValue («name» : String))]; Py.ext "os.path.relpath" [__v8, «workspace».«root»]); (Py.fromValue __v9 : Py.M String))) else pure []))))
+  «note» := "(changes in AutoSE's own settings folder are not shown)\n"
+  if (← (do let __v10 ← Py.__bool__ «shown»; pure ((!__v10)))) then
+    return «note»
+  if (← (do let __v11 ← Py.len «shown»; pure (decide (__v11 > Py.«logic».«common».«tools».«git».«_MAX_REDONE_PATHS»)))) then
+    return "Error: this diff covers AutoSE's own settings folder and too many other files to show without it; name a path."
+  let __t12 ← (do let __s ← Py.bindArgs "_git" [{ name := "workspace", kind := .posOrKw, dflt := none }, { name := "arguments", kind := .varPos, dflt := none }] ([(Py.toValue («workspace» : Py.«logic».«common».«workspace».«Workspace»))] ++ («arguments».map Py.toValue) ++ [(Py.toValue ("--submodule=short" : String))] ++ [(Py.toValue ("--no-renames" : String))] ++ [(Py.toValue ("--" : String))] ++ («shown».map Py.toValue)) ([]); Py.«logic».«common».«tools».«git».«_git» (← (Py.fromValue (__s.getD 0 Py.Value.none) : Py.M Py.«logic».«common».«workspace».«Workspace»)) (← (Py.fromValue (__s.getD 1 Py.Value.none) : Py.M (List String))) : Py.M (Bool × String))
+  «ok» := __t12.1
+  «rest» := __t12.2
+  if (!«ok») then
+    return «rest»
+  return (((Py.Str.rstripChars «rest» "\n") ++ "\n\n") ++ «note»)
+
+def Py.«logic».«common».«tools».«git».«git_diff» [Py.Funcs] («path» : String) («staged» : Bool) («workspace» : Py.«logic».«common».«workspace».«Workspace») : Py.M String := do
+  let mut «arguments» : (List String) := default
+  let mut «pathspec» : Py.Value := default
+  let mut «ok» : Bool := default
+  let mut «output» : String := default
+  let mut «scope» : String := default
+  let mut «state» : String := default
+  «arguments» := ["diff"]
+  if (← Py.«logic».«common».«tools».«git».«_truthy» (Py.toValue («staged» : Bool))) then
+    «arguments» := «arguments» ++ ["--staged"]
+  «pathspec» := (← Py.«logic».«common».«tools».«git».«_pathspec» «path» «workspace»)
+  if (Py.Value.isa «pathspec» "str") then
+    return (← (Py.fromValue «pathspec» : Py.M String))
+  let __t2 ← (do let __c1 ← (Py.fromValue «pathspec» : Py.M (List String)); let __s ← Py.bindArgs "_git" [{ name := "workspace", kind := .posOrKw, dflt := none }, { name := "arguments", kind := .varPos, dflt := none }] ([(Py.toValue («workspace» : Py.«logic».«common».«workspace».«Workspace»))] ++ («arguments».map Py.toValue) ++ (__c1.map Py.toValue)) ([]); Py.«logic».«common».«tools».«git».«_git» (← (Py.fromValue (__s.getD 0 Py.Value.none) : Py.M Py.«logic».«common».«workspace».«Workspace»)) (← (Py.fromValue (__s.getD 1 Py.Value.none) : Py.M (List String))) : Py.M (Bool × String))
+  «ok» := __t2.1
+  «output» := __t2.2
+  if (!«ok») then
+    return «output»
+  «output» := (← (do let __c3 ← (Py.fromValue «pathspec» : Py.M (List String)); Py.«logic».«common».«tools».«git».«_without_settings» «output» «workspace» «arguments» __c3 : Py.M String))
+  if (← (do let __v4 ← Py.__bool__ (Py.Str.strip «output»); pure ((!__v4)))) then
+    «scope» := (← (do let __v5 ← Py.__bool__ «path»; pure ((if __v5 then (" in " ++ «path») else ""))))
+    «state» := (← (do let __v6 ← Py.«logic».«common».«tools».«git».«_truthy» (Py.toValue («staged» : Bool)); pure ((if __v6 then "staged" else "unstaged"))))
+    return ("No " ++ «state» ++ " changes" ++ «scope» ++ ".")
+  return «output»
+
+def Py.«logic».«common».«tools».«git».«git_log» [Py.Funcs] («max_count» : Int) («path» : String) («workspace» : Py.«logic».«common».«workspace».«Workspace») : Py.M String := do
+  let mut «count» : Int := default
+  let mut «pathspec» : Py.Value := default
+  let mut «ok» : Bool := default
+  let mut «output» : String := default
+  let mut «scope» : String := default
+  try
+    «count» := «max_count»
+  catch __e1 =>
+    if __e1.isa "TypeError" || __e1.isa "ValueError" then
+      return (← (do let __v2 ← Py.__repr__ «max_count»; pure (("Error: max_count must be an integer, got " ++ __v2))))
+    else
+      throw __e1
+  «count» := (max 1 (min «count» Py.«logic».«common».«tools».«git».«GIT_LOG_MAX_COUNT»))
+  «pathspec» := (← Py.«logic».«common».«tools».«git».«_pathspec» «path» «workspace»)
+  if (Py.Value.isa «pathspec» "str") then
+    return (← (Py.fromValue «pathspec» : Py.M String))
+  let __t4 ← (do let __c3 ← (Py.fromValue «pathspec» : Py.M (List String)); let __s ← Py.bindArgs "_git" [{ name := "workspace", kind := .posOrKw, dflt := none }, { name := "arguments", kind := .varPos, dflt := none }] ([(Py.toValue («workspace» : Py.«logic».«common».«workspace».«Workspace»))] ++ [(Py.toValue ("log" : String))] ++ [(Py.toValue (("--max-count=" ++ Py.PyStr.str «count») : String))] ++ [(Py.toValue ("--date=short" : String))] ++ [(Py.toValue ("--pretty=format:%h  %ad  %an  %s" : String))] ++ (__c3.map Py.toValue)) ([]); Py.«logic».«common».«tools».«git».«_git» (← (Py.fromValue (__s.getD 0 Py.Value.none) : Py.M Py.«logic».«common».«workspace».«Workspace»)) (← (Py.fromValue (__s.getD 1 Py.Value.none) : Py.M (List String))) : Py.M (Bool × String))
+  «ok» := __t4.1
+  «output» := __t4.2
+  if (!«ok») then
+    return «output»
+  if (← (do let __v5 ← Py.__bool__ (Py.Str.strip «output»); pure ((!__v5)))) then
+    «scope» := (← (do let __v6 ← Py.__bool__ «path»; pure ((if __v6 then (" touching " ++ «path») else ""))))
+    return ("No commits" ++ «scope» ++ ".")
+  return «output»
+
+def Py.«logic».«common».«tools».«git».«git_status» [Py.Funcs] («workspace» : Py.«logic».«common».«workspace».«Workspace») : Py.M String := do
+  let mut «ok» : Bool := default
+  let mut «output» : String := default
+  let __t2 ← (do let __c1 ← Py.«logic».«common».«tools».«git».«_scope» «workspace»; let __s ← Py.bindArgs "_git" [{ name := "workspace", kind := .posOrKw, dflt := none }, { name := "arguments", kind := .varPos, dflt := none }] ([(Py.toValue («workspace» : Py.«logic».«common».«workspace».«Workspace»))] ++ [(Py.toValue ("status" : String))] ++ [(Py.toValue ("--porcelain=v1" : String))] ++ [(Py.toValue ("--branch" : String))] ++ (__c1.map Py.toValue)) ([]); Py.«logic».«common».«tools».«git».«_git» (← (Py.fromValue (__s.getD 0 Py.Value.none) : Py.M Py.«logic».«common».«workspace».«Workspace»)) (← (Py.fromValue (__s.getD 1 Py.Value.none) : Py.M (List String))) : Py.M (Bool × String))
+  «ok» := __t2.1
+  «output» := __t2.2
+  if (!«ok») then
+    return «output»
+  if (← (do let __v3 ← Py.__bool__ (Py.Str.strip «output»); pure ((!__v3)))) then
+    return "Working tree clean, and no branch information reported."
+  return (← Py.«logic».«common».«tools».«git».«_annotate_status» «output»)

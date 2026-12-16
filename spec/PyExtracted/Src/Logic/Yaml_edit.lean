@@ -87,14 +87,14 @@ def Py.«logic».«yaml_edit».«_find» («lines» : (List Py.Value)) («start�
   «hits» := []
   for «index» in (← Py.rangeOf «start» «end» 1) do
     «line» := (← Py.List.getItem «lines» «index»)
-    if (← (do if (← (do let __v2 ← Py.«logic».«yaml_edit».«_Line».«structural» «line»; pure (!__v2))) then pure true else (do let __v3 ← Py.«logic».«yaml_edit».«_Line».«indent» «line»; pure (!(← Py.__eq__ __v3 (Py.narrow «level»)))))) then
+    if (← (do if (← (do let __v2 ← Py.«logic».«yaml_edit».«_Line».«structural» «line»; pure ((!__v2)))) then pure true else (do let __v3 ← Py.«logic».«yaml_edit».«_Line».«indent» «line»; pure (!(← Py.__eq__ __v3 (Py.narrow «level»)))))) then
       continue
     if (← (do let __v6 ← (do let __v5 ← (do let __v4 ← Py.getAttr «line» "body"; (Py.fromValue __v4 : Py.M String)); pure ((Py.Str.rstrip __v5))); pure ((← Py.__eq__ __v6 "---")))) then
       continue
     «match» := (← (do let __v9 ← (do let __v8 ← (do let __v7 ← Py.getAttr «line» "body"; (Py.fromValue __v7 : Py.M String)); pure ((Py.toValue (__v8 : String)))); Py.ext "re.Pattern.fullmatch" [(Py.Value.handle "re.Pattern" 3958601906), __v9]))
     if «match».isNone then
       return (let __t10 := (false, ()); (__t10.1, none))
-    if (← (do let __v11 ← Py.ext "re.Match.group" [«match», (Py.toValue ("key" : String))]; pure ((__v11 == (Py.toValue «key»))))) then
+    if (← (do let __v11 ← Py.ext "re.Match.group" [«match», (Py.toValue ("key" : String))]; pure ((__v11 == (Py.toValue («key» : String)))))) then
       «hits» := «hits» ++ [«index»]
   if (← (do let __v12 ← Py.len «hits»; pure (decide (__v12 > 1)))) then
     return (let __t13 := (false, ()); (__t13.1, none))
@@ -106,12 +106,42 @@ def Py.«logic».«yaml_edit».«_last_content» («lines» : (List Py.Value)) (
       return (some «index»)
   return none
 
+def Py.«logic».«yaml_edit».«_step» («lines» : (List Py.Value)) : Py.M Int := do
+  let mut «indents» : (List Int) := default
+  «indents» := (← (List.flatten <$> («lines»).mapM (fun «line» => (do if (← (do if (← Py.«logic».«yaml_edit».«_Line».«structural» «line») then (do let __v1 ← Py.«logic».«yaml_edit».«_Line».«indent» «line»; pure (decide (__v1 > 0))) else pure false)) then ((fun __x => [__x]) <$> Py.«logic».«yaml_edit».«_Line».«indent» «line») else pure []))))
+  return (← (do if (← Py.__bool__ «indents») then Py.min? «indents» else pure Py.«logic».«yaml_edit».«_DEFAULT_STEP»))
+
+def Py.«logic».«yaml_edit».«_insert» («lines» : Py.Value) («start» : Int) («end» : Int) («parent_line» : (Option Int)) («indent» : Int) («path» : (List String)) («rendered» : String) («newline» : String) : Py.M Unit := do
+  let mut «lines» := «lines»
+  let mut «step» : Int := default
+  let mut «last» : (Option Int) := default
+  let mut «at» : Int := default
+  let mut «new» : (List Py.Value) := default
+  let mut «pad» : String := default
+  «step» := (← (do let __v1 ← (do let __v ← Py.deref «lines»; (Py.fromValue __v : Py.M (List Py.Value))); Py.«logic».«yaml_edit».«_step» __v1))
+  «last» := (← (do let __c2 ← (do let __v ← Py.deref «lines»; (Py.fromValue __v : Py.M (List Py.Value))); Py.«logic».«yaml_edit».«_last_content» __c2 «start» «end» : Py.M (Option Int)))
+  if «last».isNone then
+    «at» := (← (do if «parent_line».isSome then pure ((Py.narrow «parent_line») + 1) else (do let __v3 ← (do let __v ← Py.deref «lines»; (Py.fromValue __v : Py.M (List Py.Value))); Py.len __v3)))
+  else
+    «at» := ((Py.narrow «last») + 1)
+  «new» := []
+  for («depth», «key») in (Py.List.enumerate «path») do
+    «pad» := (Py.Str.mul " " («indent» + («depth» * «step»)))
+    if (← (do let __v5 ← (do let __v4 ← Py.len «path»; pure ((__v4 - 1))); pure ((← Py.__eq__ «depth» __v5)))) then
+      «new» := (← (do let __v6 ← (do let __o ← Py.alloc "logic.yaml_edit._Line"; let _ ← Py.«logic».«yaml_edit».«_Line».«__init__» __o («pad» ++ «key» ++ ": " ++ «rendered») «newline»; pure __o); pure («new» ++ [__v6])))
+    else
+      «new» := (← (do let __v7 ← (do let __o ← Py.alloc "logic.yaml_edit._Line"; let _ ← Py.«logic».«yaml_edit».«_Line».«__init__» __o («pad» ++ «key» ++ ":") «newline»; pure __o); pure («new» ++ [__v7])))
+  if (← (do if (decide («at» > 0)) then (do let __v12 ← (do let __v11 ← (do let __v10 ← (do let __v9 ← (do let __v8 ← (do let __v ← Py.deref «lines»; (Py.fromValue __v : Py.M (List Py.Value))); Py.List.getItem __v8 («at» - 1)); Py.getAttr __v9 "end"); (Py.fromValue __v10 : Py.M String)); Py.__bool__ __v11); pure ((!__v12))) else pure false)) then
+    let _ ← (do let __v14 ← (do let __v13 ← (do let __v ← Py.deref «lines»; (Py.fromValue __v : Py.M (List Py.Value))); Py.List.getItem __v13 («at» - 1)); Py.setAttr __v14 "end" (Py.toValue («newline» : String)))
+  let _ ← Py.cSetSlice «lines» (some «at») (some «at») («new».map Py.toValue)
+  return ()
+
 def Py.«logic».«yaml_edit».«_render» («value» : Py.Value) : Py.M (Option String) := do
   let mut «dumped» : String := default
   let mut «text» : String := default
   pure ()
-  if (← (do if !(Py.Value.isa «value» "str" || Py.Value.isa «value» "int" || Py.Value.isa «value» "float" || Py.Value.isa «value» "bool") then (do let __v1 ← (Py.fromValue «value» : Py.M Unit); pure (false)) else pure false)) then
-    return none
+  if (← (do if (!(Py.Value.isa «value» "str" || Py.Value.isa «value» "int" || Py.Value.isa «value» "float" || Py.Value.isa «value» "bool")) then (do let __v1 ← (Py.fromValue «value» : Py.M Unit); pure (false)) else pure false)) then
+    return (← Py.Value.castError "code the type checker finds unreachable" Py.Value.none)
   «dumped» := (← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.ishl 1 30; pure ((Py.toValue (__v2 : Int)))); Py.ext "yaml.safe_dump" [(Py.toValue ((Py.Dict.ofList [((Py.toValue ("k" : String)), «value»)]) : (Py.Dict Py.Value Py.Value))), (Py.Value.dict [(Py.Value.str "default_flow_style", (Py.toValue (false : Bool))), (Py.Value.str "allow_unicode", (Py.toValue (true : Bool))), (Py.Value.str "width", __v3)])]); (Py.fromValue __v4 : Py.M String)))
   «text» := (← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.len "k: "; pure ((some __v5))); pure ((Py.Str.slice «dumped» __v6 none))); pure ((Py.Str.rstripChars __v7 "\n"))))
   return (if (Py.Str.contains «text» "\n") then none else (some «text»))
@@ -128,7 +158,7 @@ def Py.«logic».«yaml_edit».«_split_value» («rest» : String) : Py.M (Opti
   let mut «remainder» : String := default
   let mut «stripped» : String := default
   «text» := (Py.Str.lstripChars «rest» " ")
-  if (!(Py.truthy «text») || (Py.Str.startswith «text» "#")) then
+  if (← (do let __v2 ← (do let __v1 ← Py.__bool__ «text»; pure ((!__v1))); pure ((__v2 || (Py.Str.startswith «text» "#"))))) then
     return (some ("", «text»))
   «opener» := (← Py.Str.getItem «text» 0)
   if ((Py.«logic».«yaml_edit».«_UNSUPPORTED_OPENERS».contains «opener») || (Py.Str.startswithAny «text» [("- ", "? ", ": ").1, ("- ", "? ", ": ").2.1, ("- ", "? ", ": ").2.2])) then
@@ -140,8 +170,8 @@ def Py.«logic».«yaml_edit».«_split_value» («rest» : String) : Py.M (Opti
       «close» := (← Py.«logic».«yaml_edit».«_closing_single_quote» «text»)
     else
       «found» := (← Py.ext "re.search" [(Py.toValue ("\\s#" : String)), (Py.toValue («text» : String))])
-      «value» := (← (do if (← Py.__bool__ «found») then (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "re.Match.start" [«found»]; (Py.fromValue __v1 : Py.M Int)); pure ((some __v2))); pure ((Py.Str.slice «text» none __v3))) else pure «text»))
-      «comment» := (← (do if (← Py.__bool__ «found») then (do let __v7 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← Py.ext "re.Match.start" [«found»]; (Py.fromValue __v4 : Py.M Int)); pure ((some __v5))); pure ((Py.Str.slice «text» __v6 none))); pure ((Py.Str.lstrip __v7))) else pure ""))
+      «value» := (← (do if (← Py.__bool__ «found») then (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.ext "re.Match.start" [«found»]; (Py.fromValue __v3 : Py.M Int)); pure ((some __v4))); pure ((Py.Str.slice «text» none __v5))) else pure «text»))
+      «comment» := (← (do if (← Py.__bool__ «found») then (do let __v9 ← (do let __v8 ← (do let __v7 ← (do let __v6 ← Py.ext "re.Match.start" [«found»]; (Py.fromValue __v6 : Py.M Int)); pure ((some __v7))); pure ((Py.Str.slice «text» __v8 none))); pure ((Py.Str.lstrip __v9))) else pure ""))
       return (some ((Py.Str.rstrip «value»), «comment»))
   if «close».isNone then
     return none
@@ -150,7 +180,7 @@ def Py.«logic».«yaml_edit».«_split_value» («rest» : String) : Py.M (Opti
   «value» := «_ds_5»
   «remainder» := «_ds_6»
   «stripped» := (Py.Str.lstripChars «remainder» " ")
-  if (← (do let __v8 ← (do if (← Py.__bool__ «stripped») then pure (Py.toValue (!(Py.Str.startswith «stripped» "#") : Bool)) else pure (Py.toValue («stripped» : String))); Py.__bool__ __v8)) then
+  if (← (do let __v10 ← Py.__bool__ «stripped»; pure ((__v10 && (!(Py.Str.startswith «stripped» "#")))))) then
     return none
   return (some («value», «stripped»))
 
@@ -187,6 +217,66 @@ def Py.«logic».«yaml_edit».«_replace_value» («line» : Py.Value) («match
     let _ ← (do let __v41 ← (do let __v40 ← (do let __v39 ← Py.Value.strM «lead»; pure ((«head» ++ __v39 ++ «rendered»))); pure ((Py.toValue (__v40 : String)))); Py.setAttr «line» "body" __v41)
   return true
 
+def Py.«logic».«yaml_edit».«_set» («lines» : Py.Value) («path» : (List String)) («value» : Py.Value) («rendered» : String) («newline» : String) : Py.M Bool := do
+  let mut «_ds_1» : Int := default
+  let mut «_ds_2» : Int := default
+  let mut «start» : Int := default
+  let mut «end» : Int := default
+  let mut «parent_indent» : Int := default
+  let mut «parent_line» : (Option Int) := default
+  let mut «level» : (Option Int) := default
+  let mut «sure» : Bool := default
+  let mut «index» : (Option Int) := default
+  let mut «indent» : Int := default
+  let mut «match» : Py.Value := default
+  let mut «block_end» : Int := default
+  let mut «parts» : (Option (String × String)) := default
+  let mut «_ds_3» : Int := default
+  let mut «_ds_4» : Int := default
+  «_ds_1» := 0
+  «_ds_2» := (← (do let __v1 ← (do let __v ← Py.deref «lines»; (Py.fromValue __v : Py.M (List Py.Value))); Py.len __v1))
+  «start» := «_ds_1»
+  «end» := «_ds_2»
+  «parent_indent» := (-1)
+  «parent_line» := none
+  for («depth», «key») in (Py.List.enumerate «path») do
+    «level» := (← (do let __c2 ← (do let __v ← Py.deref «lines»; (Py.fromValue __v : Py.M (List Py.Value))); Py.«logic».«yaml_edit».«_content_indent» __c2 «start» «end» : Py.M (Option Int)))
+    if («level».isSome && (decide ((Py.narrow «level») ≤ «parent_indent»))) then
+      return false
+    let __t4 ← (do let __c3 ← (do let __v ← Py.deref «lines»; (Py.fromValue __v : Py.M (List Py.Value))); Py.«logic».«yaml_edit».«_find» __c3 «start» «end» «level» «key» : Py.M (Bool × (Option Int)))
+    «sure» := __t4.1
+    «index» := __t4.2
+    if (!«sure») then
+      return false
+    if «index».isNone then
+      if «level».isSome then
+        «indent» := (Py.narrow «level»)
+      else
+        if decide («parent_indent» ≥ 0) then
+          «indent» := (← (do let __v6 ← (do let __v5 ← (do let __v ← Py.deref «lines»; (Py.fromValue __v : Py.M (List Py.Value))); Py.«logic».«yaml_edit».«_step» __v5); pure ((«parent_indent» + __v6))))
+        else
+          «indent» := 0
+      let _ ← (do let __c7 ← (do let __v ← Py.deref «lines»; (Py.fromValue __v : Py.M (List Py.Value))); Py.«logic».«yaml_edit».«_insert» «lines» «start» «end» «parent_line» «indent» (Py.List.slice «path» (some «depth») none) «rendered» «newline» : Py.M Unit)
+      return true
+    «match» := (← (do let __v12 ← (do let __v11 ← (do let __v10 ← (do let __v9 ← (do let __v8 ← (do let __v ← Py.deref «lines»; (Py.fromValue __v : Py.M (List Py.Value))); Py.List.getItem __v8 (Py.narrow «index»)); Py.getAttr __v9 "body"); (Py.fromValue __v10 : Py.M String)); pure ((Py.toValue (__v11 : String)))); Py.ext "re.Pattern.fullmatch" [(Py.Value.handle "re.Pattern" 3958601906), __v12]))
+    if !(!«match».isNone) then
+      Py.builtinRaise "AssertionError" ""
+    «block_end» := (← (do let __c13 ← (do let __v ← Py.deref «lines»; (Py.fromValue __v : Py.M (List Py.Value))); Py.«logic».«yaml_edit».«_block_end» __c13 (Py.narrow «index») «end» : Py.M Int))
+    if (← (do let __v15 ← (do let __v14 ← Py.len «path»; pure ((__v14 - 1))); pure ((← Py.__eq__ «depth» __v15)))) then
+      if (← (do let __v17 ← (do let __c16 ← (do let __v ← Py.deref «lines»; (Py.fromValue __v : Py.M (List Py.Value))); Py.«logic».«yaml_edit».«_content_indent» __c16 ((Py.narrow «index») + 1) «block_end» : Py.M (Option Int)); pure (__v17.isSome))) then
+        return false
+      return (← (do let __c19 ← (do let __v18 ← (do let __v ← Py.deref «lines»; (Py.fromValue __v : Py.M (List Py.Value))); Py.List.getItem __v18 (Py.narrow «index»)); Py.«logic».«yaml_edit».«_replace_value» __c19 «match» «value» «rendered» : Py.M Bool))
+    «parts» := (← (do let __v21 ← (do let __v20 ← Py.ext "re.Match.group" [«match», (Py.toValue ("rest" : String))]; (Py.fromValue __v20 : Py.M String)); Py.«logic».«yaml_edit».«_split_value» __v21))
+    if (← (do if «parts».isNone then pure true else Py.__bool__ ((Py.narrow «parts»).1))) then
+      return false
+    «_ds_3» := ((Py.narrow «index») + 1)
+    «_ds_4» := «block_end»
+    «start» := «_ds_3»
+    «end» := «_ds_4»
+    «parent_indent» := (← (do let __v22 ← Py.ext "re.Match.group" [«match», (Py.toValue ("indent" : String))]; Py.len __v22))
+    «parent_line» := (some (Py.narrow «index»))
+  return false
+
 def Py.«logic».«yaml_edit».«_split» («text» : String) : Py.M (Option (List Py.Value)) := do
   let mut «lines» : (List Py.Value) := default
   let mut «body» : Py.Value := default
@@ -195,19 +285,19 @@ def Py.«logic».«yaml_edit».«_split» («text» : String) : Py.M (Option (Li
   let mut «marker» : String := default
   «lines» := []
   for «piece» in (← (do let __v1 ← Py.ext "re.split" [(Py.toValue ("(?<=\\n)" : String)), (Py.toValue («text» : String))]; (Py.fromValue __v1 : Py.M (List Py.Value)))) do
-    if !(Py.truthy «piece») then
+    if (← (do let __v2 ← Py.__bool__ «piece»; pure ((!__v2)))) then
       continue
-    «body» := (← (do let __v3 ← (do let __v2 ← (Py.fromValue «piece» : Py.M String); pure ((Py.Str.rstripChars __v2 "\r\n"))); pure ((Py.toValue (__v3 : String)))))
-    «lines» := (← (do let __v9 ← (do let __o ← Py.alloc "logic.yaml_edit._Line"; let _ ← (do let __c6 ← (do let __v5 ← (do let __v4 ← Py.len «body»; pure ((some __v4))); Py.Value.slice «piece» __v5 none); (do let __v7 ← (Py.fromValue «body» : Py.M String); let __v8 ← (Py.fromValue __c6 : Py.M String); Py.«logic».«yaml_edit».«_Line».«__init__» __o __v7 __v8) : Py.M Unit); pure __o); pure («lines» ++ [__v9])))
+    «body» := (← (do let __v4 ← (do let __v3 ← (Py.fromValue «piece» : Py.M String); pure ((Py.Str.rstripChars __v3 "\r\n"))); pure ((Py.toValue (__v4 : String)))))
+    «lines» := (← (do let __v10 ← (do let __o ← Py.alloc "logic.yaml_edit._Line"; let _ ← (do let __c7 ← (do let __v6 ← (do let __v5 ← Py.len «body»; pure ((some __v5))); Py.Value.slice «piece» __v6 none); (do let __v8 ← (Py.fromValue «body» : Py.M String); let __v9 ← (Py.fromValue __c7 : Py.M String); Py.«logic».«yaml_edit».«_Line».«__init__» __o __v8 __v9) : Py.M Unit); pure __o); pure («lines» ++ [__v10])))
   «seen_content» := false
   for «line» in «lines» do
-    if (← (do let __v10 ← Py.«logic».«yaml_edit».«_Line».«structural» «line»; pure (!__v10))) then
+    if (← (do let __v11 ← Py.«logic».«yaml_edit».«_Line».«structural» «line»; pure ((!__v11)))) then
       continue
-    «leading» := (← (do let __v20 ← (do let __v11 ← Py.getAttr «line» "body"; (Py.fromValue __v11 : Py.M String)); let __v21 ← (do let __v19 ← (do let __v17 ← (do let __v13 ← (do let __v12 ← Py.getAttr «line» "body"; (Py.fromValue __v12 : Py.M String)); Py.len __v13); let __v18 ← (do let __v16 ← (do let __v15 ← (do let __v14 ← Py.getAttr «line» "body"; (Py.fromValue __v14 : Py.M String)); pure ((Py.Str.lstrip __v15))); Py.len __v16); pure ((__v17 - __v18))); pure ((some __v19))); pure ((Py.Str.slice __v20 none __v21))))
-    if (← (do if (Py.Str.contains «leading» "\t") then pure true else (do let __v23 ← (do let __v22 ← Py.getAttr «line» "body"; (Py.fromValue __v22 : Py.M String)); pure ((Py.Str.startswith __v23 "%"))))) then
+    «leading» := (← (do let __v21 ← (do let __v12 ← Py.getAttr «line» "body"; (Py.fromValue __v12 : Py.M String)); let __v22 ← (do let __v20 ← (do let __v18 ← (do let __v14 ← (do let __v13 ← Py.getAttr «line» "body"; (Py.fromValue __v13 : Py.M String)); Py.len __v14); let __v19 ← (do let __v17 ← (do let __v16 ← (do let __v15 ← Py.getAttr «line» "body"; (Py.fromValue __v15 : Py.M String)); pure ((Py.Str.lstrip __v16))); Py.len __v17); pure ((__v18 - __v19))); pure ((some __v20))); pure ((Py.Str.slice __v21 none __v22))))
+    if (← (do if (Py.Str.contains «leading» "\t") then pure true else (do let __v24 ← (do let __v23 ← Py.getAttr «line» "body"; (Py.fromValue __v23 : Py.M String)); pure ((Py.Str.startswith __v24 "%"))))) then
       return none
-    «marker» := (← (do let __v25 ← (do let __v24 ← Py.getAttr «line» "body"; (Py.fromValue __v24 : Py.M String)); pure ((Py.Str.rstrip __v25))))
-    if (← (do let __v26 ← Py.__eq__ «marker» "---"; pure ((__v26 && !«seen_content»)))) then
+    «marker» := (← (do let __v26 ← (do let __v25 ← Py.getAttr «line» "body"; (Py.fromValue __v25 : Py.M String)); pure ((Py.Str.rstrip __v26))))
+    if (← (do let __v27 ← Py.__eq__ «marker» "---"; pure ((__v27 && (!«seen_content»))))) then
       «seen_content» := true
       continue
     if (Py.Str.startswithAny «marker» [("---", "...").1, ("---", "...").2]) then
@@ -215,7 +305,20 @@ def Py.«logic».«yaml_edit».«_split» («text» : String) : Py.M (Option (Li
     «seen_content» := true
   return (some «lines»)
 
-def Py.«logic».«yaml_edit».«_step» («lines» : (List Py.Value)) : Py.M Int := do
-  let mut «indents» : (List Int) := default
-  «indents» := (← (List.flatten <$> («lines»).mapM (fun «line» => (do if (← (do if (← Py.«logic».«yaml_edit».«_Line».«structural» «line») then (do let __v1 ← Py.«logic».«yaml_edit».«_Line».«indent» «line»; pure (decide (__v1 > 0))) else pure false)) then ((fun __x => [__x]) <$> Py.«logic».«yaml_edit».«_Line».«indent» «line») else pure []))))
-  return (← (do if (← Py.__bool__ «indents») then Py.min? «indents» else pure Py.«logic».«yaml_edit».«_DEFAULT_STEP»))
+def Py.«logic».«yaml_edit».«set_scalars» («text» : String) («updates» : (Py.Dict String Py.Value)) : Py.M (Option String) := do
+  let mut «lines» : Py.Value := default
+  let mut «newline» : String := default
+  let mut «path» : (List String) := default
+  let mut «rendered» : (Option String) := default
+  «lines» := (← (match (← Py.«logic».«yaml_edit».«_split» «text») with | none => pure Py.Value.none | some __x => Py.box "builtins.list" (Py.toValue __x)))
+  if «lines».isNone then
+    return none
+  «newline» := (if (Py.Str.contains «text» "\r\n") then "\r\n" else "\n")
+  for («dotted», «value») in («updates».items) do
+    «path» := (← Py.Str.split «dotted» ".")
+    if (← (do let __v2 ← (Py.allM «path» (fun «part» => (do let __v1 ← Py.ext "re.Pattern.fullmatch" [(Py.Value.handle "re.Pattern" 917115225), (Py.toValue («part» : String))]; Py.__bool__ __v1))); pure ((!__v2)))) then
+      return none
+    «rendered» := (← Py.«logic».«yaml_edit».«_render» «value»)
+    if (← (do if «rendered».isNone then pure true else (do let __v4 ← (do let __c3 ← (do let __v ← Py.deref «lines»; (Py.fromValue __v : Py.M (List Py.Value))); Py.«logic».«yaml_edit».«_set» «lines» «path» «value» (Py.narrow «rendered») «newline» : Py.M Bool); pure ((!__v4))))) then
+      return none
+  return (← (do let __v14 ← (do let __v13 ← (List.flatten <$> ((← (do let __v ← Py.deref «lines»; (Py.fromValue __v : Py.M (List Py.Value))))).mapM (fun «line» => ((fun __x => [__x]) <$> (do let __v11 ← (do let __v9 ← Py.getAttr «line» "body"; (Py.fromValue __v9 : Py.M String)); let __v12 ← (do let __v10 ← Py.getAttr «line» "end"; (Py.fromValue __v10 : Py.M String)); pure ((__v11 ++ __v12)))))); pure ((Py.Str.join "" __v13))); pure ((some __v14))))

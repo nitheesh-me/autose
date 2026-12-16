@@ -4,14 +4,14 @@ import PyExtracted.Object
 import PyExtracted.Builtins
 import PyExtracted.Src.Logic.Errors
 import PyExtracted.Src.Logic.Inference.Ollama
-import PyExtracted.Src.Logic.Inference.Openai_compatible
 import PyExtracted.Src.Logic.Inference.Settings
 import PyExtracted.Src.Logic.Inference.Types
+import PyExtracted.Src.Tui.Keys
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
--- logic.inference.ollama_chat
+-- logic.inference.ollama_chat, logic.inference.openai_compatible
 
 def Py.«logic».«inference».«ollama_chat».«OllamaChatModel».«_build_request» («self» : Py.Value) («body» : (Py.Dict Py.Value Py.Value)) : Py.M Py.Value := do
   let mut «headers» : (Py.Dict String String) := default
@@ -19,6 +19,47 @@ def Py.«logic».«inference».«ollama_chat».«OllamaChatModel».«_build_requ
   if (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_settings"; (Py.fromValue __v1 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v2.«api_key»)); Py.__bool__ __v3)) then
     «headers» := (← (do let __v7 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← Py.getAttr «self» "_settings"; (Py.fromValue __v4 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v5.«api_key»)); pure (("Bearer " ++ __v6))); pure («headers».set "Authorization" __v7)))
   return (← (do let __v16 ← (do let __v14 ← (do let __v11 ← (do let __v10 ← (do let __v9 ← (do let __v8 ← Py.getAttr «self» "_settings"; (Py.fromValue __v8 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v9.«base_url»)); Py.«logic».«inference».«ollama».«native_root» __v10); pure ((__v11 ++ "/api/chat"))); pure ((Py.toValue (__v14 : String)))); let __v17 ← (do let __v15 ← (do let __v13 ← (do let __v12 ← Py.ext "json.dumps" [(Py.toValue («body» : (Py.Dict Py.Value Py.Value)))]; (Py.fromValue __v12 : Py.M String)); Py.Str.encode __v13 "utf-8" "strict"); pure ((Py.toValue (__v15 : Py.Bytes)))); Py.ext "urllib.request.Request" [__v16, (Py.Value.dict [(Py.Value.str "data", __v17), (Py.Value.str "headers", (Py.toValue («headers» : (Py.Dict String String)))), (Py.Value.str "method", (Py.toValue ("POST" : String)))])]))
+
+
+
+
+def Py.«logic».«inference».«openai_compatible».«_ControlTokenFilter».«__init__» («self» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  Py.setAttr «self» "_held" (Py.toValue ("" : String))
+  return ()
+
+
+def Py.«logic».«inference».«openai_compatible».«_RepetitionCheck».«__init__» («self» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  Py.setAttr «self» "_checked_at" (Py.toValue (0 : Int))
+  Py.setAttr «self» "_written" (Py.toValue (0 : Int))
+  Py.setAttr «self» "_recent" (Py.toValue ([] : (List Py.Value)))
+  Py.setAttr «self» "_recent_held" (Py.toValue (0 : Int))
+  return ()
+
+def Py.«logic».«inference».«openai_compatible».«_Tail».«NEW» : Int :=
+  0
+
+def Py.«logic».«inference».«openai_compatible».«_Tail».«__init__» («self» : Py.Value) («order» : Int) : Py.M Unit := do
+  let mut «self» := «self»
+  Py.setAttr «self» "length" (Py.toValue (0 : Int))
+  Py.setAttr «self» "text" (Py.toValue ("" : String))
+  Py.setAttr «self» "order" (Py.toValue («order» : Int))
+  Py.setAttr «self» "state" (Py.toValue (Py.«logic».«inference».«openai_compatible».«_Tail».«NEW» : Int))
+  return ()
+
+def Py.«logic».«inference».«ollama_chat».«_NativeAccumulator».«__init__» («self» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  let _ ← Py.«logic».«inference».«openai_compatible».«_RepetitionCheck».«__init__» «self»
+  Py.setAttr «self» "_content" (Py.toValue ([] : (List String)))
+  let _ ← (do let __v1 ← (do let __o ← Py.alloc "logic.inference.openai_compatible._Tail"; let _ ← Py.«logic».«inference».«openai_compatible».«_Tail».«__init__» __o 0; pure __o); Py.setAttr «self» "_content_tail" __v1)
+  Py.setAttr «self» "_reasoning" (Py.toValue ([] : (List String)))
+  let _ ← (do let __v2 ← (do let __o ← Py.alloc "logic.inference.openai_compatible._ControlTokenFilter"; let _ ← Py.«logic».«inference».«openai_compatible».«_ControlTokenFilter».«__init__» __o; pure __o); Py.setAttr «self» "_reasoning_filter" __v2)
+  Py.setAttr «self» "_calls" (Py.toValue ([] : (List Py.«logic».«inference».«types».«ToolCall»)))
+  let _ ← (do let __v3 ← (do let __o ← Py.alloc "logic.inference.openai_compatible._Tail"; let _ ← Py.«logic».«inference».«openai_compatible».«_Tail».«__init__» __o 1; pure __o); Py.setAttr «self» "_calls_tail" __v3)
+  Py.setAttr «self» "_usage" (Py.toValue (({ «prompt_tokens» := 0, «completion_tokens» := 0 } : Py.«logic».«inference».«types».«Usage») : Py.«logic».«inference».«types».«Usage»))
+  Py.setAttr «self» "_done_reason" (Py.toValue ("" : String))
+  return ()
 
 def Py.«logic».«inference».«ollama_chat».«_CONTEXT_ERROR_HINTS» : (String × String × String × String) :=
   ("context", "num_ctx", "too long", "exceed")
@@ -28,6 +69,40 @@ def Py.«logic».«inference».«ollama_chat».«_RATE_LIMIT_HINT» : String :=
 
 def Py.«logic».«inference».«ollama_chat».«_TOOL_CALL_ERROR_HINTS» : (String × String × String × String) :=
   ("xml syntax error", "tool call", "parsing tool", "parse tool")
+
+def Py.«logic».«inference».«openai_compatible».«_RATE_LIMIT_CODE» : String :=
+  "rate_limit_exceeded"
+
+def Py.«logic».«inference».«openai_compatible».«_error_fields» («body» : String) : Py.M (String × String × String) := do
+  let mut «decoded» : Py.Value := default
+  let mut «error» : Py.Value := default
+  let mut «fields» : (Py.Dict Py.Value Py.Value) := default
+  try
+    «decoded» := (← Py.ext "json.loads" [(Py.toValue («body» : String))])
+  catch __e1 =>
+    if __e1.isa "Exception" then
+      return ("", "", "")
+    else
+      throw __e1
+  if (!(Py.Value.isa «decoded» "dict")) then
+    return ("", "", "")
+  «error» := (← (do let __v2 ← (Py.fromValue «decoded» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v2.getD (Py.toValue ("error" : String)) Py.Value.none))))
+  «fields» := (← (do if (Py.Value.isa «error» "dict") then (Py.fromValue «error» : Py.M (Py.Dict Py.Value Py.Value)) else (Py.fromValue «decoded» : Py.M (Py.Dict Py.Value Py.Value))))
+  return (← (do match (← (List.flatten <$> ([("code", "type", "message").1, ("code", "type", "message").2.1, ("code", "type", "message").2.2]).mapM (fun «name» => ((fun __x => [__x]) <$> (do let __v4 ← (do if (← Py.__bool__ («fields».getD (Py.toValue («name» : String)) Py.Value.none)) then pure («fields».getD (Py.toValue («name» : String)) Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v4))))) with | [__x5, __x6, __x7] => pure (__x5, __x6, __x7) | _ => Py.Value.castError "a sequence of another length than declared" Py.Value.none))
+
+def Py.«logic».«inference».«openai_compatible».«_raise_for_per_minute_limit» («status» : Int) («body» : String) : Py.M Unit := do
+  let mut «code» : String := default
+  let mut «kind» : String := default
+  let mut «message» : String := default
+  if (← (do pure (!(← Py.__eq__ «status» 413)))) then
+    return ()
+  let __t1 ← Py.«logic».«inference».«openai_compatible».«_error_fields» «body»
+  «code» := __t1.1
+  «kind» := __t1.2.1
+  «message» := __t1.2.2
+  if !([(«code», «kind»).1, («code», «kind»).2].contains Py.«logic».«inference».«openai_compatible».«_RATE_LIMIT_CODE») then
+    return ()
+  (do let __x0 ← (do let __v3 ← (do let __v2 ← Py.__bool__ «message»; pure ((if __v2 then (" The provider said: " ++ «message») else ""))); pure (("the provider refused the request as larger than its per-minute token limit (HTTP 413). Send less (a narrower request, or a smaller context window), or raise the limit with the provider." ++ __v3))); let __m := __x0; Py.raise "ProviderRateLimitError" ["ProviderRateLimitError", "InferenceError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
 
 def Py.«logic».«inference».«ollama_chat».«_raise_for_error_text» («text» : String) («context» : Bool) («status» : (Option Int)) («in_stream» : Bool) : Py.M Unit := do
   let mut «lowered» : String := default
@@ -42,6 +117,175 @@ def Py.«logic».«inference».«ollama_chat».«_raise_for_error_text» («text
     (do let __x0 ← (do if (← Py.__bool__ «text») then pure «text» else pure "context window exceeded"); let __m := __x0; Py.raise "ProviderContextLengthError" ["ProviderContextLengthError", "InferenceError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   return ()
 
+def Py.«logic».«inference».«openai_compatible».«_ControlTokenFilter».«_MAX_HELD» : Int :=
+  64
+
+def Py.«logic».«inference».«openai_compatible».«_ControlTokenFilter».«_release» («self» : Py.Value) («remainder» : String) («emitted» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  let mut «emitted» := «emitted»
+  let mut «last» : Int := default
+  «last» := (Py.Str.rfind «remainder» "<|")
+  if (← (do if (decide («last» > 0)) then (do let __v2 ← (do let __v1 ← Py.len «remainder»; pure ((__v1 - «last»))); pure (decide (__v2 ≤ Py.«logic».«inference».«openai_compatible».«_ControlTokenFilter».«_MAX_HELD»))) else pure false)) then
+    let _ ← Py.cAppend «emitted» (Py.toValue ((Py.Str.slice «remainder» none (some «last»)) : String))
+    Py.setAttr «self» "_held" (Py.toValue ((Py.Str.slice «remainder» (some «last») none) : String))
+  else
+    if (Py.Str.endswith «remainder» "<") then
+      let _ ← Py.cAppend «emitted» (Py.toValue ((Py.Str.slice «remainder» none (some (-1))) : String))
+      Py.setAttr «self» "_held" (Py.toValue ("<" : String))
+    else
+      let _ ← Py.cAppend «emitted» (Py.toValue («remainder» : String))
+  return ()
+
+def Py.«logic».«inference».«openai_compatible».«_ControlTokenFilter».«feed» («self» : Py.Value) («text» : String) : Py.M String := do
+  let mut «self» := «self»
+  let mut «buffer» : String := default
+  let mut «emitted» : Py.Value := default
+  let mut «last_close» : Int := default
+  let mut «position» : Int := default
+  let mut «start» : Int := default
+  let mut «remainder» : String := default
+  let mut «end» : Int := default
+  «buffer» := (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_held"; (Py.fromValue __v1 : Py.M String)); pure ((__v2 ++ «text»))))
+  Py.setAttr «self» "_held" (Py.toValue ("" : String))
+  «emitted» := (← Py.box "builtins.list" (Py.toValue ([] : (List String))))
+  «last_close» := (Py.Str.rfind «buffer» ">")
+  «position» := 0
+  for _ in Py.forever do
+    if !(← (do let __v3 ← Py.len «buffer»; pure (decide («position» < __v3)))) then break
+    «start» := (Py.Str.findIn «buffer» "<|" (some «position») none)
+    if decide («start» < 0) then
+      if (Py.Str.endswith «buffer» "<") then
+        Py.setAttr «self» "_held" (Py.toValue ("<" : String))
+        let _ ← Py.cAppend «emitted» (Py.toValue ((Py.Str.slice «buffer» (some «position») (some (-1))) : String))
+      else
+        let _ ← Py.cAppend «emitted» (Py.toValue ((Py.Str.slice «buffer» (some «position») none) : String))
+      break
+    let _ ← Py.cAppend «emitted» (Py.toValue ((Py.Str.slice «buffer» (some «position») (some «start»)) : String))
+    if decide («last_close» < «start») then
+      «remainder» := (Py.Str.slice «buffer» (some «start») none)
+      if (← (do let __v4 ← Py.len «remainder»; pure (decide (__v4 ≤ Py.«logic».«inference».«openai_compatible».«_ControlTokenFilter».«_MAX_HELD»)))) then
+        Py.setAttr «self» "_held" (Py.toValue («remainder» : String))
+      else
+        let _ ← (do let __c5 ← (do let __v ← Py.deref «emitted»; (Py.fromValue __v : Py.M (List String))); Py.«logic».«inference».«openai_compatible».«_ControlTokenFilter».«_release» «self» «remainder» «emitted» : Py.M Unit)
+      break
+    «end» := (Py.Str.findIn «buffer» ">" (some «start») (some («start» + Py.«logic».«inference».«openai_compatible».«_ControlTokenFilter».«_MAX_HELD»)))
+    if decide («end» < 0) then
+      let _ ← Py.cAppend «emitted» (Py.toValue ("<|" : String))
+      «position» := («start» + 2)
+      continue
+    «position» := («end» + 1)
+  return (← (do let __v6 ← (do let __v ← Py.deref «emitted»; (Py.fromValue __v : Py.M (List String))); pure ((Py.Str.join "" __v6))))
+
+def Py.«logic».«inference».«openai_compatible».«_REPEAT_WINDOW» : Int :=
+  1500
+
+def Py.«logic».«inference».«openai_compatible».«_Tail».«PAST» : Int :=
+  2
+
+def Py.«logic».«inference».«openai_compatible».«_Tail».«RECENT» : Int :=
+  1
+
+def Py.«logic».«inference».«openai_compatible».«_Tail».«add» («self» : Py.Value) («piece» : String) : Py.M Unit := do
+  let mut «self» := «self»
+  let mut «text» : String := default
+  let _ ← (do let __v5 ← (do let __v4 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "length"; (Py.fromValue __v1 : Py.M Int)); let __v3 ← Py.len «piece»; pure ((__v2 + __v3))); pure ((Py.toValue (__v4 : Int)))); Py.setAttr «self» "length" __v5)
+  «text» := (← (do let __v7 ← (do let __v6 ← Py.getAttr «self» "text"; (Py.fromValue __v6 : Py.M String)); pure ((__v7 ++ «piece»))))
+  let _ ← (do let __v11 ← (do let __v10 ← (do let __v9 ← (do let __v8 ← Py.len «text»; pure (decide (__v8 > (2 * Py.«logic».«inference».«openai_compatible».«_REPEAT_WINDOW»)))); pure ((if __v9 then (Py.Str.slice «text» (some (-Py.«logic».«inference».«openai_compatible».«_REPEAT_WINDOW»)) none) else «text»))); pure ((Py.toValue (__v10 : String)))); Py.setAttr «self» "text" __v11)
+  return ()
+
+def Py.«logic».«inference».«openai_compatible».«_Tail».«held» («self» : Py.Value) : Py.M Int := do
+  return (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "length"; (Py.fromValue __v1 : Py.M Int)); pure ((min __v2 Py.«logic».«inference».«openai_compatible».«_REPEAT_WINDOW»))))
+
+def Py.«logic».«inference».«openai_compatible».«_RepetitionCheck».«_wrote» («self» : Py.Value) («tail» : Py.Value) («piece» : String) : Py.M Unit := do
+  let mut «self» := «self»
+  let mut «tail» := «tail»
+  let mut «held» : Int := default
+  let mut «recent» : Py.Value := default
+  let mut «past» : Py.Value := default
+  if (← (do let __v1 ← Py.__bool__ «piece»; pure ((!__v1)))) then
+    return ()
+  «held» := (← Py.«logic».«inference».«openai_compatible».«_Tail».«held» «tail»)
+  let _ ← Py.«logic».«inference».«openai_compatible».«_Tail».«add» «tail» «piece»
+  let _ ← (do let __v6 ← (do let __v5 ← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_written"; (Py.fromValue __v2 : Py.M Int)); let __v4 ← Py.len «piece»; pure ((__v3 + __v4))); pure ((Py.toValue (__v5 : Int)))); Py.setAttr «self» "_written" __v6)
+  if (← (do let __v8 ← (do let __v7 ← Py.getAttr «tail» "state"; (Py.fromValue __v7 : Py.M Int)); pure ((← Py.__eq__ __v8 Py.«logic».«inference».«openai_compatible».«_Tail».«RECENT»)))) then
+    let _ ← (do let __v14 ← (do let __v13 ← (do let __v11 ← (do let __v9 ← Py.getAttr «self» "_recent_held"; (Py.fromValue __v9 : Py.M Int)); let __v12 ← (do let __v10 ← Py.«logic».«inference».«openai_compatible».«_Tail».«held» «tail»; pure ((__v10 - «held»))); pure ((__v11 + __v12))); pure ((Py.toValue (__v13 : Int)))); Py.setAttr «self» "_recent_held" __v14)
+  else
+    if (← (do let __v16 ← (do let __v15 ← Py.getAttr «tail» "state"; (Py.fromValue __v15 : Py.M Int)); pure ((← Py.__eq__ __v16 Py.«logic».«inference».«openai_compatible».«_Tail».«NEW»)))) then
+      «recent» := (← Py.fieldRef «self» "_recent" (.list .leaf))
+      if (← (do if (← (do let __v17 ← (do let __v ← Py.deref «recent»; (Py.fromValue __v : Py.M (List Py.Value))); Py.__bool__ __v17)) then (do if (← (do let __v22 ← (do let __v18 ← Py.getAttr «tail» "order"; (Py.fromValue __v18 : Py.M Int)); let __v23 ← (do let __v21 ← (do let __v20 ← (do let __v19 ← (do let __v ← Py.deref «recent»; (Py.fromValue __v : Py.M (List Py.Value))); Py.List.getItem __v19 0); Py.getAttr __v20 "order"); (Py.fromValue __v21 : Py.M Int)); pure (decide (__v22 < __v23)))) then (do let __v25 ← (do let __v24 ← Py.getAttr «self» "_recent_held"; (Py.fromValue __v24 : Py.M Int)); pure (decide (__v25 ≥ Py.«logic».«inference».«openai_compatible».«_REPEAT_WINDOW»))) else pure false) else pure false)) then
+        Py.setAttr «tail» "state" (Py.toValue (Py.«logic».«inference».«openai_compatible».«_Tail».«PAST» : Int))
+        return ()
+      let _ ← (do let __a := «recent»; Py.bisectInsort __a «tail» (some (fun («t» : Py.Value) => ((do let __v29 ← (do let __v28 ← (do let __v27 ← Py.Value.asObject «t» ["logic.inference.openai_compatible._Tail"]; Py.getAttr __v27 "order"); (Py.fromValue __v28 : Py.M Int)); pure ((Py.toValue (__v29 : Int)))) : Py.M Py.Value))))
+      Py.setAttr «tail» "state" (Py.toValue (Py.«logic».«inference».«openai_compatible».«_Tail».«RECENT» : Int))
+      let _ ← (do let __v34 ← (do let __v33 ← (do let __v31 ← (do let __v30 ← Py.getAttr «self» "_recent_held"; (Py.fromValue __v30 : Py.M Int)); let __v32 ← Py.«logic».«inference».«openai_compatible».«_Tail».«held» «tail»; pure ((__v31 + __v32))); pure ((Py.toValue (__v33 : Int)))); Py.setAttr «self» "_recent_held" __v34)
+    else
+      return ()
+  «recent» := (← Py.fieldRef «self» "_recent" (.list .leaf))
+  for _ in Py.forever do
+    if !(← (do if (← (do let __v36 ← (do let __v35 ← (do let __v ← Py.deref «recent»; (Py.fromValue __v : Py.M (List Py.Value))); Py.len __v35); pure (decide (__v36 > 1)))) then (do let __v42 ← (do let __v40 ← (do let __v37 ← Py.getAttr «self» "_recent_held"; (Py.fromValue __v37 : Py.M Int)); let __v41 ← (do let __v39 ← (do let __v38 ← (do let __v ← Py.deref «recent»; (Py.fromValue __v : Py.M (List Py.Value))); Py.List.getItem __v38 0); Py.«logic».«inference».«openai_compatible».«_Tail».«held» __v39); pure ((__v40 - __v41))); pure (decide (__v42 ≥ Py.«logic».«inference».«openai_compatible».«_REPEAT_WINDOW»))) else pure false)) then break
+    «past» := (← (do let __v44 ← (do let __v43 ← Py.cPop «recent» (some (Py.Value.int 0)); Py.deref __v43); Py.Value.asObject __v44 ["logic.inference.openai_compatible._Tail"]))
+    Py.setAttr «past» "state" (Py.toValue (Py.«logic».«inference».«openai_compatible».«_Tail».«PAST» : Int))
+    let _ ← (do let __v49 ← (do let __v48 ← (do let __v46 ← (do let __v45 ← Py.getAttr «self» "_recent_held"; (Py.fromValue __v45 : Py.M Int)); let __v47 ← Py.«logic».«inference».«openai_compatible».«_Tail».«held» «past»; pure ((__v46 - __v47))); pure ((Py.toValue (__v48 : Int)))); Py.setAttr «self» "_recent_held" __v49)
+  return ()
+
+def Py.«logic».«inference».«ollama_chat».«_NativeAccumulator».«absorb» («self» : Py.Value) («payload» : (Py.Dict Py.Value Py.Value)) : Py.M (String × String) := do
+  let mut «self» := «self»
+  let mut «message» : Py.Value := default
+  let mut «content» : Py.Value := default
+  let mut «reasoning» : Py.Value := default
+  let mut «parsed» : Py.«logic».«inference».«types».«ToolCall» := default
+  if (← Py.__bool__ («payload».getD (Py.toValue ("error" : String)) Py.Value.none)) then
+    let _ ← (do let __c2 ← (do let __v1 ← Py.Dict.getItem «payload» (Py.toValue ("error" : String)) (Py.Value.pyRepr (Py.toValue ((Py.toValue ("error" : String)) : Py.Value))); Py.Value.strM __v1); Py.«logic».«inference».«ollama_chat».«_raise_for_error_text» __c2 true none true : Py.M Unit)
+    (do let __x0 ← (do let __v4 ← (do let __v3 ← Py.Dict.getItem «payload» (Py.toValue ("error" : String)) (Py.Value.pyRepr (Py.toValue ((Py.toValue ("error" : String)) : Py.Value))); Py.Value.strM __v3); pure (("ollama: " ++ __v4))); let __m := __x0; Py.raise "InferenceError" ["InferenceError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+  «message» := (← (do if (← Py.__bool__ («payload».getD (Py.toValue ("message" : String)) Py.Value.none)) then pure («payload».getD (Py.toValue ("message" : String)) Py.Value.none) else pure (Py.toValue ((Py.Dict.ofList []) : (Py.Dict Py.Value Py.Value)))))
+  if (!(Py.Value.isa «message» "dict")) then
+    «message» := (Py.toValue ((Py.Dict.ofList []) : (Py.Dict Py.Value Py.Value)))
+  «content» := (← (do let __v5 ← (Py.fromValue «message» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v5.getD (Py.toValue ("content" : String)) Py.Value.none))))
+  «content» := (← (do let __v6 ← (do if (Py.Value.isa «content» "str") then (Py.fromValue «content» : Py.M String) else pure ""); pure ((Py.toValue (__v6 : String)))))
+  «reasoning» := (← (do let __v7 ← (Py.fromValue «message» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v7.getD (Py.toValue ("thinking" : String)) Py.Value.none))))
+  «reasoning» := (← (do let __v11 ← (do let __v9 ← (do let __v8 ← Py.getAttr «self» "_reasoning_filter"; Py.Value.asObject __v8 ["logic.inference.openai_compatible._ControlTokenFilter"]); let __v10 ← (do if (Py.Value.isa «reasoning» "str") then (Py.fromValue «reasoning» : Py.M String) else pure ""); Py.«logic».«inference».«openai_compatible».«_ControlTokenFilter».«feed» __v9 __v10); pure ((Py.toValue (__v11 : String)))))
+  if (← (do let __v12 ← (Py.fromValue «content» : Py.M String); Py.__bool__ __v12)) then
+    let _ ← (do let __v17 ← (do let __v16 ← (do let __v14 ← (do let __v13 ← Py.getAttr «self» "_content"; (Py.fromValue __v13 : Py.M (List String))); let __v15 ← (Py.fromValue «content» : Py.M String); pure ((__v14 ++ [__v15]))); pure ((Py.toValue (__v16 : (List String))))); Py.setAttr «self» "_content" __v17)
+    let _ ← (do let __c19 ← (do let __v18 ← Py.getAttr «self» "_content_tail"; Py.Value.asObject __v18 ["logic.inference.openai_compatible._Tail"]); let __c20 ← (Py.fromValue «content» : Py.M String); Py.«logic».«inference».«openai_compatible».«_RepetitionCheck».«_wrote» «self» __c19 __c20 : Py.M Unit)
+  if (← (do let __v21 ← (Py.fromValue «reasoning» : Py.M String); Py.__bool__ __v21)) then
+    let _ ← (do let __v26 ← (do let __v25 ← (do let __v23 ← (do let __v22 ← Py.getAttr «self» "_reasoning"; (Py.fromValue __v22 : Py.M (List String))); let __v24 ← (Py.fromValue «reasoning» : Py.M String); pure ((__v23 ++ [__v24]))); pure ((Py.toValue (__v25 : (List String))))); Py.setAttr «self» "_reasoning" __v26)
+  for «call» in (← (do let __v29 ← (do let __b28 ← (do let __v27 ← (Py.fromValue «message» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v27.getD (Py.toValue ("tool_calls" : String)) Py.Value.none))); (do if (← Py.__bool__ __b28) then pure __b28 else pure (Py.toValue ([] : (List Py.Value))))); Py.Value.iter __v29)) do
+    if (Py.Value.isa «call» "dict") then
+      «parsed» := (← (do let __c30 ← (Py.fromValue «call» : Py.M (Py.Dict Py.Value Py.Value)); let __c33 ← (do let __v32 ← (do let __v31 ← Py.getAttr «self» "_calls"; (Py.fromValue __v31 : Py.M (List Py.«logic».«inference».«types».«ToolCall»))); Py.len __v32); Py.«logic».«inference».«types».«ToolCall».«from_payload» __c30 __c33 : Py.M Py.«logic».«inference».«types».«ToolCall»))
+      let _ ← (do let __v37 ← (do let __v36 ← (do let __v35 ← (do let __v34 ← Py.getAttr «self» "_calls"; (Py.fromValue __v34 : Py.M (List Py.«logic».«inference».«types».«ToolCall»))); pure ((__v35 ++ [«parsed»]))); pure ((Py.toValue (__v36 : (List Py.«logic».«inference».«types».«ToolCall»))))); Py.setAttr «self» "_calls" __v37)
+      let _ ← (do let __c39 ← (do let __v38 ← Py.getAttr «self» "_calls_tail"; Py.Value.asObject __v38 ["logic.inference.openai_compatible._Tail"]); Py.«logic».«inference».«openai_compatible».«_RepetitionCheck».«_wrote» «self» __c39 «parsed».«raw_arguments» : Py.M Unit)
+  if (← Py.__bool__ («payload».getD (Py.toValue ("done" : String)) Py.Value.none)) then
+    let _ ← (do let __v42 ← (do let __v41 ← (do let __v40 ← (do if (← Py.__bool__ («payload».getD (Py.toValue ("done_reason" : String)) Py.Value.none)) then pure («payload».getD (Py.toValue ("done_reason" : String)) Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v40); pure ((Py.toValue (__v41 : String)))); Py.setAttr «self» "_done_reason" __v42)
+    let _ ← (do let __v48 ← (do let __v47 ← (do let __v45 ← (do let __v43 ← (do if (← Py.__bool__ («payload».getD (Py.toValue ("prompt_eval_count" : String)) Py.Value.none)) then pure («payload».getD (Py.toValue ("prompt_eval_count" : String)) Py.Value.none) else pure (Py.toValue (0 : Int))); Py.Value.toInt __v43); let __v46 ← (do let __v44 ← (do if (← Py.__bool__ («payload».getD (Py.toValue ("eval_count" : String)) Py.Value.none)) then pure («payload».getD (Py.toValue ("eval_count" : String)) Py.Value.none) else pure (Py.toValue (0 : Int))); Py.Value.toInt __v44); pure (({ «prompt_tokens» := __v45, «completion_tokens» := __v46 } : Py.«logic».«inference».«types».«Usage»))); pure ((Py.toValue (__v47 : Py.«logic».«inference».«types».«Usage»)))); Py.setAttr «self» "_usage" __v48)
+  return (← (do let __v49 ← (Py.fromValue «content» : Py.M String); let __v50 ← (Py.fromValue «reasoning» : Py.M String); pure ((__v49, __v50))))
+
+def Py.«logic».«inference».«openai_compatible».«_ControlTokenFilter».«flush» («self» : Py.Value) : Py.M String := do
+  let mut «self» := «self»
+  let mut «_ds_1» : String := default
+  let mut «_ds_2» : String := default
+  let mut «held» : String := default
+  «_ds_1» := (← (do let __v1 ← Py.getAttr «self» "_held"; (Py.fromValue __v1 : Py.M String)))
+  «_ds_2» := ""
+  «held» := «_ds_1»
+  Py.setAttr «self» "_held" (Py.toValue («_ds_2» : String))
+  return «held»
+
+def Py.«logic».«inference».«ollama_chat».«_NativeAccumulator».«finish» («self» : Py.Value) : Py.M Py.«logic».«inference».«types».«CompletionResult» := do
+  let mut «trailing» : String := default
+  «trailing» := (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_reasoning_filter"; Py.Value.asObject __v1 ["logic.inference.openai_compatible._ControlTokenFilter"]); Py.«logic».«inference».«openai_compatible».«_ControlTokenFilter».«flush» __v2))
+  if (← Py.__bool__ «trailing») then
+    let _ ← (do let __v6 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_reasoning"; (Py.fromValue __v3 : Py.M (List String))); pure ((__v4 ++ [«trailing»]))); pure ((Py.toValue (__v5 : (List String))))); Py.setAttr «self» "_reasoning" __v6)
+  return (← (do let __v19 ← (do let __v9 ← (do let __v8 ← Py.getAttr «self» "_content"; (Py.fromValue __v8 : Py.M (List String))); pure ((Py.Str.join "" __v9))); let __v20 ← (do let __v11 ← Py.getAttr «self» "_calls"; (Py.fromValue __v11 : Py.M (List Py.«logic».«inference».«types».«ToolCall»))); let __v21 ← (do let __v12 ← Py.getAttr «self» "_usage"; (Py.fromValue __v12 : Py.M Py.«logic».«inference».«types».«Usage»)); let __v22 ← (do if (← (do let __v14 ← (do let __v13 ← Py.getAttr «self» "_calls"; (Py.fromValue __v13 : Py.M (List Py.«logic».«inference».«types».«ToolCall»))); Py.__bool__ __v14)) then pure "tool_calls" else (do let __v15 ← Py.getAttr «self» "_done_reason"; (Py.fromValue __v15 : Py.M String))); let __v23 ← (do let __v18 ← (do let __v17 ← Py.getAttr «self» "_reasoning"; (Py.fromValue __v17 : Py.M (List String))); pure ((Py.Str.join "" __v18))); pure (({ «content» := __v19, «tool_calls» := __v20, «usage» := __v21, «finish_reason» := __v22, «reasoning» := __v23 } : Py.«logic».«inference».«types».«CompletionResult»))))
+
+def Py.«logic».«inference».«ollama_chat».«OllamaChatModel».«_normalise» («response» : (Py.Dict Py.Value Py.Value)) : Py.M Py.«logic».«inference».«types».«CompletionResult» := do
+  let mut «accumulator» : Py.Value := default
+  «accumulator» := (← (do let __o ← Py.alloc "logic.inference.ollama_chat._NativeAccumulator"; let _ ← Py.«logic».«inference».«ollama_chat».«_NativeAccumulator».«__init__» __o; pure __o))
+  let _ ← Py.«logic».«inference».«ollama_chat».«_NativeAccumulator».«absorb» «accumulator» («response» |>.update (Py.Dict.ofList [((Py.toValue ("done" : String)), (Py.toValue (true : Bool)))]))
+  return (← Py.«logic».«inference».«ollama_chat».«_NativeAccumulator».«finish» «accumulator»)
+
+def Py.«logic».«inference».«openai_compatible».«_CONTEXT_ERROR_CODES» : (List Int) :=
+  (Py.dedup (Py.dedup [400, 413, 422]))
+
 def Py.«logic».«inference».«ollama_chat».«OllamaChatModel».«_raise_for_http_error» («exc» : Py.Value) : Py.M Unit := do
   let mut «body» : String := default
   try
@@ -51,7 +295,7 @@ def Py.«logic».«inference».«ollama_chat».«OllamaChatModel».«_raise_for_
       «body» := ""
     else
       throw __e1
-  let _ ← (do let __c6 ← (do let __v5 ← (do let __v4 ← Py.ext "urllib.error.HTTPError.code" [«exc»]; (Py.fromValue __v4 : Py.M Int)); pure ((Py.«logic».«inference».«openai_compatible».«_CONTEXT_ERROR_CODES».contains __v5))); let __c8 ← (do let __v7 ← Py.ext "urllib.error.HTTPError.code" [«exc»]; (Py.fromValue __v7 : Py.M Int)); Py.«logic».«inference».«ollama_chat».«_raise_for_error_text» «body» __c6 (some __c8) false : Py.M Unit)
+  let _ ← (do let __c6 ← (do let __v5 ← (do let __v4 ← Py.Value.excAttr «exc» "code"; (Py.fromValue __v4 : Py.M Int)); pure ((Py.«logic».«inference».«openai_compatible».«_CONTEXT_ERROR_CODES».contains __v5))); let __c8 ← (do let __v7 ← Py.Value.excAttr «exc» "code"; (Py.fromValue __v7 : Py.M Int)); Py.«logic».«inference».«ollama_chat».«_raise_for_error_text» «body» __c6 (some __c8) false : Py.M Unit)
   return ()
 
 def Py.«logic».«inference».«ollama_chat».«_arguments_of» («function» : (Py.Dict Py.Value Py.Value)) : Py.M (Py.Dict Py.Value Py.Value) := do
@@ -60,14 +304,14 @@ def Py.«logic».«inference».«ollama_chat».«_arguments_of» («function» :
   «raw» := («function».getD (Py.toValue ("arguments" : String)) Py.Value.none)
   if (Py.Value.isa «raw» "dict") then
     return (← (Py.fromValue «raw» : Py.M (Py.Dict Py.Value Py.Value)))
-  if (← (do let __v3 ← (do if (Py.Value.isa «raw» "str") then (do let __v2 ← (do let __v1 ← (Py.fromValue «raw» : Py.M String); pure ((Py.Str.strip __v1))); pure ((Py.toValue (__v2 : String)))) else pure (Py.toValue ((Py.Value.isa «raw» "str") : Bool))); Py.__bool__ __v3)) then
+  if (← (do if (Py.Value.isa «raw» "str") then (do let __v2 ← (do let __v1 ← (Py.fromValue «raw» : Py.M String); pure ((Py.Str.strip __v1))); Py.__bool__ __v2) else pure false)) then
     try
-      «parsed» := (← (do let __v6 ← (do let __v5 ← (Py.fromValue «raw» : Py.M String); pure ((Py.toValue (__v5 : String)))); Py.ext "json.loads" [__v6]))
-    catch __e4 =>
-      if __e4.isa "JSONDecodeError" then
+      «parsed» := (← (do let __v5 ← (do let __v4 ← (Py.fromValue «raw» : Py.M String); pure ((Py.toValue (__v4 : String)))); Py.ext "json.loads" [__v5]))
+    catch __e3 =>
+      if __e3.isa "JSONDecodeError" then
         return (Py.Dict.ofList [])
       else
-        throw __e4
+        throw __e3
     return (← (do if (Py.Value.isa «parsed» "dict") then (Py.fromValue «parsed» : Py.M (Py.Dict Py.Value Py.Value)) else pure (Py.Dict.ofList [])))
   return (Py.Dict.ofList [])
 
@@ -75,7 +319,7 @@ def Py.«logic».«inference».«ollama_chat».«_text_of» («content» : Py.Va
   if (Py.Value.isa «content» "str") then
     return (← (Py.fromValue «content» : Py.M String))
   if (Py.Value.isa «content» "list") then
-    return (← (do let __v15 ← (List.flatten <$> ((← (Py.fromValue «content» : Py.M (List Py.Value)))).mapM (fun «part» => (do if (← (do let __v11 ← (do if (Py.Value.isa «part» "dict") then (do let __v10 ← (do let __v9 ← (do let __v8 ← (Py.fromValue «part» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v8.getD (Py.toValue ("type" : String)) Py.Value.none))); pure ((__v9 == (Py.toValue "text")))); pure ((Py.toValue (__v10 : Bool)))) else pure (Py.toValue ((Py.Value.isa «part» "dict") : Bool))); Py.__bool__ __v11)) then ((fun __x => [__x]) <$> (do let __v14 ← (do let __b13 ← (do let __v12 ← (Py.fromValue «part» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v12.getD (Py.toValue ("text" : String)) Py.Value.none))); (do if (← Py.__bool__ __b13) then pure __b13 else pure (Py.toValue ("" : String)))); Py.Value.strM __v14)) else pure []))); pure ((Py.Str.join "" __v15))))
+    return (← (do let __v11 ← (List.flatten <$> ((← (Py.fromValue «content» : Py.M (List Py.Value)))).mapM (fun «part» => (do if (← (do if (Py.Value.isa «part» "dict") then (do let __v7 ← (do let __v6 ← (Py.fromValue «part» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v6.getD (Py.toValue ("type" : String)) Py.Value.none))); pure ((__v7 == (Py.toValue ("text" : String))))) else pure false)) then ((fun __x => [__x]) <$> (do let __v10 ← (do let __b9 ← (do let __v8 ← (Py.fromValue «part» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v8.getD (Py.toValue ("text" : String)) Py.Value.none))); (do if (← Py.__bool__ __b9) then pure __b9 else pure (Py.toValue ("" : String)))); Py.Value.strM __v10)) else pure []))); pure ((Py.Str.join "" __v11))))
   return ""
 
 def Py.«logic».«inference».«ollama_chat».«to_native_messages» («messages» : (List (Py.Dict Py.Value Py.Value))) : Py.M (List (Py.Dict Py.Value Py.Value)) := do
@@ -93,7 +337,7 @@ def Py.«logic».«inference».«ollama_chat».«to_native_messages» («message
   for «message» in «messages» do
     «role» := («message».getD (Py.toValue ("role" : String)) Py.Value.none)
     «content» := (← Py.«logic».«inference».«ollama_chat».«_text_of» («message».getD (Py.toValue ("content" : String)) Py.Value.none))
-    if («role» == (Py.toValue "assistant")) then
+    if («role» == (Py.toValue ("assistant" : String))) then
       «entry» := (Py.Dict.ofList [("role", (Py.toValue ("assistant" : String))), ("content", (Py.toValue («content» : String)))])
       «calls» := []
       for «call» in (← (do let __v1 ← (do if (← Py.__bool__ («message».getD (Py.toValue ("tool_calls" : String)) Py.Value.none)) then pure («message».getD (Py.toValue ("tool_calls" : String)) Py.Value.none) else pure (Py.toValue ([] : (List Py.Value)))); Py.Value.iter __v1)) do
@@ -106,7 +350,7 @@ def Py.«logic».«inference».«ollama_chat».«to_native_messages» («message
         «entry» := «entry».set "tool_calls" (Py.toValue («calls» : (List (Py.Dict String (Py.Dict String (List Py.Value))))))
       «native» := (← (do let __v14 ← (Py.fromValue (Py.toValue («entry» : (Py.Dict String Py.Value))) : Py.M (Py.Dict Py.Value Py.Value)); pure («native» ++ [__v14])))
     else
-      if («role» == (Py.toValue "tool")) then
+      if («role» == (Py.toValue ("tool" : String))) then
         «entry» := (Py.Dict.ofList [("role", (Py.toValue ("tool" : String))), ("content", (Py.toValue («content» : String)))])
         «tool_name» := (← (do let __v16 ← (do let __v15 ← (do if (← Py.__bool__ («message».getD (Py.toValue ("tool_call_id" : String)) Py.Value.none)) then pure («message».getD (Py.toValue ("tool_call_id" : String)) Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v15); pure ((«names_by_id».get? __v16))))
         if (← Py.__bool__ «tool_name») then
@@ -120,24 +364,568 @@ def Py.«logic».«inference».«ollama_chat».«OllamaChatModel».«_request_bo
   let mut «options» : (Py.Dict String Py.Value) := default
   let mut «body» : (Py.Dict String Py.Value) := default
   «options» := (← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_settings"; (Py.fromValue __v1 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v2.«temperature»)); pure ((Py.toValue (__v3 : Float)))); pure ((Py.Dict.ofList [("temperature", __v4)]))))
-  if (← (do let __v13 ← (do let __b12 ← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "_settings"; (Py.fromValue __v5 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v6.«context_limit»)); (do if (← Py.__bool__ __b12) then (do let __v11 ← (do let __v10 ← (do let __v9 ← (do let __v8 ← (do let __v7 ← Py.getAttr «self» "_settings"; (Py.fromValue __v7 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v8.«context_limit»)); pure ((Py.narrow __v9))); pure (decide (__v10 > 0))); pure ((Py.toValue (__v11 : Bool)))) else pure (Py.toValue (__b12 : (Option Int))))); Py.__bool__ __v13)) then
-    «options» := (← (do let __v18 ← (do let __v17 ← (do let __v16 ← (do let __v15 ← (do let __v14 ← Py.getAttr «self» "_settings"; (Py.fromValue __v14 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v15.«context_limit»)); pure ((Py.narrow __v16))); pure ((Py.toValue (__v17 : Int)))); pure («options».set "num_ctx" __v18)))
-  if (← (do let __v19 ← (do if (← Py.__bool__ «max_output_tokens») then pure (Py.toValue (decide ((Py.narrow «max_output_tokens») > 0) : Bool)) else pure (Py.toValue («max_output_tokens» : (Option Int)))); Py.__bool__ __v19)) then
+  if (← (do if (← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "_settings"; (Py.fromValue __v5 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v6.«context_limit»)); Py.__bool__ __v7)) then (do let __v11 ← (do let __v10 ← (do let __v9 ← (do let __v8 ← Py.getAttr «self» "_settings"; (Py.fromValue __v8 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v9.«context_limit»)); pure ((Py.narrow __v10))); pure (decide (__v11 > 0))) else pure false)) then
+    «options» := (← (do let __v16 ← (do let __v15 ← (do let __v14 ← (do let __v13 ← (do let __v12 ← Py.getAttr «self» "_settings"; (Py.fromValue __v12 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v13.«context_limit»)); pure ((Py.narrow __v14))); pure ((Py.toValue (__v15 : Int)))); pure («options».set "num_ctx" __v16)))
+  if (← (do let __v17 ← Py.__bool__ «max_output_tokens»; pure ((__v17 && (decide ((Py.narrow «max_output_tokens») > 0)))))) then
     «options» := «options».set "num_predict" (Py.toValue ((Py.narrow «max_output_tokens») : Int))
-  «body» := (← (do let __v24 ← (do let __v22 ← (do let __v21 ← (do let __v20 ← Py.getAttr «self» "_settings"; (Py.fromValue __v20 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v21.«model»)); pure ((Py.toValue (__v22 : String)))); let __v25 ← (do let __v23 ← Py.«logic».«inference».«ollama_chat».«to_native_messages» «messages»; pure ((Py.toValue (__v23 : (List (Py.Dict Py.Value Py.Value)))))); pure ((Py.Dict.ofList [("model", __v24), ("messages", __v25), ("stream", (Py.toValue («stream» : Bool))), ("options", (Py.toValue («options» : (Py.Dict String Py.Value))))]))))
+  «body» := (← (do let __v22 ← (do let __v20 ← (do let __v19 ← (do let __v18 ← Py.getAttr «self» "_settings"; (Py.fromValue __v18 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v19.«model»)); pure ((Py.toValue (__v20 : String)))); let __v23 ← (do let __v21 ← Py.«logic».«inference».«ollama_chat».«to_native_messages» «messages»; pure ((Py.toValue (__v21 : (List (Py.Dict Py.Value Py.Value)))))); pure ((Py.Dict.ofList [("model", __v22), ("messages", __v23), ("stream", (Py.toValue («stream» : Bool))), ("options", (Py.toValue («options» : (Py.Dict String Py.Value))))]))))
   if (← Py.__bool__ «tools») then
     «body» := «body».set "tools" (Py.toValue ((Py.narrow «tools») : (List (Py.Dict Py.Value Py.Value))))
   if (← Py.__eq__ «reasoning_effort» (some "none")) then
     «body» := «body».set "think" (Py.toValue (false : Bool))
   return «body»
 
+def Py.«logic».«inference».«ollama_chat».«_parse_ndjson_line» («raw_line» : Py.Bytes) : Py.M (Option (Py.Dict Py.Value Py.Value)) := do
+  let mut «line» : String := default
+  let mut «payload» : Py.Value := default
+  «line» := (← (do let __v1 ← Py.Bytes.decode «raw_line» "utf-8" "replace"; pure ((Py.Str.strip __v1))))
+  if (← (do let __v2 ← Py.__bool__ «line»; pure ((!__v2)))) then
+    return none
+  try
+    «payload» := (← Py.ext "json.loads" [(Py.toValue («line» : String))])
+  catch __e3 =>
+    if __e3.isa "JSONDecodeError" then
+      return none
+    else
+      throw __e3
+  return (← (do if (Py.Value.isa «payload» "dict") then (do let __v4 ← (Py.fromValue «payload» : Py.M (Py.Dict Py.Value Py.Value)); pure ((some __v4))) else pure none))
 
-def Py.«logic».«inference».«ollama_chat».«_NativeAccumulator».«finish» («self» : Py.Value) : Py.M Py.«logic».«inference».«types».«CompletionResult» := do
+
+def Py.«logic».«inference».«openai_compatible».«_REASONING_FIELDS» : (String × String × String) :=
+  ("reasoning", "reasoning_content", "thinking")
+
+def Py.«logic».«inference».«openai_compatible».«_reasoning_of» («payload» : (Py.Dict Py.Value Py.Value)) : Py.M String := do
+  let mut «value» : Py.Value := default
+  for «field» in [Py.«logic».«inference».«openai_compatible».«_REASONING_FIELDS».1, Py.«logic».«inference».«openai_compatible».«_REASONING_FIELDS».2.1, Py.«logic».«inference».«openai_compatible».«_REASONING_FIELDS».2.2] do
+    «value» := («payload».getD (Py.toValue («field» : String)) Py.Value.none)
+    if (← (do if (Py.Value.isa «value» "str") then (do let __v1 ← (Py.fromValue «value» : Py.M String); Py.__bool__ __v1) else pure false)) then
+      return (← (Py.fromValue «value» : Py.M String))
+  return ""
+
+def Py.«logic».«inference».«openai_compatible».«_strip_markers» («text» : String) : Py.M String := do
+  let mut «markers» : Py.Value := default
+  «markers» := (← (do let __o ← Py.alloc "logic.inference.openai_compatible._ControlTokenFilter"; let _ ← Py.«logic».«inference».«openai_compatible».«_ControlTokenFilter».«__init__» __o; pure __o))
+  return (← (do let __v1 ← Py.«logic».«inference».«openai_compatible».«_ControlTokenFilter».«feed» «markers» «text»; let __v2 ← Py.«logic».«inference».«openai_compatible».«_ControlTokenFilter».«flush» «markers»; pure ((__v1 ++ __v2))))
+
+def Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_normalise» («response» : (Py.Dict Py.Value Py.Value)) : Py.M Py.«logic».«inference».«types».«CompletionResult» := do
+  let mut «choices» : Py.Value := default
+  let mut «choice» : Py.Value := default
+  let mut «message» : Py.Value := default
+  let mut «raw_calls» : Py.Value := default
+  let mut «calls» : (List Py.«logic».«inference».«types».«ToolCall») := default
+  «choices» := (← (do if (← Py.__bool__ («response».getD (Py.toValue ("choices" : String)) Py.Value.none)) then pure («response».getD (Py.toValue ("choices" : String)) Py.Value.none) else pure (Py.toValue ([] : (List Py.Value)))))
+  if (← (do let __v1 ← Py.__bool__ «choices»; pure ((!__v1)))) then
+    (do let __x0 := "inference backend returned no choices"; let __m := __x0; Py.raise "InferenceError" ["InferenceError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+  «choice» := (← (do let __b2 ← Py.Value.getItem «choices» (Py.toValue (0 : Int)); (do if (← Py.__bool__ __b2) then pure __b2 else pure (Py.toValue ((Py.Dict.ofList []) : (Py.Dict Py.Value Py.Value))))))
+  «message» := (← (do let __b3 ← Py.Value.get «choice» (Py.toValue ("message" : String)) Py.Value.none; (do if (← Py.__bool__ __b3) then pure __b3 else pure (Py.toValue ((Py.Dict.ofList []) : (Py.Dict Py.Value Py.Value))))))
+  «raw_calls» := (← (do let __b4 ← Py.Value.get «message» (Py.toValue ("tool_calls" : String)) Py.Value.none; (do if (← Py.__bool__ __b4) then pure __b4 else pure (Py.toValue ([] : (List Py.Value))))))
+  «calls» := (← (List.flatten <$> ((← (do let __v7 ← Py.Value.iter «raw_calls»; pure ((Py.List.enumerate __v7))))).mapM (fun («index», «call») => (do if (Py.Value.isa «call» "dict") then ((fun __x => [__x]) <$> (do let __c8 ← (Py.fromValue «call» : Py.M (Py.Dict Py.Value Py.Value)); Py.«logic».«inference».«types».«ToolCall».«from_payload» __c8 «index» : Py.M Py.«logic».«inference».«types».«ToolCall»)) else pure []))))
+  return (← (do let __v16 ← (do let __v10 ← (do let __b9 ← Py.Value.get «message» (Py.toValue ("content" : String)) Py.Value.none; (do if (← Py.__bool__ __b9) then pure __b9 else pure (Py.toValue ("" : String)))); Py.Value.strM __v10); let __v17 ← (do let __v11 ← (Py.fromValue («response».getD (Py.toValue ("usage" : String)) Py.Value.none) : Py.M (Option (Py.Dict Py.Value Py.Value))); Py.«logic».«inference».«types».«Usage».«from_payload» __v11); let __v18 ← (do let __v13 ← (do let __b12 ← Py.Value.get «choice» (Py.toValue ("finish_reason" : String)) Py.Value.none; (do if (← Py.__bool__ __b12) then pure __b12 else pure (Py.toValue ("" : String)))); Py.Value.strM __v13); let __v19 ← (do let __v15 ← (do let __v14 ← (Py.fromValue «message» : Py.M (Py.Dict Py.Value Py.Value)); Py.«logic».«inference».«openai_compatible».«_reasoning_of» __v14); Py.«logic».«inference».«openai_compatible».«_strip_markers» __v15); pure (({ «content» := __v16, «tool_calls» := «calls», «usage» := __v17, «finish_reason» := __v18, «reasoning» := __v19 } : Py.«logic».«inference».«types».«CompletionResult»))))
+
+def Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_build_request» («self» : Py.Value) («body» : (Py.Dict Py.Value Py.Value)) : Py.M Py.Value := do
+  let mut «headers» : (Py.Dict String String) := default
+  «headers» := (Py.Dict.ofList [("Content-Type", "application/json")])
+  if (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_settings"; (Py.fromValue __v1 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v2.«api_key»)); Py.__bool__ __v3)) then
+    «headers» := (← (do let __v7 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← Py.getAttr «self» "_settings"; (Py.fromValue __v4 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v5.«api_key»)); pure (("Bearer " ++ __v6))); pure («headers».set "Authorization" __v7)))
+  return (← (do let __v15 ← (do let __v13 ← (do let __v10 ← (do let __v9 ← (do let __v8 ← Py.getAttr «self» "_settings"; (Py.fromValue __v8 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v9.«base_url»)); pure ((__v10 ++ "/chat/completions"))); pure ((Py.toValue (__v13 : String)))); let __v16 ← (do let __v14 ← (do let __v12 ← (do let __v11 ← Py.ext "json.dumps" [(Py.toValue («body» : (Py.Dict Py.Value Py.Value)))]; (Py.fromValue __v11 : Py.M String)); Py.Str.encode __v12 "utf-8" "strict"); pure ((Py.toValue (__v14 : Py.Bytes)))); Py.ext "urllib.request.Request" [__v15, (Py.Value.dict [(Py.Value.str "data", __v16), (Py.Value.str "headers", (Py.toValue («headers» : (Py.Dict String String)))), (Py.Value.str "method", (Py.toValue ("POST" : String)))])]))
+
+def Py.«logic».«inference».«openai_compatible».«_unwrap» («exc» : Py.Exc) : Py.M Py.Value := do
+  return (← (do if (Py.Exc.isa «exc» "URLError") then Py.Value.excAttr (Py.Value.exc «exc») "reason" else pure (Py.toValue («exc» : Py.Exc))))
+
+def Py.«logic».«inference».«openai_compatible».«_is_connection_failure» («exc» : Py.Exc) : Py.M Bool := do
+  let mut «reason» : Py.Value := default
+  let mut «text» : String := default
+  «reason» := (← Py.«logic».«inference».«openai_compatible».«_unwrap» «exc»)
+  if (Py.Value.isa «reason» "ConnectionError" || Py.Value.isa «reason» "SSLEOFError" || Py.Value.isa «reason» "IncompleteRead") then
+    return true
+  «text» := (← (do let __v1 ← Py.Value.strM «reason»; pure ((Py.Str.lower __v1))))
+  return (([("connection refused", "connection reset", "network is unreachable", "remote end closed", "no route to host", "broken pipe", "eof occurred in violation of protocol").1, ("connection refused", "connection reset", "network is unreachable", "remote end closed", "no route to host", "broken pipe", "eof occurred in violation of protocol").2.1, ("connection refused", "connection reset", "network is unreachable", "remote end closed", "no route to host", "broken pipe", "eof occurred in violation of protocol").2.2.1, ("connection refused", "connection reset", "network is unreachable", "remote end closed", "no route to host", "broken pipe", "eof occurred in violation of protocol").2.2.2.1, ("connection refused", "connection reset", "network is unreachable", "remote end closed", "no route to host", "broken pipe", "eof occurred in violation of protocol").2.2.2.2.1, ("connection refused", "connection reset", "network is unreachable", "remote end closed", "no route to host", "broken pipe", "eof occurred in violation of protocol").2.2.2.2.2.1, ("connection refused", "connection reset", "network is unreachable", "remote end closed", "no route to host", "broken pipe", "eof occurred in violation of protocol").2.2.2.2.2.2].map (fun «needle» => (Py.toValue ((Py.Str.contains «text» «needle») : Bool)))).any Py.truthy)
+
+def Py.«logic».«inference».«openai_compatible».«_is_name_lookup_failure» («exc» : Py.Exc) : Py.M Bool := do
+  let mut «reason» : Py.Value := default
+  «reason» := (← Py.«logic».«inference».«openai_compatible».«_unwrap» «exc»)
+  return (Py.Value.isa «reason» "gaierror")
+
+def Py.«logic».«inference».«openai_compatible».«_is_network_change» («exc» : Py.Exc) : Py.M Bool := do
+  let mut «reason» : Py.Value := default
+  «reason» := (← Py.«logic».«inference».«openai_compatible».«_unwrap» «exc»)
+  return (← (do if (Py.Value.isa «reason» "OSError") then (do let __v4 ← (do let __v2 ← (do let __v1 ← (Py.fromValue «reason» : Py.M Py.Exc); Py.Exc.attr __v1 "errno"); (Py.fromValue __v2 : Py.M (Option Int))); let __v5 ← (do let __v3 ← (Py.readGlobal "logic.inference.openai_compatible._NETWORK_CHANGED_ERRNOS"); (Py.fromValue __v3 : Py.M (List Py.Value))); pure ((__v5.contains (Py.toValue (__v4 : (Option Int)))))) else pure false))
+
+def Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_is_transient» («self» : Py.Value) («exc» : Py.Exc) : Py.M Bool := do
+  if (← Py.«logic».«inference».«openai_compatible».«_is_connection_failure» «exc») then
+    return true
+  return (← (do if (← (do let __v1 ← Py.getAttr «self» "_reached"; (Py.fromValue __v1 : Py.M Bool))) then (do if (← Py.«logic».«inference».«openai_compatible».«_is_name_lookup_failure» «exc») then pure true else Py.«logic».«inference».«openai_compatible».«_is_network_change» «exc») else pure false))
+
+def Py.«logic».«inference».«openai_compatible».«_CONTEXT_ERROR_HINTS» : (String × String × String × String × String) :=
+  ("context", "token", "length", "exceed", "maximum")
+
+def Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_raise_for_http_error» («exc» : Py.Value) : Py.M Unit := do
+  let mut «body» : String := default
+  let mut «lowered» : String := default
+  if (← (do let __v2 ← (do let __v1 ← Py.Value.excAttr «exc» "code"; (Py.fromValue __v1 : Py.M Int)); pure (!(Py.«logic».«inference».«openai_compatible».«_CONTEXT_ERROR_CODES».contains __v2)))) then
+    return ()
+  try
+    «body» := (← (do let __v5 ← (do let __v4 ← Py.ext "urllib.error.HTTPError.read" [«exc»]; (Py.fromValue __v4 : Py.M Py.Bytes)); Py.Bytes.decode __v5 "utf-8" "replace"))
+  catch __e3 =>
+    if __e3.isa "Exception" then
+      «body» := ""
+    else
+      throw __e3
+  let _ ← (do let __c7 ← (do let __v6 ← Py.Value.excAttr «exc» "code"; (Py.fromValue __v6 : Py.M Int)); Py.«logic».«inference».«openai_compatible».«_raise_for_per_minute_limit» __c7 «body» : Py.M Unit)
+  «lowered» := (Py.Str.lower «body»)
+  if (([Py.«logic».«inference».«openai_compatible».«_CONTEXT_ERROR_HINTS».1, Py.«logic».«inference».«openai_compatible».«_CONTEXT_ERROR_HINTS».2.1, Py.«logic».«inference».«openai_compatible».«_CONTEXT_ERROR_HINTS».2.2.1, Py.«logic».«inference».«openai_compatible».«_CONTEXT_ERROR_HINTS».2.2.2.1, Py.«logic».«inference».«openai_compatible».«_CONTEXT_ERROR_HINTS».2.2.2.2].map (fun «hint» => (Py.toValue ((Py.Str.contains «lowered» «hint») : Bool)))).any Py.truthy) then
+    (do let __x0 ← (do if (← Py.__bool__ «body») then pure «body» else (do let __v10 ← (do let __v9 ← (do let __v8 ← Py.Value.excAttr «exc» "code"; (Py.fromValue __v8 : Py.M Int)); pure (Py.PyStr.str __v9)); pure (("HTTP " ++ __v10)))); let __m := __x0; Py.raise "ProviderContextLengthError" ["ProviderContextLengthError", "InferenceError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+  return ()
+
+def Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_unreachable_message» («self» : Py.Value) («exc» : Py.Exc) : Py.M String := do
+  return (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_settings"; (Py.fromValue __v1 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v2.«base_url»)); pure (("could not reach the inference backend at " ++ __v3 ++ ": " ++ «exc».msg))))
+
+def Py.«logic».«inference».«openai_compatible».«_TRANSIENT_HTTP_CODES» : (List Int) :=
+  (Py.dedup (Py.dedup [429, 502, 503, 504]))
+
+
+def Py.«logic».«inference».«openai_compatible».«_TransientInferenceError».«__init__» («self» : Py.Value) («final» : Py.Exc) : Py.M Unit := do
+  let mut «self» := «self»
+  let _ ← Py.setAttr «self» "args" (Py.Value.tuple [(Py.toValue («final».msg : String))])
+  Py.setAttr «self» "final" (Py.toValue («final» : Py.Exc))
+  return ()
+
+def Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_post_once» [Py.Funcs] («self» : Py.Value) («body» : (Py.Dict Py.Value Py.Value)) : Py.M (Py.Dict Py.Value Py.Value) := do
+  let mut «self» := «self»
+  let mut «request» : Py.Value := default
+  let mut «response» : Py.Value := default
+  let mut «decoded» : Py.Value := default
+  let mut «final» : Py.Exc := default
+  «request» := (← (do let __o := «self»; match Py.Value.typeName __o with | "logic.inference.ollama_chat.OllamaChatModel" => Py.«logic».«inference».«ollama_chat».«OllamaChatModel».«_build_request» __o «body» | "logic.inference.openai_compatible.OpenAICompatibleChatModel" => Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_build_request» __o «body» | _ => Py.builtinRaise "TypeError" "no class of logic.inference.openai_compatible.OpenAICompatibleChatModel"))
+  try
+    let __cm6 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_settings"; (Py.fromValue __v2 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v3.«timeout»)); pure ((Py.toValue (__v4 : (Option Float))))); Py.ext "urllib.request.urlopen" [«request», (Py.Value.dict [(Py.Value.str "timeout", __v5)])])
+    «response» := (← Py.withEnter __cm6)
+    let __tok6 ← Py.token
+    try
+      Py.setAttr «self» "_reached" (Py.toValue (true : Bool))
+      «decoded» := (← (do let __v8 ← (do let __o := (← (do let __o := «response»; match __o with | .ref "tui.keys.KeyReader" _ => (do (do let __v7 ← Py.«tui».«keys».«KeyReader».«read» __o; pure ((Py.toValue (__v7 : String))))) | .handle __c _ => (do let __f ← Py.ext (__c ++ ".read") [__o]; Py.callValueKw __f [] []) | .none => Py.builtinRaise "AttributeError" "'NoneType' object has no attribute 'read'" | __v => Py.Value.castError "the method read of a value, dynamically" __v)); match __o with | .handle __c _ => (do let __f ← Py.ext (__c ++ ".decode") [__o]; let __a0 := (Py.toValue ("utf-8" : String)); Py.callValueKw __f [__a0] []) | .none => Py.builtinRaise "AttributeError" "'NoneType' object has no attribute 'decode'" | __v => Py.Value.castError "the method decode of a value, dynamically" __v); Py.ext "json.loads" [__v8]))
+      if (!(Py.Value.isa «decoded» "dict")) then
+        (do let __x0 := ("inference backend returned a " ++ (Py.Value.className «decoded») ++ ", not a JSON object"); let __m := __x0; Py.raise "InferenceError" ["InferenceError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+      return (← (Py.fromValue «decoded» : Py.M (Py.Dict Py.Value Py.Value)))
+      pure ()
+    catch __e6 =>
+      Py.markExited __tok6
+      if !(Py.truthy (← Py.withExit __cm6 (Py.Value.str __e6.cls))) then
+        throw __e6
+    finally
+      if !(← Py.exitedQ __tok6) then
+        let _ ← Py.withExit __cm6 Py.Value.none
+  catch __e1 =>
+    if __e1.isa "HTTPError" then
+      let «exc» := __e1
+      if (← (do let __v10 ← (do let __v9 ← Py.Exc.attr «exc» "code"; (Py.fromValue __v9 : Py.M Int)); pure ((Py.«logic».«inference».«openai_compatible».«_TRANSIENT_HTTP_CODES».contains __v10)))) then
+        «final» := (← (do let __x0 ← (do let __v13 ← (do let __v12 ← (do let __v11 ← Py.Exc.attr «exc» "code"; (Py.fromValue __v11 : Py.M Int)); pure (Py.PyStr.str __v12)); pure (("inference backend returned HTTP " ++ __v13))); let __m := __x0; pure ({ cls := "InferenceError", mro := ["InferenceError", "AutoSEError", "Exception", "BaseException"], msg := __m, args := some [(Py.toValue (__x0 : String))] } : Py.Exc)))
+        (do let __o ← Py.alloc "logic.inference.openai_compatible._TransientInferenceError"; let __a0 := «final»; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : Py.Exc))]); let _ ← Py.«logic».«inference».«openai_compatible».«_TransientInferenceError».«__init__» __o __a0; Py.raiseObj "_TransientInferenceError" ["_TransientInferenceError", "Exception", "BaseException"] __o)
+      let _ ← (do let __o := «self»; match Py.Value.typeName __o with | "logic.inference.ollama_chat.OllamaChatModel" => Py.«logic».«inference».«ollama_chat».«OllamaChatModel».«_raise_for_http_error» (Py.Value.exc «exc») | "logic.inference.openai_compatible.OpenAICompatibleChatModel" => Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_raise_for_http_error» (Py.Value.exc «exc») | _ => Py.builtinRaise "TypeError" "no class of logic.inference.openai_compatible.OpenAICompatibleChatModel")
+      if (← (do let __v15 ← (do let __v14 ← Py.Exc.attr «exc» "code"; (Py.fromValue __v14 : Py.M Int)); pure (([(401, 403).1, (401, 403).2].contains __v15)))) then
+        (do let __x0 ← (do let __v23 ← (do let __v18 ← (do let __v17 ← (do let __v16 ← Py.Exc.attr «exc» "code"; (Py.fromValue __v16 : Py.M Int)); pure (Py.PyStr.str __v17)); pure (("inference backend returned HTTP " ++ __v18 ++ ": "))); let __v24 ← (do let __v22 ← (do let __v21 ← (do let __v20 ← (do let __v19 ← Py.getAttr «self» "_settings"; (Py.fromValue __v19 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v20.«api_key»)); Py.__bool__ __v21); pure ((if __v22 then "it refused the API key. Check AUTOSE_API_KEY, or the key saved in the dashboard." else "the server needs an API key. Set AUTOSE_API_KEY, or add it in the dashboard."))); pure ((__v23 ++ __v24))); let __m := __x0; Py.raise "InferenceError" ["InferenceError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+      (do let __x0 ← (do let __v27 ← (do let __v26 ← (do let __v25 ← Py.Exc.attr «exc» "code"; (Py.fromValue __v25 : Py.M Int)); pure (Py.PyStr.str __v26)); pure (("inference backend returned HTTP " ++ __v27))); let __m := __x0; Py.raise "InferenceError" ["InferenceError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+    else if __e1.isa "OSError" || __e1.isa "HTTPException" then
+      let «exc» := __e1
+      «final» := (← (do let __x0 ← Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_unreachable_message» «self» «exc»; let __m := __x0; pure ({ cls := "InferenceTimeoutError", mro := ["InferenceTimeoutError", "InferenceError", "AutoSEError", "Exception", "BaseException"], msg := __m, args := some [(Py.toValue (__x0 : String))] } : Py.Exc)))
+      if (← Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_is_transient» «self» «exc») then
+        (do let __o ← Py.alloc "logic.inference.openai_compatible._TransientInferenceError"; let __a0 := «final»; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : Py.Exc))]); let _ ← Py.«logic».«inference».«openai_compatible».«_TransientInferenceError».«__init__» __o __a0; Py.raiseObj "_TransientInferenceError" ["_TransientInferenceError", "Exception", "BaseException"] __o)
+      throw «final»
+    else if __e1.isa "JSONDecodeError" then
+      let «exc» := __e1
+      (do let __x0 := ("inference backend returned a non-JSON response: " ++ «exc».msg); let __m := __x0; Py.raise "InferenceError" ["InferenceError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+    else
+      throw __e1
+  Py.builtinRaise "RuntimeError" "fell off the end"
+
+def Py.«logic».«inference».«openai_compatible».«_TRANSIENT_RETRY_DELAYS» : (Int × Int × Int × Int × Int × Int × Int × Int × Int × Int × Int × Int × Int) :=
+  (5, 10, 20, 40, 60, 60, 60, 60, 120, 120, 120, 120, 120)
+
+def Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_post» [Py.Funcs] («self» : Py.Value) («body» : (Py.Dict Py.Value Py.Value)) : Py.M (Py.Dict Py.Value Py.Value) := do
+  for «delay» in (([Py.«logic».«inference».«openai_compatible».«_TRANSIENT_RETRY_DELAYS».1, Py.«logic».«inference».«openai_compatible».«_TRANSIENT_RETRY_DELAYS».2.1, Py.«logic».«inference».«openai_compatible».«_TRANSIENT_RETRY_DELAYS».2.2.1, Py.«logic».«inference».«openai_compatible».«_TRANSIENT_RETRY_DELAYS».2.2.2.1, Py.«logic».«inference».«openai_compatible».«_TRANSIENT_RETRY_DELAYS».2.2.2.2.1, Py.«logic».«inference».«openai_compatible».«_TRANSIENT_RETRY_DELAYS».2.2.2.2.2.1, Py.«logic».«inference».«openai_compatible».«_TRANSIENT_RETRY_DELAYS».2.2.2.2.2.2.1, Py.«logic».«inference».«openai_compatible».«_TRANSIENT_RETRY_DELAYS».2.2.2.2.2.2.2.1, Py.«logic».«inference».«openai_compatible».«_TRANSIENT_RETRY_DELAYS».2.2.2.2.2.2.2.2.1, Py.«logic».«inference».«openai_compatible».«_TRANSIENT_RETRY_DELAYS».2.2.2.2.2.2.2.2.2.1, Py.«logic».«inference».«openai_compatible».«_TRANSIENT_RETRY_DELAYS».2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«inference».«openai_compatible».«_TRANSIENT_RETRY_DELAYS».2.2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«inference».«openai_compatible».«_TRANSIENT_RETRY_DELAYS».2.2.2.2.2.2.2.2.2.2.2.2].map (fun __x2 => (some __x2))) ++ [none]) do
+    try
+      return (← Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_post_once» «self» «body»)
+    catch __e3 =>
+      if __e3.isa "_TransientInferenceError" then
+        let «exc» := __e3
+        if «delay».isNone then
+          throw (← (do let __v4 ← Py.Exc.attr «exc» "final"; (Py.fromValue __v4 : Py.M Py.Exc)))
+        let _ ← (do let __v5 ← Py.ext "time.sleep" [(Py.toValue ((Py.narrow «delay») : Int))]; (Py.fromValue __v5 : Py.M Unit))
+      else
+        throw __e3
+  (do let __x0 := "unreachable"; let __m := __x0; Py.raise "AssertionError" ["AssertionError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+
+def Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_request_body» («self» : Py.Value) («messages» : (List (Py.Dict Py.Value Py.Value))) («tools» : (Option (List (Py.Dict Py.Value Py.Value)))) («max_output_tokens» : (Option Int)) («stream» : Bool) («reasoning_effort» : (Option String)) : Py.M (Py.Dict String Py.Value) := do
+  let mut «body» : (Py.Dict String Py.Value) := default
+  «body» := (← (do let __v13 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_settings"; (Py.fromValue __v1 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v2.«temperature»)); pure ((Py.toValue (__v3 : Float)))); pure ((Py.Dict.ofList [("temperature", __v4)]))); let __v14 ← (do let __v8 ← (List.flatten <$> ((← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "_settings"; (Py.fromValue __v5 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v6.«request_extras»)); pure ((__v7.items))))).mapM (fun («key», «value») => (do if !([("model", "messages", "tools", "stream", "stream_options").1, ("model", "messages", "tools", "stream", "stream_options").2.1, ("model", "messages", "tools", "stream", "stream_options").2.2.1, ("model", "messages", "tools", "stream", "stream_options").2.2.2.1, ("model", "messages", "tools", "stream", "stream_options").2.2.2.2].contains «key») then pure [(«key», «value»)] else pure []))); pure ((Py.Dict.ofList __v8))); let __v15 ← (do let __v12 ← (do let __v11 ← (do let __v10 ← (do let __v9 ← Py.getAttr «self» "_settings"; (Py.fromValue __v9 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v10.«model»)); pure ((Py.toValue (__v11 : String)))); pure ((Py.Dict.ofList [("model", __v12)]))); pure ((__v13 |>.update __v14 |>.update __v15 |>.update (Py.Dict.ofList [("messages", (Py.toValue («messages» : (List (Py.Dict Py.Value Py.Value)))))])))))
+  if (← Py.__bool__ «tools») then
+    «body» := «body».set "tools" (Py.toValue ((Py.narrow «tools») : (List (Py.Dict Py.Value Py.Value))))
+  if (← (do let __v16 ← Py.__bool__ «max_output_tokens»; pure ((__v16 && (decide ((Py.narrow «max_output_tokens») > 0)))))) then
+    «body» := «body».set "max_tokens" (Py.toValue ((Py.narrow «max_output_tokens») : Int))
+  if (← Py.__bool__ «reasoning_effort») then
+    «body» := «body».set "reasoning_effort" (Py.toValue ((Py.narrow «reasoning_effort») : String))
+  if «stream» then
+    «body» := «body».set "stream" (Py.toValue (true : Bool))
+    «body» := «body».set "stream_options" (Py.toValue ((Py.Dict.ofList [((Py.toValue ("include_usage" : String)), (Py.toValue (true : Bool)))]) : (Py.Dict Py.Value Py.Value)))
+  return «body»
+
+def Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«complete» [Py.Funcs] («self» : Py.Value) («messages» : (List (Py.Dict Py.Value Py.Value))) («tools» : (Option (List (Py.Dict Py.Value Py.Value)))) («max_output_tokens» : (Option Int)) («reasoning_effort» : (Option String)) : Py.M Py.«logic».«inference».«types».«CompletionResult» := do
+  let mut «payload» : (Py.Dict String Py.Value) := default
+  let mut «response» : (Py.Dict Py.Value Py.Value) := default
+  «payload» := (← (do let __o := «self»; match Py.Value.typeName __o with | "logic.inference.ollama_chat.OllamaChatModel" => Py.«logic».«inference».«ollama_chat».«OllamaChatModel».«_request_body» __o «messages» «tools» «max_output_tokens» false «reasoning_effort» | "logic.inference.openai_compatible.OpenAICompatibleChatModel" => Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_request_body» __o «messages» «tools» «max_output_tokens» false «reasoning_effort» | _ => Py.builtinRaise "TypeError" "no class of logic.inference.openai_compatible.OpenAICompatibleChatModel"))
+  «response» := (← (do let __v1 ← (Py.fromValue (Py.toValue («payload» : (Py.Dict String Py.Value))) : Py.M (Py.Dict Py.Value Py.Value)); Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_post» «self» __v1))
+  return (← (do let __o := «self»; match Py.Value.typeName __o with | "logic.inference.ollama_chat.OllamaChatModel" => Py.«logic».«inference».«ollama_chat».«OllamaChatModel».«_normalise» «response» | "logic.inference.openai_compatible.OpenAICompatibleChatModel" => Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_normalise» «response» | _ => Py.builtinRaise "TypeError" "no class of logic.inference.openai_compatible.OpenAICompatibleChatModel"))
+
+def Py.«logic».«inference».«openai_compatible».«_RESENT_REASONING» : String :=
+  "\n\n[the connection dropped part-way; the reasoning above was cut off, and the re-sent request's reasoning follows]\n\n"
+
+def Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_fall_back_to_complete» [Py.Funcs] («self» : Py.Value) («messages» : (List (Py.Dict Py.Value Py.Value))) («streamed» : Bool) («tools» : (Option (List (Py.Dict Py.Value Py.Value)))) («max_output_tokens» : (Option Int)) («reasoning_effort» : (Option String)) («reasoned» : Bool) : Py.Gen Py.«logic».«inference».«types».«StreamChunk» :=
+  ⟨fun {β} (__k : Py.«logic».«inference».«types».«StreamChunk» → β → Py.M (ForInStep β)) (__b : β) => do
+  let mut __acc := __b
+  let mut «result» : Py.«logic».«inference».«types».«CompletionResult» := default
+  if «streamed» then
+    match ← __k ({ «content» := "", «reasoning» := "", «result» := none, «resent» := true } : Py.«logic».«inference».«types».«StreamChunk») __acc with
+      | .done __r => return __r
+      | .yield __r => __acc := __r
+  «result» := (← Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«complete» «self» «messages» «tools» «max_output_tokens» «reasoning_effort»)
+  if (← Py.__bool__ «result».«reasoning») then
+    if «reasoned» then
+      match ← __k ({ «content» := "", «reasoning» := Py.«logic».«inference».«openai_compatible».«_RESENT_REASONING», «result» := none, «resent» := false } : Py.«logic».«inference».«types».«StreamChunk») __acc with
+        | .done __r => return __r
+        | .yield __r => __acc := __r
+    match ← __k ({ «content» := "", «reasoning» := «result».«reasoning», «result» := none, «resent» := false } : Py.«logic».«inference».«types».«StreamChunk») __acc with
+      | .done __r => return __r
+      | .yield __r => __acc := __r
+  if (← Py.__bool__ «result».«content») then
+    match ← __k ({ «content» := «result».«content», «reasoning» := "", «result» := none, «resent» := false } : Py.«logic».«inference».«types».«StreamChunk») __acc with
+      | .done __r => return __r
+      | .yield __r => __acc := __r
+  match ← __k ({ «content» := "", «reasoning» := "", «result» := (some «result»), «resent» := false } : Py.«logic».«inference».«types».«StreamChunk») __acc with
+    | .done __r => return __r
+    | .yield __r => __acc := __r
+  return __acc⟩
+
+def Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_parse_sse_line» («raw_line» : Py.Bytes) : Py.M (Option (Py.Dict Py.Value Py.Value)) := do
+  let mut «line» : String := default
+  let mut «data» : String := default
+  let mut «payload» : Py.Value := default
+  «line» := (← (do let __v1 ← Py.Bytes.decode «raw_line» "utf-8" "replace"; pure ((Py.Str.strip __v1))))
+  if (!(Py.Str.startswith «line» "data:")) then
+    return none
+  «data» := (← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.len "data:"; pure ((some __v2))); pure ((Py.Str.slice «line» __v3 none))); pure ((Py.Str.strip __v4))))
+  if (← (do if (← (do let __v5 ← Py.__bool__ «data»; pure ((!__v5)))) then pure true else Py.__eq__ «data» "[DONE]")) then
+    return none
+  try
+    «payload» := (← Py.ext "json.loads" [(Py.toValue («data» : String))])
+  catch __e6 =>
+    if __e6.isa "JSONDecodeError" then
+      return none
+    else
+      throw __e6
+  return (← (do if (Py.Value.isa «payload» "dict") then (do let __v7 ← (Py.fromValue «payload» : Py.M (Py.Dict Py.Value Py.Value)); pure ((some __v7))) else pure none))
+
+
+
+def Py.«logic».«inference».«openai_compatible».«_StreamAccumulator».«__init__» («self» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  let _ ← Py.«logic».«inference».«openai_compatible».«_RepetitionCheck».«__init__» «self»
+  Py.setAttr «self» "_content" (Py.toValue ([] : (List String)))
+  let _ ← (do let __v1 ← (do let __o ← Py.alloc "logic.inference.openai_compatible._Tail"; let _ ← Py.«logic».«inference».«openai_compatible».«_Tail».«__init__» __o (-1); pure __o); Py.setAttr «self» "_content_tail" __v1)
+  Py.setAttr «self» "_reasoning" (Py.toValue ([] : (List String)))
+  let _ ← (do let __v2 ← (do let __o ← Py.alloc "logic.inference.openai_compatible._ControlTokenFilter"; let _ ← Py.«logic».«inference».«openai_compatible».«_ControlTokenFilter».«__init__» __o; pure __o); Py.setAttr «self» "_reasoning_filter" __v2)
+  Py.setAttr «self» "_calls" (Py.toValue ((Py.Dict.ofList []) : (Py.Dict Int Py.Value)))
+  Py.setAttr «self» "_finish_reason" (Py.toValue ("" : String))
+  Py.setAttr «self» "_usage" (Py.toValue (({ «prompt_tokens» := 0, «completion_tokens» := 0 } : Py.«logic».«inference».«types».«Usage») : Py.«logic».«inference».«types».«Usage»))
+  return ()
+
+def Py.«logic».«inference».«openai_compatible».«_CallSlot».«__init__» («self» : Py.Value) («order» : Int) : Py.M Unit := do
+  let mut «self» := «self»
+  Py.setAttr «self» "id" (Py.toValue ("" : String))
+  Py.setAttr «self» "name" (Py.toValue ("" : String))
+  Py.setAttr «self» "arguments" (Py.toValue ([] : (List String)))
+  let _ ← (do let __v1 ← (do let __o ← Py.alloc "logic.inference.openai_compatible._Tail"; let _ ← Py.«logic».«inference».«openai_compatible».«_Tail».«__init__» __o «order»; pure __o); Py.setAttr «self» "tail" __v1)
+  return ()
+
+def Py.«logic».«inference».«openai_compatible».«_StreamAccumulator».«_absorb_tool_call» («self» : Py.Value) («entry» : (Py.Dict Py.Value Py.Value)) : Py.M Unit := do
+  let mut «index» : Py.Value := default
+  let mut «key» : Int := default
+  let mut «slot» : Py.Value := default
+  let mut «function» : Py.Value := default
+  let mut «arguments» : Py.Value := default
+  «index» := («entry».getD (Py.toValue ("index" : String)) Py.Value.none)
+  «key» := (← (do if (Py.Value.isa «index» "int") then (Py.fromValue «index» : Py.M Int) else (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_calls"; (Py.fromValue __v1 : Py.M (Py.Dict Int Py.Value))); Py.len __v2)))
+  «slot» := (← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_calls"; (Py.fromValue __v3 : Py.M (Py.Dict Int Py.Value))); pure ((__v4.getD «key» Py.Value.none))))
+  if «slot».isNone then
+    «slot» := (← (do let __o ← Py.alloc "logic.inference.openai_compatible._CallSlot"; let _ ← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "_calls"; (Py.fromValue __v5 : Py.M (Py.Dict Int Py.Value))); Py.len __v6); Py.«logic».«inference».«openai_compatible».«_CallSlot».«__init__» __o __v7); pure __o))
+    let _ ← (do let __v11 ← (do let __v10 ← (do let __v9 ← (do let __v8 ← Py.getAttr «self» "_calls"; (Py.fromValue __v8 : Py.M (Py.Dict Int Py.Value))); pure ((__v9.set «key» «slot»))); pure ((Py.toValue (__v10 : (Py.Dict Int Py.Value))))); Py.setAttr «self» "_calls" __v11)
+  if (← Py.__bool__ («entry».getD (Py.toValue ("id" : String)) Py.Value.none)) then
+    let _ ← (do let __v14 ← (do let __v13 ← (do let __v12 ← Py.Dict.getItem «entry» (Py.toValue ("id" : String)) (Py.Value.pyRepr (Py.toValue ((Py.toValue ("id" : String)) : Py.Value))); Py.Value.strM __v12); pure ((Py.toValue (__v13 : String)))); Py.setAttr «slot» "id" __v14)
+  «function» := (← (do if (← Py.__bool__ («entry».getD (Py.toValue ("function" : String)) Py.Value.none)) then pure («entry».getD (Py.toValue ("function" : String)) Py.Value.none) else pure (Py.toValue ((Py.Dict.ofList []) : (Py.Dict Py.Value Py.Value)))))
+  if (!(Py.Value.isa «function» "dict")) then
+    return ()
+  if (← (do let __v16 ← (do let __v15 ← (Py.fromValue «function» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v15.getD (Py.toValue ("name" : String)) Py.Value.none))); Py.__bool__ __v16)) then
+    let _ ← (do let __v20 ← (do let __v19 ← (do let __v18 ← (do let __v17 ← (Py.fromValue «function» : Py.M (Py.Dict Py.Value Py.Value)); Py.Dict.getItem __v17 (Py.toValue ("name" : String)) (Py.Value.pyRepr (Py.toValue ((Py.toValue ("name" : String)) : Py.Value)))); Py.Value.strM __v18); pure ((Py.toValue (__v19 : String)))); Py.setAttr «slot» "name" __v20)
+  «arguments» := (← (do let __v21 ← (Py.fromValue «function» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v21.getD (Py.toValue ("arguments" : String)) Py.Value.none))))
+  if (← (do if (Py.Value.isa «arguments» "str") then (do let __v22 ← (Py.fromValue «arguments» : Py.M String); Py.__bool__ __v22) else pure false)) then
+    let _ ← (do let __v27 ← (do let __v26 ← (do let __v24 ← (do let __v23 ← Py.getAttr «slot» "arguments"; (Py.fromValue __v23 : Py.M (List String))); let __v25 ← (Py.fromValue «arguments» : Py.M String); pure ((__v24 ++ [__v25]))); pure ((Py.toValue (__v26 : (List String))))); Py.setAttr «slot» "arguments" __v27)
+    let _ ← (do let __c29 ← (do let __v28 ← Py.getAttr «slot» "tail"; Py.Value.asObject __v28 ["logic.inference.openai_compatible._Tail"]); let __c30 ← (Py.fromValue «arguments» : Py.M String); Py.«logic».«inference».«openai_compatible».«_RepetitionCheck».«_wrote» «self» __c29 __c30 : Py.M Unit)
+  return ()
+
+def Py.«logic».«inference».«openai_compatible».«_StreamAccumulator».«absorb» («self» : Py.Value) («payload» : (Py.Dict Py.Value Py.Value)) : Py.M (String × String) := do
+  let mut «self» := «self»
+  let mut «usage» : Py.Value := default
+  let mut «choices» : Py.Value := default
+  let mut «choice» : (Py.Dict Py.Value Py.Value) := default
+  let mut «delta» : Py.Value := default
+  let mut «content» : Py.Value := default
+  let mut «reasoning» : String := default
+  «usage» := («payload».getD (Py.toValue ("usage" : String)) Py.Value.none)
+  if (Py.Value.isa «usage» "dict") then
+    let _ ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← (Py.fromValue «usage» : Py.M (Py.Dict Py.Value Py.Value)); pure ((some __v1))); Py.«logic».«inference».«types».«Usage».«from_payload» __v2); pure ((Py.toValue (__v3 : Py.«logic».«inference».«types».«Usage»)))); Py.setAttr «self» "_usage" __v4)
+  «choices» := (← (do if (← Py.__bool__ («payload».getD (Py.toValue ("choices" : String)) Py.Value.none)) then pure («payload».getD (Py.toValue ("choices" : String)) Py.Value.none) else pure (Py.toValue ([] : (List Py.Value)))))
+  if (← (do if (← (do let __v5 ← Py.__bool__ «choices»; pure ((!__v5)))) then pure true else (do let __v7 ← (do let __v6 ← Py.Value.getItem «choices» (Py.toValue (0 : Int)); pure ((Py.Value.isa __v6 "dict"))); pure ((!__v7))))) then
+    return ("", "")
+  «choice» := (← (do let __v8 ← Py.Value.getItem «choices» (Py.toValue (0 : Int)); (Py.fromValue __v8 : Py.M (Py.Dict Py.Value Py.Value))))
+  if (← Py.__bool__ («choice».getD (Py.toValue ("finish_reason" : String)) Py.Value.none)) then
+    let _ ← (do let __v11 ← (do let __v10 ← (do let __v9 ← Py.Dict.getItem «choice» (Py.toValue ("finish_reason" : String)) (Py.Value.pyRepr (Py.toValue ((Py.toValue ("finish_reason" : String)) : Py.Value))); Py.Value.strM __v9); pure ((Py.toValue (__v10 : String)))); Py.setAttr «self» "_finish_reason" __v11)
+  «delta» := (← (do if (← Py.__bool__ («choice».getD (Py.toValue ("delta" : String)) Py.Value.none)) then pure («choice».getD (Py.toValue ("delta" : String)) Py.Value.none) else pure (Py.toValue ((Py.Dict.ofList []) : (Py.Dict Py.Value Py.Value)))))
+  if (!(Py.Value.isa «delta» "dict")) then
+    return ("", "")
+  for «entry» in (← (do let __v14 ← (do let __b13 ← (do let __v12 ← (Py.fromValue «delta» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v12.getD (Py.toValue ("tool_calls" : String)) Py.Value.none))); (do if (← Py.__bool__ __b13) then pure __b13 else pure (Py.toValue ([] : (List Py.Value))))); Py.Value.iter __v14)) do
+    if (Py.Value.isa «entry» "dict") then
+      let _ ← (do let __v15 ← (Py.fromValue «entry» : Py.M (Py.Dict Py.Value Py.Value)); Py.«logic».«inference».«openai_compatible».«_StreamAccumulator».«_absorb_tool_call» «self» __v15)
+  «content» := (← (do let __v16 ← (Py.fromValue «delta» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v16.getD (Py.toValue ("content" : String)) Py.Value.none))))
+  «content» := (← (do let __v17 ← (do if (Py.Value.isa «content» "str") then (Py.fromValue «content» : Py.M String) else pure ""); pure ((Py.toValue (__v17 : String)))))
+  if (← (do let __v18 ← (Py.fromValue «content» : Py.M String); Py.__bool__ __v18)) then
+    let _ ← (do let __v23 ← (do let __v22 ← (do let __v20 ← (do let __v19 ← Py.getAttr «self» "_content"; (Py.fromValue __v19 : Py.M (List String))); let __v21 ← (Py.fromValue «content» : Py.M String); pure ((__v20 ++ [__v21]))); pure ((Py.toValue (__v22 : (List String))))); Py.setAttr «self» "_content" __v23)
+    let _ ← (do let __c25 ← (do let __v24 ← Py.getAttr «self» "_content_tail"; Py.Value.asObject __v24 ["logic.inference.openai_compatible._Tail"]); let __c26 ← (Py.fromValue «content» : Py.M String); Py.«logic».«inference».«openai_compatible».«_RepetitionCheck».«_wrote» «self» __c25 __c26 : Py.M Unit)
+  «reasoning» := (← (do let __v29 ← (do let __v27 ← Py.getAttr «self» "_reasoning_filter"; Py.Value.asObject __v27 ["logic.inference.openai_compatible._ControlTokenFilter"]); let __v30 ← (do let __v28 ← (Py.fromValue «delta» : Py.M (Py.Dict Py.Value Py.Value)); Py.«logic».«inference».«openai_compatible».«_reasoning_of» __v28); Py.«logic».«inference».«openai_compatible».«_ControlTokenFilter».«feed» __v29 __v30))
+  if (← Py.__bool__ «reasoning») then
+    let _ ← (do let __v34 ← (do let __v33 ← (do let __v32 ← (do let __v31 ← Py.getAttr «self» "_reasoning"; (Py.fromValue __v31 : Py.M (List String))); pure ((__v32 ++ [«reasoning»]))); pure ((Py.toValue (__v33 : (List String))))); Py.setAttr «self» "_reasoning" __v34)
+  return (← (do let __v35 ← (Py.fromValue «content» : Py.M String); pure ((__v35, «reasoning»))))
+
+def Py.«logic».«inference».«openai_compatible».«_StreamAccumulator».«finish» («self» : Py.Value) : Py.M Py.«logic».«inference».«types».«CompletionResult» := do
   let mut «trailing» : String := default
+  let mut «calls» : (List Py.«logic».«inference».«types».«ToolCall») := default
   «trailing» := (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_reasoning_filter"; Py.Value.asObject __v1 ["logic.inference.openai_compatible._ControlTokenFilter"]); Py.«logic».«inference».«openai_compatible».«_ControlTokenFilter».«flush» __v2))
   if (← Py.__bool__ «trailing») then
     let _ ← (do let __v6 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_reasoning"; (Py.fromValue __v3 : Py.M (List String))); pure ((__v4 ++ [«trailing»]))); pure ((Py.toValue (__v5 : (List String))))); Py.setAttr «self» "_reasoning" __v6)
-  return (← (do let __v19 ← (do let __v9 ← (do let __v8 ← Py.getAttr «self» "_content"; (Py.fromValue __v8 : Py.M (List String))); pure ((Py.Str.join "" __v9))); let __v20 ← (do let __v11 ← Py.getAttr «self» "_calls"; (Py.fromValue __v11 : Py.M (List Py.«logic».«inference».«types».«ToolCall»))); let __v21 ← (do let __v12 ← Py.getAttr «self» "_usage"; (Py.fromValue __v12 : Py.M Py.«logic».«inference».«types».«Usage»)); let __v22 ← (do if (← (do let __v14 ← (do let __v13 ← Py.getAttr «self» "_calls"; (Py.fromValue __v13 : Py.M (List Py.«logic».«inference».«types».«ToolCall»))); Py.__bool__ __v14)) then pure "tool_calls" else (do let __v15 ← Py.getAttr «self» "_done_reason"; (Py.fromValue __v15 : Py.M String))); let __v23 ← (do let __v18 ← (do let __v17 ← Py.getAttr «self» "_reasoning"; (Py.fromValue __v17 : Py.M (List String))); pure ((Py.Str.join "" __v18))); pure (({ «content» := __v19, «tool_calls» := __v20, «usage» := __v21, «finish_reason» := __v22, «reasoning» := __v23 } : Py.«logic».«inference».«types».«CompletionResult»))))
+  «calls» := (← (List.flatten <$> ((← (do let __v34 ← (do let __v33 ← (do let __v32 ← Py.getAttr «self» "_calls"; (Py.fromValue __v32 : Py.M (Py.Dict Int Py.Value))); pure ((__v33.items))); Py.sortByKey (fun (__x : (Int × Py.Value)) => (pure (Py.toValue (__x : (Int × Py.Value))) : Py.M Py.Value)) false __v34))).mapM (fun («index», «slot») => ((fun __x => [__x]) <$> (do let __c48 ← (do let __v46 ← (do let __v36 ← (do let __v35 ← Py.getAttr «slot» "id"; (Py.fromValue __v35 : Py.M String)); pure ((Py.toValue (__v36 : String)))); let __v47 ← (do let __v45 ← (do let __v43 ← (do let __v38 ← (do let __v37 ← Py.getAttr «slot» "name"; (Py.fromValue __v37 : Py.M String)); pure ((Py.toValue (__v38 : String)))); let __v44 ← (do let __v42 ← (do let __v41 ← (do let __v40 ← Py.getAttr «slot» "arguments"; (Py.fromValue __v40 : Py.M (List String))); pure ((Py.Str.join "" __v41))); pure ((Py.toValue (__v42 : String)))); pure ((Py.Dict.ofList [((Py.toValue ("name" : String)), __v43), ((Py.toValue ("arguments" : String)), __v44)]))); pure ((Py.toValue (__v45 : (Py.Dict Py.Value Py.Value))))); pure ((Py.Dict.ofList [((Py.toValue ("id" : String)), __v46), ((Py.toValue ("function" : String)), __v47)]))); Py.«logic».«inference».«types».«ToolCall».«from_payload» __c48 «index» : Py.M Py.«logic».«inference».«types».«ToolCall»)))))
+  return (← (do let __v57 ← (do let __v51 ← (do let __v50 ← Py.getAttr «self» "_content"; (Py.fromValue __v50 : Py.M (List String))); pure ((Py.Str.join "" __v51))); let __v58 ← (do let __v52 ← Py.getAttr «self» "_usage"; (Py.fromValue __v52 : Py.M Py.«logic».«inference».«types».«Usage»)); let __v59 ← (do let __v53 ← Py.getAttr «self» "_finish_reason"; (Py.fromValue __v53 : Py.M String)); let __v60 ← (do let __v56 ← (do let __v55 ← Py.getAttr «self» "_reasoning"; (Py.fromValue __v55 : Py.M (List String))); pure ((Py.Str.join "" __v56))); pure (({ «content» := __v57, «tool_calls» := «calls», «usage» := __v58, «finish_reason» := __v59, «reasoning» := __v60 } : Py.«logic».«inference».«types».«CompletionResult»))))
+
+def Py.«logic».«inference».«openai_compatible».«_REPEAT_CHECK_EVERY» : Int :=
+  300
+
+def Py.«logic».«inference».«openai_compatible».«_REPEAT_RATIO» : Float :=
+  (Float.ofScientific 11999999999999999555910790149937383830547332763671875 true 53)
+
+def Py.«logic».«inference».«openai_compatible».«_last_chars» («tails» : (List Py.Value)) («count» : Int) : Py.M String := do
+  let mut «picked» : (List String) := default
+  let mut «have» : Int := default
+  «picked» := []
+  «have» := 0
+  for «tail» in («tails».reverse) do
+    if decide («have» ≥ «count») then
+      break
+    «picked» := (← (do let __v2 ← (do let __v1 ← Py.getAttr «tail» "text"; (Py.fromValue __v1 : Py.M String)); pure («picked» ++ [__v2])))
+    «have» := (← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.getAttr «tail» "text"; (Py.fromValue __v3 : Py.M String)); Py.len __v4); pure ((«have» + __v5))))
+  return (Py.Str.slice (Py.Str.join "" («picked».reverse)) (some (-«count»)) none)
+
+def Py.«logic».«inference».«openai_compatible».«_RepetitionCheck».«repeating» («self» : Py.Value) : Py.M String := do
+  let mut «self» := «self»
+  let mut «written» : Int := default
+  let mut «recent» : Py.Bytes := default
+  «written» := (← (do let __v1 ← Py.getAttr «self» "_written"; (Py.fromValue __v1 : Py.M Int)))
+  if (← (do if (decide («written» < Py.«logic».«inference».«openai_compatible».«_REPEAT_WINDOW»)) then pure true else (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_checked_at"; (Py.fromValue __v2 : Py.M Int)); pure ((«written» - __v3))); pure (decide (__v4 < Py.«logic».«inference».«openai_compatible».«_REPEAT_CHECK_EVERY»))))) then
+    return ""
+  Py.setAttr «self» "_checked_at" (Py.toValue («written» : Int))
+  «recent» := (← (do let __v8 ← (do let __c7 ← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "_recent"; Py.deref __v5); (Py.fromValue __v6 : Py.M (List Py.Value))); Py.«logic».«inference».«openai_compatible».«_last_chars» __c7 Py.«logic».«inference».«openai_compatible».«_REPEAT_WINDOW» : Py.M String); Py.Str.encode __v8 "utf-8" "replace"))
+  if (← (do let __v13 ← (do let __v10 ← (do let __v9 ← Py.ext "zlib.compress" [(Py.toValue («recent» : Py.Bytes)), (Py.toValue (6 : Int))]; (Py.fromValue __v9 : Py.M Py.Bytes)); Py.len __v10); let __v14 ← (do let __v12 ← (do let __v11 ← Py.len «recent»; pure ((Float.ofInt __v11))); pure ((Py.«logic».«inference».«openai_compatible».«_REPEAT_RATIO» * __v12))); pure (decide ((Float.ofInt __v13) ≥ __v14)))) then
+    return ""
+  return (← (do let __v17 ← (do let __v16 ← Py.Bytes.decode (⟨Py.List.slice («recent»).data (some (-120)) none⟩ : Py.Bytes) "utf-8" "replace"; pure ((Py.Str.splitWs __v16))); pure ((Py.Str.join " " __v17))))
+
+def Py.«logic».«inference».«openai_compatible».«_stop_if_repeating» («accumulator» : Py.Value) : Py.M Unit := do
+  let mut «loop» : String := default
+  «loop» := (← Py.«logic».«inference».«openai_compatible».«_RepetitionCheck».«repeating» «accumulator»)
+  if (← Py.__bool__ «loop») then
+    (do let __o ← Py.alloc "logic.errors.MalformedToolCallError"; let __a0 := ("the reply was stopped because it kept repeating itself (" ++ «loop» ++ "). Keep commands short: generate many cases with a loop instead of writing each one out"); let __k0 := "it kept repeating itself"; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«logic».«errors».«MalformedToolCallError».«__init__» __o __a0 __k0; Py.raiseObj "MalformedToolCallError" ["MalformedToolCallError", "InferenceError", "AutoSEError", "Exception", "BaseException"] __o)
+  return ()
+
+def Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«stream» [Py.Funcs] («self» : Py.Value) («messages» : (List (Py.Dict Py.Value Py.Value))) («tools» : (Option (List (Py.Dict Py.Value Py.Value)))) («max_output_tokens» : (Option Int)) («reasoning_effort» : (Option String)) : Py.Gen Py.«logic».«inference».«types».«StreamChunk» :=
+  ⟨fun {β} (__k : Py.«logic».«inference».«types».«StreamChunk» → β → Py.M (ForInStep β)) (__b : β) => do
+  let mut __acc := __b
+  let mut «self» := «self»
+  let mut «result» : Py.«logic».«inference».«types».«CompletionResult» := default
+  let mut «payload» : (Py.Dict String Py.Value) := default
+  let mut «request» : Py.Value := default
+  let mut «accumulator» : Py.Value := default
+  let mut «streamed» : Bool := default
+  let mut «reasoned» : Bool := default
+  let mut «response» : Py.Value := default
+  let mut «chunk» : (Option (Py.Dict Py.Value Py.Value)) := default
+  let mut «content» : String := default
+  let mut «reasoning» : String := default
+  if (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_settings"; (Py.fromValue __v1 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v2.«stream»)); pure ((!__v3)))) then
+    «result» := (← Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«complete» «self» «messages» «tools» «max_output_tokens» «reasoning_effort»)
+    if (← Py.__bool__ «result».«reasoning») then
+      match ← __k ({ «content» := "", «reasoning» := «result».«reasoning», «result» := none, «resent» := false } : Py.«logic».«inference».«types».«StreamChunk») __acc with
+        | .done __r => return __r
+        | .yield __r => __acc := __r
+    if (← Py.__bool__ «result».«content») then
+      match ← __k ({ «content» := «result».«content», «reasoning» := "", «result» := none, «resent» := false } : Py.«logic».«inference».«types».«StreamChunk») __acc with
+        | .done __r => return __r
+        | .yield __r => __acc := __r
+    match ← __k ({ «content» := "", «reasoning» := "", «result» := (some «result»), «resent» := false } : Py.«logic».«inference».«types».«StreamChunk») __acc with
+      | .done __r => return __r
+      | .yield __r => __acc := __r
+    return __acc
+  «payload» := (← (do let __o := «self»; match Py.Value.typeName __o with | "logic.inference.ollama_chat.OllamaChatModel" => Py.«logic».«inference».«ollama_chat».«OllamaChatModel».«_request_body» __o «messages» «tools» «max_output_tokens» true «reasoning_effort» | "logic.inference.openai_compatible.OpenAICompatibleChatModel" => Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_request_body» __o «messages» «tools» «max_output_tokens» true «reasoning_effort» | _ => Py.builtinRaise "TypeError" "no class of logic.inference.openai_compatible.OpenAICompatibleChatModel"))
+  «request» := (← (do let __o := «self»; match Py.Value.typeName __o with | "logic.inference.ollama_chat.OllamaChatModel" => (do let __v4 ← (Py.fromValue (Py.toValue («payload» : (Py.Dict String Py.Value))) : Py.M (Py.Dict Py.Value Py.Value)); Py.«logic».«inference».«ollama_chat».«OllamaChatModel».«_build_request» __o __v4) | "logic.inference.openai_compatible.OpenAICompatibleChatModel" => (do let __v5 ← (Py.fromValue (Py.toValue («payload» : (Py.Dict String Py.Value))) : Py.M (Py.Dict Py.Value Py.Value)); Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_build_request» __o __v5) | _ => Py.builtinRaise "TypeError" "no class of logic.inference.openai_compatible.OpenAICompatibleChatModel"))
+  «accumulator» := (← (do let __o ← Py.alloc "logic.inference.openai_compatible._StreamAccumulator"; let _ ← Py.«logic».«inference».«openai_compatible».«_StreamAccumulator».«__init__» __o; pure __o))
+  «streamed» := false
+  «reasoned» := false
+  try
+    let __cm11 ← (do let __v10 ← (do let __v9 ← (do let __v8 ← (do let __v7 ← Py.getAttr «self» "_settings"; (Py.fromValue __v7 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v8.«timeout»)); pure ((Py.toValue (__v9 : (Option Float))))); Py.ext "urllib.request.urlopen" [«request», (Py.Value.dict [(Py.Value.str "timeout", __v10)])])
+    «response» := (← Py.withEnter __cm11)
+    let __tok11 ← Py.token
+    try
+      Py.setAttr «self» "_reached" (Py.toValue (true : Bool))
+      for «raw_line» in (← Py.Value.iter «response») do
+        «chunk» := (← (do let __v12 ← (Py.fromValue «raw_line» : Py.M Py.Bytes); Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_parse_sse_line» __v12))
+        if «chunk».isNone then
+          continue
+        let __t13 ← Py.«logic».«inference».«openai_compatible».«_StreamAccumulator».«absorb» «accumulator» (Py.narrow «chunk»)
+        «content» := __t13.1
+        «reasoning» := __t13.2
+        let _ ← Py.«logic».«inference».«openai_compatible».«_stop_if_repeating» «accumulator»
+        if (← (do if (← Py.__bool__ «content») then pure true else Py.__bool__ «reasoning»)) then
+          «streamed» := (← (do if «streamed» then pure true else Py.__bool__ «content»))
+          «reasoned» := (← (do if «reasoned» then pure true else Py.__bool__ «reasoning»))
+          match ← __k ({ «content» := «content», «reasoning» := «reasoning», «result» := none, «resent» := false } : Py.«logic».«inference».«types».«StreamChunk») __acc with
+            | .done __r => return __r
+            | .yield __r => __acc := __r
+      pure ()
+    catch __e11 =>
+      Py.markExited __tok11
+      if !(Py.truthy (← Py.withExit __cm11 (Py.Value.str __e11.cls))) then
+        throw __e11
+    finally
+      if !(← Py.exitedQ __tok11) then
+        let _ ← Py.withExit __cm11 Py.Value.none
+  catch __e6 =>
+    if __e6.isa "HTTPError" then
+      let «exc» := __e6
+      if (← (do let __v15 ← (do let __v14 ← Py.Exc.attr «exc» "code"; (Py.fromValue __v14 : Py.M Int)); pure (!(Py.«logic».«inference».«openai_compatible».«_TRANSIENT_HTTP_CODES».contains __v15)))) then
+        let _ ← (do let __o := «self»; match Py.Value.typeName __o with | "logic.inference.ollama_chat.OllamaChatModel" => Py.«logic».«inference».«ollama_chat».«OllamaChatModel».«_raise_for_http_error» (Py.Value.exc «exc») | "logic.inference.openai_compatible.OpenAICompatibleChatModel" => Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_raise_for_http_error» (Py.Value.exc «exc») | _ => Py.builtinRaise "TypeError" "no class of logic.inference.openai_compatible.OpenAICompatibleChatModel")
+      for __y16 in (Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_fall_back_to_complete» «self» «messages» «streamed» «tools» «max_output_tokens» «reasoning_effort» «reasoned») do
+        match ← __k __y16 __acc with
+          | .done __r => return __r
+          | .yield __r => __acc := __r
+      return __acc
+    else if __e6.isa "OSError" || __e6.isa "HTTPException" then
+      let «exc» := __e6
+      if (← (do let __v18 ← (do let __v17 ← Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_is_transient» «self» «exc»; pure ((!__v17))); pure ((__v18 && (!(Py.Exc.isa «exc» "HTTPException")))))) then
+        (do let __x0 ← Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_unreachable_message» «self» «exc»; let __m := __x0; Py.raise "InferenceTimeoutError" ["InferenceTimeoutError", "InferenceError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+      for __y19 in (Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_fall_back_to_complete» «self» «messages» «streamed» «tools» «max_output_tokens» «reasoning_effort» «reasoned») do
+        match ← __k __y19 __acc with
+          | .done __r => return __r
+          | .yield __r => __acc := __r
+      return __acc
+    else
+      throw __e6
+  match ← __k (← (do let __v21 ← (do let __v20 ← Py.«logic».«inference».«openai_compatible».«_StreamAccumulator».«finish» «accumulator»; pure ((some __v20))); pure (({ «content» := "", «reasoning» := "", «result» := __v21, «resent» := false } : Py.«logic».«inference».«types».«StreamChunk»)))) __acc with
+    | .done __r => return __r
+    | .yield __r => __acc := __r
+  return __acc⟩
+
+def Py.«logic».«inference».«ollama_chat».«OllamaChatModel».«stream» [Py.Funcs] («self» : Py.Value) («messages» : (List (Py.Dict Py.Value Py.Value))) («tools» : (Option (List (Py.Dict Py.Value Py.Value)))) («max_output_tokens» : (Option Int)) («reasoning_effort» : (Option String)) : Py.Gen Py.«logic».«inference».«types».«StreamChunk» :=
+  ⟨fun {β} (__k : Py.«logic».«inference».«types».«StreamChunk» → β → Py.M (ForInStep β)) (__b : β) => do
+  let mut __acc := __b
+  let mut «self» := «self»
+  let mut «payload» : (Py.Dict String Py.Value) := default
+  let mut «request» : Py.Value := default
+  let mut «accumulator» : Py.Value := default
+  let mut «streamed» : Bool := default
+  let mut «reasoned» : Bool := default
+  let mut «response» : Py.Value := default
+  let mut «chunk» : (Option (Py.Dict Py.Value Py.Value)) := default
+  let mut «content» : String := default
+  let mut «reasoning» : String := default
+  if (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_settings"; (Py.fromValue __v1 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v2.«stream»)); pure ((!__v3)))) then
+    for __y4 in (Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«stream» «self» «messages» «tools» «max_output_tokens» «reasoning_effort») do
+      match ← __k __y4 __acc with
+        | .done __r => return __r
+        | .yield __r => __acc := __r
+    return __acc
+  «payload» := (← Py.«logic».«inference».«ollama_chat».«OllamaChatModel».«_request_body» «self» «messages» «tools» «max_output_tokens» true «reasoning_effort»)
+  «request» := (← (do let __v5 ← (Py.fromValue (Py.toValue («payload» : (Py.Dict String Py.Value))) : Py.M (Py.Dict Py.Value Py.Value)); Py.«logic».«inference».«ollama_chat».«OllamaChatModel».«_build_request» «self» __v5))
+  «accumulator» := (← (do let __o ← Py.alloc "logic.inference.ollama_chat._NativeAccumulator"; let _ ← Py.«logic».«inference».«ollama_chat».«_NativeAccumulator».«__init__» __o; pure __o))
+  «streamed» := false
+  «reasoned» := false
+  try
+    let __cm11 ← (do let __v10 ← (do let __v9 ← (do let __v8 ← (do let __v7 ← Py.getAttr «self» "_settings"; (Py.fromValue __v7 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v8.«timeout»)); pure ((Py.toValue (__v9 : (Option Float))))); Py.ext "urllib.request.urlopen" [«request», (Py.Value.dict [(Py.Value.str "timeout", __v10)])])
+    «response» := (← Py.withEnter __cm11)
+    let __tok11 ← Py.token
+    try
+      Py.setAttr «self» "_reached" (Py.toValue (true : Bool))
+      for «raw_line» in (← Py.Value.iter «response») do
+        «chunk» := (← (do let __v12 ← (Py.fromValue «raw_line» : Py.M Py.Bytes); Py.«logic».«inference».«ollama_chat».«_parse_ndjson_line» __v12))
+        if «chunk».isNone then
+          continue
+        try
+          let __t14 ← Py.«logic».«inference».«ollama_chat».«_NativeAccumulator».«absorb» «accumulator» (Py.narrow «chunk»)
+          «content» := __t14.1
+          «reasoning» := __t14.2
+        catch __e13 =>
+          if __e13.isa "_RateLimitedInStream" then
+            for __y15 in (Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_fall_back_to_complete» «self» «messages» «streamed» «tools» «max_output_tokens» «reasoning_effort» «reasoned») do
+              match ← __k __y15 __acc with
+                | .done __r => return __r
+                | .yield __r => __acc := __r
+            return __acc
+          else
+            throw __e13
+        let _ ← Py.«logic».«inference».«openai_compatible».«_stop_if_repeating» «accumulator»
+        if (← (do if (← Py.__bool__ «content») then pure true else Py.__bool__ «reasoning»)) then
+          «streamed» := (← (do if «streamed» then pure true else Py.__bool__ «content»))
+          «reasoned» := (← (do if «reasoned» then pure true else Py.__bool__ «reasoning»))
+          match ← __k ({ «content» := «content», «reasoning» := «reasoning», «result» := none, «resent» := false } : Py.«logic».«inference».«types».«StreamChunk») __acc with
+            | .done __r => return __r
+            | .yield __r => __acc := __r
+      pure ()
+    catch __e11 =>
+      Py.markExited __tok11
+      if !(Py.truthy (← Py.withExit __cm11 (Py.Value.str __e11.cls))) then
+        throw __e11
+    finally
+      if !(← Py.exitedQ __tok11) then
+        let _ ← Py.withExit __cm11 Py.Value.none
+  catch __e6 =>
+    if __e6.isa "HTTPError" then
+      let «exc» := __e6
+      if (← (do let __v17 ← (do let __v16 ← Py.Exc.attr «exc» "code"; (Py.fromValue __v16 : Py.M Int)); pure (!(Py.«logic».«inference».«openai_compatible».«_TRANSIENT_HTTP_CODES».contains __v17)))) then
+        let _ ← Py.«logic».«inference».«ollama_chat».«OllamaChatModel».«_raise_for_http_error» (Py.Value.exc «exc»)
+        (do let __x0 ← (do let __v20 ← (do let __v19 ← (do let __v18 ← Py.Exc.attr «exc» "code"; (Py.fromValue __v18 : Py.M Int)); pure (Py.PyStr.str __v19)); pure (("inference backend returned HTTP " ++ __v20))); let __m := __x0; Py.raise "InferenceError" ["InferenceError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+      for __y21 in (Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_fall_back_to_complete» «self» «messages» «streamed» «tools» «max_output_tokens» «reasoning_effort» «reasoned») do
+        match ← __k __y21 __acc with
+          | .done __r => return __r
+          | .yield __r => __acc := __r
+      return __acc
+    else if __e6.isa "OSError" || __e6.isa "HTTPException" then
+      let «exc» := __e6
+      if (← (do let __v23 ← (do let __v22 ← Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_is_transient» «self» «exc»; pure ((!__v22))); pure ((__v23 && (!(Py.Exc.isa «exc» "HTTPException")))))) then
+        (do let __x0 ← Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_unreachable_message» «self» «exc»; let __m := __x0; Py.raise "InferenceTimeoutError" ["InferenceTimeoutError", "InferenceError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+      for __y24 in (Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«_fall_back_to_complete» «self» «messages» «streamed» «tools» «max_output_tokens» «reasoning_effort» «reasoned») do
+        match ← __k __y24 __acc with
+          | .done __r => return __r
+          | .yield __r => __acc := __r
+      return __acc
+    else
+      throw __e6
+  match ← __k (← (do let __v26 ← (do let __v25 ← Py.«logic».«inference».«ollama_chat».«_NativeAccumulator».«finish» «accumulator»; pure ((some __v25))); pure (({ «content» := "", «reasoning» := "", «result» := __v26, «resent» := false } : Py.«logic».«inference».«types».«StreamChunk»)))) __acc with
+    | .done __r => return __r
+    | .yield __r => __acc := __r
+  return __acc⟩
 
 structure Py.«logic».«inference».«ollama_chat».«_RateLimitedInStream» where
 
@@ -156,17 +944,24 @@ instance : Py.FromValue Py.«logic».«inference».«ollama_chat».«_RateLimite
 def Py.«logic».«inference».«ollama_chat».«__all__» : (List String) :=
   ["OllamaChatModel", "to_native_messages"]
 
-def Py.«logic».«inference».«ollama_chat».«_parse_ndjson_line» («raw_line» : Py.Bytes) : Py.M (Option (Py.Dict Py.Value Py.Value)) := do
-  let mut «line» : String := default
-  let mut «payload» : Py.Value := default
-  «line» := (← (do let __v1 ← Py.Bytes.decode «raw_line» "utf-8" "replace"; pure ((Py.Str.strip __v1))))
-  if !(Py.truthy «line») then
-    return none
-  try
-    «payload» := (← Py.ext "json.loads" [(Py.toValue («line» : String))])
-  catch __e2 =>
-    if __e2.isa "JSONDecodeError" then
-      return none
-    else
-      throw __e2
-  return (← (do if (Py.Value.isa «payload» "dict") then (do let __v3 ← (Py.fromValue «payload» : Py.M (Py.Dict Py.Value Py.Value)); pure ((some __v3))) else pure none))
+def Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«__init__» («self» : Py.Value) («settings» : Py.«logic».«inference».«settings».«InferenceSettings») : Py.M Unit := do
+  let mut «self» := «self»
+  Py.setAttr «self» "_settings" (Py.toValue («settings» : Py.«logic».«inference».«settings».«InferenceSettings»))
+  Py.setAttr «self» "_reached" (Py.toValue (false : Bool))
+  return ()
+
+def Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«model» («self» : Py.Value) : Py.M String := do
+  return (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_settings"; (Py.fromValue __v1 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v2.«model»)))
+
+def Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«settings» («self» : Py.Value) : Py.M Py.«logic».«inference».«settings».«InferenceSettings» := do
+  return (← (do let __v1 ← Py.getAttr «self» "_settings"; (Py.fromValue __v1 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)))
+
+def Py.«logic».«inference».«openai_compatible».«_CallSlot».«__slots__» : (String × String × String × String) :=
+  ("id", "name", "arguments", "tail")
+
+
+def Py.«logic».«inference».«openai_compatible».«_Tail».«__slots__» : (String × String × String × String) :=
+  ("length", "text", "order", "state")
+
+def Py.«logic».«inference».«openai_compatible».«__all__» : (List String) :=
+  ["OpenAICompatibleChatModel"]

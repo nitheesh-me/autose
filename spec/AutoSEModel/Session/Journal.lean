@@ -263,6 +263,7 @@ structure Report where
   deriving DecidableEq, Repr
 
 /-- `RevertReport.complete`. -/
+@[py_mirror "logic.common.changes.RevertReport.complete"]
 def Report.complete (r : Report) : Bool := !r.restored.isEmpty && r.skipped.isEmpty
 
 def revertLoop : List FileChange → FS → Report → Report × FS

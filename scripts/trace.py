@@ -148,6 +148,8 @@ def build(allow_unfiled: bool, tags: list[dict] | None = None) -> tuple[dict, li
     refuted: dict[str, list[dict]] = defaultdict(list)
     unproven: dict[str, list[str]] = defaultdict(list)
     mirrors: dict[str, list[str]] = defaultdict(list)
+    # Bridges (`@[py_refines "logic.x.f"]`): the extracted function computes what its mirror does.
+    bridges: dict[str, list[str]] = defaultdict(list)
     # A DR's headline (`DR_NNN.holds : DR_NNN.spec`, or `holds_except` when some of its rules
     # are refuted) is tagged with the bare DR id: `@[dr_claim "DR-NNN"]`.
     headlines: dict[str, dict[str, str]] = {}
@@ -157,6 +159,14 @@ def build(allow_unfiled: bool, tags: list[dict] | None = None) -> tuple[dict, li
             mirrors[tag["python"]].append(t["decl"])
             if tag["python"] not in names:
                 problems.append(f"{t['decl']}: mirrors {tag['python']}, which does not exist")
+            continue
+        if tag["kind"] == "refines":
+            if t["sorry"]:
+                problems.append(f"{t['decl']}: bridges {tag['python']} but depends on sorryAx")
+            elif not t["theorem"]:
+                problems.append(f"{t['decl']}: @[py_refines] on a non-theorem")
+            else:
+                bridges[tag["python"]].append(t["decl"])
             continue
         cid = tag["claim"]
         if re.fullmatch(r"DR-\d{3}", cid) and tag["kind"] == "claim":
@@ -221,6 +231,23 @@ def build(allow_unfiled: bool, tags: list[dict] | None = None) -> tuple[dict, li
         fn_rows.append({"python": fn, "lean": sorted(mirrors[fn]),
                         "status": "mirrored+diff-tested" if tested[fn] else "mirrored"})
 
+    extracted = {k for k, v in json.loads((SPEC / "PyExtracted" / "manifest.json").read_text())
+                 ["functions"].items() if v.get("ok")}
+    for py in bridges:
+        if py not in mirrors:
+            problems.append(f"{', '.join(bridges[py])}: bridges {py}, which has no @[py_mirror]")
+        if py not in extracted:
+            problems.append(f"{', '.join(bridges[py])}: bridges {py}, which is not extracted")
+    for r in fn_rows:
+        r["bridged"] = sorted(bridges.get(r["python"], []))
+    bridgeable = sorted(py for py in mirrors if py in extracted)
+    # A proved claim carries over to the translated code when every Python name it constrains has
+    # a bridged mirror (or it is proved on the translation itself, in a `DR…Py` module).
+    on_extracted = {t["tag"]["claim"] for t in tags if t["tag"]["kind"] == "claim" and not t["sorry"]
+                    and t["module"].endswith("Py")}
+    carried = [r["id"] for r in rows if r["status"] == "proved" and (
+        r["id"] in on_extracted or (r["python"] and all(p in bridges for p in r["python"])))]
+
     in_scope = [r for r in rows if r["status"] != "out-of-scope"]
     settled = [r for r in in_scope if r["status"] in ("proved", "refuted")]
     mirrored = [r for r in fn_rows if r["status"] != "untouched"]
@@ -236,6 +263,10 @@ def build(allow_unfiled: bool, tags: list[dict] | None = None) -> tuple[dict, li
         "mirrors_total": len(mirrored),
         "lean_theorems": len({t["decl"] for t in tags if t["theorem"]}),
         "sorry_free": all(not t["sorry"] for t in tags),
+        "bridges": len([p for p in bridges if p in bridgeable]),
+        "bridgeable": len(bridgeable),
+        "claims_on_extracted": len(carried),
+        "claims_proved": len([r for r in rows if r["status"] == "proved"]),
     }
     by_dr: defaultdict[str, Counter[str]] = defaultdict(Counter)
     for r in rows:
@@ -266,6 +297,9 @@ def markdown(report: dict) -> str:
         f"{s['mirrors_total']} mirrors are checked by differential tests.",
         f"- **Lean:** {s['lean_theorems']} tagged theorems; "
         + ("none depends on `sorry`." if s["sorry_free"] else "**some depend on `sorry`.**"),
+        f"- **Bridges** (`@[py_refines]`): {s['bridges']} of {s['bridgeable']} mirrors with an "
+        f"extracted counterpart are proved to compute what it computes; {s['claims_on_extracted']} "
+        f"of {s['claims_proved']} proved claims hold of the translated Python.",
         "- **DR headlines** (`DR_NNN.holds : DR_NNN.spec`): "
         + ", ".join(f"{k} {v}" for k, v in s["headlines"].items()) + ".",
         "",

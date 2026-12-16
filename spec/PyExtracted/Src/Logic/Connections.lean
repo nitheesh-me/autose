@@ -59,9 +59,9 @@ def Py.«logic».«connections».«__all__» : (List String) :=
   ["Connection", "list_connections", "missing_key_message", "provider_settings"]
 
 def Py.«logic».«connections».«allowed_key» («url» : String) («keyless» : (Option (Py.Dict String String))) : Py.M (Option String) := do
-  if !(Py.truthy «keyless») then
+  if (← (do let __v1 ← Py.__bool__ «keyless»; pure ((!__v1)))) then
     return none
-  return (← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← (do if (← Py.__bool__ «url») then pure «url» else pure ""); pure ((Py.Str.strip __v1))); pure ((Py.Str.rstripChars __v2 "/"))); pure ((Py.Str.lower __v3))); pure (((Py.narrow «keyless»).get? __v4))))
+  return (← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do if (← Py.__bool__ «url») then pure «url» else pure ""); pure ((Py.Str.strip __v2))); pure ((Py.Str.rstripChars __v3 "/"))); pure ((Py.Str.lower __v4))); pure (((Py.narrow «keyless»).get? __v5))))
 
 def Py.«logic».«connections».«_connection» [Py.Funcs] («provider» : Py.«logic».«inference».«registry».«Provider») («store» : Py.Value) («base_url» : String) («configured_key» : String) («configured_source» : String) («timeout» : Float) («keyless» : (Option (Py.Dict String String))) : Py.M Py.«logic».«connections».«Connection» := do
   let mut «url» : String := default
@@ -75,9 +75,9 @@ def Py.«logic».«connections».«_connection» [Py.Funcs] («provider» : Py.�
   «only» := (← Py.«logic».«connections».«allowed_key» «url» «keyless»)
   «key» := (← (do if «only».isSome then pure (Py.narrow «only») else (do let __b2 ← Py.«logic».«credentials».«CredentialStore».«usable» «store» «provider».«name»; (do if (← Py.__bool__ __b2) then pure __b2 else pure «configured_key»))))
   «row» := ({ «provider» := «provider».«name», «description» := «provider».«description», «is_local» := «provider».«is_local», «requires_api_key» := «provider».«requires_api_key», «key» := «view», «base_url» := «url», «reachable» := false, «models» := [], «error» := "", «serves_requested_window» := «provider».«serves_requested_window» } : Py.«logic».«connections».«Connection»)
-  if !(Py.truthy «url») then
+  if (← (do let __v3 ← Py.__bool__ «url»; pure ((!__v3)))) then
     return ({ «row» with «error» := "no conventional address; set a base_url to use it" })
-  if («provider».«requires_api_key» && !(Py.truthy «key»)) then
+  if (← (do if «provider».«requires_api_key» then (do let __v4 ← Py.__bool__ «key»; pure ((!__v4))) else pure false)) then
     return ({ «row» with «error» := "add an API key to list its models" })
   «probed» := (← Py.«logic».«inference».«discovery».«probe_runtime» «provider» «url» «timeout» «key»)
   return ({ «row» with «reachable» := «probed».«reachable», «models» := «probed».«models», «error» := «probed».«error» })
@@ -96,12 +96,12 @@ def Py.«logic».«connections».«list_connections».«one0» [Py.Funcs] («ext
 def Py.«logic».«connections».«list_connections».«one1» [Py.Funcs] («extra» : (Py.Dict String String)) («keyless» : (Option (Py.Dict String String))) («sources» : (Py.Dict String String)) («store» : Py.Value) («timeout» : Float) («urls» : (Py.Dict String String)) («provider» : Py.«logic».«inference».«registry».«Provider») : Py.M Py.«logic».«connections».«Connection» := do
   try
     return (← Py.«logic».«connections».«_connection» «provider» «store» («urls».getD «provider».«name» "") («extra».getD «provider».«name» "") («sources».getD «provider».«name» "config") «timeout» «keyless»)
-  catch __e18 =>
-    if __e18.isa "Exception" then
-      let «exc» := __e18
-      return (← (do let __v19 ← (do if (← Py.__bool__ («urls».getD «provider».«name» "")) then pure («urls».getD «provider».«name» "") else pure «provider».«default_base_url»); pure (({ «provider» := «provider».«name», «description» := «provider».«description», «is_local» := «provider».«is_local», «requires_api_key» := «provider».«requires_api_key», «key» := ({ «has_key» := false, «masked» := "", «source» := "", «saved» := "", «saved_is_shown» := false } : Py.«logic».«credentials».«KeyView»), «base_url» := __v19, «reachable» := false, «models» := [], «error» := ("could not be checked: " ++ «exc».msg), «serves_requested_window» := «provider».«serves_requested_window» } : Py.«logic».«connections».«Connection»))))
+  catch __e17 =>
+    if __e17.isa "Exception" then
+      let «exc» := __e17
+      return (← (do let __v18 ← (do if (← Py.__bool__ («urls».getD «provider».«name» "")) then pure («urls».getD «provider».«name» "") else pure «provider».«default_base_url»); pure (({ «provider» := «provider».«name», «description» := «provider».«description», «is_local» := «provider».«is_local», «requires_api_key» := «provider».«requires_api_key», «key» := ({ «has_key» := false, «masked» := "", «source» := "", «saved» := "", «saved_is_shown» := false } : Py.«logic».«credentials».«KeyView»), «base_url» := __v18, «reachable» := false, «models» := [], «error» := ("could not be checked: " ++ «exc».msg), «serves_requested_window» := «provider».«serves_requested_window» } : Py.«logic».«connections».«Connection»))))
     else
-      throw __e18
+      throw __e17
   Py.builtinRaise "RuntimeError" "fell off the end"
 
 def Py.«logic».«connections».«list_connections» [Py.Funcs] («credentials» : Py.Value) («base_urls» : (Option (Py.Dict String String))) («configured_keys» : (Option (Py.Dict String String))) («configured_sources» : (Option (Py.Dict String String))) («timeout» : Float) («keyless» : (Option (Py.Dict String String))) : Py.M (List Py.«logic».«connections».«Connection») := do
@@ -130,7 +130,7 @@ def Py.«logic».«connections».«list_connections» [Py.Funcs] («credentials�
   «pool» := (← Py.ext "concurrent.futures.thread.ThreadPoolExecutor.__enter__" [__cm14])
   let __tok14 ← Py.token
   try
-    return (← (do let __v20 ← Py.ext "concurrent.futures.thread.ThreadPoolExecutor.map" [«pool», (Py.Value.record "builtins.function" [("__qualname__", Py.Value.str "logic.connections.list_connections.<locals>.one"), ("__lean__", Py.Value.str "Py.«logic».«connections».«list_connections».«one1»"), ("__captured__", Py.Value.list [(Py.toValue («extra» : (Py.Dict String String))), (Py.toValue («keyless» : (Option (Py.Dict String String)))), (Py.toValue («sources» : (Py.Dict String String))), «store», (Py.toValue («timeout» : Float)), (Py.toValue («urls» : (Py.Dict String String)))])]), (Py.toValue («providers» : (List Py.«logic».«inference».«registry».«Provider»)))]; (Py.fromValue __v20 : Py.M (List Py.«logic».«connections».«Connection»))))
+    return (← (do ((← (do let __v19 ← Py.ext "concurrent.futures.thread.ThreadPoolExecutor.map" [«pool», (Py.Value.record "builtins.function" [("__qualname__", Py.Value.str "logic.connections.list_connections.<locals>.one"), ("__lean__", Py.Value.str "Py.«logic».«connections».«list_connections».«one1»"), ("__captured__", Py.Value.list [(Py.toValue («extra» : (Py.Dict String String))), (Py.toValue («keyless» : (Option (Py.Dict String String)))), (Py.toValue («sources» : (Py.Dict String String))), «store», (Py.toValue («timeout» : Float)), (Py.toValue («urls» : (Py.Dict String String)))]), ("__kwdefaults__", Py.Value.dict [])]), (Py.toValue («providers» : (List Py.«logic».«inference».«registry».«Provider»)))]; Py.Gen.toList (Py.Value.iterGen __v19)))).mapM (fun __x20 => (Py.fromValue __x20 : Py.M Py.«logic».«connections».«Connection»))))
     pure ()
   catch __e14 =>
     Py.markExited __tok14
@@ -156,14 +156,14 @@ def Py.«logic».«connections».«provider_settings» («base» : Py.«logic».
   «name» := «registered».«name»
   «same» := (← (do let __v3 ← (do let __v2 ← (do let __v1 ← (do if (← Py.__bool__ «base».«provider») then pure «base».«provider» else pure ""); pure ((Py.Str.strip __v1))); pure ((Py.Str.lower __v2))); pure ((← Py.__eq__ «name» __v3))))
   «url» := (← (do let __b5 ← (do let __v4 ← (do if (← Py.__bool__ «base_url») then pure (Py.narrow «base_url») else pure ""); pure ((Py.Str.strip __v4))); (do if (← Py.__bool__ __b5) then pure __b5 else (do if (← Py.__bool__ (if «same» then «base».«base_url» else "")) then pure (if «same» then «base».«base_url» else "") else pure «registered».«default_base_url»))))
-  if !(Py.truthy «url») then
+  if (← (do let __v6 ← Py.__bool__ «url»; pure ((!__v6)))) then
     (do let __x0 := («name» ++ " has no conventional address; give a base_url to use it"); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   «same_server» := (← (do if «same» then Py.«logic».«inference».«settings».«same_address» «url» «base».«base_url» else pure false))
   «only» := (← Py.«logic».«connections».«allowed_key» «url» «keyless»)
   if «only».isSome then
     «key» := (Py.narrow «only»)
   else
-    «key» := (← (do let __b7 ← (do let __v6 ← (do if (← Py.__bool__ «credentials») then pure «credentials» else (do let __o ← Py.alloc "logic.credentials.CredentialStore"; let _ ← Py.«logic».«credentials».«CredentialStore».«__init__» __o Py.Value.none; pure __o)); Py.«logic».«credentials».«CredentialStore».«usable» __v6 «name»); (do if (← Py.__bool__ __b7) then pure __b7 else pure (if «same_server» then «base».«api_key» else ""))))
-  if («registered».«requires_api_key» && !(Py.truthy «key»)) then
+    «key» := (← (do let __b8 ← (do let __v7 ← (do if (← Py.__bool__ «credentials») then pure «credentials» else (do let __o ← Py.alloc "logic.credentials.CredentialStore"; let _ ← Py.«logic».«credentials».«CredentialStore».«__init__» __o Py.Value.none; pure __o)); Py.«logic».«credentials».«CredentialStore».«usable» __v7 «name»); (do if (← Py.__bool__ __b8) then pure __b8 else pure (if «same_server» then «base».«api_key» else ""))))
+  if (← (do if «registered».«requires_api_key» then (do let __v9 ← Py.__bool__ «key»; pure ((!__v9))) else pure false)) then
     (do let __x0 ← Py.«logic».«connections».«missing_key_message» «registered»; let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   return (← (do let __o := { «base» with «provider» := «name», «base_url» := «url», «api_key» := «key», «model» := «model», «context_limit» := none }; Py.«logic».«inference».«settings».«InferenceSettings».«__post_init__» __o))

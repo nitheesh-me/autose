@@ -9,9 +9,11 @@ namespace AutoSE.DR.DR_036
 
 open AutoSE.Providers.Credentials in
 /-- The extracted `mask_key` is the model's `maskKey`. -/
+@[py_refines "logic.credentials.mask_key"]
 theorem mask_key_refines (k : List Char) :
     Py.«logic».«credentials».«mask_key» (String.ofList k) = pure (String.ofList (maskKey k)) := by
   unfold Py.«logic».«credentials».«mask_key» maskKey
+  simp only [Py.bool_string, pure_bind]
   rw [Py.Str.truthy_ofList]
   cases hk : k.isEmpty
   · have hne : k ≠ [] := by simpa using hk

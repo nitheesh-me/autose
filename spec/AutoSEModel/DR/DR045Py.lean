@@ -17,6 +17,7 @@ open AutoSE.Session.Journal (FileChange neverRestorable)
 
 /-- The extracted `never_restorable` is the model's `neverRestorable`, on changes that agree on
 `restorable`, `reason` and `edited_outside`. -/
+@[py_refines "logic.common.changes.never_restorable"]
 theorem never_restorable_refines (c : Py.«logic».«common».«changes».«FileChange») (m : FileChange)
     (h1 : c.restorable = m.restorable) (h2 : c.reason = m.reason)
     (h3 : c.edited_outside = m.editedOutside) :
@@ -53,6 +54,7 @@ theorem nr (c : Py.«logic».«common».«changes».«FileChange») :
     Py.«logic».«common».«changes».«never_restorable» c = pure (neverRestorable (toModel c)) :=
   never_restorable_refines c _ rfl rfl rfl
 
+@[py_refines "gui.bridge.dashboard_review_changes"]
 theorem dashboard_refines (cs : List Py.«logic».«common».«changes».«FileChange») :
     Py.«gui».«bridge».«dashboard_review_changes» cs = pure (dashboardReview (cs.map toModel)).render := by
   unfold Py.«gui».«bridge».«dashboard_review_changes»

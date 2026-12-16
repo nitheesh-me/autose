@@ -167,7 +167,8 @@ class Desugar(ast.NodeTransformer):
             # ahead keeps Python's order.
             self.changed = True
             stmts, v = h
-            out.extend(ast.copy_location(ast.fix_missing_locations(x), node) for x in stmts)
+            # (desugared in turn: a `next(…)` default or a later `or` operand is hoisted again)
+            out.extend(self._block([ast.copy_location(ast.fix_missing_locations(x), node) for x in stmts]))
             node.value = v
         targets = node.targets
         value = node.value
@@ -196,10 +197,20 @@ class Desugar(ast.NodeTransformer):
             # the targets in order (so `a, b = b, a` swaps): a temporary per value, then each target.
             self.changed = True
             names = [t_.id for t_ in tgt.elts if isinstance(t_, ast.Name)]
+            def inert(v: ast.expr) -> bool:
+                # A literal, a name, or a display of those: evaluating it does nothing else.
+                if isinstance(v, (ast.Constant, ast.Name)):
+                    return True
+                if isinstance(v, (ast.List, ast.Tuple, ast.Set)):
+                    return all(inert(x) for x in v.elts)
+                if isinstance(v, ast.Dict):
+                    return all(k is not None and inert(k) for k in v.keys) and all(inert(x) for x in v.values)
+                return False
+            reads = {n.id for v in value.elts for n in ast.walk(v) if isinstance(n, ast.Name)}
             if len(names) == len(tgt.elts) and len(set(names)) == len(names) and \
-                    all(isinstance(v, ast.Constant) for v in value.elts):
-                # Literal values: evaluating them can do nothing, so each target takes its own in
-                # order, no temporaries (which a class body could not have).
+                    all(inert(v) for v in value.elts) and not (reads & set(names)):
+                # Values that do nothing when evaluated and read none of the targets: each target
+                # takes its own in order, no temporaries (which a class body could not have).
                 return [ast.copy_location(ast.Assign([ast.Name(n, ast.Store())], v), at)
                         for n, v in zip(names, value.elts, strict=True)]
             temps = [self.tmp() for _ in value.elts]
@@ -286,6 +297,21 @@ class Desugar(ast.NodeTransformer):
         self.generic_visit(node)
         if isinstance(node, ast.AsyncFor):
             return node
+        if isinstance(node.iter, ast.GeneratorExp) and len(node.iter.generators) == 1 and \
+                not node.iter.generators[0].is_async and not node.orelse:
+            # `for x in (E for y in S if C): body`: the generator's iterable is taken at once, then
+            # each step runs C and E just before the body sees x (6.2.8), so the loops fuse:
+            # `for y' in S: if C: x = E; body`, y' a fresh name (the generator's own variable).
+            # `break`/`continue` in the body mean the same; closing the generator runs nothing.
+            self.changed = True
+            g = node.iter
+            ren = self._local_names(g.generators)
+            gen = g.generators[0]
+            inner: list[ast.stmt] = [ast.Assign([node.target], ren.visit(g.elt)), *node.body]
+            for cond in reversed(gen.ifs):
+                inner = [ast.If(ren.visit(cond), inner, [])]
+            fused = ast.For(ren.visit(gen.target), gen.iter, inner, [])
+            return ast.copy_location(ast.fix_missing_locations(fused), node)
         # The body rebinds the loop variable: iterate a fresh name, bind the variable from it.
         if isinstance(node.target, ast.Name) and node.target.id in self._names_assigned(node.body):
             self.changed = True
@@ -325,9 +351,54 @@ class Desugar(ast.NodeTransformer):
 
         return Ren()
 
+    @staticmethod
+    def _hoistable(value: ast.expr) -> bool:
+        """`value` is one `_hoist_value` computes as statements."""
+        if isinstance(value, ast.Call) and isinstance(value.func, ast.Name) and value.func.id == "next" and \
+                value.args and isinstance(value.args[0], ast.GeneratorExp):
+            return True
+        return isinstance(value, (ast.ListComp, ast.SetComp, ast.DictComp, ast.Call)) and \
+            any(isinstance(n, ast.NamedExpr) for n in ast.walk(value))
+
     def _hoist_value(self, value: ast.expr) -> tuple[list[ast.stmt], ast.expr] | None:
         """`next(genexp[, default])`, or a comprehension holding a walrus, as statements computing
         it into a temporary, and the temporary."""
+        if isinstance(value, ast.Call) and isinstance(value.func, ast.Name) and \
+                not (isinstance(value.func, ast.Name) and value.func.id in ("next", "tuple", "list", "set")) and \
+                not any(isinstance(a, ast.Starred) for a in value.args) and \
+                all(k.arg is not None for k in value.keywords):
+            vals = [*value.args, *(k.value for k in value.keywords)]
+            last = max((i for i, v in enumerate(vals) if self._hoistable(v) or (
+                isinstance(v, ast.BinOp) and (self._hoistable(v.left) or self._hoistable(v.right)))), default=None)
+            if last is not None:
+                # `f(a, k=[… := …])`: the arguments up to that one into temporaries, in the order
+                # written (each evaluated as Python would, before the next), then the call.
+                temps = [self.tmp() for _ in range(last + 1)]
+                stmts = [ast.Assign([ast.Name(t, ast.Store())], v) for t, v in zip(temps, vals, strict=False)]
+                names = [ast.Name(t, ast.Load()) for t in temps]
+                na = len(value.args)
+                args = [names[i] if i <= last else a for i, a in enumerate(value.args)]
+                kws = [ast.keyword(k.arg, names[na + j] if na + j <= last else k.value)
+                       for j, k in enumerate(value.keywords)]
+                return stmts, ast.Call(value.func, args, kws)
+        if isinstance(value, ast.BoolOp) and any(self._hoistable(v) for v in value.values[1:]):
+            # `a or next(…)`: the operands in turn into a temporary, each only while the result is
+            # still undecided (6.11), so the later ones become statements of their own.
+            t = self.tmp()
+
+            def test() -> ast.expr:
+                name = ast.Name(t, ast.Load())
+                return name if isinstance(value.op, ast.And) else ast.UnaryOp(ast.Not(), name)
+
+            def chain(rest: list[ast.expr]) -> list[ast.stmt]:
+                out: list[ast.stmt] = [ast.Assign([ast.Name(t, ast.Store())], rest[0])]
+                if rest[1:]:
+                    out.append(ast.If(test(), chain(rest[1:]), []))
+                return out
+
+            vs = list(value.values)
+            return [ast.Assign([ast.Name(t, ast.Store())], vs[0]), ast.If(test(), chain(vs[1:]), [])], \
+                ast.Name(t, ast.Load())
         if isinstance(value, ast.Call) and isinstance(value.func, ast.Name) and value.func.id == "next" and \
                 value.args and isinstance(value.args[0], ast.GeneratorExp) and len(value.args) <= 2 and \
                 not value.keywords:
@@ -335,13 +406,25 @@ class Desugar(ast.NodeTransformer):
             ren = self._local_names(g.generators)
             t = self.tmp()
             if len(value.args) == 2:
-                if not isinstance(value.args[1], (ast.Constant, ast.Name)):
-                    return None  # Python evaluates the generator's iterable before the default
                 if len(g.generators) > 1:
                     return None  # a break leaves only the innermost loop
+                first: list[ast.stmt] = []
+                dflt = value.args[1]
+                pure_call = isinstance(dflt, ast.Call) and isinstance(dflt.func, ast.Name) and \
+                    dflt.func.id in ("len", "str", "int", "bool", "tuple", "list") and not dflt.keywords and \
+                    all(isinstance(a, (ast.Constant, ast.Name)) for a in dflt.args)
+                if not isinstance(dflt, (ast.Constant, ast.Name)) and not pure_call:
+                    # Python evaluates the generator's iterable (making the generator), then the
+                    # default, then runs the generator: the iterable and the default into
+                    # temporaries in that order.
+                    seq, d = self.tmp(), self.tmp()
+                    first = [ast.Assign([ast.Name(seq, ast.Store())], g.generators[0].iter),
+                             ast.Assign([ast.Name(d, ast.Store())], dflt)]
+                    g.generators[0].iter = ast.Name(seq, ast.Load())
+                    dflt = ast.Name(d, ast.Load())
                 inner: list[ast.stmt] = [ast.Assign([ast.Name(t, ast.Store())], g.elt), ast.Break()]
                 loops = [ren.visit(x) for x in self._gen_loops(g.generators, inner)]
-                return [ast.Assign([ast.Name(t, ast.Store())], value.args[1]), *loops], ast.Name(t, ast.Load())
+                return [*first, ast.Assign([ast.Name(t, ast.Store())], dflt), *loops], ast.Name(t, ast.Load())
             if len(g.generators) > 1:
                 return None
             found = self.tmp()
@@ -388,6 +471,19 @@ class Desugar(ast.NodeTransformer):
             return [ast.Assign([ast.Name(t, ast.Store())], init), *loops], ast.Name(t, ast.Load())
         return None
 
+    def visit_Expr(self, node: ast.Expr) -> ast.AST | list[ast.stmt]:
+        self.generic_visit(node)
+        if isinstance(node.value, ast.Yield) and node.value.value is not None:
+            # `yield next(…)`: the value computed first (as Python does, before the yield).
+            h = self._hoist_value(node.value.value)
+            if h is not None:
+                self.changed = True
+                stmts, v = h
+                node.value.value = v
+                return [*self._block([ast.copy_location(ast.fix_missing_locations(x), node) for x in stmts]),
+                        node]
+        return node
+
     def visit_Return(self, node: ast.Return) -> ast.AST | list[ast.stmt]:
         self.generic_visit(node)
         if node.value is not None:
@@ -396,7 +492,8 @@ class Desugar(ast.NodeTransformer):
                 self.changed = True
                 stmts, v = h
                 node.value = v
-                return [ast.copy_location(ast.fix_missing_locations(x), node) for x in [*stmts, node]]
+                return [*self._block([ast.copy_location(ast.fix_missing_locations(x), node) for x in stmts]),
+                        node]
         return node
 
     # -------------------------------------------------- try/else (8.4)
