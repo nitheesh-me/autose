@@ -703,8 +703,10 @@ class World:
         self.sites = sites or {}
         self.calls: list[list] = []
         self.answers: list[dict] = []
-        #: An answer this harness cannot hand to the Lean side (see `call`).
+        #: An example this harness cannot hand to the Lean side (a generator object: encode_any).
         self.unmodelled = False
+        #: Heap objects first brought by outside answers, by address, as they were then.
+        self.answer_objs: dict[int, list] = {}
         self.next_id = 1
 
     def new_handle(self, ty: dict) -> Handle:
@@ -754,11 +756,11 @@ class World:
         heap = getattr(Heap, "current", None)
         n = len(heap.objs) if heap is not None else 0
         self.answers.append({"ret": encode_any(value)})
-        if heap is not None and len(heap.objs) > n:
-            # The answer holds a src/ object first seen here: the Lean side is given the heap from
-            # before the call, so it would meet a reference it was never given. Not comparable yet
-            # (installing such objects as the answers are replayed is still to do).
-            self.unmodelled = True
+        if heap is not None:
+            # Objects the answer brings that the heap had not seen: as they are now, for the Lean
+            # side's heap at the same addresses (Lean.heap_for).
+            for i in range(n, len(heap.objs)):
+                self.answer_objs[i] = copy.deepcopy(heap.objs[i])
         return value
 
 
@@ -994,6 +996,18 @@ def normalise(ty: dict | None, j: Any) -> Any:
     return j
 
 
+def heap_for(before: list[list], brought: dict[int, list]) -> list[list]:
+    """The heap the Lean side starts from: the objects from before the call, and those outside
+    answers bring, each at its own address (the addresses between belong to objects the code makes,
+    which the Lean side makes itself: placeholders it never reads)."""
+    if not brought:
+        return before
+    out = list(before)
+    for i in range(len(before), max(brought) + 1):
+        out.append(brought.get(i, ["builtins.object", []]))
+    return out
+
+
 def renumber_new(j: Any, n_before: int) -> Any:
     """`j` with the heap objects made after the first `n_before` renumbered by first appearance."""
     seen: dict[int, int] = {}
@@ -1205,7 +1219,7 @@ def test_extracted_agrees_with_python(full: str, lean: Lean) -> None:
                  for f in closure(full) for g in FUNCS[f].get("globals", [])
                  if g in state_enc or (got := _resolve_or(g, _ABSENT)) is not _ABSENT]  # absent: none given
         assume(not world.unmodelled)
-        reply = lean(full, before, world.answers, before_heap, globs)
+        reply = lean(full, before, world.answers, heap_for(before_heap, world.answer_objs), globs)
         assert "error" not in reply, reply
         got = ("ok", reply["ok"]) if "ok" in reply else ("raise", reply.get("raise"))
         for g, want_g in globals_after.items():
