@@ -5356,6 +5356,13 @@ class FnTranslator:
         return with_a(general)
 
     def binop(self, op: str, a: Tm, b: Tm, want: LTy) -> Tm:
+        if op in ("|", "&", "-", "^"):
+            # A set with a dynamic value (an empty `frozenset()` mypy left untyped): the value read
+            # as that set (anything else is CPython's TypeError there, and flagged here).
+            if a.ty.kind == "list" and a.ty.name == "set" and b.ty.kind == "any":
+                b = self.coerce(b, a.ty)
+            elif b.ty.kind == "list" and b.ty.name == "set" and a.ty.kind == "any":
+                a = self.coerce(a, b.ty)
         k = (a.ty.kind, b.ty.kind)
         dunder = {"+": "add", "-": "sub", "*": "mul", "/": "truediv", "//": "floordiv", "%": "mod",
                   "|": "or", "&": "and"}.get(op)
