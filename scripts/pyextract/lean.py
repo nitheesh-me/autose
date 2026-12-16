@@ -1326,11 +1326,15 @@ class FnTranslator:
         r = bind(vals, build, ANY)
         code = _flatten_mon(r) if r.mon else r.code
         site = self.res.ext.setdefault(name, {"kind": kind, "ret": ret.json(), "raises": [], "targets": []})
+        draw = self.draw_type() if ret.kind == "any" else None
+        if draw is not None and draw.kind != "any":
+            site.setdefault("draw", draw.json())  # (the tests draw answers as this: draw_type)
         for cls, mro in (c for frame in self.handlers for c in frame):
             if [cls, mro] not in site["raises"]:
                 site["raises"].append([cls, mro])
         if target is not None and target not in site["targets"]:
             site["targets"].append(target)
+        self.__dict__.setdefault("_ext_codes", {})[code] = site  # (coerce: what it is taken as)
         return self.typed_as(Tm(code, True, ANY), ret)
 
     def module_path(self, e: N.Expression) -> tuple[str, list[str], str] | None:
@@ -1436,7 +1440,12 @@ class FnTranslator:
         #: A Protocol's method declaration (`...`): calling it runs the body, which returns None.
         self.stub = f.is_trivial_body and _owner(f) is not None and f.info.is_protocol
         res.stub = self.stub
-        if f.type is None and f.arguments and all(a.type_annotation is None for a in f.arguments):
+        inherited = self.outside_signature(f) if f.type is None else None
+        if inherited is not None:
+            # An unannotated override of an outside base's method (`http_open(self, req)` on an
+            # HTTPHandler): called as that method is, with its parameter and result types.
+            f.type = inherited
+        elif f.type is None and f.arguments and all(a.type_annotation is None for a in f.arguments):
             # An unannotated function: every parameter and the result `Any`, as mypy takes it.
             fallback = next((g.type.fallback for g in self.tr.funcs.values() if isinstance(g.type, T.CallableType)),
                             None)
@@ -2498,6 +2507,24 @@ class FnTranslator:
                 raise Unsupported("inout-arg-type", t.lean())
             cls = "builtins.dict" if t.kind == "dict" else ("builtins.set" if t.name == "set" else "builtins.list")
             self.locals[n] = LTy("cref", (t,), name=cls)
+
+    def outside_signature(self, f: N.FuncDef) -> T.CallableType | None:
+        """The signature an unannotated method inherits from the outside base class that declares
+        it (the stubs' `HTTPHandler.http_open(self, req: Request)`), when its parameters match."""
+        owner = _owner(f)
+        if owner is None or any(a.type_annotation is not None for a in f.arguments):
+            return None
+        for b in owner.mro[1:]:
+            if b.fullname in self.tr.classes or f.name not in b.names:
+                continue
+            node = b.names[f.name].node
+            fn = node.func if isinstance(node, N.Decorator) else node
+            t = get_proper_type(fn.type) if isinstance(fn, N.FuncDef) and fn.type is not None else None
+            if isinstance(t, T.CallableType) and len(t.arg_types) == len(f.arguments) and \
+                    list(t.arg_kinds) == [a.kind for a in f.arguments]:
+                return t.copy_modified(arg_names=[a.variable.name for a in f.arguments])
+            return None
+        return None
 
     def _collect_locals(self, stmts: list[N.Statement]) -> None:
         self.assigned: set[str] = set()  # needs `let mut`: rebound, or changed in place
@@ -4370,12 +4397,37 @@ class FnTranslator:
     def expr(self, e: N.Expression) -> Tm:
         if id(e) in _GIVEN:
             return _GIVEN[id(e)][1]
+        calls = self.__dict__.setdefault("_calls", [])
+        if isinstance(e, N.CallExpr):
+            calls.append(e)  # (the call being translated: ext reads what it is declared to return)
         try:
             return self._expr(e)
         except Unsupported as ex:
             if ex.line is None:
                 ex.line = e.line
             raise
+        finally:
+            if isinstance(e, N.CallExpr):
+                calls.pop()
+
+    def draw_type(self) -> LTy | None:
+        """What the call being translated is declared to return when that is one type or `Any`
+        (typeshed's `str | MaybeNone`, `re.Match.group`): the tests draw its answers as that type
+        (the model takes the answer as a dynamic value all the same)."""
+        calls = self.__dict__.get("_calls") or []
+        if not calls:
+            return None
+        p = get_proper_type(self.tr.types.get(calls[-1]))
+        if not isinstance(p, T.UnionType):
+            return None
+        items = [get_proper_type(i) for i in p.items]
+        rest = [i for i in items if not isinstance(i, T.AnyType)]
+        if len(rest) != 1 or len(rest) == len(items):
+            return None
+        try:
+            return self.tr.ty(rest[0], "draw")
+        except Unsupported:
+            return None
 
     def _expr(self, e: N.Expression) -> Tm:
         if isinstance(e, N.StrExpr):
@@ -4783,7 +4835,11 @@ class FnTranslator:
             raise Unsupported("module-attr", e.fullname)
         base = self.expr(e.expr)
         if base.ty.kind == "ext" and self.tr.is_outside_exception(base.ty.name):
-            # An outside exception's attribute: read from the exception value (its arguments).
+            # An outside exception's attribute: read from the exception value (its arguments), or,
+            # from an outside exception object (`HTTPError` the outside world made), an outside read
+            # (Py.Value.excAttr): its site recorded, so the tests answer it as declared.
+            self.res.ext.setdefault(f"{base.ty.name}.{e.name}", {"kind": "attr", "ret": self.mtype(e).json(),
+                                                                "raises": [], "targets": []})
             r = Tm(_flatten_mon(bind([base], lambda cs: f"Py.Value.excAttr {par(cs[0])} {lean_str(e.name)}", ANY)),
                    True, ANY)
             return self.coerce(r, self.mtype(e))
@@ -5265,6 +5321,13 @@ class FnTranslator:
                     raise Unsupported("compare-types", f"{at.lean()} {op} {bt.lean()}")
             if lop in ("<", "≤", ">", "≥") and at.kind in ("int", "str", "float"):
                 return f"decide ({a} {lop} {b})"
+            if lop in ("<", "≤", ">", "≥") and at.kind == "ext" and bt.kind == "ext":
+                # An ordering of outside objects (two datetimes): the left one's own method, an
+                # outside call, as CPython calls it first.
+                dyn[0] = True
+                dunder = {"<": "lt", "≤": "le", ">": "gt", "≥": "ge"}[lop]
+                t = self.ext(f"{at.name}.__{dunder}__", "method", [Tm(a, False, at), Tm(b, False, bt)], BOOL)
+                return f"(← {t.code})" if t.mon else t.code
             if at == bt and self.has_instance(at) and at.kind not in ("unit", "any"):
                 # Through the class: `__eq__`, `__lt__` (Python's `<=` on these types is `<` or `==`).
                 dyn[0] = True
@@ -5470,6 +5533,12 @@ class FnTranslator:
 
     def coerce(self, t: Tm, want: LTy) -> Tm:
         have = t.ty
+        site = self.__dict__.get("_ext_codes", {}).get(t.code) if have.kind == "any" else None
+        if site is not None and want.kind in ("ref", "str", "int", "bool", "bytes", "float") and \
+                not (want.kind == "ref" and want.pyname in self.tr.classes and self.tr.classes[want.pyname].is_protocol):
+            # An outside answer taken at once as one type (`self.server.bridge` returned as the
+            # SessionBridge it is): the tests draw its answers as that type.
+            site.setdefault("draw", want.json())
         if want.kind == "ref" and have.kind == "any" and want.pyname in self.tr.classes and \
                 not self.tr.classes[want.pyname].is_protocol:
             # (a Protocol's values may be outside objects: no such check)
@@ -6133,6 +6202,9 @@ class FnTranslator:
         kwl = " ++ ".join(knames) or "[]"
         ret = self.mtype(e)
         site = self.res.ext.setdefault(name, {"kind": kind, "ret": ret.json(), "raises": [], "targets": []})
+        draw = self.draw_type() if ret.kind == "any" else None
+        if draw is not None and draw.kind != "any":
+            site.setdefault("draw", draw.json())  # (the tests draw answers as this: draw_type)
         for cls, mro in (c for frame in self.handlers for c in frame):
             if [cls, mro] not in site["raises"]:
                 site["raises"].append([cls, mro])
@@ -6166,6 +6238,9 @@ class FnTranslator:
                 f"(Py.Value.str {lean_str(k)}, {c})" for k, c in zip(names_, cs, strict=True)) + "]]", lst(ANY)))
         ret = self.mtype(e)
         site = self.res.ext.setdefault(name, {"kind": kind, "ret": ret.json(), "raises": [], "targets": []})
+        draw = self.draw_type() if ret.kind == "any" else None
+        if draw is not None and draw.kind != "any":
+            site.setdefault("draw", draw.json())  # (the tests draw answers as this: draw_type)
         for cls, mro in (c for frame in self.handlers for c in frame):
             if [cls, mro] not in site["raises"]:
                 site["raises"].append([cls, mro])
@@ -6966,6 +7041,10 @@ class FnTranslator:
             r = Tm(_flatten_mon(bind([it], lambda cs: f"{par(cs[0])}.mapM {f}", lst(ANY))), True, lst(ANY))
             return self.coerce(r, lst(self.iter_elem(e)))
         if name == "reversed" and len(args) == 1:
+            p = get_proper_type(self.tr.types.get(e.args[0]))
+            if args[0].ty.kind == "ext" and isinstance(p, T.Instance) and p.type.get("__reversed__") is not None:
+                # An outside object declaring `__reversed__` (a deque): CPython's reversed() calls it.
+                return self.ext(f"{args[0].ty.name}.__reversed__", "method", [args[0]], lst(self.iter_elem(e.args[0])))
             it = self.iterable(e.args[0])
             return bind([it], lambda cs: f"({par(cs[0])}.reverse)", it.ty)
         if name == "ord" and len(args) == 1 and args[0].ty.kind == "str":

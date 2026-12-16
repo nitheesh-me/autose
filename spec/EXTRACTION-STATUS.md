@@ -36,18 +36,10 @@ A translated definition can still reach a step the model does not follow. It is 
 | a sequence of another length than declared | 1 |
 | a runtime Protocol check of an outside object | 1 |
 | the method loaded_window of a value, dynamically | 1 |
-| the method is_dir of a value, dynamically | 1 |
-| the method iterdir of a value, dynamically | 1 |
-| the method is_symlink of a value, dynamically | 1 |
-| the method is_file of a value, dynamically | 1 |
-| the method relative_to of a value, dynamically | 1 |
-| the method as_posix of a value, dynamically | 1 |
-| the method stat of a value, dynamically | 1 |
-| the method mkdir of a value, dynamically | 1 |
 | the method unlink of a value, dynamically | 1 |
 | the method diff of a value, dynamically | 1 |
 | the method fileno of a value, dynamically | 1 |
-| **Total** | **71** |
+| **Total** | **63** |
 
 ## By module
 

@@ -515,8 +515,11 @@ A function or class named as a value is CPython's object for it, identified as C
 through the function table `Funcs` — every translated function, by name, generated once all of them
 exist (`Funcs.lean`); only the functions that call a callable value take it, `[Py.Funcs]`. -/
 
-/-- The function table: a translated function by its qualified name, called with its arguments. -/
-class Funcs where
+/-- The function table: a translated function by its qualified name, called with its arguments.
+`nospecialize`: the compiler would otherwise copy every function taking the table into each module
+that calls it, specialised to the table there (gigabytes of C for nothing: the table is only ever
+called through). -/
+@[nospecialize] class Funcs where
   call : String → List Value → M Value
   /-- A function's `__qualname__` (CPython's messages name it) and parameters (names, kinds,
   defaults), when the table knows them. -/

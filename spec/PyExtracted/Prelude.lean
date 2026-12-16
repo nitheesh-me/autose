@@ -95,6 +95,8 @@ structure World where
   globals : List (String × Value) := []
   /-- An `Any` was cast to a type it does not have (Python, which does not check, would go on). -/
   castFailed : Bool := false
+  /-- What the first flagged step was (its message), for the tests' report. -/
+  castWhat : String := ""
   deriving Inhabited
 
 /-- `Option` stands only for non-termination, so a finaliser has nothing to do there. -/
@@ -1097,13 +1099,15 @@ def typeError {α} (what : String) (v : Value) : M α :=
 
 /-- A failed `Any` cast: noted in the world, then `TypeError`. -/
 def castError {α} (what : String) (v : Value) : M α := do
-  modify fun w => { w with castFailed := true }
+  modify fun w => { w with castFailed := true,
+                           castWhat := if w.castFailed then w.castWhat else s!"{what}: '{v.typeName}'" }
   v.typeError what
 
 /-- A dynamic value used as an outside object: it must be one (no other is modelled there). -/
 def asOutside (v : Value) : M Value :=
   match v with
   | handle _ _ => pure v
+  | record "builtins.module" _ => pure v  -- (a module is an outside object too: `termios`)
   | v => castError "a value used as an outside object" v
 
 /-- A dynamic value used as an object of a src/ class (one of `classes`: the class and its
@@ -1117,7 +1121,8 @@ def asObject (v : Value) (classes : List String) : M Value :=
 its names have no types there, so it is not translated. Reached (another platform's
 `sys.platform` given), the run is outside the model: noted as a failed cast, then an error. -/
 def platformDead {α} : M α := do
-  modify fun w => { w with castFailed := true }
+  modify fun w => { w with castFailed := true,
+                           castWhat := if w.castFailed then w.castWhat else "a block unreachable on this platform" }
   builtinRaise "SystemError" "a block unreachable on this platform"
 
 def getItem (v k : Value) : M Value :=
@@ -1498,13 +1503,64 @@ def Value.getAttrNamed (v : Value) (name : String) : M Value :=
 def Value.excAttr (v : Value) (a : String) : M Value :=
   match v with
   | .exc e => e.attr a
+  -- (an outside exception object the outside world made, `HTTPError`: its attribute, an outside read)
+  | .handle cls _ => ext (cls ++ "." ++ a) [v]
   | v => Value.castError s!"the attribute {a} of a value taken as an exception" v
+
+/-- `x < y` as CPython's sort asks it (`PyObject_RichCompare`): an outside object's own `__lt__`,
+or the right one's reflected `__gt__`, an outside call; any other pair by Python's order. -/
+def sortLt (a b : Value) : M Bool :=
+  match a, b with
+  | .handle cls _, _ => do return (← ext (cls ++ ".__lt__") [a, b]).truthy
+  | _, .handle cls _ => do return (← ext (cls ++ ".__gt__") [b, a]).truthy
+  | _, _ => match Value.pyCmp? a b with
+    | some o => pure (o == .lt)
+    | none => builtinRaise "TypeError" s!"'<' not supported between instances of '{a.typeName}' and '{b.typeName}'"
+
+/-- CPython 3.11's `list.sort` on fewer than 64 keys, comparison for comparison (every `<` it asks
+is an outside call when an outside object is in it): the run at the front (`count_run`, a strictly
+descending one reversed), then binary insertion of the rest (`binarysort`). The positions sorted. -/
+partial def cpythonSort (ks : Array Value) : M (Array Nat) := do
+  let n := ks.size
+  let mut idx : Array Nat := Array.range n
+  if n < 2 then return idx
+  if n ≥ 64 then
+    return (← Value.castError "sorting 64 or more outside objects (CPython's merges)" (.int n))
+  let k := fun (i : Nat) => ks[i]!
+  -- count_run
+  let mut run := 2
+  -- (each comparison only while the run can go on: a `←` in a `while` condition would be made
+  -- before the bound is checked)
+  if ← sortLt (k 1) (k 0) then
+    while run < n do
+      if ← sortLt (k run) (k (run - 1)) then run := run + 1 else break
+    idx := (idx.extract 0 run).reverse ++ idx.extract run n
+  else
+    while run < n do
+      if ← sortLt (k run) (k (run - 1)) then break else run := run + 1
+  -- binarysort
+  for start in [run:n] do
+    let pivot := idx[start]!
+    let mut l := 0
+    let mut r := start
+    while l < r do
+      let p := l + (r - l) / 2
+      if ← sortLt (k pivot) (k idx[p]!) then r := p else l := p + 1
+    idx := ((idx.extract 0 l).push pivot) ++ (idx.extract l start) ++ idx.extract (start + 1) n
+  return idx
 
 /-- `sorted(xs, key=key, reverse=reverse)` and `xs.sort(...)`: each key computed once, in order;
 a stable sort (descending when `reverse`, equal keys keeping their order, as Python's does);
-`TypeError` when two neighbouring keys have no order. -/
+`TypeError` when two neighbouring keys have no order. With an outside object among the keys, every
+comparison is the outside call CPython makes, in its order (cpythonSort; `reverse` sorts the
+reversed list, then reverses it back, as CPython does). -/
 def sortByKey {α} (key : α → M Value) (reverse : Bool) (xs : List α) : M (List α) := do
   let ks ← xs.mapM key
+  if ks.any (fun v => match v with | .handle _ _ => true | _ => false) then
+    let pairs := if reverse then (xs.zip ks).reverse else xs.zip ks
+    let order ← cpythonSort (pairs.map (·.2)).toArray
+    let sorted := order.toList.filterMap fun i => (pairs[i]?).map (·.1)
+    return if reverse then sorted.reverse else sorted
   let cmp := fun (a b : α × Value) => (Value.pyCmp? a.2 b.2).getD .eq
   let out := (xs.zip ks).mergeSort fun a b => if reverse then cmp a b != .lt else cmp a b != .gt
   for (a, b) in out.zip out.tail do

@@ -95,12 +95,12 @@ def Py.«logic».«common».«tools».«web».«_refuse_non_public_url» («url�
       return (← (do let __v13 ← (do let __v12 ← (do let __c10 ← Py.Value.strM «address»; (do let __v11 ← (Py.fromValue «host» : Py.M String); Py.«logic».«common».«tools».«web».«_non_public_reason» __v11 __c10) : Py.M String); pure (("Error: " ++ __v12))); pure ((some __v13))))
   return none
 
-def Py.«logic».«common».«tools».«web».«_GuardedRedirectHandler».«redirect_request» («self» : Py.Value) («req» : Py.Value) («fp» : Py.Value) («code» : Py.Value) («msg» : Py.Value) («headers» : Py.Value) («newurl» : Py.Value) : Py.M Py.Value := do
+def Py.«logic».«common».«tools».«web».«_GuardedRedirectHandler».«redirect_request» («self» : Py.Value) («req» : Py.Value) («fp» : Py.Value) («code» : Int) («msg» : String) («headers» : Py.Value) («newurl» : String) : Py.M Py.Value := do
   let mut «refusal» : (Option String) := default
-  «refusal» := (← (do let __v1 ← (Py.fromValue «newurl» : Py.M String); Py.«logic».«common».«tools».«web».«_refuse_non_public_url» __v1))
+  «refusal» := (← (do let __v1 ← (Py.fromValue (Py.toValue («newurl» : String)) : Py.M String); Py.«logic».«common».«tools».«web».«_refuse_non_public_url» __v1))
   if (← Py.__bool__ «refusal») then
-    (do let __o ← Py.alloc "logic.common.tools.web.BlockedRedirectError"; let __a0 := «newurl»; let __a1 := (Py.Str.removeprefix (Py.narrow «refusal») "Error: "); Py.setAttr __o "args" (Py.Value.tuple [__a0, (Py.toValue (__a1 : String))]); let _ ← (do let __v2 ← (Py.fromValue __a0 : Py.M String); Py.«logic».«common».«tools».«web».«BlockedRedirectError».«__init__» __o __v2 __a1); Py.raiseObj "BlockedRedirectError" ["BlockedRedirectError", "HTTPError", "URLError", "OSError", "Exception", "BaseException", "addinfourl", "addinfo", "addbase", "_TemporaryFileWrapper", "IO"] __o)
-  return (← Py.ext "urllib.request.HTTPRedirectHandler.redirect_request" [«self», «req», «fp», «code», «msg», «headers», «newurl»])
+    (do let __o ← Py.alloc "logic.common.tools.web.BlockedRedirectError"; let __a0 := (Py.toValue («newurl» : String)); let __a1 := (Py.Str.removeprefix (Py.narrow «refusal») "Error: "); Py.setAttr __o "args" (Py.Value.tuple [__a0, (Py.toValue (__a1 : String))]); let _ ← (do let __v2 ← (Py.fromValue __a0 : Py.M String); Py.«logic».«common».«tools».«web».«BlockedRedirectError».«__init__» __o __v2 __a1); Py.raiseObj "BlockedRedirectError" ["BlockedRedirectError", "HTTPError", "URLError", "OSError", "Exception", "BaseException", "addinfourl", "addinfo", "addbase", "_TemporaryFileWrapper", "IO"] __o)
+  return (← Py.ext "urllib.request.HTTPRedirectHandler.redirect_request" [«self», «req», «fp», (Py.toValue («code» : Int)), (Py.toValue («msg» : String)), «headers», (Py.toValue («newurl» : String))])
 
 def Py.«logic».«common».«tools».«web».«_MAX_FETCH_BYTES» : Int :=
   2000000

@@ -13,8 +13,11 @@ from __future__ import annotations
 
 import ast
 import builtins
+import collections
+import collections.abc
 import contextlib
 import copy
+import datetime
 import enum
 import functools
 import importlib
@@ -34,7 +37,7 @@ from typing import Any
 import pytest
 
 hypothesis = pytest.importorskip("hypothesis")
-from hypothesis import HealthCheck, Phase, assume, given, settings  # noqa: E402
+from hypothesis import HealthCheck, Phase, assume, given, reject, settings  # noqa: E402
 from hypothesis import strategies as st  # noqa: E402
 from hypothesis.errors import Frozen, Unsatisfiable  # noqa: E402
 
@@ -189,6 +192,9 @@ def strategy(ty: dict, module: str, depth: int = 0) -> st.SearchStrategy:
             st.dictionaries(st.sampled_from(lits) if lits else TEXT, inner, max_size=3)), max_leaves=6)
     if k == "exc":
         return exception_strategy(ty["name"], module, depth)
+    if k == "ext" and ty["name"] in PURE_VALUES:
+        # A pure stdlib value (a datetime): a real one, its uses computed (World.compute).
+        return PURE_VALUES[ty["name"]].map(lambda v: World.current.live(v))
     if k == "ext":
         return st.just(None).map(lambda _: World.current.new_handle(ty))
     if k == "ref":
@@ -479,8 +485,12 @@ def encode_any(v: Any) -> Any:
     if isinstance(v, list):
         return {"list": [encode_any(x) for x in v]}
     if isinstance(v, types.GeneratorType) and v.gi_code.co_name != "<genexpr>":
-        # A generator function's generator object: the model holds it on its heap, not as its
-        # items, and running it here would run its body. Not comparable yet: set aside.
+        # A generator function's generator object: the model holds it on its heap (Py.newGenObj),
+        # its function and arguments, not yet run. One not yet started is compared as that; a
+        # started one (its frame mid-run) is not comparable: set aside.
+        full = f"{v.gi_frame.f_globals.get('__name__')}.{v.__qualname__}" if v.gi_frame else ""
+        if inspect.getgeneratorstate(v) == inspect.GEN_CREATED and full in FUNCS:
+            return Heap.current.gen(v, full)
         if World.current is not None:
             World.current.unmodelled = True
         return None
@@ -493,7 +503,8 @@ def encode_any(v: Any) -> Any:
         return {"tuple": [encode_any(x) for x in v]}
     if isinstance(v, (set, frozenset)):
         return {"list": sorted((encode_any(x) for x in v), key=json.dumps)}
-    if isinstance(v, dict):
+    if isinstance(v, (dict, types.MappingProxyType)):
+        # (a read-only view, `Mapping`-typed, is the dict it shows: nothing writes through it)
         return {"dict": [[encode_any(a), encode_any(b)] for a, b in v.items()]}
     if isinstance(v, Handle):
         return {"handle": [v.cls, v.id]}
@@ -548,6 +559,8 @@ EXT_SITES: dict[str, dict] = {}
 for _entry in FUNCS.values():
     for _name, _site in _entry.get("ext", {}).items():
         merged = EXT_SITES.setdefault(_name, {"kind": _site["kind"], "ret": _site["ret"], "raises": [], "targets": []})
+        if "draw" in _site:
+            merged.setdefault("draw", _site["draw"])
         for key in ("raises", "targets"):
             for item in _site[key]:
                 if item not in merged[key]:
@@ -615,6 +628,29 @@ class Heap:
             self.objs.append([cls, []])
             self.objs[a][1] = [["__items__", encode_any(obj)]]
         return {"ref": [cls, self.addr[id(obj)]]}
+
+    def gen(self, g: Any, full: str) -> dict:
+        """A generator object not yet started, as Py.newGenObj makes it: the function, its
+        arguments in order (a container it takes by reference on the heap, as the call has it)."""
+        if id(g) not in self.addr:
+            a = len(self.objs)
+            self.addr[id(g)] = a
+            self.keep.append(g)
+            self.objs.append(["builtins.generator", []])
+            entry = FUNCS[full]
+            inout = set(entry.get("inout", []))
+            given = g.gi_frame.f_locals
+            vals = []
+            for name, ty in entry.get("params", []):
+                x = given.get(name)
+                if name in inout and ty.get("kind") in ("list", "set", "dict"):
+                    vals.append(self.box(x, ty["kind"]))
+                elif name in inout and ty.get("kind") == "opt" and x is not None:
+                    vals.append(self.box(x, ty["args"][0]["kind"]))
+                else:
+                    vals.append(encode_any(x))
+            self.objs[a][1] = [["__lean__", full], ["__args__", {"list": vals}], ["__state__", "new"]]
+        return {"ref": ["builtins.generator", self.addr[id(g)]]}
 
     #: Opaque objects' handle numbers start here, apart from the stand-ins' (World.new_handle).
     OPAQUE = 1_000_000
@@ -696,6 +732,22 @@ def first_difference(a: Any, b: Any, path: str = "") -> str:
     return f"{path}: Lean {json.dumps(a)[:120]} / Python {json.dumps(b)[:120]}"
 
 
+#: Examples compared, by function: a test with none says so (skips).
+COMPARED: collections.Counter[str] = collections.Counter()
+
+#: Why examples were set aside, by function (named when every example was).
+SET_ASIDE: collections.defaultdict[str, collections.Counter[str]] = collections.defaultdict(collections.Counter)
+
+#: Python's orderings: an outside object's, a bool by default (the model's sort asks them: sortLt).
+ORDERINGS = {"__lt__", "__le__", "__gt__", "__ge__"}
+
+#: An event's flag, which loops run until: a True answer is its being set (World.call).
+STOPS = {"threading.Event.is_set", "threading.Event.wait"}
+
+#: Methods that read from a stream: an empty answer is its end (World.call).
+READS = {"read", "read1", "readline", "recv", "recv_into", "readinto", "readlines", "get_nowait"}
+
+
 class CallBudget(BaseException):
     """An example that would make more outside calls than World.BUDGET."""
 
@@ -716,6 +768,54 @@ class World:
         #: Heap objects first brought by outside answers, by address, as they were then.
         self.answer_objs: dict[int, list] = {}
         self.next_id = 1
+        self.drawn = 0  # outside calls answered by drawing (the budget's count)
+
+    def compute(self, name: str, args: list[Any], kwargs: dict[str, Any]) -> tuple[Any] | None:
+        """Answer a call on pure values (PURE) by making it on the real values: the answer, as a
+        one-tuple, recorded as a drawn one is; None for any other call."""
+        found = _computable(name, args)
+        if found is None or found[0] is None:
+            return None
+        target, attr = found
+        real = [a.real if isinstance(a, Live) else a for a in args]
+        kw = {k: (v.real if isinstance(v, Live) else v) for k, v in kwargs.items()}
+        site = self.sites.get(name) or EXT_SITES.get(name) or {"kind": "method"}
+        try:
+            if attr == "":
+                value = target(*real, **kw)  # a PURE class called: its constructor
+            elif args and isinstance(args[0], Live):
+                got = getattr(target, attr)
+                value = got if site["kind"] == "attr" else got(*real[1:], **kw)
+            else:
+                value = getattr(target, attr)(*real, **kw)  # a PURE class's own method
+        except Exception as exc:  # the real call's exception is the answer
+            mro = [c.__name__ for c in type(exc).__mro__[:-1]]
+            self.answers.append({"raise": [type(exc).__name__, mro, str(exc), [encode_any(a) for a in exc.args]]})
+            raise
+        if value is NotImplemented:
+            return None
+        ret = site.get("ret") or {}
+        if isinstance(value, collections.abc.Iterator) and ret.get("kind") == "list":
+            # An iterator the model takes as its items (`finditer`: a list of matches), as a drawn
+            # answer is: its items, pure ones kept live.
+            value = [self.live(x) if f"{type(x).__module__}.{type(x).__qualname__}" in PURE else x
+                     for x in value]
+        elif attr == "__iter__":
+            # Iterating: its items, as the model asks for them (Handle.__iter__), pure ones kept live.
+            value = [self.live(x) if f"{type(x).__module__}.{type(x).__qualname__}" in PURE else x
+                     for x in value]
+        elif f"{type(value).__module__}.{type(value).__qualname__}" in PURE or \
+                isinstance(value, collections.abc.Iterator):
+            # (an iterator a pure call returns, `finditer`'s: its items computed too.) Named as the
+            # call is declared to return, as a drawn answer is: the model goes by that class.
+            value = self.live(value, ret["name"] if ret.get("kind") == "ext" else None)
+        self.answers.append({"ret": encode_any(value)})
+        return (value,)
+
+    def live(self, value: Any, cls: str | None = None) -> Live:
+        h = Live(cls or f"{type(value).__module__}.{type(value).__qualname__}", self.next_id, value)
+        self.next_id += 1
+        return h
 
     def new_handle(self, ty: dict) -> Handle:
         h = Handle(ty["name"], self.next_id, ty.get("ret"))
@@ -727,18 +827,28 @@ class World:
     BUDGET = 2000
 
     def call(self, name: str, args: list[Any], kwargs: dict[str, Any] | None = None) -> Any:
-        if len(self.calls) >= self.BUDGET:
+        # (the budget bounds what is drawn; computed answers (compute) cost no data, and only a
+        # runaway loop reaches their much larger limit)
+        if self.drawn >= self.BUDGET or len(self.calls) >= 20 * self.BUDGET:
             raise CallBudget(name)
         # ``str()`` of a dynamic value reaches ``__str__`` without a site the translator saw.
         site = (self.sites.get(name) or self.sites.get("*." + name.rsplit(".", 1)[-1]) or
                 EXT_SITES.get(name)) or {"kind": "method", "raises": [], "targets": [],
-                                       "ret": {"kind": "str"} if name.endswith(".__str__") else None}
-        if site["ret"] is None:
+                                       "ret": {"kind": "str"} if name.endswith(".__str__") else
+                                       {"kind": "bool"} if name.rsplit(".", 1)[-1] in ORDERINGS else None}
+        if site["ret"] is None and _computable(name, args) is None:
+            # (a computed call needs no site: its answer is the real one, World.compute)
             raise AssertionError(f"outside call {name} has no site")
         enc = [encode_any(a) for a in args]
         if kwargs:
             enc.append({"dict": [[k, encode_any(v)] for k, v in kwargs.items()]})
         self.calls.append([name, enc])
+        computed = self.compute(name, args, kwargs or {})
+        if computed is not None:
+            return computed[0]
+        if site["ret"] is None:
+            raise AssertionError(f"outside call {name} has no site")
+        self.drawn += 1
         # Stand-ins raise ordinary exceptions only: a bare BaseException (KeyboardInterrupt and the
         # like) would also cut through the test framework's own control flow.
         raises = [r for r in site["raises"]
@@ -749,12 +859,24 @@ class World:
             self.answers.append({"raise": [type(exc).__name__, mro, str(exc), [encode_any(a) for a in exc.args]]})
             raise exc
         ret = site["ret"]
+        draw = site.get("draw")
         if name == "callable.__call__" and args and isinstance(args[0], Handle) and args[0].ret:
-            ret = args[0].ret
+            # (the callable's own declared result: one site name serves every callable the code
+            # calls, so the site's draw hint is not this one's)
+            ret, draw = args[0].ret, None
         # Python itself checks some answers: a length is never negative. The context managers the
         # sources use (locks, files) never suppress an exception: `__exit__` answers None.
         answer = st.integers(0, 40) if name.endswith(".__len__") else \
-            st.none() if name.endswith(".__exit__") else strategy(ret, self.module)
+            st.none() if name.endswith(".__exit__") else strategy(draw or ret, self.module)
+        if name in STOPS and ret.get("kind") == "bool":
+            # An event a loop waits on is set in the end (the process stops): often enough that a
+            # loop until it is gets there within the call budget.
+            answer = st.one_of(st.just(True), answer)
+        if name.rsplit(".", 1)[-1] in READS and ret.get("kind") in ("bytes", "str"):
+            # A read answers with nothing at the end of the stream: often enough (two in three) that
+            # a loop reading to the end gets there before the example's data runs out.
+            empty = b"" if ret["kind"] == "bytes" else ""
+            answer = st.one_of(st.just(empty), st.just(empty), answer)
         try:
             value = drawn(self.data, answer, f"{name} returns")
         except Frozen:
@@ -770,6 +892,21 @@ class World:
             for i in range(n, len(heap.objs)):
                 self.answer_objs[i] = copy.deepcopy(heap.objs[i])
         return value
+
+
+def _computable(name: str, args: list[Any]) -> tuple[Any, str] | None:
+    """The real thing a call on pure values acts on (a Live's value, or a PURE class) and its
+    attribute; None for any other call (answered by drawing)."""
+    owner, attr = name.rsplit(".", 1)
+    if any(isinstance(a, Handle) and not isinstance(a, Live) for a in args):
+        return None
+    if args and isinstance(args[0], Live):
+        return args[0].real, attr
+    if name in PURE:
+        return _resolve_or(name, None), ""
+    if owner in PURE:
+        return _resolve_or(owner, None), attr
+    return None
 
 
 def _world() -> World:
@@ -798,6 +935,13 @@ class Handle:
             raise AttributeError(attr)
         name = f"{self.cls}.{attr}"
         site = (_world().sites.get(name) or _world().sites.get(f"*.{attr}") or EXT_SITES.get(name))
+        if site is None:
+            # A method the code calls by another type than the stand-in's (`cast(BufferedReader,
+            # popen.stdout)` on an `IO` stand-in): the one site of that name the code has.
+            named = [n for n, st_ in _world().sites.items()
+                     if n.rsplit(".", 1)[-1] == attr and st_["kind"] == "method"]
+            if len(named) == 1:
+                name, site = named[0], _world().sites[named[0]]
         if site is None:
             # An attribute read on a value the code only knows dynamically (`response.headers` with
             # `response: Any`): the model reads it by the object's class at run time, an outside
@@ -829,6 +973,39 @@ class Handle:
 
     def __len__(self) -> int:
         return _world().call(f"{self.cls}.__len__", [self])
+
+    # Orderings and arithmetic: the object's own methods, outside calls, as the model makes them
+    # (the left operand's; the right one's reflected method when the left is not an outside object).
+    def __lt__(self, other: Any) -> Any:
+        return _world().call(f"{self.cls}.__lt__", [self, other])
+
+    def __le__(self, other: Any) -> Any:
+        return _world().call(f"{self.cls}.__le__", [self, other])
+
+    def __gt__(self, other: Any) -> Any:
+        return _world().call(f"{self.cls}.__gt__", [self, other])
+
+    def __ge__(self, other: Any) -> Any:
+        return _world().call(f"{self.cls}.__ge__", [self, other])
+
+    def __add__(self, other: Any) -> Any:
+        return _world().call(f"{self.cls}.__add__", [self, other])
+
+    def __radd__(self, other: Any) -> Any:
+        return _world().call(f"{self.cls}.__radd__", [self, other])
+
+    def __sub__(self, other: Any) -> Any:
+        return _world().call(f"{self.cls}.__sub__", [self, other])
+
+    def __rsub__(self, other: Any) -> Any:
+        return _world().call(f"{self.cls}.__rsub__", [self, other])
+
+    def __reversed__(self) -> Any:
+        # CPython's reversed() calls `__reversed__` when the class has one (as the model does,
+        # for a class whose stubs declare it); otherwise the model reverses its items.
+        if f"{self.cls}.__reversed__" in _world().sites or f"{self.cls}.__reversed__" in EXT_SITES:
+            return iter(_world().call(f"{self.cls}.__reversed__", [self]))
+        return reversed(list(iter(self)))
 
     def __next__(self) -> Any:
         return _world().call(f"{self.cls}.__next__", [self])
@@ -868,6 +1045,40 @@ for _op in ("add", "sub", "mul", "truediv", "floordiv", "mod", "or", "and"):
     _f, _b = _binary(_op)
     setattr(Handle, f"__{_op}__", _f)
     setattr(Handle, f"__r{_op}__", _b)
+
+
+class Live(Handle):
+    """A stand-in holding a real value of a pure stdlib class (a datetime): every use is still an
+    outside call, recorded and replayed to the model, but answered by computing it (World.call)."""
+
+    __slots__ = ("real",)
+
+    def __init__(self, cls: str, hid: int, real: Any) -> None:
+        super().__init__(cls, hid)
+        object.__setattr__(self, "real", real)
+
+    def __len__(self) -> int:
+        if not hasattr(type(self.real), "__len__"):
+            # As if it had none, as the real one has none (`list(finditer(...))` asks for a length
+            # first, and goes on without one on a TypeError; nothing is recorded).
+            raise TypeError(f"object of type '{type(self.real).__name__}' has no len()")
+        return super().__len__()
+
+
+#: Classes whose values the outside world computes rather than draws: pure, deterministic,
+#: and stdlib (no clock is read through them but `fromtimestamp`'s given instant).
+PURE = {"datetime.datetime", "datetime.timedelta", "datetime.date", "datetime.time", "re.Pattern", "re.Match"}
+
+
+#: How a real value of each PURE class is drawn (an argument or field of that type). Naive
+#: datetimes, as the sources make them (`fromtimestamp` without a zone), in years Python can
+#: always step a year past.
+PURE_VALUES: dict[str, st.SearchStrategy] = {
+    "datetime.datetime": st.datetimes(min_value=datetime.datetime(1971, 1, 1), max_value=datetime.datetime(9990, 1, 1)),
+    "datetime.date": st.dates(min_value=datetime.date(1971, 1, 1), max_value=datetime.date(9990, 1, 1)),
+    "datetime.timedelta": st.timedeltas(min_value=datetime.timedelta(days=-3650), max_value=datetime.timedelta(days=3650)),
+    "datetime.time": st.times(),
+}
 
 
 class FuncProxy:
@@ -923,7 +1134,10 @@ def outside_world(functions: list[str]) -> Any:
         for key, cls in FUNCS[f].get("ext_globals", {}).items():
             module, _, dotted = key.partition(":")
             glob, *path = dotted.split(".")
-            routes.setdefault((module, glob), {})[tuple(path)] = Handle(cls, zlib.crc32(key.encode()))
+            real = _resolve_or(f"{module}.{dotted}", None) if cls in PURE else None
+            # (a pure value, a compiled pattern: the real one, its uses computed; World.compute)
+            routes.setdefault((module, glob), {})[tuple(path)] = (
+                Live(cls, zlib.crc32(key.encode()), real) if real is not None else Handle(cls, zlib.crc32(key.encode())))
     saved = []
     patched: list[tuple[type, str, Any]] = []
     try:
@@ -1014,6 +1228,17 @@ def heap_for(before: list[list], brought: dict[int, list]) -> list[list]:
     for i in range(len(before), max(brought) + 1):
         out.append(brought.get(i, ["builtins.object", []]))
     return out
+
+
+def unaddressed(j: Any) -> Any:
+    """`j` with every heap reference's address left out (its class kept)."""
+    if isinstance(j, dict) and set(j) == {"ref"}:
+        return {"ref": [j["ref"][0], None]}
+    if isinstance(j, dict):
+        return {a: unaddressed(b) for a, b in j.items()}
+    if isinstance(j, (list, tuple)):
+        return type(j)(unaddressed(y) for y in j)
+    return j
 
 
 def renumber_new(j: Any, n_before: int) -> Any:
@@ -1201,10 +1426,13 @@ def test_extracted_agrees_with_python(full: str, lean: Lean) -> None:
                         result = args[0]
                     want = ("ok", None)
                 except CallBudget:
-                    # A loop driven by outside answers (CronCadence._search steps through days, each
-                    # step asking the clock): with drawn answers it runs to its bound, thousands
-                    # of drawn calls a run. Not testable this way; said so, not hidden.
-                    pytest.skip(f"{full}: over {World.BUDGET} outside calls on a drawn example")
+                    # A loop driven by outside answers that this example's draws keep going (a
+                    # stream that never ends): the example is set aside, not the test; only if
+                    # every example is does the test say so (Unsatisfiable, below).
+                    SET_ASIDE[full][f"over {World.BUDGET} drawn outside calls"] += 1
+                    if getattr(data.conjecture_data, "frozen", False):
+                        return  # (its data ran out: Hypothesis can be asked nothing more of it)
+                    reject()
                 except BaseException as e:
                     # Any exception the code raises is an outcome (SystemExit too); the test
                     # machinery's own (pytest's, Hypothesis's, an interrupt) are not.
@@ -1226,6 +1454,8 @@ def test_extracted_agrees_with_python(full: str, lean: Lean) -> None:
         globs = [[g, state_enc[g] if g in state_enc else encode_any(got)]
                  for f in closure(full) for g in FUNCS[f].get("globals", [])
                  if g in state_enc or (got := _resolve_or(g, _ABSENT)) is not _ABSENT]  # absent: none given
+        if world.unmodelled:
+            SET_ASIDE[full]["a generator object in the result (the harness cannot compare it yet)"] += 1
         assume(not world.unmodelled)
         reply = lean(full, before, world.answers, heap_for(before_heap, world.answer_objs), globs)
         assert "error" not in reply, reply
@@ -1243,6 +1473,8 @@ def test_extracted_agrees_with_python(full: str, lean: Lean) -> None:
                 unordered(renumber_new(want_g, len(before_heap))), ("module state differs after the call", full, g)
         # Lean casts an `Any` to the type mypy expects at once; Python does not check, so a stand-in
         # answer of the wrong shape only fails on the Lean side. Such examples prove nothing.
+        if reply.get("cast_failed"):
+            SET_ASIDE[full][str(reply.get("cast_what") or reply.get("msg", "flagged"))[:120]] += 1
         assume(not reply.get("cast_failed"))
         if want[0] == "ok" and got[0] == "ok":
             # A result holding heap objects is compared below, through the canonical heap: the two
@@ -1250,10 +1482,15 @@ def test_extracted_agrees_with_python(full: str, lean: Lean) -> None:
             if '"ref"' not in json.dumps(entry["ret"]):
                 # (a function object by which function it is: renumber_new, as in the trace)
                 n0 = len(before_heap)
-                assert renumber_new(normalise(entry["ret"], got[1]), n0) == \
-                    renumber_new(normalise(entry["ret"], want[1]), n0), (full, args)
+                # (and a heap object inside it, an exception's own object, by its class: compared
+                # structure for structure below)
+                assert unaddressed(renumber_new(normalise(entry["ret"], got[1]), n0)) == \
+                    unaddressed(renumber_new(normalise(entry["ret"], want[1]), n0)), (full, args)
         else:
-            assert got == want, (full, args, reply)
+            # (a heap object in it, an exception made and returned, by its class here: each side
+            # numbers objects by its own heap, and the objects themselves, the result's included,
+            # are compared structure for structure below, `canonical`)
+            assert unaddressed(got) == unaddressed(want), (full, args, reply)
         # Objects the call creates are numbered on each side by its own heap; in the trace they are
         # compared by first appearance (objects from before the call keep their shared numbers).
         n_before = len(before_heap)
@@ -1266,6 +1503,7 @@ def test_extracted_agrees_with_python(full: str, lean: Lean) -> None:
             got_c = canonical(normalise_value(got_roots), normalise_heap(reply.get("heap", [])))
             want_c = canonical(normalise_value(want_roots), normalise_heap(after_heap))
             assert got_c == want_c, ("objects differ after the call", full, first_difference(got_c, want_c))
+        COMPARED[full] += 1
 
     if entry.get("kind") == "const":
         reply = lean(full, [])
@@ -1276,7 +1514,13 @@ def test_extracted_agrees_with_python(full: str, lean: Lean) -> None:
     except Unsatisfiable:
         # Every drawn example reached something the model flags as not modelled (a SystemExit's
         # `code`): nothing compared, so nothing claimed. Said so, not hidden.
-        pytest.skip(f"{full}: every drawn example reaches something not modelled")
+        why = SET_ASIDE[full].most_common(1)
+        pytest.skip(f"{full}: every drawn example reaches something not modelled"
+                    + (f" (mostly: {why[0][0]})" if why else ""))
+    if not COMPARED[full]:
+        # (every example set aside, some without Hypothesis counting them: its data ran out)
+        why = SET_ASIDE[full].most_common(1)
+        pytest.skip(f"{full}: no drawn example could be compared" + (f" (mostly: {why[0][0]})" if why else ""))
 
 
 # --------------------------------------------------------------------------- the data model
