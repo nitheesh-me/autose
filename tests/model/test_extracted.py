@@ -554,17 +554,19 @@ for _entry in FUNCS.values():
                     merged[key].append(item)
 
 
-def closure(full: str) -> list[str]:
-    """``full`` and every extracted function it calls, transitively."""
-    seen: list[str] = []
+@functools.cache
+def closure(full: str) -> tuple[str, ...]:
+    """``full`` and every extracted function it calls, transitively (computed once per function:
+    with nearly everything translated, a closure can reach most of src/)."""
+    seen: dict[str, None] = {}  # (ordered, and a set for membership)
     todo = [full]
     while todo:
         f = todo.pop()
         if f in seen or f not in FUNCS:
             continue
-        seen.append(f)
+        seen[f] = None
         todo.extend(FUNCS[f].get("calls", []))
-    return seen
+    return tuple(seen)
 
 
 def exception_class(fullname: str) -> type | None:
