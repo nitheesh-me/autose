@@ -190,3 +190,4 @@ import AutoSEModel.Providers.OllamaLoaded
 import AutoSEModel.Providers.OllamaJson
 import AutoSEModel.SmallModels.ShellReads
 import AutoSEModel.Bridge.Constants
+import AutoSEModel.Bridge.Values

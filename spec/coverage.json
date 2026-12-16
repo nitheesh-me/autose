@@ -89,9 +89,9 @@
     "functions_mirrored": 327,
     "mirrors_diff_tested": 470,
     "mirrors_total": 655,
-    "lean_theorems": 856,
+    "lean_theorems": 859,
     "sorry_free": true,
-    "bridges": 14,
+    "bridges": 17,
     "bridgeable": 644,
     "claims_on_extracted": 64,
     "claims_proved": 737,
@@ -15180,7 +15180,9 @@
       "lean": [
         "AutoSE.Approval.Gate.Policy.default"
       ],
-      "bridged": []
+      "bridged": [
+        "AutoSE.Bridge.Values.approval_policy_default"
+      ]
     },
     {
       "python": "logic.common.approval.ApprovalPolicy.gates_edits",
@@ -18359,7 +18361,9 @@
       "lean": [
         "AutoSE.Pipeline.Runner.PlanDecision.approve"
       ],
-      "bridged": []
+      "bridged": [
+        "AutoSE.Bridge.Values.plan_decision_approve"
+      ]
     },
     {
       "python": "logic.workflows.review.PlanDecision.edit",
@@ -21146,7 +21150,9 @@
         "AutoSE.Tier.rank"
       ],
       "status": "mirrored+diff-tested",
-      "bridged": []
+      "bridged": [
+        "AutoSE.Bridge.Values.tier_rank"
+      ]
     },
     {
       "python": "logic.tuning.ClassifierTuning",
