@@ -622,13 +622,16 @@ class Heap:
     def opaque(self, obj: Any) -> dict:
         """An object the model has no value for (a class used as a factory, a function, an outside
         object): a handle, the same one for the same object, so `is` keeps its meaning."""
-        if id(obj) not in self.addr:
-            self.addr[id(obj)] = self.OPAQUE + len(self.keep)
-            self.keep.append(obj)
-        return {"handle": [f"{type(obj).__module__}.{type(obj).__qualname__}", self.addr[id(obj)]]}
+        # (numbered once for the whole run, not per registry: the module state handed to the Lean
+        # side and the trace recorded during the call are encoded through different registries)
+        if id(obj) not in _OPAQUE:
+            _OPAQUE[id(obj)] = (Heap.OPAQUE + len(_OPAQUE), obj)  # (kept alive: its id stays its own)
+        return {"handle": [f"{type(obj).__module__}.{type(obj).__qualname__}", _OPAQUE[id(obj)][0]]}
 
 
 Heap.current = Heap()
+#: Opaque objects' handle numbers, for the whole run (Heap.opaque).
+_OPAQUE: dict[int, tuple[int, Any]] = {}
 
 
 def attributes(obj: Any, cls: str) -> list[tuple[str, Any]]:

@@ -650,6 +650,15 @@ class Translator:
                         for lv in st_.lvalues:
                             if isinstance(lv, N.IndexExpr) and isinstance(lv.base, N.NameExpr) and lv.base.name in cands:
                                 d.add(lv.base.name)
+                            # `self.holder = holder`: the object keeps the caller's container, which
+                            # the caller (or another holder) may change: the container itself is
+                            # passed, and the field holds it (a shared field, Py.fieldRef).
+                            if isinstance(lv, N.MemberExpr) and isinstance(lv.expr, N.NameExpr) and \
+                                    isinstance(st_.rvalue, N.NameExpr) and st_.rvalue.name in cands and \
+                                    f.arguments and lv.expr.name == f.arguments[0].variable.name and \
+                                    _owner(f) is not None:
+                                d.add(st_.rvalue.name)
+                                self.shared_fields.add((_owner(f).fullname, lv.name))
                             expr(lv)
                         expr(st_.rvalue)
                     elif isinstance(st_, N.DelStmt):
@@ -3338,6 +3347,9 @@ class FnTranslator:
             code = r.code if not r.mon else f"(← {_flatten_mon(r)})"
             return [ind + f"{ident(name)} := (← {r.code})" if not r.mon else ind + f"{ident(name)} := {code}"]
         if isinstance(lv, N.MemberExpr):
+            if isinstance(rv, N.NameExpr) and self.locals.get(rv.name, ANY).kind == "cref":
+                # (a container this function holds by reference: the field keeps that object)
+                return self.set_attr(lv.expr, lv.name, Tm(ident(rv.name), False, self.locals[rv.name]), ind)
             return self.set_attr(lv.expr, lv.name, self.expr_as(rv, self.mtype(lv)), ind)
         raise Unsupported("assign-target", type(lv).__name__)
 
