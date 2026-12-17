@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 from logic.common.events import RecordingEventSink
 from logic.common.workspace import Workspace
 from logic.inference.types import CompletionResult, Usage
@@ -28,6 +30,59 @@ def test_only_files_that_exist_are_named_in_the_order_given(tmp_path):
         "ValueError. Also see src/calc.py and `calc.py` again."
     )
     assert named_files(text, workspace) == ["test_calc.py", "calc.py"]
+
+
+def test_paths_without_an_extension_are_named(tmp_path):
+    """#38: a path with a directory and a Makefile have no extension, and
+    were left for Execute to read itself."""
+    workspace = _toy(tmp_path)
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts" / "deploy").write_text("echo deploy\n")
+    (tmp_path / "Makefile").write_text("test:\n\tpytest\n")
+    text = "Edit scripts/deploy, then the Makefile. Keep calc.py."
+    assert named_files(text, workspace) == ["scripts/deploy", "Makefile", "calc.py"]
+    section = named_files_section(text, workspace)
+    assert "echo deploy" in section and "pytest" in section
+
+
+def test_a_dotfile_with_no_extension_is_not_handed_over(tmp_path):
+    """Dotfiles are left out of scope; Execute can still read one with read_file."""
+    workspace = _toy(tmp_path)
+    (tmp_path / "config").mkdir()
+    for name in (".env", ".gitignore", "config/.env"):
+        (tmp_path / name).write_text("X=1\n")
+    text = "Check .env, `.gitignore`, config/.env and ./.env, then calc.py."
+    assert named_files(text, workspace) == ["calc.py"]
+
+
+def test_a_bare_word_is_not_a_path_even_when_a_file_has_that_name(tmp_path):
+    workspace = _toy(tmp_path)
+    # Makefile and .cfg exist too, so a match inside a longer word would show.
+    for name in ("run", "build", "MyMakefile", "Makefile-old", "Makefile", ".cfg"):
+        (tmp_path / name).write_text("x\n")
+    text = "run the build, then MyMakefile and Makefile-old; x-.cfg is not a dotfile"
+    assert named_files(text, workspace) == []
+
+
+def test_a_long_run_of_slashes_is_scanned_quickly(tmp_path):
+    workspace = _toy(tmp_path)
+    started = time.monotonic()
+    for text in ("/" * 50_000, "../" * 17_000, "-/" * 25_000, "a/" * 25_000 + ".x"):
+        assert named_files(text, workspace) == []
+    assert time.monotonic() - started < 2
+
+
+def test_a_name_too_long_for_the_file_system_is_skipped(tmp_path):
+    workspace = _toy(tmp_path)
+    text = f"{workspace.root}/{'b' * 300} and {workspace.root}/{'a/' * 3000}x, then calc.py"
+    assert named_files(text, workspace) == ["calc.py"]
+
+
+def test_a_directory_is_not_a_file(tmp_path):
+    workspace = _toy(tmp_path)
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts" / "lib").mkdir()
+    assert named_files("look in scripts/lib and scripts/", workspace) == []
 
 
 def test_a_path_outside_the_workspace_is_never_named(tmp_path):

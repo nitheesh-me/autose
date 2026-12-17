@@ -47,6 +47,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from ..errors import AutoSEError
+from ..settings import DEFAULT, Default, setting
 from .environment import child_environment
 from .events import Event, EventSink, NullEventSink
 
@@ -98,6 +99,12 @@ _READ_CHUNK = 65_536
 #: holds the pipe must not hold up telling anyone the command itself ended.
 _DRAIN_SECONDS = 0.5
 
+#: How long a stop waits, after the SIGKILL, for what it killed to be reaped
+#: and its output pipe to close; one wait shared by everything stopped
+#: together. Bounded, so a pipe held by something that left the group
+#: (``setsid``) cannot hang a stop.
+_KILL_WAIT_SECONDS = 1.0
+
 RUNNING = "running"
 EXITED = "exited"
 STOPPED = "stopped"
@@ -140,10 +147,11 @@ def background_form(command: str) -> str | None:
 
     That is a command ending in a lone ``&``, optionally started with
     ``nohup``. The manager provides both of those itself — its own process
-    group, output captured instead of a terminal — so what it runs, and what
-    an allowance judges (DR-048), is the command without them. ``None`` when
+    group, output captured instead of a terminal — so what it runs is the
+    command without them. (An allowance does not use this: since DR-048's
+    amendment it covers the exact command, ``&`` included.) ``None`` when
     *command* is an ordinary one. Only the *trailing* ``&`` goes: ``a & b``
-    is still two commands, and stays once-only.
+    is still two commands.
     """
     if not _TRAILING_AMPERSAND.search(command):
         return None
@@ -184,10 +192,15 @@ class BackgroundProcess:
         *,
         cwd: Path,
         shown_cwd: str = ".",
-        max_lines: int = MAX_OUTPUT_LINES,
+        max_lines: int | Default = DEFAULT,
         origin: dict[str, Any] | None = None,
+        argv: list[str] | None = None,
     ) -> None:
+        max_lines = setting("processes.max_output_lines", MAX_OUTPUT_LINES, max_lines)
         self.id = _next_id()
+        #: What actually runs, when it is not *command* through a shell: the
+        #: command inside its sandbox (DR-086).
+        self._argv = list(argv) if argv else None
         #: Who started it, for the Terminals panel: ``{"by": "run", "run": 2,
         #: "request": ...}`` or ``{"by": "person"}``; empty when unknown.
         self.origin: dict[str, Any] = dict(origin or {})
@@ -213,6 +226,9 @@ class BackgroundProcess:
         #: CTRL_BREAK needs to reach it.
         self._breakable = False
         self._stop_requested = False
+        #: Whether, after a SIGKILL, the output pipe can still be expected to
+        #: close: something was killed, or the group is still listed.
+        self._pipe_may_close = True
         #: Set once the command has exited and everyone has been told.
         self._exited = threading.Event()
         #: Set once the output pipe has closed: nothing in the group holds it.
@@ -363,9 +379,9 @@ class BackgroundProcess:
             )
             self._job = _Job.around(self._popen)
             return
-        self._popen = subprocess.Popen(  # noqa: S602 - a shell is what was approved
-            self.command,
-            shell=True,
+        self._popen = subprocess.Popen(  # noqa: S603 - a shell is what was approved
+            self._argv or self.command,
+            shell=self._argv is None,
             cwd=self.cwd,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
@@ -376,6 +392,11 @@ class BackgroundProcess:
             # does not reach the command.
             start_new_session=True,
         )
+
+    @property
+    def sandboxed(self) -> bool:
+        """Whether it runs inside the sandbox (DR-086)."""
+        return self._argv is not None
 
     def watch(self, on_exit, on_end=None) -> None:
         """Start reading its output and waiting for it, on two threads.
@@ -400,14 +421,29 @@ class BackgroundProcess:
                 return False
         return self._signal(hard=False)
 
-    def finish_stop(self, deadline: float) -> None:
-        """Wait for the group to go until *deadline*, then SIGKILL what is left."""
+    def finish_stop(self, deadline: float) -> bool:
+        """Wait for the group to go until *deadline*, then SIGKILL what is left.
+
+        Whether it had to be killed: then :meth:`await_end` waits for it.
+        """
         self._exited.wait(max(0.0, deadline - time.monotonic()))
         self._drained.wait(max(0.0, deadline - time.monotonic()))
         if self._exited.is_set() and self._drained.is_set():
-            return
-        self._signal(hard=True)
-        self._exited.wait(1.0)
+            return False
+        # With the group gone and nothing killed, what still holds the pipe
+        # left the group, and no wait will see it close.
+        self._pipe_may_close = self._signal(hard=True) or self._group_exists()
+        return True
+
+    def await_end(self, until: float) -> None:
+        """Wait, until *until* at most, for the command to be reaped and, unless
+        what holds its output is out of reach, for that output to be read to
+        the end — so a ``clear`` straight after a stop does not find it still
+        alive (#152). Bounded: a reader a busy machine has not yet run must
+        not hold up a stop for long."""
+        self._exited.wait(max(0.0, until - time.monotonic()))
+        if self._pipe_may_close:
+            self._drained.wait(max(0.0, until - time.monotonic()))
 
     def _signal(self, *, hard: bool) -> bool:
         """SIGTERM the group, or SIGKILL it when *hard*; whether it was reached."""
@@ -420,6 +456,18 @@ class BackgroundProcess:
         # session). It is signalled only while the group may still have a
         # member — the leader running, or something still holding the pipe —
         # so a reused id is never hit.
+        if not hard and self._argv is not None and (inside := _sandboxed_members(pid)):
+            # Sandboxed: bubblewrap leads the group, and a SIGTERM would end
+            # it, and with it everything in the sandbox at once, before the
+            # command could finish what it was doing. The polite ask goes to
+            # the command's own processes instead (DR-086); the SIGKILL after
+            # the grace still goes to the whole group.
+            reached = False
+            for member in inside:
+                with contextlib.suppress(ProcessLookupError, PermissionError):
+                    os.kill(member, signal.SIGTERM)
+                    reached = True
+            return reached
         try:
             os.killpg(pid, signal.SIGKILL if hard else signal.SIGTERM)
         except (ProcessLookupError, PermissionError):
@@ -494,8 +542,9 @@ class BackgroundProcess:
             self._partial = _unfinished(rest)
 
     def _append(self, line: str) -> None:
-        if len(line) > _MAX_LINE_CHARS:
-            line = line[:_MAX_LINE_CHARS] + " …"
+        max_line_chars = setting("processes.max_line_chars", _MAX_LINE_CHARS)
+        if len(line) > max_line_chars:
+            line = line[:max_line_chars] + " …"
         self._lines.append(line)
         self._total += 1
         if len(self._links) < MAX_LINKS and "://" in line:
@@ -708,6 +757,34 @@ if sys.platform == "win32":
             self.close()
 
 
+def _sandboxed_members(leader: int) -> list[int]:
+    """The processes in *leader*'s group, but for bubblewrap's own two (DR-086).
+
+    A sandboxed command's group is led by bubblewrap, whose child is the
+    sandbox's first process (its PID 1); the command and what it starts are
+    the rest. Linux only, as the sandbox is; empty where ``/proc`` cannot say.
+    """
+    groups: dict[int, tuple[int, int]] = {}
+    try:
+        entries = [entry.name for entry in os.scandir("/proc") if entry.name.isdigit()]
+    except OSError:
+        return []
+    for name in entries:
+        try:
+            with open(f"/proc/{name}/stat", encoding="ascii", errors="replace") as file:
+                stat = file.read()
+        except OSError:
+            continue
+        # "pid (comm) state ppid pgrp ...": the name may hold spaces and ")".
+        fields = stat.rpartition(")")[2].split()
+        if len(fields) >= 3 and fields[2].isdigit() and fields[1].isdigit():
+            groups[int(name)] = (int(fields[1]), int(fields[2]))
+    return [
+        pid for pid, (parent, group) in groups.items()
+        if group == leader and pid != leader and parent != leader
+    ]
+
+
 def _unfinished(raw: str) -> str:
     """The text after the last newline, kept raw but bounded.
 
@@ -719,7 +796,7 @@ def _unfinished(raw: str) -> str:
         _, redrawn, last = raw.rstrip("\r").rpartition("\r")
         if redrawn:
             raw = last + ("\r" if raw.endswith("\r") else "")
-    return raw[-_MAX_LINE_CHARS:]
+    return raw[-setting("processes.max_line_chars", _MAX_LINE_CHARS) :]
 
 
 def _unbuffered_environment() -> dict[str, str]:
@@ -751,10 +828,17 @@ class ProcessManager:
         self,
         *,
         events: EventSink | None = None,
-        max_lines: int = MAX_OUTPUT_LINES,
-        stop_grace: float = STOP_GRACE_SECONDS,
-        max_running: int = MAX_RUNNING_PER_SESSION,
+        max_lines: int | Default = DEFAULT,
+        stop_grace: float | Default = DEFAULT,
+        max_running: int | Default = DEFAULT,
     ) -> None:
+        max_lines = setting("processes.max_output_lines", MAX_OUTPUT_LINES, max_lines)
+        stop_grace = setting(
+            "processes.stop_grace_seconds", STOP_GRACE_SECONDS, stop_grace
+        )
+        max_running = setting(
+            "processes.max_running_per_session", MAX_RUNNING_PER_SESSION, max_running
+        )
         self._events = events or NullEventSink()
         self._max_lines = max_lines
         self._stop_grace = stop_grace
@@ -804,10 +888,13 @@ class ProcessManager:
         cwd: Path,
         shown_cwd: str = ".",
         origin: dict[str, Any] | None = None,
+        argv: list[str] | None = None,
     ) -> BackgroundProcess:
         """Start *command* in the background. ``OSError`` if it cannot start.
 
-        *origin* says who started it; by default, the run in progress.
+        *origin* says who started it; by default, the run in progress. *argv*,
+        when given, is what runs in its place: *command* inside the sandbox
+        (DR-086). *command* is still what is shown.
         """
         if not SUPPORTED:
             raise ProcessError(
@@ -823,6 +910,7 @@ class ProcessManager:
             shown_cwd=shown_cwd,
             max_lines=self._max_lines,
             origin=chosen,
+            argv=argv,
         )
         # Checked, started and listed under one lock, so a close that comes
         # at the same moment either finds it on the list or refuses it.
@@ -940,8 +1028,13 @@ def _stop_together(
     deadline = time.monotonic() + grace
 
     def finish() -> None:
-        for process in signalled:
-            process.finish_stop(deadline)
+        # Every SIGKILL is sent before any waits on its end, and the wait
+        # after is shared too, so a stop of many takes the grace plus at most
+        # _KILL_WAIT_SECONDS, not that again for each.
+        killed = [process for process in signalled if process.finish_stop(deadline)]
+        until = time.monotonic() + _KILL_WAIT_SECONDS
+        for process in killed:
+            process.await_end(until)
 
     if wait:
         finish()
@@ -964,7 +1057,9 @@ def stop_managers(managers: Iterable[ProcessManager], *, wait: bool = True) -> N
     processes = [
         process for manager in managers for process in manager._close()  # noqa: SLF001
     ]
-    _stop_together(processes, STOP_GRACE_SECONDS, wait=wait)
+    _stop_together(
+        processes, setting("processes.stop_grace_seconds", STOP_GRACE_SECONDS), wait=wait
+    )
 
 
 def stop_every_process() -> None:

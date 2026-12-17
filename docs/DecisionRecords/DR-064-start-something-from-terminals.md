@@ -73,3 +73,13 @@ buffer until thousands of requests had filled it.
   relies on its output being block-buffered becomes slightly slower.
 - Processes are still not saved: a restart stops them (DR-062), so their
   origin lasts only as long as the process does.
+
+## Alternatives considered
+
+### Offer addresses on other hosts
+
+Not taken: a local command cannot be said to serve them; only loopback addresses are offered.
+
+### Ask before running a command the person typed
+
+Not taken: the person wrote it, as they would in their own terminal.

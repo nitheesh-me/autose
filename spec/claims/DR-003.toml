@@ -1,0 +1,108 @@
+dr = "DR-003"
+title = "Classify Prompts into Complexity Tiers and Ratchet Upward Within a Session"
+file = "docs/DecisionRecords/DR-003-tiered-complexity-classification-and-ratcheting.md"
+status = "accepted; stage lists superseded by DR-083"
+
+[[claim]]
+id = "DR-003.c1"
+quote = 'will define an ordered list of complexity tiers (e.g. `spark`, `craft`, `forge`) as a single source of truth, that all routing, CLI options, and session-state code derive from rather than re-hardcoding.'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.tiers.TierSpec", "logic.tiers.TierSpec.rank", "logic.tiers.normalise_tier", "logic.tuning.Tuning.from_mapping", "logic.tuning.Tuning.bounds", "logic.workflows.staged._bounds_from_tuning"]
+
+[[claim]]
+id = "DR-003.c2"
+quote = "with a deterministic text-scan fallback if the model's structured response is unparsable, defaulting to the mid tier on total failure."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.classifier.TaskClassifier.classify", "logic.classifier.TaskClassifier._read", "logic.classifier.TaskClassifier._scan"]
+
+[[claim]]
+id = "DR-003.c3"
+quote = "When a new prompt classifies to a lower tier than the session's current tier, the session's existing (higher) tier is used instead — the ratchet only moves up, never down, for the lifetime of the session."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.tiers.ratchet", "logic.session.Session.request_tier", "logic.session.Session._set_tier"]
+
+[[claim]]
+id = "DR-003.c4"
+quote = 'No planning stage, no requirements ledger, no multi-stage flow — the tier stays no-write or near-no-write by design.'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.workflows.spark.SparkWorkflow", "logic.workflows.spark.SparkAgent", "logic.workflows.spark.OneFileEdits.__call__"]
+
+[[claim]]
+id = "DR-003.c5"
+quote = '**Plan** (concrete implementation plan with an IDed requirements ledger) → **Execute** (implement against the codebase, update the ledger) → **Validate** (independently check the result against the ledger and issue a fail-closed verdict).'
+kind = "architecture"
+scope = "out-of-scope"
+reason = "Stage list superseded by DR-083: craft and forge no longer run Validate. Stated as written in DR_003.craftValidates; the conflict is DR_003.craft_stages_superseded."
+python = ["logic.workflows.craft.CraftWorkflow", "logic.workflows.staged.StagedWorkflow.stages"]
+
+[[claim]]
+id = "DR-003.c6"
+quote = "`craft`'s pipeline with one stage added in front: **Design**"
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.workflows.forge.ForgeWorkflow"]
+
+[[claim]]
+id = "DR-003.c7"
+quote = 'A pass/fail verdict from Validate may loop back to Design (`forge` only), Plan, or Execute with targeted feedback instead of restarting from scratch, bounded by an attempt cap and a time budget when they are set; both are off by default (DR-030).'
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.workflows.verdict.derive_verdict", "logic.workflows.verdict._resolve_target", "logic.workflows.staged.StagedWorkflow.stream", "logic.workflows.staged.WorkflowBounds"]
+
+[[claim]]
+id = "DR-003.c8"
+quote = 'No planning stage, no requirements ledger, no multi-stage flow'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.workflows.spark.SparkWorkflow", "logic.tiers.TIER_SPECS"]
+
+[[claim]]
+id = "DR-003.c9"
+quote = 'One spark turn changes at most one file.'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.workflows.spark.OneFileEdits.__call__", "logic.workflows.spark.SparkWorkflow._build"]
+
+[[claim]]
+id = "DR-003.c10"
+quote = "The refusal comes before the approval gate: with `approval.require_edit_approval: true`, an edit to a second file is refused without asking the person, since no answer would let it run."
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.common.execution.ToolExecutor.execute", "logic.workflows.spark.OneFileEdits.precheck"]
+
+[[claim]]
+id = "DR-003.c11"
+quote = 'A tier the person chooses (`--tier`, the picker) is used as chosen, lower too (DR-049)'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.choose_tier"]
+
+[[claim]]
+id = "DR-003.c12"
+quote = 'The ratchet applies to the classifier and to a restored session.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.request_tier", "logic.session.Session.restore", "logic.tiers.ratchet"]
+
+[[claim]]
+id = "DR-003.c13"
+quote = 'Writes through an approved `run_command` are not counted.'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.workflows.spark.OneFileEdits"]

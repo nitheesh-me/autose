@@ -6,8 +6,8 @@
  * - Every file's diff on the right under a sticky head, with old and new line
  *   numbers, the hunks' gaps shown as "N lines unchanged", unified or side by
  *   side. Long files start folded.
- * - Any run with changes can be picked; Undo is offered for the latest one,
- *   which is what the undo endpoint puts back. Each file's head also offers
+ * - Any run with changes can be picked; Undo is offered for the one the undo
+ *   endpoint puts back (`undo_turn`, #102). Each file's head also offers
  *   "Undo this file" (DR-061); a file undone that way stays listed, struck
  *   through, after the run's other files.
  * - Keys while it is open: j / k (or ↓ / ↑) next and previous file, s for
@@ -104,8 +104,9 @@ async function loadDiffRun(turn, path) {
   el("diff-stat").textContent = diffView.changes.length
     ? `${plural(written, "file")} · +${payload.added} −${payload.removed}${undone ? ` · ${undone} undone` : ""}`
     : "";
-  const history = (state && state.history) || [];
-  const latest = turn === history.length - 1 || turn < 0;
+  // Offered only on the run the whole-run undo reverts (#102: not always the
+  // newest that wrote, when that one's changes can never be put back).
+  const latest = turn === undoTurn() || turn < 0;
   el("diff-undo").hidden = !latest;
   el("diff-undo").disabled = !written;
   renderDiffView();

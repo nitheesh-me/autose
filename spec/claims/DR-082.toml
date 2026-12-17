@@ -1,0 +1,84 @@
+dr = "DR-082"
+title = "A Broken Pipe Is Retried, So Is the Machine's Network Changing Once the Host Has Answered, and No Network Error Escapes as a Crash"
+file = "docs/DecisionRecords/DR-082-a-broken-pipe-and-a-changed-network-are-retried.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-082.c1"
+quote = "`_is_connection_failure` now matches any `ConnectionError` (refused, reset, aborted and broken pipe, which is the whole family) instead of naming three of them, with \"broken pipe\" added to its text fallback. It is retried with the same backoff as a reset."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible._is_connection_failure", "logic.inference.openai_compatible.OpenAICompatibleChatModel._is_transient"]
+
+[[claim]]
+id = "DR-082.c2"
+quote = "`_NETWORK_CHANGED_ERRNOS` holds `EADDRNOTAVAIL`, `ENETDOWN`, `ENETRESET` and `EHOSTDOWN`, the errors that say this machine's own network changed rather than that the endpoint refused. `_is_network_change` recognises them raw or as a `URLError`'s reason."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible._is_network_change"]
+
+[[claim]]
+id = "DR-082.c3"
+quote = "`_is_transient` treats them exactly as DR-078 treats a lost name lookup: retried after the endpoint has answered at least once (`_reached`), raised at once before that, when a wrong address is the likelier cause."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible.OpenAICompatibleChatModel._is_transient"]
+
+[[claim]]
+id = "DR-082.c4"
+quote = "`stream` and `_post_once` now catch any `OSError` (of which `URLError`, `TimeoutError`, `ConnectionError` and `ssl.SSLError` are all kinds) and send it through the same classification."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible.OpenAICompatibleChatModel.stream", "logic.inference.openai_compatible.OpenAICompatibleChatModel._post_once"]
+
+[[claim]]
+id = "DR-082.c5"
+quote = "What is transient is retried; anything else becomes `InferenceTimeoutError` with the usual \"could not reach the inference backend\" message."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible.OpenAICompatibleChatModel._post_once", "logic.inference.openai_compatible.OpenAICompatibleChatModel._unreachable_message", "logic.errors.InferenceTimeoutError"]
+
+[[claim]]
+id = "DR-082.c6"
+quote = "The run then ends the way any failed run ends: an `error` line, the turn's `finally` stopping what it started, a non-zero exit."
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["tui.headless.run_headless", "logic.session.Session._run"]
+
+[[claim]]
+id = "DR-082.c7"
+quote = "the backoff (`_TRANSIENT_RETRY_DELAYS`) and the rule that a read timeout is not retried are unchanged."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible.OpenAICompatibleChatModel._post"]
+
+[[claim]]
+id = "DR-082.c8"
+quote = "No network error escapes as a crash."
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible.OpenAICompatibleChatModel._post_once", "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream", "tui.headless.run_headless"]
+
+[[claim]]
+id = "DR-082.c9"
+quote = "A body cut short (`IncompleteRead`: the server closed the connection before sending all it announced) is a dropped connection and is retried like a reset. Any other, such as a `BadStatusLine`, becomes `InferenceTimeoutError`."
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible._is_connection_failure", "logic.inference.openai_compatible.OpenAICompatibleChatModel._post_once", "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream"]
+
+[[claim]]
+id = "DR-082.c10"
+quote = "A stream that meets a protocol error of either kind still falls back to the retried non-streaming request, as it did before, so a one-off protocol error does not end the run."
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible.OpenAICompatibleChatModel.stream"]

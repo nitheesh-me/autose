@@ -39,6 +39,8 @@ from secrets import compare_digest
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
+from logic.settings import setting
+
 from .bridge import BridgeError, SessionBridge
 
 __all__ = ["Dashboard", "create_dashboard", "STATIC_ROOT"]
@@ -196,9 +198,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
         readers = {
             "/api/state": self._bridge.snapshot,
             "/api/sessions": self._bridge.sessions,
-            "/api/changes": lambda: self._bridge.changes(
-                target, turn=_turn_of(query)
-            ),
+            "/api/changes": lambda: self._bridge.changes(target, turn=_turn_of(query)),
             # DR-055: a finished turn's steps, read when the inspector shows it.
             "/api/steps": lambda: self._bridge.steps(target, turn=_turn_of(query)),
             "/api/doctor": self._bridge.doctor,
@@ -206,6 +206,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             "/api/files": self._bridge.files,
             "/api/file": lambda: self._bridge.file_text(_first(query.get("path")) or ""),
             "/api/providers": self._bridge.providers,
+            "/api/settings": self._bridge.settings_view,
             "/api/automation": self._bridge.automation,
             # DR-062: background commands, and one's output after a cursor.
             "/api/processes": lambda: self._bridge.processes(
@@ -246,6 +247,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 str(body.get("api_key") or ""),
             ),
             "/api/providers": self._providers,
+            "/api/settings": self._settings,
             "/api/automation": self._automation,
             "/api/processes": self._processes,
         }
@@ -340,6 +342,15 @@ class DashboardHandler(BaseHTTPRequestHandler):
             provider=_optional_str(body.get("provider")),
             base_url=_optional_url(body.get("base_url")),
         )
+
+    def _settings(self, body: dict[str, Any]) -> dict[str, Any]:
+        """One setting or prompt changed, or reset with ``"reset": true`` (DR-021)."""
+        kind = str(body.get("kind") or "")
+        key = str(body.get("key") or "")
+        value = None if body.get("reset") else body.get("value")
+        if value is None and not body.get("reset"):
+            raise BridgeError("a value is required, or reset")
+        return self._bridge.change_setting(kind, key, value)
 
     def _providers(self, body: dict[str, Any]) -> dict[str, Any]:
         """Keys and the default provider (DR-036).
@@ -575,17 +586,36 @@ class DashboardHandler(BaseHTTPRequestHandler):
         return name in allowed if name else False
 
     def _origin_allowed(self) -> bool:
+        """An ``Origin``, when sent, must be this dashboard's own origin.
+
+        That is the host and port the request was sent to (the ``Host``
+        header, already checked), over http or https: a page served by
+        another program on this machine (``http://localhost:3000``) is another
+        origin, even though its host name is one this server answers for
+        (GHSA-h38m-xqhp-7jx9). Comparing with ``Host`` rather than the bound
+        port keeps a forwarded port (``ssh -L 9000:localhost:8765``) working.
+        """
         origin = self.headers.get("Origin")
         if not origin:
             return True
         allowed = self.server.allowed_hosts()  # type: ignore[attr-defined]
         if "*" in allowed:
             return True
-        return _hostname(urlparse(origin).netloc) in allowed
+        parsed = urlparse(origin)
+        scheme = parsed.scheme.lower()
+        if scheme not in _DEFAULT_PORTS:
+            return False
+        name = _hostname(parsed.netloc)
+        host = self.headers.get("Host") or ""
+        return (
+            name in allowed
+            and name == _hostname(host)
+            and _port(parsed.netloc, scheme) == _port(host, scheme)
+        )
 
     def _read_body(self) -> dict[str, Any] | None:
         length = _int_or_zero(self.headers.get("Content-Length"))
-        if length > _MAX_BODY_BYTES:
+        if length > setting("dashboard.max_request_body_bytes", _MAX_BODY_BYTES):
             self._send_json(
                 {"error": "that request is too large"},
                 status=HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
@@ -692,6 +722,22 @@ def _hostname(netloc: str) -> str:
         end = value.find("]")
         return value[: end + 1] if end != -1 else value
     return value.split(":", 1)[0]
+
+
+#: The port an origin without one means, by scheme.
+_DEFAULT_PORTS = {"http": "80", "https": "443"}
+
+
+def _port(netloc: str, scheme: str) -> str:
+    """The port part of a ``Host``/``Origin`` value, or *scheme*'s default.
+
+    What follows the host :func:`_hostname` reads, after a ``:``; an empty or
+    missing port is the default one, as a browser writes it.
+    """
+    value = netloc.strip().lower()
+    rest = value[len(_hostname(netloc)):]
+    port = rest[1:] if rest.startswith(":") else rest
+    return port or _DEFAULT_PORTS.get(scheme, "")
 
 
 def _first(values: list[str] | None) -> str:

@@ -1,0 +1,36 @@
+dr = "DR-013"
+title = "Pro vs. Public Edition — GUI Is the Only Current Differentiator"
+file = "docs/DecisionRecords/DR-013-pro-public-edition-gui-differentiator.md"
+status = "superseded by DR-032"
+
+[[claim]]
+id = "DR-013.c1"
+quote = 'the **only** edition differentiator is the desktop GUI: `src/gui/` ships in the Pro edition only.'
+kind = "architecture"
+scope = "out-of-scope"
+reason = "Superseded by DR-032: the web dashboard ships in both editions. The rule as written is AutoSE.DR.DR_013.guiProOnly; its conflict with DR-032 is AutoSE.DR.DR_013.superseded_by_DR_032."
+python = []
+
+[[claim]]
+id = "DR-013.c2"
+quote = 'no such restriction may be introduced through an unrelated code change — a future capability-tiering decision must supersede this DR, not quietly narrow it in passing.'
+kind = "process"
+scope = "out-of-scope"
+reason = "Documentation/process rule about edition changes."
+python = []
+
+[[claim]]
+id = "DR-013.c3"
+quote = "Because `src/logic/` and `src/tui/` are edition-agnostic by construction (per DR-002), packaging the two editions is a build-time inclusion/exclusion of the `src/gui` adapter against one shared codebase"
+kind = "architecture"
+scope = "model"
+reason = ""
+python = []
+
+[[claim]]
+id = "DR-013.c4"
+quote = "There is no tier restriction, no tool-access restriction, and no model-capability restriction between editions today."
+kind = "architecture"
+scope = "out-of-scope"
+reason = "Superseded by DR-032 and DR-054: the knowledge layer and the Design stage's decision record are Pro-only. What still holds, no edition switch in src/, is DR-013.c3."
+python = []

@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-10-18
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `src/logic/common/allowances.py` (`_split_chain`, `_chain_patterns`, `AllowanceOffer.also`/`every`/`label`, `standing_for`); the bridge's approval payload, `resolve_approval`, `add_allowance` and `_ask`; `TerminalApprovalGate`; the "Always allow" button in `app.js`. Refines DR-048 and DR-050.
+- **Scope:** `src/logic/common/allowances.py` (`_split_chain`, `_chain_patterns`, `AllowanceOffer.also`/`every`/`label`, `standing_for`); the bridge's approval payload, `resolve_approval`, `add_allowance` and `_ask`; `TerminalApprovalGate`; the "Always allow" button in `app.js`. Refines DR-048 and DR-050. Amended by DR-048 (2026-12-12): `_split_chain` and `_chain_patterns` are removed; a chain is one command.
 
 ## Context
 
@@ -27,6 +27,12 @@ missing exactly where it was wanted.
 - The once-only note names what the syntax does (writes to a file, pipes into
   another program, runs a command inside it) instead of listing every symbol.
 
+**Amended (2026-12-12, GHSA-6r79-m84v-487c and GHSA-h364-hrpq-qcrq):** Chains are no longer judged part by part. Under DR-048's
+amendment a standing yes covers the exact command it was given for, and a chain is one command:
+"Always allow" on `cd app && python gen_docs.py` covers exactly that chain, never
+`python gen_docs.py` alone or a chain that reuses its parts. The rest of this record no longer
+applies.
+
 ## Consequences
 
 ### Positive
@@ -41,3 +47,16 @@ missing exactly where it was wanted.
   but the directory a command runs in is not part of the allowance.
 - Quoted text that contains shell syntax (`echo 'a && b'`) is still treated as
   syntax and stays once-only: a conservative miss, not a hole.
+
+## Alternatives considered
+
+### List every shell symbol in the once-only note
+
+Not taken: the note names what the syntax does (writes to a file, pipes into another program, runs
+a command inside it) instead of listing every symbol.
+
+### Judge a chain of commands part by part
+
+This record's own decision, replaced by the GHSA-6r79-m84v-487c and GHSA-h364-hrpq-qcrq amendment
+above: a chain is one command, and an allowance for it covers exactly that chain. The rest of this
+record no longer applies.

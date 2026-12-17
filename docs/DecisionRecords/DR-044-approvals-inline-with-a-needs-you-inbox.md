@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-10-18
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `_Live.allowed_tools`, `resolve_approval(scope=…)` and `revoke_allowance` in `src/gui/bridge.py`; `POST /api/approval` (`scope`) and `POST /api/allowances` in `src/gui/server.py`; the approval cards, the "Needs you" section and the allowance chips in `src/gui/static/{index.html,app.css,app.js}`. Refines DR-012's dashboard surface; the gate itself is unchanged.
+- **Scope:** `_Live.allowed_tools`, `resolve_approval(scope=…)` and `revoke_allowance` in `src/gui/bridge.py`; `POST /api/approval` (`scope`) and `POST /api/allowances` in `src/gui/server.py`; the approval cards, the "Needs you" section and the allowance chips in `src/gui/static/{index.html,app.css,app.js}`. Refines DR-012's dashboard surface; the gate itself is unchanged. Amended for a Stop and an Allow on the same card (GHSA-v5qj-6p4g-8jr9): `resolve_approval`, `_ask` and `_deny_pending` in `src/gui/bridge.py`. Amended for a stop asked while the terminal's approval prompt is up (GHSA-j6r3-9hgm-fmq4): `TerminalApprovalGate.request` and `_refuse_stopped` in `src/tui/approval.py`.
 
 ## Context
 
@@ -43,6 +43,17 @@ rejecting several at once.
   each back (`POST /api/allowances`), and end when the session is closed. A
   run the person asked to stop still refuses every call (DR-030).
 - The approval overlay is removed.
+
+**Amended (2026-12-12, GHSA-v5qj-6p4g-8jr9):** A Stop refuses every call waiting on a card, and
+an answer that reaches the card later does not overwrite that refusal.
+In the dashboard, a call waiting in a run the person stopped is refused, and an Allow that reaches its card after the stop is refused too (409): the first answer stands.
+The waiting call also checks the stop again when it wakes, so a yes is never read in a stopped run.
+
+**Amended (2026-12-12, GHSA-j6r3-9hgm-fmq4):** The first ctrl-c at the terminal's approval
+prompt asks the run to stop and leaves the prompt reading, so the stop is checked again once
+the prompt returns.
+In the terminal, a stop asked while the approval prompt is up refuses the call, whatever is typed after it: a bare Enter, `y` or `a`.
+The person is told "not running … — you asked this run to stop", as for a call reached after a stop.
 
 ## Consequences
 

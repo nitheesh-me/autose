@@ -1,0 +1,100 @@
+dr = "DR-057"
+title = "Allow Rules That Last: Saved With the Session, and for a Workspace"
+file = "docs/DecisionRecords/DR-057-allow-rules-that-last.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-057.c1"
+quote = "Every change, from a question card, the Allowed page or the terminal's `a`, is saved at once when the session is already on disk, else with its first turn."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.session.Session.keep_allowances", "gui.bridge.SessionBridge._keep_allowances", "tui.approval.TerminalApprovalGate._save"]
+
+[[claim]]
+id = "DR-057.c2"
+quote = "its rules are sealed with an HMAC over the workspace path, the session id and the rules, made with a key kept in the user's config directory. A session whose rules do not match their seal (one that came in a clone, was edited by hand, or was saved on another computer) reopens with none of them, and says so."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.saved_allowances.AllowanceFile.seal", "logic.saved_allowances.AllowanceFile.restore", "logic.saved_allowances._mac", "logic.session.Session.restore", "logic.session.Session.dropped_allowances"]
+
+[[claim]]
+id = "DR-057.c3"
+quote = "They live in `<user config dir>/allowances.json`, keyed by the workspace's resolved path, never in the workspace"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.saved_allowances.AllowanceFile.for_workspace", "logic.saved_allowances.AllowanceFile.path"]
+
+[[claim]]
+id = "DR-057.c4"
+quote = "Every read goes back to the file, so a rule added in the dashboard reaches a terminal open on the same workspace at its next question."
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.saved_allowances.AllowanceFile.rules", "logic.saved_allowances.AllowanceFile._read", "gui.bridge.SessionBridge._workspace_rules", "tui.approval.TerminalApprovalGate._workspace"]
+
+[[claim]]
+id = "DR-057.c5"
+quote = "Each stored rule, from either place, goes through `allowance_for_rule` (and so `offer_for`) as a rule typed by hand would, and must come back exactly as written. A rule today's rules would refuse (`rm`, a wrapper, a tidied URL) is dropped with its reason, not trusted."
+kind = "safety"
+scope = "out-of-scope"
+reason = "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies. Stated as written and refuted in DR_057.risky_rules_superseded."
+python = ["logic.saved_allowances.recheck_rule", "logic.saved_allowances._recheck_all", "logic.common.allowances.allowance_for_rule"]
+
+[[claim]]
+id = "DR-057.c6"
+quote = "A call runs without asking when `standing_for(request, session rules + workspace rules)` covers it: in the dashboard's `_ask`, for calls already waiting when a rule is added, and in the terminal gate. A chain may be covered by parts from both."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.allowances.standing_for", "gui.bridge.SessionBridge._ask", "gui.bridge.SessionBridge._rules_for", "gui.bridge.SessionBridge.add_allowance", "tui.approval.TerminalApprovalGate._decide"]
+
+[[claim]]
+id = "DR-057.c7"
+quote = "Scheduled and watched runs (DR-047) do not use workspace rules: their gated calls are still refused unless the dashboard was started with `--yes`."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge._rules_for", "gui.bridge.SessionBridge._ask"]
+
+[[claim]]
+id = "DR-057.c8"
+quote = "`POST /api/allowances` takes `scope` (`\"session\"`, the default, or `\"workspace\"`) for add and revoke. Adding a session's own rule for the workspace moves it there"
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["gui.bridge.SessionBridge.add_allowance", "gui.bridge.SessionBridge.revoke_allowance", "gui.bridge.SessionBridge._add_workspace_allowance", "gui.bridge.SessionBridge._revoke_workspace_allowance", "gui.bridge._require_scope"]
+
+[[claim]]
+id = "DR-057.c9"
+quote = "The terminal has no command to add a workspace rule; it honours them and lists them in `/tools`."
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["tui.approval.TerminalApprovalGate.workspace_allowed", "tui.commands._tools"]
+
+[[claim]]
+id = "DR-057.c10"
+quote = "Now a rules file that resolves inside the workspace is never used: no workspace rule is read from it or saved to it, and session rules are neither sealed nor restored, with a note saying why."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.saved_allowances.AllowanceFile.inside_workspace", "logic.saved_allowances.AllowanceFile.rules", "logic.saved_allowances.AllowanceFile.add", "logic.saved_allowances.AllowanceFile.seal", "logic.saved_allowances.AllowanceFile.restore"]
+
+[[claim]]
+id = "DR-057.c11"
+quote = "Separately, `write_file`, `edit_file`, `read_file` and `search_files` refuse any path in AutoSE's own settings folder (the user's config directory), also when it is spelled in another case or Unicode form or reached by another name, so the agent can neither write the rules, `config.yaml` or the stored keys there nor read the key that seals session rules for every workspace. `git_diff` refuses a path there too, and checks every file a diff covers (listed raw by git, then matched as the edit and read tools match it) and leaves out those in the folder, so a repository that tracks the folder (a dotfiles repository at the home directory, the workspace at or below it) cannot show them whatever pathspec reaches git."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.workspace.Workspace.settings_refusal", "logic.common.workspace.Workspace.in_settings", "logic.common.tools.filesystem.write_file", "logic.common.tools.editing.edit_file", "logic.common.tools.filesystem.read_file", "logic.common.tools.filesystem.search_files", "logic.common.tools.git._pathspec", "logic.common.tools.git._without_settings"]
+
+[[claim]]
+id = "DR-057.c12"
+quote = "A stored rule still goes through `allowance_for_rule` and must come back exactly as written; under DR-048's amended rule a command rule means exactly that command, and one that expands something (`rm *`) is dropped with its reason."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.saved_allowances.recheck_rule", "logic.saved_allowances._recheck_all", "logic.common.allowances.allowance_for_rule"]

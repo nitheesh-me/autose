@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-10-18
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `Session.return_to_recorded_model`, `Session.refresh_api_key`, the key check at the start of `Session.stream` and the optional `listed` argument of `Session.use_provider` in `src/logic/session.py`; `CredentialStore.stamp` and `ProviderKey` in `src/logic/credentials.py`; `SessionBridge._return_to_record` and `SessionBridge._pick_up_keys` and their callers in `src/gui/bridge.py`; the session's `notice` in the dashboard state and the toast `src/gui/static/app.js` shows for it. **Refines DR-026 and DR-036.** Supersedes none.
+- **Scope:** `Session.return_to_recorded_model`, `Session.refresh_api_key`, the key check at the start of `Session.stream` and the optional `listed` argument of `Session.use_provider` in `src/logic/session.py`; `CredentialStore.stamp` and `ProviderKey` in `src/logic/credentials.py`; `SessionBridge._return_to_record` and `SessionBridge._pick_up_keys` and their callers in `src/gui/bridge.py`; the session's `notice` in the dashboard state and the toast `src/gui/static/app.js` shows for it. **Refines DR-026 and DR-036.** Supersedes none. Amended for a provider with a stored key and no usual address (GHSA-c5j5-hcg8-fwqh).
 
 ## Context
 
@@ -103,6 +103,8 @@ default.
 No key value appears in any event, payload or log line; only `mask_key`'s
 tail, as DR-036 requires.
 
+**Amended (2026-12-12, GHSA-c5j5-hcg8-fwqh):** the rule above checked the address only for a provider that needs a key, but `openai-compatible` needs none, has no usual address, and still sends a key stored for it (DR-036). A planted record naming it and its own address received the stored key. Now a record's address is followed with a stored key only when it is the provider's usual address: a provider that needs a key or has a stored one is held to its usual address, and one with no usual address then stays where it is, saying why. A provider with no key stored still follows the record's address, since no key goes with it.
+
 ## Consequences
 
 ### Positive
@@ -129,3 +131,24 @@ tail, as DR-036 requires.
   provider.
 - The terminal's `--resume` still starts on the configured model, so the two
   interfaces differ on purpose here.
+
+## Alternatives considered
+
+### Use the record's address when it names the default's provider
+
+Rejected: the default's address is kept, since a session must not be sent back to an address that
+may be dead.
+
+### Follow a recorded address with a stored key for a provider that needs none
+
+This record's rule until the GHSA-c5j5-hcg8-fwqh amendment above: the address was checked only for
+a provider that needs a key. Replaced by following a recorded address with a stored key only when
+it is the provider's usual address.
+
+### Change the default when a session goes back to its provider
+
+Rejected: reopening an old session is not a choice of what the next one starts on.
+
+### Send a turn whose key was removed
+
+Rejected: it is refused instead, rather than sending a request that fails with a 401.

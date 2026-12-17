@@ -1,0 +1,76 @@
+dr = "DR-014"
+title = "Streaming Rounds Carry Their Own Tool Calls (One Generation per Round)"
+file = "docs/DecisionRecords/DR-014-single-generation-streaming-rounds.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-014.c1"
+quote = 'the **final** chunk of every stream carries `StreamChunk.result`, a fully assembled `CompletionResult` equivalent to what `complete()` would have returned for the same request — content, tool calls, usage, and finish reason.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.inference.types.StreamChunk.is_final", "logic.inference.openai_compatible._StreamAccumulator.finish", "logic.inference.ollama_chat._NativeAccumulator.finish"]
+
+[[claim]]
+id = "DR-014.c2"
+quote = 'in particular stitching tool-call arguments back together across chunks, which are addressed by `index` rather than by `id` — is the responsibility of the provider implementation, at the DR-006 integration boundary.'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible._StreamAccumulator._absorb_tool_call", "logic.inference.openai_compatible._StreamAccumulator.absorb"]
+
+[[claim]]
+id = "DR-014.c3"
+quote = 'A streaming round never issues a second request to recover its tool calls, and the text the user sees is the text of the turn the loop acted on; the one exception is a stream that drops part-way, which is sent again once, with the text already shown marked as cut off and the re-sent answer shown below the mark.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._stream_round", "logic.common.agent.BaseAgent._iterate", "logic.inference.openai_compatible.OpenAICompatibleChatModel.stream", "logic.inference.openai_compatible.OpenAICompatibleChatModel._fall_back_to_complete"]
+
+[[claim]]
+id = "DR-014.c4"
+quote = 'A provider that ends a stream without a usable terminal state yields an empty result for that round, and the stream is not re-sent. The loop treats it like any silent turn: DR-019 nudges the model, and the call ends `empty_answer` (DR-016).'
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._stream_round", "logic.common.agent.BaseAgent._final_stop_reason"]
+
+[[claim]]
+id = "DR-014.c5"
+quote = 'The reference `openai-compatible` implementation already does exactly this when a backend rejects `stream: true`, so a non-SSE backend remains fully usable.'
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible.OpenAICompatibleChatModel.stream"]
+
+[[claim]]
+id = "DR-014.c6"
+quote = 'The `tool_call_malformed` event follows it before any text of the next round'
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._stream_round", "logic.common.agent.BaseAgent._iterate"]
+
+[[claim]]
+id = "DR-014.c7"
+quote = 'When no later reply is malformed, the text streamed after the last such line comes only from the replies that followed it.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._stream_round", "logic.common.agent.BaseAgent._iterate"]
+
+[[claim]]
+id = "DR-014.c8"
+quote = 'The provider then sends the round again, once, as a non-streaming request'
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible.OpenAICompatibleChatModel.stream"]
+
+[[claim]]
+id = "DR-014.c9"
+quote = 'A stream that drops before any answer text was shown (reasoning alone does not count) is sent again with no mark, since no answer text on screen needs one.'
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible.OpenAICompatibleChatModel.stream"]

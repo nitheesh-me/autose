@@ -52,7 +52,13 @@ from logic.automation import (
     UnknownAutomationError,
     run_watch_command,
 )
-from logic.common.allowances import Allowance, allowance_for_rule, offer_for, standing_for
+from logic.common.allowances import (
+    Allowance,
+    allowance_for_rule,
+    commands_confined,
+    offer_for,
+    standing_for,
+)
 from logic.common.approval import (
     APPROVAL_REQUIRED_TOOLS,
     EDIT_APPROVAL_TOOLS,
@@ -61,7 +67,7 @@ from logic.common.approval import (
     CallbackApprovalGate,
 )
 from logic.common.browse import list_workspace, read_workspace_file
-from logic.common.changes import FileChange
+from logic.common.changes import FileChange, never_restorable
 from logic.common.context import MIN_USABLE_CONTEXT_TOKENS
 from logic.common.events import CallbackEventSink, Event, EventSink
 from logic.common.processes import (
@@ -71,21 +77,31 @@ from logic.common.processes import (
     background_form,
     stop_managers,
 )
+from logic.common.sandbox import auto_approval_notice
 from logic.common.workspace import Workspace
-from logic.config import AutoSEConfig, load_config, save_workspace_context_limit
-from logic.connections import list_connections
-from logic.credentials import CredentialStore, ProviderKey
+from logic.config import (
+    AutoSEConfig,
+    key_from_elsewhere,
+    load_config,
+    own_config_file,
+    save_workspace_context_limit,
+)
+from logic.connections import allowed_key, list_connections
+from logic.credentials import CredentialStore, ProviderKey, validate_api_key
 from logic.diagnostics import diagnose
 from logic.errors import AutoSEError, ConfigurationError, WorkspaceEscapeError
 from logic.inference.catalog import ModelInfo
 from logic.inference.context_advice import advise_context, window_choices
 from logic.inference.registry import get_provider
+from logic.inference.settings import same_address
 from logic.persistence import (
     SESSIONS_DIRECTORY,
     FileSessionStore,
     QueuedRequest,
     SessionRecord,
+    same_session_file,
 )
+from logic.prompt_overrides import KNOWN_PROMPT_NAMES, built_in_prompts
 from logic.saved_allowances import AllowanceFile
 from logic.session import (
     Session,
@@ -96,8 +112,13 @@ from logic.session import (
     setup_from_config,
     shared_offer,
 )
+from logic.settings import DEFAULT, GROUPS, SETTINGS, Default, check_setting, setting
 from logic.tiers import SPARK, is_tier
-from logic.user_config import save_default_inference, user_config_dir
+from logic.user_config import (
+    save_default_inference,
+    update_yaml_scalars,
+    user_config_dir,
+)
 from logic.workflows import UnavailableTierError
 from logic.workflows.review import PlanDecision, PlanReview
 
@@ -137,6 +158,41 @@ APPROVAL_TIMEOUT_SECONDS = 900.0
 #: does not lose it — it is on disk and reopens from the rail.
 MAX_OPEN_SESSIONS = 6
 
+def dashboard_review_changes(changes: tuple[FileChange, ...]) -> str:
+    """How a stopped run tells the person to review or revert the files it
+    changed (DR-045, #105): with this page's controls, and only those it shows
+    for that run. The terminal's `/diff` and `/undo` mean nothing here; typed
+    into the request box they start a run.
+
+    "See the diff" opens the diff viewer on its own card's run. That viewer
+    shows "Undo these changes" only on the run the whole-run undo reverts
+    (`Session._turn_to_undo`, #102). The stopped run is the newest, so when
+    undo could put back one of its changes it is that run, and only then is
+    the button named. (In #102's fallback, when no run holds a change undo
+    could put back, the button is shown on the stopped run too, but it would
+    put nothing back, so it is not named.) When AutoSE kept no copy of any change, there is
+    nothing to review or undo, so no control is named and the message says
+    why. The session bar's Changes button is never named: at 760px or narrower
+    its label is hidden and only its icon shows, so "the Changes button" would
+    name nothing.
+    """
+    if any(never_restorable(change) is None for change in changes):
+        return (
+            'Review them with "See the diff" below; "Undo these changes" there '
+            "puts back what it can."
+        )
+    if any(change.restorable for change in changes):
+        return 'Review them with "See the diff" below.'
+    if changes:
+        why = "; ".join(
+            f"{change.path}: {never_restorable(change)}" for change in changes
+        )
+        return (
+            "AutoSE kept no copy of their contents, so they cannot be reviewed "
+            f"or undone here ({why})."
+        )
+    return ""
+
 #: Where the commands a person saved as watchers are vouched for (DR-047):
 #: outside every workspace, so a repository cannot vouch for its own.
 TRUSTED_COMMANDS_FILENAME = "trusted-watchers.json"
@@ -155,6 +211,10 @@ _QUEUE_LIMIT = 2_000
 #: calls, approvals and verdicts of even a long run.
 _TIMELINE_LIMIT = 400
 
+#: Timeline entries a full timeline keeps: what a page that opens late needs to draw
+#: the stages and mark them (DR-033, #32, #181).
+_PINNED_EVENTS = frozenset({"workflow_started", "stage_started"})
+
 #: How far back a session strip's timeline reaches.
 LANE_SECONDS = 30 * 60
 
@@ -163,6 +223,14 @@ _STREAM_TAIL = 6_000
 
 #: Event types that are deltas of a stream rather than steps of the run.
 _STREAMED_EVENTS = frozenset({"agent_reasoning_delta", "stage_output_delta"})
+
+#: Put into the live answer when a dropped stream is sent again (DR-014,
+#: amended; #22): what streamed above it was cut off, and what follows is the
+#: answer the run acts on.
+_RESENT_MARK = (
+    "\n\n*— the connection dropped part-way: the text above was cut off, "
+    "and the answer below replaces it —*\n\n"
+)
 
 #: More than a handful of dashboards on one session is a bug, not a use case:
 #: every subscriber is a thread parked on a socket.
@@ -186,7 +254,7 @@ class _Subscriber:
 
     def __init__(self) -> None:
         self.frames: queue.Queue[tuple[int, dict[str, Any]]] = queue.Queue(
-            maxsize=_QUEUE_LIMIT
+            maxsize=setting("dashboard.queue_limit", _QUEUE_LIMIT)
         )
         #: Set when a frame had to be dropped. The stream then tells the
         #: browser to refetch state rather than pretending it is up to date.
@@ -199,7 +267,9 @@ class _Bus:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._subscribers: list[_Subscriber] = []
-        self._history: deque[tuple[int, dict[str, Any]]] = deque(maxlen=_FRAME_HISTORY)
+        self._history: deque[tuple[int, dict[str, Any]]] = deque(
+            maxlen=setting("dashboard.frame_history", _FRAME_HISTORY)
+        )
         self._sequence = 0
 
     def publish(self, frame: dict[str, Any]) -> None:
@@ -223,7 +293,9 @@ class _Bus:
         """
         subscriber = _Subscriber()
         with self._lock:
-            if len(self._subscribers) >= _MAX_SUBSCRIBERS:
+            if len(self._subscribers) >= setting(
+                "dashboard.max_subscribers", _MAX_SUBSCRIBERS
+            ):
                 raise BridgeError(
                     "too many dashboards are connected to this session", status=503
                 )
@@ -286,6 +358,8 @@ class _PlanPending:
             "requirements": [dict(item) for item in self.review.requirements],
             "pass_number": self.review.pass_number,
             "problem": self.review.problem,
+            "files_changed": list(self.review.files_changed),
+            "after_execute": self.review.after_execute,
         }
 
 
@@ -337,7 +411,7 @@ class _Live:
         # rather than because a run stopped; the page says which.
         self.queue_reopened = False
         # DR-044, DR-048: what the person said may run unasked for the rest of
-        # this session, by key: a command's leading words, a host, or a tool.
+        # this session, by key: an exact command, a host, or a tool.
         # DR-057: saved with the session, so a reopened one starts from the
         # rules it had; the workspace's rules are kept apart, outside it.
         self.allowances: dict[str, Allowance] = {item.key: item for item in session.allowances}
@@ -429,24 +503,34 @@ class _Live:
 
     def record(self, payload: dict[str, Any]) -> None:
         """Keep one event of the running turn, bounded (DR-033)."""
+        stream_tail_chars = setting("dashboard.stream_tail_chars", _STREAM_TAIL)
         kind = payload.get("event")
         message = str(payload.get("message") or "")
         if kind == "stage_output_delta":
-            self.narration = (self.narration + message)[-_STREAM_TAIL:]
+            self.narration = (self.narration + message)[-stream_tail_chars:]
         elif kind == "agent_reasoning_delta":
-            self.thinking = (self.thinking + message)[-_STREAM_TAIL:]
+            self.thinking = (self.thinking + message)[-stream_tail_chars:]
         elif kind == "agent_reasoning":
-            self.thinking = (self.thinking + message + "\n")[-_STREAM_TAIL:]
+            self.thinking = (self.thinking + message + "\n")[-stream_tail_chars:]
         self._note_strip(kind, payload.get("data") or {})
         if kind in _STREAMED_EVENTS:
             return
         if kind == "stage_started":
             # The card shows the running stage's output, not the last one's.
             self.narration = ""
-        if len(self.timeline) >= _TIMELINE_LIMIT:
-            # Keep the head — `workflow_started` names the stages — and drop
-            # the oldest of the rest.
-            del self.timeline[1]
+        if len(self.timeline) >= setting("dashboard.timeline_limit", _TIMELINE_LIMIT):
+            # Keep the head, `workflow_started`, which names the stages and
+            # comes third when the tier was classified first (#32), and each
+            # `stage_started`, which marks its station (#181); drop the oldest
+            # of the rest. Only if every later entry is one of those does a
+            # `stage_started` go, the oldest, so the timeline stays bounded.
+            later = range(1, len(self.timeline))
+            events = [entry.get("event") for entry in self.timeline]
+            oldest = next(
+                (index for index in later if events[index] not in _PINNED_EVENTS),
+                next((index for index in later if events[index] != "workflow_started"), 1),
+            )
+            del self.timeline[oldest]
         self.timeline.append(payload)
 
     @property
@@ -464,13 +548,21 @@ class SessionBridge:
         config_path: str | Path | None = None,
         default_tier: str | None = None,
         resume: str | None = None,
-        approval_timeout: float = APPROVAL_TIMEOUT_SECONDS,
+        approval_timeout: float | Default = DEFAULT,
         credentials: CredentialStore | None = None,
         clock: Callable[[], float] = time.time,
         automation_interval: float = TICK_SECONDS,
         command_runner: CommandRunner = run_watch_command,
     ) -> None:
+        approval_timeout = setting(
+            "dashboard.approval_timeout_seconds",
+            APPROVAL_TIMEOUT_SECONDS,
+            approval_timeout,
+        )
         self._config = config
+        #: The provider and address configured at start-up: the only ones a
+        #: reload gives ``AUTOSE_API_KEY`` to (DR-036, GHSA-m4wq-v2vg-x428).
+        self._environment_key_for = (config.inference.provider, config.inference.base_url)
         #: API keys (DR-036). Written from the settings page, read when a
         #: session switches provider; never put into a payload.
         self._credentials = credentials or CredentialStore()
@@ -509,6 +601,10 @@ class SessionBridge:
         #: The default's key, followed as the credentials file changes, so a
         #: new session never starts on a key that was replaced (DR-058).
         self._default_key: ProviderKey | None = None
+        #: The address the default's key follower was built for: a move to
+        #: another address rebuilds it, so a fallback key from elsewhere is
+        #: never carried to a server it was not given for (GHSA-m4wq-v2vg-x428).
+        self._default_key_at = ""
         self._resolve(resume=resume)
         self._pick_up_keys()
 
@@ -601,6 +697,10 @@ class SessionBridge:
         except AutoSEError as exc:
             self._problem = str(exc)
             return None
+        # DR-045 (#105): a stop says how to review or revert what it changed
+        # with this page's controls, not the terminal's /diff and /undo, and
+        # names only the ones shown for the stopped run (#102).
+        session.review_changes_with(dashboard_review_changes)
         live = _Live(session, events=events)
         holder.append(live)
         _restore_queue(live)
@@ -658,7 +758,11 @@ class SessionBridge:
             self._require_nothing_running("reload the configuration")
             try:
                 self._config = _apply_overrides(
-                    load_config(self._config_path, workspace_root=self._config.workspace_root),
+                    load_config(
+                        self._config_path,
+                        workspace_root=self._config.workspace_root,
+                        environment_key_for=self._environment_key_for,
+                    ),
                     self._config,
                 )
             except ConfigurationError as exc:
@@ -688,7 +792,9 @@ class SessionBridge:
         It is stored like any provider's key: in the owner-only credentials
         file, never in ``config.yaml``. With none typed, a stored key is
         reused only to reach the address it was saved with, so one server's
-        key is never sent to another.
+        key is never sent to another. A key from outside the credentials file
+        (``AUTOSE_API_KEY``, a hand-written ``inference.api_key``) may reach
+        that same server, but is never saved into the file.
         """
         from logic.config import config_search_paths, find_config_file
         from logic.inference.discovery import probe_runtime
@@ -703,11 +809,39 @@ class SessionBridge:
             self._require_nothing_running("connect to another server")
             current = self._config.inference
         typed = (api_key or "").strip()
+        if typed:
+            # A typed key the store would refuse is refused before the probe,
+            # so the server is never sent it (DR-036, #157).
+            try:
+                validate_api_key(typed)
+            except ConfigurationError as exc:
+                raise BridgeError(str(exc)) from exc
         key = typed
-        if not key and current.provider == "openai-compatible" and _same_address(
+        only = allowed_key(url, self._config.keyless_addresses())
+        if not key and only is not None:
+            # Saved as the user's own, an address a workspace file chose would
+            # get their key from the next start on (GHSA-c5j5-hcg8-fwqh). A key
+            # typed for it here is the person's own choice of address.
+            raise BridgeError(
+                f"{url} comes from this workspace's config file, so it is not saved as "
+                "your server: your key would go there. Type the server's key to connect "
+                "to it anyway, or write the address in your own config file.",
+                status=409,
+            )
+        #: The key to keep in the credentials file: one typed, or the one
+        #: already stored for this very server. Never a key from outside the
+        #: file (AUTOSE_API_KEY, a hand-written `inference.api_key`): those
+        #: stay where they came from (GHSA-m4wq-v2vg-x428).
+        keep = typed
+        same_server = current.provider == "openai-compatible" and same_address(
             current.base_url, url
-        ):
-            key = self._credentials.resolve("openai-compatible") or current.api_key
+        )
+        if not key and same_server:
+            try:
+                keep = self._credentials.usable("openai-compatible")
+            except ConfigurationError as exc:
+                raise BridgeError(str(exc)) from exc
+            key = keep or current.api_key
         runtime = probe_runtime(get_provider("openai-compatible"), base_url=url, api_key=key)
         if not runtime.reachable:
             error = runtime.error or ""
@@ -743,13 +877,14 @@ class SessionBridge:
             document = yaml.safe_load(target.read_text(encoding="utf-8")) or {}
         inference = dict(document.get("inference") or {})
         inference.update(provider="openai-compatible", base_url=runtime.base_url, model=chosen)
-        # A key written into the file by hand was for the old server.
-        inference.pop("api_key", None)
+        if not same_server:
+            # A key written into the file by hand was for the old server.
+            inference.pop("api_key", None)
         document["inference"] = inference
         try:
-            if key:
-                self._credentials.save("openai-compatible", key)
-            else:
+            if keep:
+                self._credentials.save("openai-compatible", keep)
+            elif not same_server:
                 self._credentials.delete("openai-compatible")
         except ConfigurationError as exc:
             raise BridgeError(str(exc)) from exc
@@ -757,6 +892,110 @@ class SessionBridge:
         target.write_text(yaml.safe_dump(document, sort_keys=False), encoding="utf-8")
         self._config_path = target
         return self.reload()
+
+    def settings_view(self) -> dict[str, Any]:
+        """The ``settings:`` section and the prompts, for the Settings panel
+        (DR-021): each with its default, the value in force, and which file
+        set it."""
+        with self._lock:
+            config = self._config
+        try:
+            target = str(
+                own_config_file(self._config_path, config.resolve_workspace_root())
+            )
+            refused = ""
+        except ConfigurationError as exc:
+            target, refused = "", str(exc)
+        rows = [
+            {
+                "key": key,
+                "kind": spec.kind,
+                "help": spec.help,
+                "default": spec.default,
+                "value": config.settings.get(key, spec.default),
+                "source": (
+                    "workspace"
+                    if key in config.settings_from_workspace
+                    else "yours"
+                    if key in config.settings
+                    else "default"
+                ),
+                "minimum": spec.minimum,
+                "maximum": 1 if spec.fraction else None,
+                "workspace": spec.workspace,
+            }
+            for key, spec in SETTINGS.items()
+        ]
+        built_in = built_in_prompts()
+        return {
+            "file": target,
+            "refused": refused,
+            "groups": [
+                {
+                    "name": name,
+                    "title": title,
+                    "settings": [
+                        row
+                        for key, row in zip(SETTINGS, rows, strict=True)
+                        if key.split(".")[0] == name
+                    ],
+                }
+                for name, title in GROUPS.items()
+            ],
+            "prompts": [
+                {
+                    "name": name,
+                    "default": built_in[name],
+                    "value": config.prompt_overrides.get(name, built_in[name]),
+                    "changed": name in config.prompt_overrides,
+                }
+                for name in KNOWN_PROMPT_NAMES
+            ],
+        }
+
+    def change_setting(self, kind: str, key: str, value: Any) -> dict[str, Any]:
+        """Save one setting or prompt to the user's own config file, or reset it
+        with *value* ``None``, and use it from now on (DR-021). A setting is read
+        where it is used, so it applies to what starts after the change; a
+        prompt applies to sessions opened after it."""
+        if kind == "setting":
+            try:
+                checked = None if value is None else check_setting(key, value)
+            except ConfigurationError as exc:
+                raise BridgeError(str(exc)) from exc
+            dotted = f"settings.{key}"
+        elif kind == "prompt":
+            if key not in KNOWN_PROMPT_NAMES:
+                raise BridgeError(f"there is no prompt named {key!r}")
+            if value is not None and (not isinstance(value, str) or not value.strip()):
+                raise BridgeError(
+                    "a prompt cannot be empty; reset it to use the built-in one"
+                )
+            checked = value
+            dotted = f"prompts.{key}"
+        else:
+            raise BridgeError(f"'{kind}' is not setting or prompt")
+        with self._lock:
+            root = self._config.resolve_workspace_root()
+            try:
+                target = own_config_file(self._config_path, root)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                update_yaml_scalars(target, {dotted: checked})
+                fresh = load_config(
+                    target,
+                    workspace_root=self._config.workspace_root,
+                    environment_key_for=self._environment_key_for,
+                )
+            except ConfigurationError as exc:
+                raise BridgeError(str(exc)) from exc
+            self._config_path = target
+            self._config = replace(
+                self._config,
+                settings=fresh.settings,
+                settings_from_workspace=fresh.settings_from_workspace,
+                prompt_overrides=fresh.prompt_overrides,
+            )
+        return self.settings_view()
 
     def new_session(self) -> dict[str, Any]:
         """Open a fresh session beside whatever else is running (DR-031)."""
@@ -843,11 +1082,40 @@ class SessionBridge:
                 self._open_session(None)
         return self._broadcast_state()
 
+    def _open_on_file(self, session_id: str, *, cautious: bool) -> _Live | None:
+        """The open session whose file *session_id* names, if any.
+
+        Not only ``self._open.get``: ids that differ in characters the store
+        drops (``x`` and ``x.``), or only in case on a case-insensitive file
+        system, name one file (GHSA-h38m-xqhp-7jx9). The file the id reads is
+        asked first: a record whose own id is open is that session. Then any
+        open id that names the same file (`same_session_file`), whether or not
+        it has been saved yet: compared case-folded with *cautious* (a
+        delete), so a guard errs towards refusing; as written otherwise (a
+        rename), so it never redirects to a session the file does not belong
+        to. Caller holds the lock.
+        """
+        live = self._open.get(session_id)
+        if live is not None:
+            return live
+        record = self._store.load(session_id)
+        if record is not None and record.id in self._open:
+            return self._open[record.id]
+        # One file on every file system (`x.` for `x`), saved yet or not.
+        return next(
+            (
+                one
+                for one in self._open.values()
+                if same_session_file(one.id, session_id, fold_case=cautious)
+            ),
+            None,
+        )
+
     def rename_session(self, session_id: str, name: str) -> dict[str, Any]:
         """Give a session a name, open or stored; an empty name clears it."""
         name = " ".join(str(name).split())[:80]
         with self._lock:
-            live = self._open.get(session_id)
+            live = self._open_on_file(session_id, cautious=False)
             if live is None:
                 record = self._store.load(session_id)
                 if record is None:
@@ -860,7 +1128,7 @@ class SessionBridge:
 
     def delete_session(self, session_id: str) -> dict[str, Any]:
         with self._lock:
-            if session_id in self._open:
+            if self._open_on_file(session_id, cautious=True) is not None:
                 raise BridgeError(
                     "that session is open — close it first",
                     status=409,
@@ -910,6 +1178,8 @@ class SessionBridge:
         inference = session.inference if session is not None else (
             setup.inference if setup is not None else None
         )
+        confined = commands_confined()
+        unconfined = None if confined else auto_approval_notice()
         state: dict[str, Any] = {
             "version": __version__,
             "ready": session is not None,
@@ -920,7 +1190,7 @@ class SessionBridge:
             "sequence": sequence,
             "focus": focus,
             "open": desk,
-            "max_open": MAX_OPEN_SESSIONS,
+            "max_open": setting("dashboard.max_open_sessions", MAX_OPEN_SESSIONS),
             "running_elsewhere": running_elsewhere,
             "tiers": tier_payloads(),
             "auto_approve": self._config.auto_approve,
@@ -929,10 +1199,26 @@ class SessionBridge:
             "require_edit_approval": self._config.require_edit_approval,
             "gated_tools": sorted(
                 APPROVAL_REQUIRED_TOOLS
-                | (EDIT_APPROVAL_TOOLS if self._config.require_edit_approval else frozenset())
+                | (
+                    EDIT_APPROVAL_TOOLS
+                    if self._config.require_edit_approval
+                    else frozenset()
+                )
             ),
+            # DR-086 (GHSA-29vr-ww96-qrqg): whether commands run in a sandbox,
+            # and, with auto-approval or YOLO on and no sandbox, the warning
+            # that commands run unread and unconfined. Worked out on every
+            # snapshot, so a reload or a YOLO switch keeps it current.
+            "commands_confined": confined,
+            # True when a command may run unconfined: no sandbox, and not
+            # `sandbox.mode: require` (which refuses every command instead).
+            "commands_unconfined": unconfined is not None,
             "warnings": warnings_payload(
-                self._config.warnings, setup.warnings if setup else ()
+                self._config.warnings,
+                setup.warnings if setup else (),
+                (unconfined,)
+                if unconfined and (self._config.auto_approve or self._yolo)
+                else (),
             ),
             "runtimes": [
                 runtime_payload(runtime) for runtime in (setup.runtimes if setup else ())
@@ -988,6 +1274,7 @@ class SessionBridge:
                     "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
                     "history": [],
                     "changes": [],
+                    "undo_turn": None,
                 }
             )
             return state
@@ -1056,6 +1343,9 @@ class SessionBridge:
                 "changes": [
                     change_payload(change) for change in session.last_changes
                 ],
+                # The run "Undo these changes" reverts: the newest with a change
+                # undo could put back, not always the newest that wrote (#102).
+                "undo_turn": session.undo_turn,
             }
         )
         return state
@@ -1083,6 +1373,13 @@ class SessionBridge:
             "waiting": len(live.pending),
             "queued": len(live.queue),
             "plan_waiting": live.plan_pending is not None,
+            # #37: how many files a waiting re-plan comes after, for the inbox.
+            "plan_files_changed": (
+                len(live.plan_pending.review.files_changed) if live.plan_pending else 0
+            ),
+            "plan_after_execute": bool(
+                live.plan_pending and live.plan_pending.review.after_execute
+            ),
             "queue_held": live.queue_held,
             "queue_reopened": live.queue_held and live.queue_reopened,
             "turns": len(session.history),
@@ -1108,7 +1405,7 @@ class SessionBridge:
     def changes(
         self, session_id: str | None = None, *, turn: int | None = None
     ) -> dict[str, Any]:
-        """One turn's writes, with diffs — the last turn's by default (DR-024).
+        """One turn's writes, with diffs — by default the turn undo would revert (DR-024, #102).
 
         *turn* is an index into the session's history, so the Changes tab can
         read any turn's diffs on demand rather than receiving every diff of
@@ -1203,7 +1500,9 @@ class SessionBridge:
         """Start a turn on a worker thread. Returns as soon as it is running.
 
         With *queue*, a prompt for a session that is already working waits in
-        that session's queue and starts when the running turn ends (DR-042).
+        that session's queue. It starts when the running turn succeeds; after a
+        turn that failed or was stopped, or behind a queue already paused, it
+        waits for Resume (DR-042). The answer's "held" says which.
 
         *unattended* is for the automation runner only (DR-047). A prompt a
         person sends — even into a session a schedule opened — is attended,
@@ -1230,13 +1529,24 @@ class SessionBridge:
                 live.queue.append(item)
                 _keep_queue(live)
                 self._publish_for(live, {"kind": "queue", **live.queue_payload()})
-                return {"queued": True, "id": item["id"], "session": live.id}
+                # "held": the queue was already paused, so this waits for Resume
+                # rather than for the run now working (DR-042).
+                return {
+                    "queued": True,
+                    "id": item["id"],
+                    "session": live.id,
+                    "held": live.queue_held,
+                }
             if live.running:
                 raise BridgeError(
-                    "a run is already working in this session; queue this one to "
-                    "start when it ends",
+                    "a run is already working in this session; queue this one "
+                    "to wait in the session's queue",
                     status=409,
                 )
+            # Cleared here, before Stop can be accepted for this turn, not by
+            # the worker's `stream` after it: a Stop in between would be
+            # shown as stopping, then wiped (#96).
+            live.session.clear_stop()
             live.running = True
             live.notice = ""
             live.unattended = unattended
@@ -1285,7 +1595,10 @@ class SessionBridge:
             live = self._target(session_id)
             if not live.running:
                 raise BridgeError("nothing is running in this session", status=409)
-        live.session.request_stop("you stopped this run from the dashboard")
+            # Under the lock `submit` clears the stop under, so this stop
+            # reaches the turn that was running when it was checked: never the
+            # next queued turn, started (and cleared) in between (#96).
+            live.session.request_stop("you stopped this run from the dashboard")
         # A call parked on an approval would otherwise hold the turn until the
         # approval timeout: the user has said stop, which is an answer.
         self._deny_pending(live, "the user stopped this run before the call was made")
@@ -1315,40 +1628,48 @@ class SessionBridge:
                 if pending is not None:
                     holder = live
                     break
+            if pending is not None and (pending.decision is not None or pending.answered.is_set()):
+                # A stop (DR-030), a timeout or another tab answered it first:
+                # the first answer stands (GHSA-v5qj-6p4g-8jr9).
+                pending = None
+            if pending is not None and holder is not None and approved and holder.session.stop_requested:
+                raise BridgeError(
+                    "this run was stopped, so the call is refused", status=409
+                )
             standing: Allowance | None = None
             offer_label = ""
             if pending is not None and holder is not None and approved and scope == "session":
                 # DR-048: the answer covers this call and every later one like
-                # it: the same command words, the same host, or the same tool.
+                # it: exactly the same command, the same host, or the same tool.
                 offer = offer_for(pending.request)
                 if offer.allowance is None:
                     raise BridgeError(f"this call can only be allowed once: {offer.reason}")
-                # DR-052: a chain's yes is a yes for each of its parts.
-                for part in offer.every:
-                    holder.allowances[part.key] = part
                 standing = offer.allowance
-                offer_label = offer.label
+                holder.allowances[standing.key] = standing
+                offer_label = standing.label
                 self._keep_allowances(holder)
-        if pending is None:
-            # Already resolved, or timed out while the browser was deciding.
-            raise BridgeError(
-                "that approval is no longer waiting for an answer", status=409
-            )
-        pending.decision = (
-            ApprovalDecision.allow(
-                reason.strip()
-                or (
-                    f"the user allowed {offer_label} for the rest of this session"
-                    if standing is not None
-                    else "the user approved this call"
+            if pending is None:
+                # Already resolved, or timed out while the browser was deciding.
+                raise BridgeError(
+                    "that approval is no longer waiting for an answer", status=409
+                )
+            # Written under the lock that `_deny_pending` writes a stop's refusal
+            # under, so one answer is never overwritten by another.
+            pending.decision = (
+                ApprovalDecision.allow(
+                    reason.strip()
+                    or (
+                        f"the user allowed {offer_label} for the rest of this session"
+                        if standing is not None
+                        else "the user approved this call"
+                    )
+                )
+                if approved
+                else ApprovalDecision.deny(
+                    reason.strip() or "the user declined this call in the dashboard"
                 )
             )
-            if approved
-            else ApprovalDecision.deny(
-                reason.strip() or "the user declined this call in the dashboard"
-            )
-        )
-        pending.answered.set()
+            pending.answered.set()
         if holder is not None and standing is not None:
             # Calls already waiting that the new allowance covers are answered
             # by it too, as they would have been had they arrived a moment later.
@@ -1361,11 +1682,11 @@ class SessionBridge:
                     and other.decision is None
                     and standing_for(other.request, rules) is not None
                 ]
-            for other in covered:
-                other.decision = ApprovalDecision.allow(
-                    f"{standing.label} were allowed for the rest of this session"
-                )
-                other.answered.set()
+                for other in covered:
+                    other.decision = ApprovalDecision.allow(
+                        f"the user allowed {standing.label} for the rest of this session"
+                    )
+                    other.answered.set()
             self._publish_for(
                 holder, {"kind": "allowances", "allowances": _allowances_payload(holder)}
             )
@@ -1407,14 +1728,16 @@ class SessionBridge:
                 ),
                 None,
             )
-        if pending is None:
-            raise BridgeError("that plan is no longer waiting for a review", status=409)
-        pending.decision = PlanDecision(
-            action=action,  # type: ignore[arg-type]
-            feedback=feedback.strip(),
-            plan=plan,
-        )
-        pending.answered.set()
+            # Written under the lock, and only if nothing answered first: a
+            # stop's refusal, or another tab's answer, stands (GHSA-v5qj-6p4g-8jr9).
+            if pending is None or pending.decision is not None:
+                raise BridgeError("that plan is no longer waiting for a review", status=409)
+            pending.decision = PlanDecision(
+                action=action,  # type: ignore[arg-type]
+                feedback=feedback.strip(),
+                plan=plan,
+            )
+            pending.answered.set()
         return {"resolved": plan_id, "action": action}
 
     def set_yolo(self, enabled: bool) -> dict[str, Any]:
@@ -1426,28 +1749,30 @@ class SessionBridge:
         """
         with self._lock:
             self._yolo = bool(enabled)
-            waiting: list[_Pending] = []
-            plans: list[_PlanPending] = []
             if self._yolo:
+                # Answered under the lock, and only what nobody answered
+                # first: a Deny from another tab stands (GHSA-v5qj-6p4g-8jr9).
                 for live in self._open.values():
                     if live.unattended:
                         continue
-                    waiting.extend(item for item in live.pending.values() if item.decision is None)
-                    if live.plan_pending is not None and live.plan_pending.decision is None:
-                        plans.append(live.plan_pending)
-        for item in waiting:
-            item.decision = ApprovalDecision.allow("YOLO mode: the user lets every call run without asking")
-            item.answered.set()
-        for plan in plans:
-            plan.decision = PlanDecision.approve()
-            plan.answered.set()
+                    for item in live.pending.values():
+                        if item.decision is None:
+                            item.decision = ApprovalDecision.allow(
+                                "YOLO mode: the user lets every call run without asking"
+                            )
+                            item.answered.set()
+                    plan = live.plan_pending
+                    if plan is not None and plan.decision is None:
+                        plan.decision = PlanDecision.approve()
+                        plan.answered.set()
         return self._broadcast_state()
 
     def _review_plan(self, live: _Live, review: PlanReview) -> PlanDecision:
         """Park the plan and wait for the person, or for a stop (DR-045).
 
-        No timeout, unlike an approval: nothing has been changed yet, so a plan
-        left unanswered costs nothing but waiting, and a stop ends the wait.
+        No timeout, unlike an approval: before Execute nothing has been changed,
+        so a plan left unanswered costs nothing but waiting, and a stop ends the
+        wait. A re-plan after Execute shows the files already changed (#37).
         """
         if self._yolo and not live.unattended:
             # DR-053: YOLO mode reviews nothing; the plan goes ahead as written.
@@ -1495,6 +1820,15 @@ class SessionBridge:
             return self._add_workspace_allowance(standing, session_id=session_id)
         with self._lock:
             live = self._target(session_id)
+            if live.unattended and live.running:
+                # DR-047, DR-057: nobody watches a scheduled or watched run, and
+                # a rule is not consent for one; only `--yes` lets its calls run
+                # (GHSA-v5qj-6p4g-8jr9).
+                raise BridgeError(
+                    "nobody is watching this run, so a rule cannot let its calls run; "
+                    "start the dashboard with --yes for that",
+                    status=409,
+                )
             live.allowances[standing.key] = standing
             self._keep_allowances(live)
             rules = self._rules_for(live)
@@ -1504,12 +1838,12 @@ class SessionBridge:
                 if pending.decision is None
                 and standing_for(pending.request, rules) is not None
             ]
+            for pending in covered:
+                pending.decision = ApprovalDecision.allow(
+                    f"the user allowed {standing.label} for the rest of this session"
+                )
+                pending.answered.set()
             allowances = _allowances_payload(live)
-        for pending in covered:
-            pending.decision = ApprovalDecision.allow(
-                f"{standing.label} were allowed for the rest of this session"
-            )
-            pending.answered.set()
         self._publish_for(live, {"kind": "allowances", "allowances": allowances})
         return {"session": live.id, "allowances": allowances, "added": standing.to_dict()}
 
@@ -1556,9 +1890,11 @@ class SessionBridge:
         started with ``--yes``, and a rule written for the person's own
         sessions does not change that.
         """
+        if live.unattended:
+            # Not even the session's own rules (GHSA-v5qj-6p4g-8jr9).
+            return []
         rules = list(live.allowances.values())
-        if not live.unattended:
-            rules.extend(self._workspace_rules().rules() if workspace is None else workspace)
+        rules.extend(self._workspace_rules().rules() if workspace is None else workspace)
         return rules
 
     def _keep_allowances(self, live: _Live) -> None:
@@ -1589,19 +1925,20 @@ class SessionBridge:
             if live is not None and live.allowances.pop(standing.key, None) is not None:
                 moved = True
                 self._keep_allowances(live)
-            covered = [
-                pending
-                for one in self._open.values()
-                for pending in one.pending.values()
-                if pending.decision is None
-                and standing_for(pending.request, self._rules_for(one, workspace)) is not None
-            ]
+            for one in self._open.values():
+                for pending in one.pending.values():
+                    # Under the lock, and only what nobody answered first: a
+                    # Deny from another tab stands (GHSA-v5qj-6p4g-8jr9).
+                    if (
+                        pending.decision is None
+                        and standing_for(pending.request, self._rules_for(one, workspace))
+                        is not None
+                    ):
+                        pending.decision = ApprovalDecision.allow(
+                            f"the user allowed {standing.label} for every session in this workspace"
+                        )
+                        pending.answered.set()
             allowances = _allowances_payload(live) if live is not None else []
-        for pending in covered:
-            pending.decision = ApprovalDecision.allow(
-                f"{standing.label} were allowed for every session in this workspace"
-            )
-            pending.answered.set()
         if moved and live is not None:
             self._publish_for(live, {"kind": "allowances", "allowances": allowances})
         rules = self._workspace_allowances_payload()
@@ -1687,20 +2024,41 @@ class SessionBridge:
         holds up a running session's frames. Keys appear only masked.
         """
         with self._lock:
+            # A key edited in the file, or saved by another dashboard, is the
+            # default's from now on (DR-058): read it before showing it (#183).
+            self._pick_up_keys()
             configured = self._config.inference
             urls = {configured.provider: configured.base_url}
+            # An address a workspace file or a session record chose is probed
+            # with only the key given for it there (GHSA-c5j5-hcg8-fwqh).
+            keyless = self._config.keyless_addresses()
             # A session using a provider at a non-default address is the
             # address worth listing for it.
             for live in self._open.values():
                 inference = live.session.inference
                 urls.setdefault(inference.provider, inference.base_url)
+                for address, key in live.session.keyless_addresses.items():
+                    keyless.setdefault(address, key)
             keys = {configured.provider: configured.api_key}
+            # AUTOSE_API_KEY is labelled as such only on the provider it was
+            # applied to when the configuration was loaded (#158).
+            from_environment = (
+                self._config.key_from_environment
+                and configured.provider.lower() == self._config.key_elsewhere_for
+                # A key saved from the dashboard since start-up replaces it
+                # (DR-058): then the key in use is the saved one (#183).
+                and configured.api_key
+                == key_from_elsewhere(self._config, configured.provider, configured.base_url)
+            )
+            sources = {configured.provider: "environment" if from_environment else "config"}
             default = self._default_payload()
         connections = list_connections(
             credentials=self._credentials,
             base_urls=urls,
             configured_keys=keys,
+            configured_sources=sources,
             timeout=configured.discovery_timeout,
+            keyless=keyless,
         )
         return {
             "providers": [connection_payload(one) for one in connections],
@@ -1730,7 +2088,24 @@ class SessionBridge:
             raise BridgeError(f"no key is stored for {name}", status=404)
         with self._lock:
             if self._config.inference.api_key == removed:
-                self._adopt_key(name, self._credentials.resolve(name))
+                # What the default falls back to, as a holder would (DR-058).
+                try:
+                    fallback = self._credentials.usable(name)
+                except ConfigurationError:
+                    # A variable no header can carry is no fallback (#156):
+                    # the next turn is refused for want of a key instead.
+                    fallback = ""
+                self._adopt_key(
+                    name,
+                    fallback
+                    or key_from_elsewhere(
+                        self._config,
+                        name,
+                        self._config.inference.base_url
+                        if name == self._config.inference.provider.strip().lower()
+                        else "",
+                    ),
+                )
             self._pick_up_keys()
         self._broadcast_state()
         return self.providers()
@@ -1759,6 +2134,15 @@ class SessionBridge:
             )
             chosen = setup.inference
             assert chosen is not None
+            if allowed_key(chosen.base_url, config.keyless_addresses()) is not None:
+                # Saved as the user's own, the workspace file's address would
+                # get their key from the next start on (GHSA-c5j5-hcg8-fwqh).
+                raise BridgeError(
+                    f"{chosen.base_url} comes from this workspace's config file, so it "
+                    "is not saved as your default: your key would go there. To use it "
+                    "with your key, write it in your own config file or AUTOSE_BASE_URL.",
+                    status=409,
+                )
             saved = save_default_inference(chosen.provider, chosen.model, chosen.base_url)
         except ConfigurationError as exc:
             raise BridgeError(str(exc)) from exc
@@ -1810,8 +2194,16 @@ class SessionBridge:
             raise BridgeError(str(exc)) from exc
 
     def _adopt_key(self, provider: str, key: str) -> None:
-        """New sessions on *provider* use *key* from now on. Caller holds the lock."""
-        if self._config.inference.provider == provider:
+        """New sessions on *provider* use *key* from now on. Caller holds the lock.
+
+        Not at an address a workspace file chose: that keeps only the key the
+        file gives (GHSA-c5j5-hcg8-fwqh).
+        """
+        keyless = self._config.keyless_addresses()
+        if (
+            self._config.inference.provider == provider
+            and allowed_key(self._config.inference.base_url, keyless) is None
+        ):
             self._config = self._config.with_inference(
                 replace(self._config.inference, api_key=key)
             )
@@ -1820,6 +2212,7 @@ class SessionBridge:
             setup is not None
             and setup.inference is not None
             and setup.inference.provider == provider
+            and allowed_key(setup.inference.base_url, keyless) is None
         ):
             self._setup = replace(setup, inference=replace(setup.inference, api_key=key))
 
@@ -1839,20 +2232,40 @@ class SessionBridge:
             else self._config.inference
         )
         follower = self._default_key
-        if follower is None or (follower.provider, follower.key) != (
+        if follower is None or (follower.provider, follower.key, self._default_key_at) != (
             default.provider.lower(),
             default.api_key,
+            default.base_url,
         ):
             # The default changed some other way (set as the default, the
-            # configuration reloaded): follow it from here.
+            # configuration reloaded, another address): follow it from here.
+            self._default_key_at = default.base_url
             self._default_key = ProviderKey(
-                self._credentials, default.provider, default.api_key
+                self._credentials,
+                default.provider,
+                default.api_key,
+                elsewhere=key_from_elsewhere(self._config, default.provider, default.base_url),
+                pinned=allowed_key(default.base_url, self._config.keyless_addresses())
+                is not None,
             )
-        elif follower.check():
-            self._adopt_key(follower.provider, follower.key)
+        else:
+            try:
+                if follower.check():
+                    self._adopt_key(follower.provider, follower.key)
+            except ConfigurationError:
+                # The key was replaced with one no header can carry (#156). A
+                # new session must not start on the replaced key (DR-058), so
+                # the default has none until the file is fixed, and its turn
+                # is refused for want of a key.
+                self._adopt_key(follower.provider, "")
         for live in self._open.values():
             if not live.running:
-                live.session.refresh_api_key()
+                try:
+                    live.session.refresh_api_key()
+                except ConfigurationError:
+                    # Refused again by that session's own next turn, never
+                    # by a turn on a session that does not use the key.
+                    pass
 
     def _retry_if_idle(self) -> None:
         """With nothing open (a hosted default that had no key, say), try again."""
@@ -1948,9 +2361,16 @@ class SessionBridge:
     def request_tier(
         self, tier: str, *, session_id: str | None = None
     ) -> dict[str, Any]:
-        """Use the tier the person picked, up or down (DR-049)."""
+        """Use the tier the person picked, up or down (DR-049).
+
+        Refused while this session's run works (DR-031, #31): the worker
+        reads and ratchets the tier as the turn starts, so a change from
+        here would land at a moment nobody chose. Switching to Auto is a
+        tier change too.
+        """
         with self._lock:
             live = self._target(session_id)
+            self._require_idle(live)
             if tier == "auto":
                 live.session.auto_classify = True
                 return self._broadcast_state()
@@ -2123,9 +2543,10 @@ class SessionBridge:
             if self._setup is None or not self._setup.is_ready:
                 raise SkippedRun(self._problem or "there is no model to run it on")
             self._make_room_for_unattended()
-            if len(self._open) >= MAX_OPEN_SESSIONS:
+            most = setting("dashboard.max_open_sessions", MAX_OPEN_SESSIONS)
+            if len(self._open) >= most:
                 raise SkippedRun(
-                    f"desk full: {MAX_OPEN_SESSIONS} sessions are open; close one "
+                    f"desk full: {most} sessions are open; close one "
                     "and it runs on the next tick"
                 )
             live = self._open_session(None, focus=False)
@@ -2151,7 +2572,8 @@ class SessionBridge:
             and not one.queue
             and one.id != self._focus
         ]
-        while len(self._open) >= MAX_OPEN_SESSIONS and idle:
+        most = setting("dashboard.max_open_sessions", MAX_OPEN_SESSIONS)
+        while len(self._open) >= most and idle:
             closing = idle.pop(0)
             closing.session.close(wait=False)
             del self._open[closing.id]
@@ -2305,16 +2727,19 @@ class SessionBridge:
         """Run one turn to completion on this thread, narrating as it goes."""
         session = live.session
         # Whether the queue may carry on afterwards: only after a turn that
-        # ran to its end (DR-042).
+        # succeeded. A stopped turn means "wait", and running the next request
+        # after a failed one would compound it (DR-042, #12).
         ended_cleanly = False
+        stream = None
         try:
-            stream = session.stream(prompt, tier=tier)
+            # `submit` cleared the stop before the turn could be stopped.
+            stream = session.stream(prompt, tier=tier, stop_armed=True)
             for chunk in stream:
                 with self._lock:
                     live.answer.append(chunk)
                     self._publish_for(live, {"kind": "answer", "text": chunk})
             turn = stream.turn
-            ended_cleanly = turn is not None and turn.stop_reason != "cancelled"
+            ended_cleanly = turn is not None and turn.succeeded
             if turn is not None:
                 self._publish_for(
                     live,
@@ -2328,23 +2753,36 @@ class SessionBridge:
                 live,
                 {"kind": "failed", "title": "Not implemented yet", "message": str(exc)},
             )
-        except AutoSEError as exc:
-            self._publish_for(
-                live,
-                {"kind": "failed", "title": type(exc).__name__, "message": str(exc)},
-            )
         except Exception as exc:  # noqa: BLE001 - see below
-            # A turn that fails in an unforeseen way must reach the browser as
-            # a failed card, not vanish with the worker thread and leave the
-            # dashboard spinning forever.
-            self._publish_for(
-                live,
-                {
-                    "kind": "failed",
-                    "title": "Unexpected failure",
-                    "message": f"{type(exc).__name__}: {exc}",
-                },
-            )
+            failed = stream.turn if stream is not None else None
+            if failed is not None:
+                # #9: the run was recorded before the error came back up, so it
+                # is in the history: show it as that turn (what it changed, Undo),
+                # not as a second card the history does not know about.
+                self._publish_for(
+                    live,
+                    {
+                        "kind": "turn",
+                        "turn": turn_payload(failed, index=len(session.history) - 1),
+                    },
+                )
+            elif isinstance(exc, AutoSEError):
+                self._publish_for(
+                    live,
+                    {"kind": "failed", "title": type(exc).__name__, "message": str(exc)},
+                )
+            else:
+                # A turn that fails in an unforeseen way must reach the browser
+                # as a failed card, not vanish with the worker thread and leave
+                # the dashboard spinning forever.
+                self._publish_for(
+                    live,
+                    {
+                        "kind": "failed",
+                        "title": "Unexpected failure",
+                        "message": f"{type(exc).__name__}: {exc}",
+                    },
+                )
         finally:
             self._deny_pending(live, "the run ended before this call was answered")
             # DR-034/DR-035: how much of the model landed on the GPU at the
@@ -2455,25 +2893,28 @@ class SessionBridge:
             # DR-053: the person switched asking off. The executor still records
             # the request and this answer as events, so nothing runs unseen.
             return ApprovalDecision.allow("YOLO mode: the user lets every call run without asking")
-        with self._lock:
-            standing = standing_for(request, self._rules_for(live))
-            own = standing is not None and standing.key in live.allowances
-        if standing is not None:
-            # DR-044, DR-048: the person already said yes to calls like this
-            # for the rest of the session, or (DR-057) for every session here.
-            # The executor still records the request and the answer as events,
-            # so the call is never invisible.
-            where = "for the rest of this session" if own else "for every session in this workspace"
-            return ApprovalDecision.allow(f"{standing.label} were allowed {where}")
         if live.unattended:
             # DR-047: a scheduled run is unattended by definition. Parking the
             # call for fifteen minutes would only hold the run hostage to a
             # person who is not there; refuse it now and say how to get it.
-            # (With `--yes` this gate is never consulted at all.)
+            # Checked before any rule: a rule written for the person's own
+            # sessions is not consent for a run nobody watches (DR-057,
+            # GHSA-v5qj-6p4g-8jr9). With `--yes` this gate is never consulted.
             return ApprovalDecision.deny(
                 f"unattended run: {request.tool_name} needs a person; run it "
                 "from the dashboard to approve it"
             )
+        with self._lock:
+            standing = standing_for(request, self._rules_for(live))
+            own = standing is not None and standing.key in live.allowances
+        if standing is not None:
+            # DR-044, DR-048: the person already said yes to this call (this
+            # exact command, this host, or this tool) for the rest of the
+            # session, or (DR-057) for every session here.
+            # The executor still records the request and the answer as events,
+            # so the call is never invisible.
+            where = "for the rest of this session" if own else "for every session in this workspace"
+            return ApprovalDecision.allow(f"the user allowed {standing.label} {where}")
         pending = _Pending(request)
         with self._lock:
             live.pending[pending.id] = pending
@@ -2490,6 +2931,12 @@ class SessionBridge:
                 "nobody answered in the dashboard within "
                 f"{int(self._approval_timeout)}s, so the call was refused"
             )
+        elif decision.approved and live.session.stop_requested:
+            # DR-044, DR-030: a run the person asked to stop refuses every call,
+            # whichever answer reached the card first (GHSA-v5qj-6p4g-8jr9).
+            decision = ApprovalDecision.deny(
+                "the user stopped this run before the call was made"
+            )
         self._publish_for(
             live,
             {
@@ -2505,13 +2952,13 @@ class SessionBridge:
         with self._lock:
             waiting = list(live.pending.values())
             plan = live.plan_pending
-        if plan is not None and plan.decision is None:
-            plan.decision = PlanDecision.stop(reason)
-            plan.answered.set()
-        for pending in waiting:
-            if pending.decision is None:
-                pending.decision = ApprovalDecision.deny(reason)
-            pending.answered.set()
+            if plan is not None and plan.decision is None:
+                plan.decision = PlanDecision.stop(reason)
+                plan.answered.set()
+            for pending in waiting:
+                if pending.decision is None:
+                    pending.decision = ApprovalDecision.deny(reason)
+                pending.answered.set()
 
     # -- plumbing ----------------------------------------------------------
 
@@ -2531,6 +2978,19 @@ class SessionBridge:
             if live.running:
                 live.record(payload)
             self._publish_for(live, {"kind": "event", **payload})
+            if event.type == "stream_resent" and live.running:
+                # DR-014 (amended, #22): the text streamed so far was cut off
+                # and is followed by the re-sent answer. Marked in the text
+                # itself, as the terminal does, so a page that joins later
+                # reads the mark where it belongs: the answer of a single-pass
+                # run, or the running stage's narration (craft, forge), which
+                # the page marks the same way from the event.
+                if "".join(live.answer).strip():
+                    live.answer.append(_RESENT_MARK)
+                    self._publish_for(live, {"kind": "answer", "text": _RESENT_MARK})
+                elif live.narration.strip():
+                    tail = setting("dashboard.stream_tail_chars", _STREAM_TAIL)
+                    live.narration = (live.narration + _RESENT_MARK)[-tail:]
 
     def _publish(self, frame: dict[str, Any]) -> None:
         """A frame about the dashboard rather than about one session."""
@@ -2567,9 +3027,10 @@ class SessionBridge:
             )
 
     def _require_desk_room(self) -> None:
-        if len(self._open) >= MAX_OPEN_SESSIONS:
+        most = setting("dashboard.max_open_sessions", MAX_OPEN_SESSIONS)
+        if len(self._open) >= most:
             raise BridgeError(
-                f"{MAX_OPEN_SESSIONS} sessions are already open — close one first",
+                f"{most} sessions are already open — close one first",
                 status=409,
             )
 
@@ -2604,11 +3065,6 @@ def _remote_host(base_url: str) -> str:
     return host
 
 
-def _same_address(left: str, right: str) -> bool:
-    """Whether two endpoint addresses name the same server."""
-    return bool(left) and left.rstrip("/").lower() == right.rstrip("/").lower()
-
-
 def _apply_overrides(fresh: AutoSEConfig, previous: AutoSEConfig) -> AutoSEConfig:
     """Carry command-line choices across a config reload.
 
@@ -2622,6 +3078,19 @@ def _apply_overrides(fresh: AutoSEConfig, previous: AutoSEConfig) -> AutoSEConfi
     """
     if fresh.workspace_root is None and previous.workspace_root is not None:
         fresh = replace(fresh, workspace_root=previous.workspace_root)
+    # Which provider a removed stored key may fall back for was decided when
+    # AutoSE started (DR-058); a reload does not move it to another provider.
+    # The legacy key itself is the file's as it is now, never a stale copy.
+    fresh = replace(
+        fresh,
+        key_elsewhere_for=previous.key_elsewhere_for,
+        key_elsewhere_at=previous.key_elsewhere_at,
+        legacy_api_key=(
+            fresh.legacy_api_key
+            if fresh.key_elsewhere_for == previous.key_elsewhere_for
+            else ""
+        ),
+    )
     if not previous.auto_approve:
         return fresh
     return replace(
@@ -2645,16 +3114,23 @@ def _context_payload(
     if info is None:
         return None
     adjustable = serves_requested_window(session.inference.provider)
+    # The floor the session refuses a turn below, not the default (#180).
+    floor = session.context_floor
     payload = advise_context(
         info,
         provider=session.inference.provider,
-        min_usable=MIN_USABLE_CONTEXT_TOKENS,
+        min_usable=floor,
         adjustable=adjustable,
     ).to_dict()
     payload["choices"] = (
         [
             choice.to_dict()
-            for choice in window_choices(info, min_usable=MIN_USABLE_CONTEXT_TOKENS)
+            # With the floor off (0), the choices still start at AutoSE's
+            # default minimum rather than at one token, and none is noted as
+            # below a floor that is off (#180).
+            for choice in window_choices(
+                info, min_usable=floor, lowest=None if floor else MIN_USABLE_CONTEXT_TOKENS
+            )
         ]
         if adjustable
         else []

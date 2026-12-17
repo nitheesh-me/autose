@@ -21,8 +21,12 @@ function routeFromRecord(route, succeeded) {
   const titles = {};
   const passes = {};
   const loopbacks = [];
+  // The stage a run that did not succeed stopped in is its last stage step,
+  // not the last of the stages in first-seen order (#103).
+  let last;
   (route || []).forEach((step) => {
     if (step.kind === "stage") {
+      last = step.stage;
       if (!(step.stage in passes)) order.push(step.stage);
       passes[step.stage] = (passes[step.stage] || 0) + 1;
       titles[step.stage] = step.title || humanize(step.stage);
@@ -30,7 +34,6 @@ function routeFromRecord(route, succeeded) {
       loopbacks.push({ to: step.stage, unmet: step.unmet || "", detail: step.detail || "" });
     }
   });
-  const last = order[order.length - 1];
   return {
     ops: order.map((name) => ({
       name,
@@ -49,7 +52,7 @@ function stationNote(op) {
   if (op.note) return op.note;
   if (op.status === "done") return op.passes > 1 ? `done · ${op.passes} passes` : "done";
   if (op.status === "active") return "working";
-  if (op.status === "halted") return "stopped here";
+  if (op.status === "halted") return op.passes > 1 ? `stopped here · pass ${op.passes}` : "stopped here";
   return "next";
 }
 

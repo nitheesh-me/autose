@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-10-18
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `src/logic/common/processes.py` (`ProcessManager`, `background_form`, `stop_managers`, `exit_cleanly_on_termination`); `run_command`'s `background` argument and the new `process_output` / `stop_process` tools (`src/logic/common/tools/shell.py`, `background.py`, `__init__.py`); `run_command` allowances (`offer_for` in `allowances.py`); `Session.processes` and `Session.close`; `WorkflowRequest.processes` and the spark and staged registries; the executor's reserved arguments; `SessionBridge.processes` / `process_action`, `GET`/`POST /api/processes` and the Terminals panel (`terminals.js`); the TUI's `/terminals` and its exit path. Refines DR-012, DR-048, DR-050 and DR-052.
+- **Scope:** `src/logic/common/processes.py` (`ProcessManager`, `background_form`, `stop_managers`, `exit_cleanly_on_termination`); `run_command`'s `background` argument and the new `process_output` / `stop_process` tools (`src/logic/common/tools/shell.py`, `background.py`, `__init__.py`); `run_command` allowances (`offer_for` in `allowances.py`); `Session.processes` and `Session.close`; `WorkflowRequest.processes` and the spark and staged registries; the executor's reserved arguments; `SessionBridge.processes` / `process_action`, `GET`/`POST /api/processes` and the Terminals panel (`terminals.js`); the TUI's `/terminals` and its exit path. Refines DR-012, DR-048, DR-050 and DR-052. Amended for the sandbox (DR-086). Amended by DR-048 (2026-12-12): `offer_for` no longer sets aside `&` or `nohup`.
 
 ## Context
 
@@ -56,9 +56,9 @@ round and a stray process.
   one. Neither needs approval: reading output runs nothing, and stopping can
   only reach a process this session started under a `run_command` call that
   was itself approved — it undoes something already allowed. Neither takes
-  anything that could name another process on the machine; the manager is
-  injected by the executor, and a model-supplied `processes` argument is
-  dropped like `workspace` is.
+  anything that could name another process on the machine; the stage's tool
+  binding supplies the manager (not the executor), and a model-supplied
+  `processes` argument is dropped like `workspace` is.
 - **Approval is unchanged, and allowances are no wider.** Starting a command
   in the background is still a gated `run_command` call, shown verbatim. An
   allowance judges the command without its trailing `&` and leading `nohup`
@@ -89,6 +89,15 @@ round and a stray process.
   Clear (for a finished one) go through `POST /api/processes`. A step that
   went to the background says so and links to its terminal. The TUI has
   `/terminals` to list, show and stop them.
+
+**Amended (2026-12-12, #60):** The process manager is bound into `run_command`, `process_output` and `stop_process` by each stage's tool binding, not injected by `ToolExecutor`. The sentence above now says so; before, it said the executor injected it (Discussion #140).
+
+**Amended (2026-12-12, DR-086):** Where a sandbox is available, a background command started by a run (not one the person starts from Terminals) runs inside it, with bubblewrap leading its process group. A stop's SIGTERM goes to the command's own processes rather than to bubblewrap, which would end the whole sandbox at once; the SIGKILL after the grace still goes to the whole group. What a command started may still outlive it, as above. In the sandbox nothing it starts can leave a stop's reach: `setsid` leaves the group but not the sandbox, and the SIGKILL ends the sandbox and everything in it.
+
+**Amended (2026-12-12, GHSA-6r79-m84v-487c and GHSA-h364-hrpq-qcrq):** An allowance no longer judges a command without its trailing
+`&` and leading `nohup`. Under DR-048's amendment a standing yes covers the exact command it was
+given for, so `npm run dev &` is covered only by an allowance for `npm run dev &`, and
+`npm run dev` only by one for `npm run dev`. What runs in the background is unchanged.
 
 ## Consequences
 
@@ -154,3 +163,25 @@ is what the group is elsewhere:
 A child cannot leave its job (breakaway is not allowed), so the POSIX caveat
 about `setsid` has no Windows counterpart. Commands run through `cmd`, as
 ordinary `run_command` calls already do there.
+
+## Alternatives considered
+
+### Detect only a trailing `&`, or only a `background` argument
+
+Not taken: both, because the model already writes `&` and should not have to learn a flag, and
+because the flag says it without shell syntax.
+
+### Send a process's output as events
+
+Rejected: a chatty server's output as events would flood every Adapter's log and the dashboard's
+frame history. Output is read with `process_output` instead.
+
+### Leave a background command to hang when there is no manager
+
+Rejected: it is refused. On a system with neither process groups nor job objects it is refused too,
+rather than started with no way to stop what it starts.
+
+### Judge an allowance without the trailing `&` and leading `nohup`
+
+This record's rule until the GHSA-6r79-m84v-487c and GHSA-h364-hrpq-qcrq amendment above, which
+replaced it: `npm run dev &` is covered only by an allowance for `npm run dev &`.

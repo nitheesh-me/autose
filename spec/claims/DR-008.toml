@@ -1,0 +1,76 @@
+dr = "DR-008"
+title = "Stage-Isolated, Least-Privilege Tool Registries"
+file = "docs/DecisionRecords/DR-008-stage-isolated-least-privilege-tool-registries.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-008.c1"
+quote = 'Each agent instance (per stage, per tier) owns its own cloned tool registry rather than holding a reference to a shared global one.'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.common.tool.clone_tools", "logic.common.tools.catalog_subset", "logic.common.agent.BaseAgent.__init__"]
+
+[[claim]]
+id = "DR-008.c2"
+quote = 'Stage permissions are enforced in the handler code itself, not only implied by tool descriptions in the prompt'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.stages.StageSpec", "logic.workflows.stages.StageAgent.__init__", "logic.common.execution.ToolExecutor.execute"]
+
+[[claim]]
+id = "DR-008.c3"
+quote = 'A design/decision-record-producing stage may create or edit decision-record files only inside the recognized decision-records directory.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.stages.StageSpec.can_write", "logic.common.tools.shell.read_only_refusal", "logic.common.tools.shell._read_only_segments", "logic.common.tools.shell._segment_refusal", "logic.workflows.stages._reading_shell"]
+
+[[claim]]
+id = "DR-008.c4"
+quote = 'A planning/review stage is read-only.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.stages.StageSpec.can_write", "logic.workflows.stages._read_only", "logic.common.tools.shell.read_only_refusal", "logic.common.tools.shell._read_only_segments", "logic.common.tools.shell._segment_refusal", "logic.workflows.stages._reading_shell"]
+
+[[claim]]
+id = "DR-008.c5"
+quote = 'An implementation stage may write/edit within the workspace, subject to existing workspace-escape checks.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.workspace.Workspace.resolve", "logic.common.tools.filesystem.write_file", "logic.common.tools.editing.edit_file"]
+
+[[claim]]
+id = "DR-008.c6"
+quote = 'A validation stage cannot change the work it is judging: it has no edit tool, and its one write tool, `write_file`, writes only inside `.autose-scratch/`'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.stages.StageSpec.can_write", "logic.workflows.stages.validate_scratch_guard"]
+
+[[claim]]
+id = "DR-008.c7"
+quote = "a `.autose-scratch` that is a link is not the scratch directory: the validation stage writes nothing through it, and the cleanup when the stage ends removes neither the link nor what it points to."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged._remove_scratch", "logic.workflows.stages.validate_scratch_guard", "logic.workflows.stages.scratch_is_link"]
+
+[[claim]]
+id = "DR-008.c8"
+quote = 'A real `.autose-scratch` directory is still removed whole when the stage ends, whatever it holds'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged._remove_scratch"]
+
+[[claim]]
+id = "DR-008.c9"
+quote = 'A link inside a real scratch directory is removed as a link; its target stays.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged._remove_scratch"]

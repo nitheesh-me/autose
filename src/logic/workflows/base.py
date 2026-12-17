@@ -29,6 +29,8 @@ from ..tuning import Tuning
 from .review import PlanReviewGate
 
 __all__ = [
+    "ReviewChanges",
+    "TERMINAL_REVIEW_CHANGES",
     "WorkflowRequest",
     "WorkflowOutcome",
     "Workflow",
@@ -39,6 +41,17 @@ __all__ = [
     "available_tiers",
     "supports_tier",
 ]
+
+
+#: How a stop tells the terminal's user to review or revert what it changed
+#: (DR-024's `/diff` and `/undo`). See `WorkflowRequest.review_changes`.
+TERMINAL_REVIEW_CHANGES = "Review them with /diff; /undo puts back what it can."
+
+#: What a stop says after naming the files it changed (DR-045, #105): fixed
+#: words, or words chosen from the stopped run's recorded changes, so an
+#: Adapter names only the controls it shows for that run (the dashboard's undo
+#: button is not shown on a run undo would pass over, #102).
+ReviewChanges = str | Callable[[tuple[FileChange, ...]], str]
 
 
 class UnavailableTierError(AutoSEError):
@@ -87,6 +100,20 @@ class WorkflowRequest:
     #: session. ``None`` refuses background commands rather than letting one
     #: hang ``run_command`` until its timeout.
     processes: ProcessManager | None = None
+    #: How the person driving can review or revert the files a stopped run
+    #: changed, in the words of the Adapter that shows it (DR-045, #105). A
+    #: stop names the files, then says this. The default is the terminal's
+    #: commands; the dashboard has none and gives its own controls, chosen
+    #: from the run's recorded changes (see `review_words`).
+    review_changes: ReviewChanges = TERMINAL_REVIEW_CHANGES
+
+    def review_words(self) -> str:
+        """`review_changes` for this run as it stands: fixed words as given, or
+        what the Adapter's function says of the changes recorded so far."""
+        if isinstance(self.review_changes, str):
+            return self.review_changes
+        changes = self.journal.changes if self.journal is not None else ()
+        return self.review_changes(changes)
 
 
 @dataclass(frozen=True)

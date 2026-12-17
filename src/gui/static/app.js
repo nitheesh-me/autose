@@ -44,7 +44,7 @@ const TIPS = [
   },
   {
     title: "Review what changed before you trust it",
-    text: "The Changes tab shows a diff of every file this session changed. Undo puts the last run's files back, and the record keeps them, struck through.",
+    text: "The Changes tab shows a diff of every file this session changed. Undo puts back the last run it can, and the record keeps its files, struck through.",
   },
   {
     title: "Stop keeps what it produced. Reloading loses it",
@@ -315,7 +315,16 @@ function handleFrame(frame) {
         entry.running = Boolean(frame.running);
         entry.current = frame.current || null;
         if (!frame.running) entry.stopping = false;
+        // The tier the turn runs at, chosen or the session's: the rail row and
+        // the session bar show it from the start, not after the turn (#182).
+        if (frame.running && frame.current && frame.current.tier) {
+          entry.tier = String(frame.current.tier);
+          if (state && isFocused(id)) state.tier = entry.tier;
+        }
       }
+      // A turn started or ended: whatever Stop was pressed here for this
+      // session has been answered, whether or not it is the one on screen.
+      stopsRequested.delete(id);
       // The authoritative "is a turn running" for everything that renders off
       // it — the composer, the tier and model pickers, the presence label, the
       // Stop control. The server only broadcasts a full state frame when a
@@ -324,7 +333,6 @@ function handleFrame(frame) {
       if (state && isFocused(id)) {
         state.running = Boolean(frame.running);
         if (!frame.running) state.stopping = false;
-        stopRequested = false;
       }
       if (frame.running) {
         startRun(id, frame.current || {});
@@ -356,6 +364,7 @@ function handleFrame(frame) {
           : `Stopping ${shortId(id)} after its current step.`
       );
       renderStatus();
+      renderHeader(); // a stop holds the queue, so the tier note changes
       renderRail();
       break;
     }
@@ -425,6 +434,8 @@ function handleFrame(frame) {
         state.queue_held = Boolean(frame.held);
         state.queue_reopened = Boolean(frame.reopened);
         renderConversation();
+        renderStatus(); // the composer's hint says what a queued request waits for
+        renderHeader(); // and the tier note, how long the switch stays locked
       }
       renderRail();
       break;
@@ -436,11 +447,15 @@ function handleFrame(frame) {
       }
       {
         const entry = openEntry(id);
-        if (entry) entry.plan_waiting = true;
+        if (entry) {
+          entry.plan_waiting = true;
+          entry.plan_files_changed = (frame.review.files_changed || []).length;
+          entry.plan_after_execute = Boolean(frame.review.after_execute);
+        }
       }
       notifyAbout(id, {
         title: "Plan ready for review",
-        body: "Nothing has been changed yet. Approve it, ask for changes, or edit it.",
+        body: planWaitNote((frame.review.files_changed || []).length, frame.review.after_execute),
         tag: `plan-${frame.review.id}`,
         urgent: true,
         always: true,
@@ -506,6 +521,7 @@ function handleEvent(id, frame) {
     !run &&
     ![
       "session_save_failed",
+      "history_dropped",
       "model_selected",
       "history_cleared",
       "tier_changed",
@@ -582,6 +598,8 @@ function handleEvent(id, frame) {
         });
       }
       pushActivity(run, { icon: "☰", html: `${escapeHtml(data.title || frame.message || humanize(String(data.stage)))} done` });
+      // The stage gave a requirement other text; the plan's is kept (#6).
+      if (data.feedback) pushActivity(run, { icon: "△", html: escapeHtml(String(data.feedback)) });
       break;
     case "validation_verdict":
       run.verdict = data;
@@ -700,9 +718,21 @@ function handleEvent(id, frame) {
       // and the context window explains it.
       if (!data.reason) toast(`Context window is now ${formatWindow(data.tokens)} tokens.`, "good");
       break;
-    case "tier_changed":
+    case "tier_changed": {
+      // A classifier raising the tier mid-turn moves the rail row too (#182).
+      const entry = openEntry(id);
+      if (entry && data.tier) {
+        entry.tier = String(data.tier);
+        // The header's tier switch reads the focused session's tier.
+        if (state && isFocused(id)) {
+          state.tier = entry.tier;
+          renderHeader();
+        }
+        renderRail();
+      }
       if (!run) toast(`Tier is now ${humanize(String(data.tier || ""))}.`, "good");
       break;
+    }
     case "session_resumed":
       toast(`Reopened session ${shortId(String(data.session_id || ""))} (${plural(data.turns || 0, "earlier run")}).`, "good");
       break;
@@ -723,13 +753,17 @@ function handleEvent(id, frame) {
     case "tool_call_repeated":
       pushActivity(run, { kind: "fail", icon: "⊘", html: escapeHtml(frame.message || "Refused a repeated call") });
       break;
+    // DR-014 (amended, #22): a dropped stream sent again; the bridge marks the
+    // answer itself, so the feed only says it happened.
+    case "stream_resent":
+      pushActivity(run, { kind: "fail", icon: "△", html: escapeHtml(frame.message || RESENT_LINE) });
+      // A stage's narration is built here from its events, so the mark is
+      // added here too; a page rejoining gets it in the snapshot's narration.
+      if (!replaying && run.narration && !run.answer) run.narration += RESENT_MARK;
+      break;
     // DR-039: a retried tool call is visible, not silently absorbed.
     case "tool_call_malformed":
-      pushActivity(run, {
-        kind: "fail",
-        icon: "△",
-        html: `The model wrote a tool call the runtime could not parse; asked it to write it again (${escapeHtml(String(data.attempt || 1))}/3)`,
-      });
+      pushActivity(run, { kind: "fail", icon: "△", html: malformedLine(data.reason, data.attempt) });
       break;
     case "agent_stalled":
       pushActivity(run, { kind: "fail", icon: "△", html: escapeHtml(frame.message || "Stopped going in circles") });
@@ -750,7 +784,7 @@ function handleEvent(id, frame) {
       pushActivity(run, {
         kind: "fail",
         icon: "△",
-        html: escapeHtml(`${data.stage || "It"} stopped after ${data.rounds || 0} round(s) — keeping what it had`),
+        html: escapeHtml(cancelledLine(data.stage, data.rounds, data.kept, data.cause, data.reason)),
       });
       break;
     case "context_truncated_by_runtime":
@@ -772,6 +806,10 @@ function handleEvent(id, frame) {
       break;
     case "session_save_failed":
       toast(`This session could not be saved: ${frame.message}`, "bad");
+      break;
+    case "history_dropped":
+      // DR-004 (#27): a failed summary dropped the oldest exchange.
+      toast(frame.message, "bad");
       break;
     default:
       break;
@@ -828,7 +866,12 @@ function adoptState() {
     seat.run.running = false;
     stopTimer(seat.run);
   }
-  if (!state.running) stopRequested = false;
+  // A Stop pressed here is over once its session is no longer running.
+  const running = new Set((state.open || []).filter((entry) => entry.running).map((entry) => entry.session_id));
+  if (state.running) running.add(focusId());
+  stopsRequested.forEach((id) => {
+    if (!running.has(id)) stopsRequested.delete(id);
+  });
   renderHeader();
   renderStatus();
   renderConversation();
@@ -905,19 +948,40 @@ function renderHeader() {
   const tiers = state.tiers || [];
   const chosen = state.auto_classify ? "auto" : state.tier;
   // The tier as a switch: Auto, then each tier, with what it does on hover.
-  const locked = !state.ready || state.running;
+  // DR-031 (#31): a working session's tier is refused, so while it runs the
+  // switch is locked, looks it, and says why instead of what each tier does.
+  const busy = Boolean(state.ready && state.running);
+  const locked = !state.ready || busy;
+  const items = [
+    { name: "auto", label: "Auto", title: "Pick a tier for each request" },
+    ...tiers.map((tier) => ({ name: tier.name, label: humanize(tier.name), title: `${tier.name}: ${TIER_SHORT[tier.name] || tier.summary}` })),
+  ];
+  // A queue that is not held starts its next request as this run ends
+  // (DR-042), so the switch stays locked until the queue has run too. A run
+  // being stopped holds the queue instead, so then only the run counts. The
+  // snapshot's `stopping` is the server's word, not a click still in flight.
+  const queued = ((state.queue || []).length > 0) && !state.queue_held && !state.stopping;
+  const why = queued
+    ? "The tier cannot change while this session works. Wait for its run and the requests queued behind it to finish, or open another session."
+    : "The tier cannot change while this session's run works. Wait for it to finish, or open another session.";
   setHtml(
     dom.tier,
-    [
-      { name: "auto", label: "Auto", title: "Pick a tier for each request" },
-      ...tiers.map((tier) => ({ name: tier.name, label: humanize(tier.name), title: `${tier.name}: ${TIER_SHORT[tier.name] || tier.summary}` })),
-    ]
+    items
       .map(
         (item) =>
-          `<button type="button" data-tier="${escapeHtml(item.name)}" aria-pressed="${item.name === chosen}" title="${escapeHtml(item.title)}"${locked ? " disabled" : ""}>${tierIconMarkup(item.name, 15)}${escapeHtml(item.label)}</button>`
+          `<button type="button" data-tier="${escapeHtml(item.name)}" aria-pressed="${item.name === chosen}" title="${escapeHtml(busy ? why : item.title)}"${locked ? " disabled" : ""}>${tierIconMarkup(item.name, 15)}${escapeHtml(item.label)}</button>`
       )
       .join("")
   );
+  dom.tier.classList.toggle("busy", busy);
+  const lockNote = el("tier-lock");
+  // No tier is named: a request can carry its own (DR-049), and the run's
+  // tier is on its card, so the note says only that the switch waits.
+  lockNote.hidden = !busy;
+  lockNote.textContent = busy
+    ? (queued ? "The tier can change once this run and the queued requests end" : "The tier can change once this run ends")
+    : "";
+  lockNote.title = busy ? why : "";
 
   // DR-036: every usable provider's models, grouped, once /api/providers has
   // answered; until then the focused session's own provider's list.
@@ -1075,7 +1139,7 @@ function renderStatus() {
   // place* while one is going rather than sitting beside a dead "Working…"
   // button — the control is where the hand already is. `stopping` comes from
   // the snapshot, so a reopened tab does not offer a button already pressed.
-  const stopping = Boolean(state.stopping || stopRequested);
+  const stopping = stopPending(focusId());
   dom.send.hidden = false;
   dom.stop.hidden = !state.running;
   dom.stop.disabled = stopping;
@@ -1083,7 +1147,9 @@ function renderStatus() {
   dom.hint.textContent = state.running
     ? (stopping
       ? "Stopping after this step; what it produced is kept"
-      : "Enter queues it for after this run")
+      : state.queue_held
+        ? "Enter queues it behind the paused requests"
+        : "Enter queues it to start once this run succeeds")
     : "Enter starts · Shift+Enter for a new line";
   renderCardStop();
 }
@@ -1142,8 +1208,13 @@ function renderSessionBar() {
   (state.history || []).forEach((turn) => (turn.changes || []).forEach((change) => files.add(change.path)));
   el("sb-changes-count").textContent = files.size ? String(files.size) : "";
   el("open-diff").disabled = !files.size;
+  // The running run's edits are counted as the Changes tab counts them (#104);
+  // its diff opens here once it finishes.
+  const edits = state.running ? runningEdits() : 0;
   el("open-diff").title = files.size
     ? `${plural(files.size, "file")} changed in this session: see the diffs`
+    : edits
+    ? `This run has made ${plural(edits, "edit")} so far; its diff opens here when it finishes`
     : "Nothing changed in this session yet";
   el("clear-history").disabled = !(state.history || []).length || Boolean(state.running);
 }
@@ -1269,7 +1340,7 @@ function renderInbox() {
     .forEach((entry) =>
       items.push(
         `<article class="inbox-item plan"><div class="inbox-kind">A plan to look over</div>${from(entry.session_id)}` +
-        `<p class="inbox-note">Nothing has been changed yet. Approve it, ask for changes, or edit it.</p>` +
+        `<p class="inbox-note">${escapeHtml(planWaitNote(entry.plan_files_changed || 0, entry.plan_after_execute))}</p>` +
         `<div class="inbox-actions"><button type="button" class="primary-button small" data-focus="${escapeHtml(entry.session_id)}">Review the plan</button></div></article>`
       )
     );
@@ -1499,7 +1570,7 @@ function queueNode() {
         <span class="queue-note">${escapeHtml(queueHeldNote(state.queue_reopened))}</span>
         <button type="button" class="primary-button small" data-queue="resume">Resume</button></div>`
     : `<div class="queue-head"><span class="queue-title">Up next</span>
-        <span class="queue-note">They start one after another when this run ends.</span></div>`;
+        <span class="queue-note">They start one after another as each run finishes; one that fails or is stopped pauses them.</span></div>`;
   const items = queue
     .map(
       (item, index) =>
@@ -1546,6 +1617,8 @@ const OUTCOME_HEADLINES = {
   context_thrashing: "Stopped: the context window is too small",
   round_cap: "Stopped: round limit reached",
   no_result: "Stopped: nothing was produced",
+  inference_failed: "Stopped: a call to the model failed",
+  error: "Stopped: the run hit an error",
 };
 
 const OUTCOME_REASONS = {
@@ -1560,7 +1633,12 @@ const OUTCOME_REASONS = {
   round_cap: "The round limit was reached before an answer was written.",
   empty_answer: "Its reply was empty. A full context window is the usual cause: raise it under CTX and run again.",
   no_result: "The run ended without producing a result.",
-  cancelled: "Stopped before there was anything to show.",
+  // #150: what streamed before the stop was shown, but the reply was not kept.
+  cancelled: "Stopped before it had a finished reply to keep.",
+  inference_failed:
+    "A call to the model failed and the run could not continue. Anything it wrote before " +
+    "that is listed.",
+  error: "The run hit an error and could not continue. Anything it wrote before that is listed.",
 };
 
 /* Finished cards are kept and reused: the conversation is redrawn on many
@@ -2014,12 +2092,10 @@ const openChanges = new Set();
 function changesView() {
   const session = focusId();
   const history = (state && state.history) || [];
-  // `undo` reverts the most recent turn that wrote (DR-024); only that turn
-  // offers it, so the button never promises more than undo does.
-  let lastWriting = -1;
-  history.forEach((turn, index) => {
-    if ((turn.changes || []).length) lastWriting = index;
-  });
+  // `undo` reverts the most recent turn that wrote (DR-024), passing over a
+  // turn whose changes can never be put back (#102); only that turn offers
+  // it, so the button never promises more than undo does.
+  const lastWriting = undoTurn();
   const turns = history
     .map((turn, index) => {
       const files = [
@@ -2045,10 +2121,7 @@ function changesView() {
     })
     .filter((turn) => turn.files.length)
     .reverse();
-  const run = focusedRun();
-  const liveEdits = run
-    ? run.steps.filter((step) => step.type === "tool" && ["write_file", "edit_file"].includes(step.tool) && step.status === "done").length
-    : 0;
+  const liveEdits = runningEdits();
   const diffs = new Map();
   turns.forEach((turn) => {
     const cached = changeDiffs.get(`${session}:${turn.index}`);
@@ -2123,7 +2196,7 @@ function setInspectorOpen(open) {
 function renderCardStop() {
   const run = focusedRun();
   if (!run || !run.dom) return;
-  const stopping = Boolean((state && state.stopping) || stopRequested);
+  const stopping = stopPending(focusId());
   run.dom.stop.hidden = !run.running;
   run.dom.stop.disabled = stopping;
   setText(run.dom.stop, stopping ? "Stopping…" : "Stop");
@@ -2190,7 +2263,8 @@ function failRun(id, title, message) {
         <div class="receipt-summary prose">${renderMarkdown(message)}</div>
         ${retryMarkup(run.prompt)}
       </div>`;
-    // Nothing landed in history, so the card has to be kept deliberately or
+    // Nothing landed in history (a run that fails once it has started is
+    // recorded and arrives as a turn instead, #9), so the card has to be kept or
     // the next repaint would erase the only account of what happened.
     seat.extras = seat.extras.concat([run.slip, run.node]);
     run.finishedAt = Date.now();
@@ -2218,10 +2292,41 @@ function planBodyMarkup(plan) {
   );
 }
 
+/* What a waiting plan has come after, where only a count is at hand: the
+ * notification and the inbox. A re-plan Validate asked for comes after
+ * Execute (DR-045, #37). */
+function planWaitNote(count, afterExecute = false) {
+  if (count)
+    return `${count} file${count === 1 ? " was" : "s were"} already changed by this run, ` +
+      "not counting any a command changed. Approve the plan to go on, ask for changes, or edit it.";
+  if (afterExecute)
+    return "Execute has already run, so files may have changed. " +
+      "Approve the plan to go on, ask for changes, or edit it.";
+  return "Nothing has been changed yet. Approve it, ask for changes, or edit it.";
+}
+
 function planNode() {
   const review = state && state.pending_plan;
   if (!review) return null;
   if (planCards.has(review.id)) return planCards.get(review.id);
+  // A re-plan Validate asked for comes after Execute: the card says what is
+  // already on disk instead of "nothing has changed" (DR-045, #37).
+  const changed = review.files_changed || [];
+  const after = changed.length > 0 || Boolean(review.after_execute);
+  const them = changed.length === 1 ? "it" : "them";
+  const lede = changed.length
+    ? `${changed.length} file${changed.length === 1 ? " was" : "s were"} already changed: ` +
+      `${changed.join(", ")}. Stopping keeps ${them}; once the run ends, Undo puts back what it can. ` +
+      "Files a command changed are not listed. Approve the plan to go on, ask for changes, or edit it yourself."
+    : after
+    ? "Execute has already run, so files may have changed; ones a command changed are not listed. " +
+      "Approve the plan to go on, ask for changes, or edit it yourself."
+    : "Nothing has changed yet. Approve it to start, ask for changes, or edit it yourself.";
+  const plate = changed.length
+    ? `${changed.length} file${changed.length === 1 ? "" : "s"} changed`
+    : after
+    ? "after Execute"
+    : "no files changed";
   const node = document.createElement("section");
   node.className = "plan-card";
   node.innerHTML =
@@ -2229,13 +2334,13 @@ function planNode() {
     `<svg class="outline" aria-hidden="true"><rect x="1" y="1" rx="13" ry="13"></rect></svg>` +
     `<div class="approval-head"><svg class="approval-nib" aria-hidden="true"><use href="#nib" /></svg>` +
     `<div><strong>Here is my plan${review.pass_number > 1 ? `, draft ${review.pass_number}` : ""}</strong>` +
-    `<p class="approval-lede">Nothing has changed yet. Approve it to start, ask for changes, or edit it yourself.</p></div>` +
-    `<span class="plate">no files changed</span></div>` +
+    `<p class="approval-lede">${escapeHtml(lede)}</p></div>` +
+    `<span class="plate">${plate}</span></div>` +
     (review.problem ? `<p class="plan-problem">Your edit could not be used: ${escapeHtml(review.problem)}</p>` : "") +
     `<div class="plan-body prose">${planBodyMarkup(review.plan || "")}</div>` +
     `<textarea class="plan-input plan-editor" data-plan-editor rows="14" hidden></textarea>` +
     `<div class="approval-actions">` +
-    `<button type="button" class="primary-button" data-plan-action="approve">Approve and start</button>` +
+    `<button type="button" class="primary-button" data-plan-action="approve">${after ? "Approve and go on" : "Approve and start"}</button>` +
     `<button type="button" class="ghost-button" data-plan-action="edit-open">Edit the plan</button>` +
     `<button type="button" class="ghost-button" data-plan-action="stop">Stop</button>` +
     `</div>` +
@@ -2324,8 +2429,8 @@ function approvalNodes() {
       (request.allow ? "" : `<p class="approval-once">Only once: ${escapeHtml(request.allow_note)}.</p>`) +
       `<div class="approval-actions">` +
       `<button type="button" class="primary-button" data-decide="once" data-id="${escapeHtml(request.id)}">Run it</button>` +
-      // DR-048: the standing yes covers calls like this one (the same command
-      // words, the same host), never the whole shell; some calls get none.
+      // DR-048: the standing yes covers this exact command (or this host),
+      // never the whole shell; a command that expands something gets none.
       (request.allow
         ? `<button type="button" class="ghost-button" data-decide="session" data-id="${escapeHtml(request.id)}" title="Run this call, and later ${escapeHtml(request.allow.label)} in this session, without asking">${allowButtonMarkup(request.allow)}</button>`
         : "") +
@@ -2351,11 +2456,8 @@ function approvalNodes() {
  * are what the next command has to start with. */
 function allowButtonMarkup(allow) {
   if (allow.tool === "run_command") {
-    // DR-052: a chain names each of its parts.
-    const parts = (allow.patterns && allow.patterns.length ? allow.patterns : [allow.pattern])
-      .map((pattern) => `<code>${escapeHtml(pattern)} …</code>`);
-    const listed = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0];
-    return `Always allow ${listed} here`;
+    // DR-048: exactly this command, and nothing else.
+    return `Always allow exactly <code>${escapeHtml(allow.pattern)}</code> here`;
   }
   return `Always allow ${escapeHtml(allow.label)} here`;
 }
@@ -2487,7 +2589,7 @@ function allowedGroup(title, items, scope, empty) {
     .map(
       (item) =>
         `<div class="allowed-row"><span class="allowed-kind">${escapeHtml(item.tool === "run_command" ? "command" : item.tool === "fetch_url" ? "host" : "tool")}</span>` +
-        `<span class="allowed-what">${item.tool === "run_command" ? `<code>${escapeHtml(item.pattern)} …</code>` : escapeHtml(item.label)}</span>` +
+        `<span class="allowed-what">${item.tool === "run_command" ? `exactly <code>${escapeHtml(item.pattern)}</code>` : escapeHtml(item.label)}</span>` +
         `<span class="allowed-actions">` +
         (scope === "session"
           ? `<button type="button" class="ghost-button small" data-keep-allowed="${escapeHtml(item.id)}" data-tool="${escapeHtml(item.tool)}" data-pattern="${escapeHtml(item.pattern)}" title="Let ${escapeHtml(item.label)} run without asking in every session here">Keep for this workspace</button>`
@@ -2517,7 +2619,7 @@ el("allowed-tool").addEventListener("change", (event) => {
   const tool = event.target.value;
   const input = el("allowed-pattern");
   input.hidden = tool === "web_search";
-  input.placeholder = tool === "fetch_url" ? "docs.python.org" : "pytest, or npm run test";
+  input.placeholder = tool === "fetch_url" ? "docs.python.org" : "pytest -q, or npm run test";
 });
 el("allowed-add").addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -2681,7 +2783,8 @@ function openContext() {
   overlays.context.hidden = false;
 }
 
-/* Windows are powers of two and people say "32k", not "32.8k". */
+/* Windows are powers of two and people say "32k", not "32.8k"; a configured
+ * floor that is not one (#180) shows with a decimal, "50.0k". */
 function formatWindow(tokens) {
   const value = Number(tokens || 0);
   if (value >= 1024 && value % 1024 === 0) return `${value / 1024}k`;
@@ -2803,7 +2906,42 @@ function renderSettings() {
 async function openSettings() {
   overlays.settings.hidden = false;
   renderSettings();
-  await loadProviders();
+  renderAllSettings();
+  await Promise.all([loadProviders(), loadAllSettings()]);
+}
+
+/* ---------- settings: limits and prompts (DR-021) ---------- */
+
+let allSettings = null;
+
+async function loadAllSettings() {
+  try {
+    allSettings = await api("/api/settings");
+  } catch (error) {
+    toast(String(error.message || error), "bad");
+  }
+  renderAllSettings();
+}
+
+function renderAllSettings() {
+  // Keep open what was open: a re-render follows every change.
+  const body = el("settings-all");
+  const open = new Set([...body.querySelectorAll("details[open]")].map((node) => node.querySelector("summary").textContent));
+  body.innerHTML = allSettingsMarkup(allSettings, el("settings-filter").value);
+  body.querySelectorAll("details").forEach((node) => {
+    if (open.has(node.querySelector("summary").textContent)) node.open = true;
+  });
+}
+
+async function changeSetting(body, note) {
+  const result = await post("/api/settings", body, note);
+  if (result) allSettings = result;
+  renderAllSettings();
+}
+
+function settingValue(input) {
+  if (input.type !== "number") return input.value;
+  return input.value.trim() === "" ? null : Number(input.value);
 }
 
 async function providerAction(button) {
@@ -2989,7 +3127,7 @@ function followUpsTurn() {
   if (!state || state.running) return null;
   const seat = desk(focusId());
   if (seat.run) return null;
-  // A run that failed outright leaves a card but no turn, and the suggestions
+  // A run that failed before it started leaves a card but no turn, and the suggestions
   // of the run before it would answer the wrong run.
   if (seat.lastRun && seat.extras.includes(seat.lastRun.node)) return null;
   const history = state.history || [];
@@ -3040,6 +3178,14 @@ if (followUpsBox) {
 
 /* ---------- actions ---------- */
 
+// What a request queued behind a working run waits for (DR-042): the run, unless
+// it fails or is stopped; or, when the queue is already paused, Resume.
+function queuedNote(held) {
+  return held
+    ? "Queued behind the paused requests: it starts when you resume them."
+    : "Queued. Starts after the current run, unless that run fails or is stopped.";
+}
+
 async function submitPrompt() {
   const text = dom.prompt.value.trim();
   if (!text) {
@@ -3048,35 +3194,47 @@ async function submitPrompt() {
     dom.prompt.focus();
     return;
   }
-  // DR-042: while the session works, a request is queued for when it ends
-  // rather than refused.
+  // DR-042: while the session works, a request is queued rather than refused;
+  // it starts once that run succeeds, or waits for Resume (see queuedNote).
   const queueing = Boolean(state && state.running);
   dom.send.disabled = true;
   try {
-    await api("/api/prompt", { prompt: text, session: focusId(), queue: queueing });
+    const answer = await api("/api/prompt", { prompt: text, session: focusId(), queue: queueing });
     dom.prompt.value = "";
     autosize();
-    if (queueing) toast("Queued. Starts after the current run.", "good");
+    // The answer, not the snapshot: a run that ended meanwhile starts this one.
+    if (answer && answer.queued) toast(queuedNote(answer.held), "good");
   } catch (error) {
     toast(String(error.message || error), "bad");
   }
   renderStatus();
 }
 
-//: Set the moment Stop is clicked, so the button changes before the server
-//: answers, and cleared when the turn ends. The snapshot's `stopping` is the
-//: authority; this only covers the round trip.
-let stopRequested = false;
+//: The sessions whose Stop was clicked in this tab, by id (#131): an id goes
+//: in the moment Stop is clicked, so the button changes before the server
+//: answers, and comes out when that session's turn ends. The snapshot's
+//: per-session `stopping` is the authority; this only covers the round trip.
+const stopsRequested = new Set();
+
+/* Whether a session's Stop reads "Stopping…": pressed here, or stopping by
+ * the server's account (its rail entry, or the snapshot when it is focused). */
+function stopPending(id) {
+  const entry = openEntry(id);
+  return stopsRequested.has(id)
+    || Boolean(entry && entry.stopping)
+    || Boolean(state && isFocused(id) && state.stopping);
+}
 
 async function requestStop() {
-  if (stopRequested || !(state && state.running)) return;
-  stopRequested = true;
+  const id = focusId();
+  if (stopsRequested.has(id) || !(state && state.running)) return;
+  stopsRequested.add(id);
   renderStatus();
-  const payload = await post("/api/interrupt", { session: focusId() });
+  const payload = await post("/api/interrupt", { session: id });
   if (!payload) {
     // The turn had already ended, or the request failed: let the next state
     // frame decide what the button should say.
-    stopRequested = false;
+    stopsRequested.delete(id);
     renderStatus();
   }
 }
@@ -3158,7 +3316,36 @@ el("toggle-notify").addEventListener("click", async () => {
 renderNotifyButton();
 el("open-settings-header").addEventListener("click", openSettings);
 el("settings-close").addEventListener("click", closeOverlays);
-el("settings-refresh").addEventListener("click", loadProviders);
+el("settings-refresh").addEventListener("click", () => {
+  loadProviders();
+  loadAllSettings();
+});
+el("settings-filter").addEventListener("input", renderAllSettings);
+el("settings-all").addEventListener("change", (event) => {
+  const input = event.target.closest("[data-setting-input]");
+  if (!input) return;
+  const value = settingValue(input);
+  if (value === null) return;
+  changeSetting({ kind: "setting", key: input.dataset.settingInput, value }, `Saved ${input.dataset.settingInput}.`);
+});
+el("settings-all").addEventListener("click", (event) => {
+  const reset = event.target.closest("[data-setting-reset]");
+  if (reset) {
+    changeSetting({ kind: "setting", key: reset.dataset.settingReset, reset: true }, `${reset.dataset.settingReset} is back to its default.`);
+    return;
+  }
+  const save = event.target.closest("[data-prompt-save]");
+  if (save) {
+    const name = save.dataset.promptSave;
+    const text = el("settings-all").querySelector(`[data-prompt-input="${CSS.escape(name)}"]`).value;
+    changeSetting({ kind: "prompt", key: name, value: text }, `Saved the ${name} prompt.`);
+    return;
+  }
+  const builtIn = event.target.closest("[data-prompt-reset]");
+  if (builtIn) {
+    changeSetting({ kind: "prompt", key: builtIn.dataset.promptReset, reset: true }, `The ${builtIn.dataset.promptReset} prompt is the built-in one again.`);
+  }
+});
 el("settings-body").addEventListener("click", (event) => {
   const button = event.target.closest("[data-provider-action]");
   if (button) providerAction(button);
@@ -3239,10 +3426,22 @@ el("needs-you").addEventListener("click", (event) => {
   if (row && row.dataset.focus !== focusId()) post("/api/session", { action: "focus", id: row.dataset.focus });
 });
 
+/* The run the whole-run undo reverts, as the server says (#102); -1 when
+ * there is none. */
+function undoTurn() {
+  const turn = state && state.undo_turn;
+  return typeof turn === "number" ? turn : -1;
+}
+
 /* One undo for the diff popup and the Changes tab: both revert the most
- * recent turn that wrote, and only that one (DR-024). */
+ * recent turn that wrote, and only that one (DR-024), passing over newer
+ * turns whose changes can never be put back (#102). */
 async function undoChanges() {
-  if (!window.confirm("Put these files back as they were before the last turn that changed them?")) return;
+  const target = undoTurn();
+  const question = target >= 0
+    ? `Put run ${target + 1}'s files back as they were before it changed them?`
+    : "Put these files back as they were before the last turn that changed them?";
+  if (!window.confirm(question)) return;
   const payload = await post("/api/undo", { session: focusId() });
   if (!payload) return;
   closeOverlays();
@@ -3250,6 +3449,14 @@ async function undoChanges() {
   openChanges.clear();
   if ((payload.skipped || []).length) {
     payload.skipped.forEach((item) => toast(`Left ${item.path} alone: ${item.reason}`, "bad"));
+  }
+  /* #102: newer runs whose changes can never be put back are passed over,
+   * and the undo goes back to the newest run with a change it could undo. */
+  const passed = payload.passed_over || [];
+  passed.forEach((item) => toast(`Passed over ${item.path}: ${item.reason}`, "bad"));
+  if (passed.length && payload.turn != null) {
+    const back = (payload.restored || []).length;
+    toast(`Went back to run ${payload.turn + 1}: ${plural(back, "file")} put back.`);
   }
   renderInspector();
 }
@@ -3574,7 +3781,11 @@ dom.messages.addEventListener("keydown", (event) => {
 
 async function setYolo(on) {
   if (on && !window.confirm(
-    "Turn on YOLO mode?\n\nEvery shell command, file change, web call and plan, in every open session, will run without asking you. Anything waiting now runs at once.\n\nIt stays on until you turn it off or the dashboard restarts."
+    "Turn on YOLO mode?\n\nEvery shell command, file change, web call and plan, in every open session, will run without asking you. Anything waiting now runs at once.\n\n" +
+    (state && state.commands_unconfined
+      ? "Commands do not run in a sandbox here: a command the shell check does not recognise can reach outside the workspace with nobody reading it first.\n\n"
+      : "") +
+    "It stays on until you turn it off or the dashboard restarts."
   )) return;
   const result = await post("/api/yolo", { enabled: on });
   if (result) {
@@ -3771,6 +3982,35 @@ function escapeHtml(value) {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#039;");
+}
+
+/* The line for an agent stopped in the middle of its call, live and after a
+ * reload (steps.js). A stop mid-reply keeps no reply (#150); an event or note
+ * without `kept` predates that. A stop the time budget made (`cause`) is
+ * worded from its reason (DR-009, #4). Plain text: the caller escapes it. */
+function cancelledLine(stage, rounds, kept, cause, reason) {
+  const head = `${stage || "It"} stopped after ${rounds || 0} round(s)`;
+  if (cause === "time_budget") return `${head}: ${reason || "the time budget ran out"}`;
+  return `${head} — ${kept === false ? "no finished reply to keep" : "keeping what it had"}`;
+}
+
+/* The line for a retried reply (DR-039), live and after a reload (steps.js).
+ * `reason` is the error's words for the person (#110), such as "it kept
+ * repeating itself" for a reply DR-084 stopped; without them the runtime
+ * could not parse the tool call the model wrote (#115). */
+/* What `stream_resent` says when its message is missing (DR-014, amended; #22). */
+const RESENT_LINE =
+  "the connection dropped part-way; the text above was cut off, and the answer below replaces it";
+/* The same mark the bridge puts into a single-pass run's answer (`_RESENT_MARK`). */
+const RESENT_MARK =
+  "\n\n*— the connection dropped part-way: the text above was cut off, and the answer below replaces it —*\n\n";
+
+function malformedLine(reason, attempt) {
+  const count = `(${escapeHtml(String(attempt || 1))}/3)`;
+  const why = String(reason || "").trim();
+  return why
+    ? `The model's reply was stopped: ${escapeHtml(why)}; asked it again ${count}`
+    : `The model wrote a tool call the runtime could not parse; asked it to write it again ${count}`;
 }
 
 /* A deliberately small markdown subset: headings, lists, fences, tables, and

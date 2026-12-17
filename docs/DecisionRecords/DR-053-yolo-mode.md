@@ -41,3 +41,9 @@ questions back on, without a restart.
 
 - With it on, a model can delete files, push, or reach the network unasked.
   The banner and frame are the only guard; that is the point of the switch.
+
+## Alternatives considered
+
+None were recorded beyond what the Context describes: the existing `--yes` flag, which skips
+approval only when the operator says so on the command line before the dashboard starts, is what
+this switch adds a page control beside, not an option it rejected.

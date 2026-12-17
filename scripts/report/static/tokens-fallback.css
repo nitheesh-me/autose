@@ -1,0 +1,107 @@
+:root {
+  --paper: #e3e9f6;       /* the table: a clear step below every panel */
+  --sheet: #ffffff;
+  --sheet-2: #f2f5fd;
+  --grid: rgba(37, 82, 252, 0.06);
+  --grid-2: rgba(37, 82, 252, 0.11);
+  --edge: #d3dcef;
+  --edge-2: #c9d3ea;
+  --pencil: #c9d3ea;      /* faint pencil: what is not drawn yet */
+  --pen: #2552fc;         /* the pen: 5.7:1 on white */
+  --pen-deep: #1f3fbf;    /* pen as text: 8.3:1 */
+  --pen-soft: #e8eeff;
+  --text: #0f1a33;
+  --text-2: #4b5a78;      /* 6.9:1 on white, 5.6:1 on paper */
+  --red: #c42e26;         /* redline: corrections and failures, 5.6:1 */
+  --red-soft: #fdeceb;
+  --go: #1a7f4b;          /* 5.0:1 */
+  --go-soft: #eef8f2;
+  --go-text: #136338;     /* green as small text on tinted rows */
+  --red-text: #a3221b;
+  --tok-string: #136338;
+  --tok-number: #a34a00;
+  --tok-call: #6a3fc0;
+  --on-pen: #ffffff;
+  --code-bg: #0f1a33;
+  --code-text: #eaf0ff;
+  --shadow: 0 0 0 1px rgba(15, 26, 51, 0.03), 0 2px 4px rgba(15, 26, 51, 0.06), 0 14px 32px -14px rgba(37, 82, 252, 0.3);
+  --scrim: rgba(15, 26, 51, 0.32);
+  --night: rgba(15, 26, 51, 0.1);
+  --frame: #93a8dc;       /* a panel's inked border */
+  --frame-rule: rgba(37, 82, 252, 0.2);  /* the fine rule inside it */
+  --stack: #c2cff0;       /* the sheet under the sheet */
+  --cursor-fill: #ffffff;
+  --cursor-ring: #2552fc;
+
+  --font-body: "Atkinson", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --font-hand: "Hand", "Atkinson", cursive;
+  --font-display: "Atkinson", system-ui, sans-serif;
+
+  /* Older components read these names; they now resolve to the board's. */
+  --bone: var(--paper);
+  --bone-2: var(--sheet-2);
+  --card: var(--sheet);
+  --manila: var(--pen-soft);
+  --ink: var(--text);
+  --ink-soft: var(--text-2);
+  --slate: var(--text-2);
+  --signal: var(--pen);
+  --signal-deep: var(--pen-deep);
+  --line: var(--edge);
+  --line-soft: var(--edge);
+  --stamp-verified: var(--go);
+  --stamp-failed: var(--red);
+  --stamp-implemented: var(--pen);
+  --font-stamp: var(--font-mono);
+
+  color: var(--text);
+  background: var(--paper);
+  color-scheme: light;
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Dark: Catppuccin Mocha. Crust is the table, Base the sheets, Surface the
+ * rules; Blue is the pen and Lavender its deep shade. Small text that is
+ * not Text or Subtext uses the palette's lighter accents, all over 4.5:1 on
+ * Base. */
+:root[data-theme="dark"] {
+  --paper: #11111b;       /* crust */
+  --sheet: #1e1e2e;       /* base */
+  --sheet-2: #181825;     /* mantle */
+  --grid: transparent;    /* no drafting grid at night: surfaces do the work */
+  --grid-2: transparent;
+  --edge: transparent;    /* no lines at night: surfaces separate things */
+  --edge-2: transparent;
+  --surface0: #313244;
+  --surface1: #45475a;
+  --pencil: #585b70;      /* surface2 */
+  --pen: #89b4fa;         /* blue */
+  --pen-deep: #b4befe;    /* lavender */
+  --pen-soft: #2a2f4a;    /* blue over base, solid */
+  --text: #cdd6f4;        /* text */
+  --text-2: #a6adc8;      /* subtext0 */
+  --red: #f38ba8;         /* red */
+  --red-soft: #3a2433;
+  --go: #a6e3a1;          /* green */
+  --go-soft: #24332c;
+  --go-text: #a6e3a1;
+  --red-text: #f38ba8;
+  --tok-string: #a6e3a1;  /* green */
+  --tok-number: #fab387;  /* peach */
+  --tok-call: #cba6f7;    /* mauve */
+  --on-pen: #11111b;
+  --code-bg: #181825;     /* mantle */
+  --code-text: #cdd6f4;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 16px 36px -16px rgba(0, 0, 0, 0.85);
+  --scrim: rgba(17, 17, 27, 0.66);
+  --night: rgba(0, 0, 0, 0.28);
+  --frame: transparent;
+  --frame-rule: transparent;
+  --stack: transparent;
+  --panel: #181825;       /* mantle: the rails and the request box */
+  --cursor-fill: #cdd6f4;
+  --cursor-ring: #89b4fa;
+  color-scheme: dark;
+}

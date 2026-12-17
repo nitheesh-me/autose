@@ -30,7 +30,9 @@ can differ between the dashboard and the terminal.
     stopped". Any other failure: "Try again: <what failed>", in plain words.
   - Requirements the validator marked Failed, and, in a run that completed,
     requirements it never verified (DR-038): "Finish R3: <requirement>", at
-    most two of them. In a run that stopped, an unverified requirement is
+    most two of them. When no check ran (DR-083), a completed run suggests
+    only requirements Execute left unfinished; one left `Implemented` counts
+    as finished. In a run that stopped, an unverified requirement is
     left to "carry on".
   - Files still changed (DR-024; undone ones do not count): "Add tests for
     <file>" when the run completed, changed a source file and touched no test
@@ -61,6 +63,8 @@ can differ between the dashboard and the terminal.
   stopped" means nothing to a model that never saw the stopped run. After a
   run that ended with no turn, `/next` offers nothing.
 
+**Amended (2026-12-12, #66):** Since DR-083 craft and forge run no check, and a requirement Execute left `Implemented` is as finished as a requirement gets. With no check, a completed run suggests only requirements left unfinished. The rule above now says so (Discussion #148).
+
 ## Consequences
 
 ### Positive
@@ -81,3 +85,20 @@ can differ between the dashboard and the terminal.
   offered.
 - Test files are recognised by their usual names and folders. A project with
   another convention gets "Add tests for" when it already has some.
+
+## Alternatives considered
+
+### Have a model write the suggestions
+
+Rejected: that is a second generation after every run. It holds the GPU the person is about to
+need, arrives seconds after they have started typing, and can differ between the dashboard and the
+terminal.
+
+### Offer a suggestion even when nothing specific can be said
+
+Rejected: nothing at all is better than a vague suggestion.
+
+### Suggest requirements a completed run never verified
+
+This record's rule until the #66 amendment above, which replaced it: with no check since DR-083, a
+completed run suggests only requirements left unfinished.

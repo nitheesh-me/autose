@@ -1,0 +1,164 @@
+dr = "DR-086"
+title = "Commands Run in a Sandbox"
+file = "docs/DecisionRecords/DR-086-commands-run-in-a-sandbox.md"
+status = "proposed"
+
+[[claim]]
+id = "DR-086.c1"
+quote = "The workspace read-write. It is the only read-write entry."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.sandbox.mount_table", "logic.common.sandbox.resolve_mount"]
+
+[[claim]]
+id = "DR-086.c2"
+quote = "A later entry covers an earlier one on its own path and below, so what a path is, is decided by the last entry at it or above it"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.sandbox.resolve_mount"]
+
+[[claim]]
+id = "DR-086.c3"
+quote = "Secrets hidden, wherever they are and last, so no entry above can show them again"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.sandbox.mount_table", "logic.common.sandbox.resolve_mount"]
+
+[[claim]]
+id = "DR-086.c4"
+quote = "The home directory replaced by an empty directory in memory."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.sandbox.mount_table", "logic.common.sandbox.resolve_mount"]
+
+[[claim]]
+id = "DR-086.c5"
+quote = "The shapes the shell check missed have no effect outside the workspace any more where the sandbox runs"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.sandbox.mount_table", "logic.common.sandbox.resolve_mount", "logic.common.tools.shell.run_command"]
+
+[[claim]]
+id = "DR-086.c6"
+quote = "Every command AutoSE runs for the agent runs in a bubblewrap sandbox where one is available."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.shell.run_command", "logic.common.tools.background.start_in_background", "logic.common.processes.BackgroundProcess.launch", "logic.automation.run_watch_command", "logic.common.repository._invoke"]
+
+[[claim]]
+id = "DR-086.c7"
+quote = "never from a workspace's `.autose/config.yaml`: the commands being confined can write that file."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.config.load_config"]
+
+[[claim]]
+id = "DR-086.c8"
+quote = "commands run as before, under the shell check alone. The start-up warnings say so once, with the reason."
+kind = "ux"
+scope = "model"
+reason = ""
+python = ["logic.common.sandbox.notice", "logic.common.sandbox.wrap", "logic.common.sandbox.status", "logic.common.tools.shell.run_command"]
+
+[[claim]]
+id = "DR-086.c9"
+quote = "`sandbox: {mode: require}` refuses every command instead, saying why"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.sandbox.refusal", "logic.common.sandbox.status", "logic.common.tools.shell.run_command", "logic.automation.run_watch_command", "logic.common.repository.run_git"]
+
+[[claim]]
+id = "DR-086.c10"
+quote = "a command is approved, then checked, then run in the sandbox."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.execution.ToolExecutor.execute", "logic.common.tools.shell.run_command", "logic.common.sandbox.wrap"]
+
+[[claim]]
+id = "DR-086.c11"
+quote = "Without a sandbox, no standing allowance covers a command: every `run_command` call is put to the person."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.allowances.offer_for", "logic.common.allowances.standing_for", "logic.common.allowances.commands_confined", "tui.approval.TerminalApprovalGate.request"]
+
+[[claim]]
+id = "DR-086.c12"
+quote = "`--yes`, `approval.auto_approve` and the dashboard's YOLO mode are left as they are, because the person chose them explicitly, but the start-up warnings, the dashboard's warnings and YOLO's confirmation say that commands then run unread and unconfined."
+kind = "ux"
+scope = "out-of-scope"
+reason = "Start-up output of three front ends and the dashboard's warnings; tested by tests/test_no_sandbox_allowances.py."
+python = ["logic.common.sandbox.auto_approval_notice", "gui.bridge.SessionBridge.snapshot"]
+
+[[claim]]
+id = "DR-086.c13"
+quote = 'Toolchains under it shown again read-only, when they exist'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.sandbox.HOME_TOOLS", "logic.common.sandbox.mount_table"]
+
+[[claim]]
+id = "DR-086.c14"
+quote = 'Package caches under it shown with a throwaway layer on top'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.sandbox.HOME_CACHES", "logic.common.sandbox.mount_table"]
+
+[[claim]]
+id = "DR-086.c15"
+quote = 'Each command gets its own PID, IPC and UTS namespaces, and dies with AutoSE'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.sandbox._command_flags"]
+
+[[claim]]
+id = "DR-086.c16"
+quote = 'A background command goes without `--die-with-parent`'
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.common.sandbox._command_flags"]
+
+[[claim]]
+id = "DR-086.c17"
+quote = 'The network is kept by default'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.sandbox._command_flags"]
+
+[[claim]]
+id = "DR-086.c18"
+quote = '`/run` replaced by an empty directory, with `/run/systemd/resolve` shown again read-only so names resolve.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.sandbox.RUN_KEEP", "logic.common.sandbox.mount_table"]
+
+[[claim]]
+id = "DR-086.c19"
+quote = 'An install reads what was downloaded before; what it adds is gone when the command ends.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.sandbox._flags"]
+
+[[claim]]
+id = "DR-086.c20"
+quote = "A fresh `/tmp` and `/var/tmp`, a minimal `/dev`, and the sandbox's own `/proc`."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.sandbox.mount_table", "logic.common.sandbox._flags"]

@@ -1,0 +1,84 @@
+dr = "DR-011"
+title = "Preserve Oversized Tool Output as Recoverable Artifacts"
+file = "docs/DecisionRecords/DR-011-recoverable-bounded-tool-output.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-011.c1"
+quote = 'Save the complete result to a content-addressed file under a workspace-local, git-ignored tool-output directory (derived from the tool name, arguments, and result, so identical calls deduplicate).'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tool_output.FileToolOutputStore.save", "logic.common.tool_output.FileToolOutputStore._artifact_name", "logic.common.tool_output.FileToolOutputStore._ensure_ignored"]
+
+[[claim]]
+id = "DR-011.c2"
+quote = "Return a bounded preview to the model containing both the beginning and the end of the result, with an explicit notice and the artifact's workspace-relative path"
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.tool_output.BoundedToolOutput.apply", "logic.common.tool_output.BoundedToolOutput._preview"]
+
+[[claim]]
+id = "DR-011.c3"
+quote = 'Retain a bounded number of the most recent such artifacts, removing the oldest on a best-effort basis.'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.tool_output.FileToolOutputStore._rotate"]
+
+[[claim]]
+id = "DR-011.c4"
+quote = 'Apply owner-restricted file permissions where the OS supports it.'
+kind = "safety"
+scope = "out-of-scope"
+reason = "OS file-permission behaviour; depends on the host filesystem."
+python = []
+
+[[claim]]
+id = "DR-011.c5"
+quote = 'Never fail the underlying tool call if artifact persistence itself fails — fall back to the bounded head/tail preview with a notice that the full output could not be saved.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tool_output.BoundedToolOutput.apply", "logic.common.tool_output.NullToolOutputStore.save"]
+
+[[claim]]
+id = "DR-011.c6"
+quote = 'The configured limit is at least 300 characters: a smaller `tuning.tool_output.max_chars` is raised to 300, as `count_limit` raises other counts below 1 to 1.'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.tool_output.BoundedToolOutput.__init__", "logic.common.tool_output.BoundedToolOutput.clamped"]
+
+[[claim]]
+id = "DR-011.c7"
+quote = "At 300 and above, every notice leaves room (about 200 characters at most: 181 for `run_command`'s saved path and a three-digit total, a few more for a longer tool name or total), so the preview holds the beginning, the end, the notice and the path, and is exactly the limit long."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.tool_output.BoundedToolOutput._preview", "logic.common.tool_output.BoundedToolOutput.apply"]
+
+[[claim]]
+id = "DR-011.c8"
+quote = "Should a notice ever leave no room, the preview still keeps the first and the last character of the result and goes past the limit by what the notice takes."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.tool_output.BoundedToolOutput._preview"]
+
+[[claim]]
+id = "DR-011.c9"
+quote = "This applies uniformly across all complexity tiers and does not add or change any model-facing tool schema."
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.common.execution.ToolExecutor.execute"]
+
+[[claim]]
+id = "DR-011.c10"
+quote = "Saved output may contain sensitive command output and remains locally readable until retention rotates it out."
+kind = "safety"
+scope = "out-of-scope"
+reason = "A consequence accepted, not a rule; the rotation it relies on is DR-011.c3, the permissions DR-011.c4."
+python = []

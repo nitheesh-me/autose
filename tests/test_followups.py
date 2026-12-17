@@ -166,6 +166,35 @@ def test_a_change_to_a_document_is_explained_but_not_tested():
     ]
 
 
+@pytest.mark.parametrize("stop_reason", ["completed", "cancelled", "error", "time_budget"])
+@pytest.mark.parametrize("paths", [
+    ("tests/test_parser.py",),
+    ("tests/test_parser.py", "tests/test_lexer.py"),
+    ("test_ops.py", "docs/DecisionRecords/DR-090-x.md"),
+])
+def test_a_run_that_changed_only_tests_is_offered_an_explanation(stop_reason, paths):
+    """#56: "Explain what you changed in <file>" whatever the ending, tests included."""
+    turn = _turn(stop_reason=stop_reason, changes=tuple(_change(p) for p in paths))
+    first_test = next(p for p in paths if "test" in p)
+    explain = [item for item in suggest_follow_ups(turn)
+               if item.label.startswith("Explain what you changed in")]
+    assert [item.prompt for item in explain] == [
+        f"Explain what you changed in {first_test}, and why."]
+
+
+@pytest.mark.parametrize("path", ["spec/claims/DR-004.toml", "docs/specs/DR-090-x.md",
+                                  "tests/DR-12-notes.md"])
+def test_a_decision_record_in_a_test_folder_is_not_explained(path):
+    """As before #56, a run that changed only decision records gets no explanation."""
+    labels = _labels(_turn(changes=(_change(path),)))
+    assert not any(label.startswith("Explain") for label in labels)
+
+
+def test_a_source_file_is_still_explained_before_a_test():
+    turn = _turn(changes=(_change("tests/test_ops.py"), _change("ops.py")))
+    assert _labels(turn) == ["Run the tests", "Explain what you changed in ops.py"]
+
+
 def test_an_undone_change_is_not_suggested_again():
     turn = _turn(tier="spark", changes=(), undone=(_change("ops.py"),))
     assert _labels(turn) == []
@@ -383,11 +412,12 @@ def test_next_offers_nothing_after_a_run_that_left_no_turn():
     app = _terminal(_turn(tier="spark", changes=(_change("ops.py"),)))
     assert app.follow_ups()  # the good run's, until another run is asked for
 
-    def fails(prompt):
+    def fails(prompt, **_):
         raise AutoSEError("the model went away")
 
     app.session.stream = fails
     app.session.request_stop = lambda: None
+    app.session.clear_stop = lambda: None
     app._turn("and now this")
     dispatch(app, "/next")
 

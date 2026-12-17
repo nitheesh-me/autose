@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-08-30
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `src/logic/persistence.py`, `Session`, the CLI's `--resume`/`--sessions`. **Implements the durable half of DR-004's `SessionMemory`; carries DR-024's change record.**
+- **Scope:** `src/logic/persistence.py`, `Session`, the CLI's `--resume`/`--sessions`. **Implements the durable half of DR-004's `SessionMemory`; carries DR-024's change record.** Amended for what an undo put back (#54), and for what pruning counts (#176).
 
 ## Context
 
@@ -90,12 +90,16 @@ it back" rather than either lying about it or carrying a 40 MB blob in a JSON
 file. The session budget is spent newest-turn-first, because the recent turns
 are the ones anyone would actually undo.
 
+**Amended (2026-12-08, #54):** Changes an undo put back (a turn's `undone`) are held to the same two caps. They are charged after every turn's changes, newest turn first, so content kept only for the record never costs a change that can still be undone its content.
+
 ### The surface
 
 `autose --resume` picks up the most recent session for this workspace;
 `autose --resume <id>` takes an id or an unambiguous prefix of one.
 `autose --sessions` lists them and exits, and `/sessions` does the same from
 inside a running session.
+
+**Amended (2026-12-12, #17 pair 9):** DR-055 stores a bounded step trace (`trace`, the run's `RunTrace`) with each turn. That is still no raw tool transcript and no intermediate stage artifact.
 
 ## Consequences
 
@@ -124,6 +128,8 @@ inside a running session.
 - The sessions directory is git-ignored on creation.
 - Sessions are pruned to the most recent 50, so the directory does not grow
   without limit.
+
+  **Amended (2026-12-12, #176):** Pruning counts only files named as an AutoSE session id is named (`YYYYMMDD-HHMMSS-` and six hex digits), and leaves every other file in the directory, such as a copy saved under another name, where it is.
 - A refused undo names its reason per file (DR-024), which is what makes the
   stale-workspace case legible rather than mysterious.
 

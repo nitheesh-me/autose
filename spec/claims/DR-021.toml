@@ -1,0 +1,124 @@
+dr = "DR-021"
+title = "Tuning Knobs and Prompts Live in One Repo-Local `.autose/config.yaml`"
+file = "docs/DecisionRecords/DR-021-tuning-and-prompts-in-workspace-config.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-021.c1"
+quote = 'Every prompt gains a name and can be replaced via a `prompts:` mapping, resolved through `logic.prompt_overrides.resolve_prompt()`.'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.prompt_overrides.resolve_prompt", "logic.config._prompt_overrides"]
+
+[[claim]]
+id = "DR-021.c2"
+quote = "Every field's default is exactly the value that used to be hardcoded, so an absent or partial config changes nothing."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.tuning.Tuning.from_mapping", "logic.tuning._merged"]
+
+[[claim]]
+id = "DR-021.c3"
+quote = "Loading now always additionally layers the current directory's `.autose/config.yaml` on top of whatever the existing search found (if it is a different file), with the repo-local file's values winning on any key both set."
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.config.load_config", "logic.config._overlay_workspace_config", "logic.config._deep_merge"]
+
+[[claim]]
+id = "DR-021.c4"
+quote = "Network-tool bounds (`web_search`/`fetch_url`'s timeouts, byte caps, and SSRF-relevant address checks) are deliberately **not** exposed here"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.tuning.Tuning", "logic.common.tools.web.fetch_url", "logic.common.tools.web.web_search"]
+
+[[claim]]
+id = "DR-021.c5"
+quote = '`craft` and `forge` keep their intentionally different bounds (30 vs 40 tool rounds, 3600s vs 7200s, etc.) as separate config sections'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.tuning.TierBounds", "logic.workflows.staged._bounds_from_tuning"]
+
+[[claim]]
+id = "DR-021.c6"
+quote = 'a badly-typed override fails with a `ConfigurationError` naming the section and key'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.tuning._merged", "logic.errors.ConfigurationError"]
+
+[[claim]]
+id = "DR-021.c7"
+quote = "The `session` section gains `max_exchange_chars` (default 100,000), the size each stored prompt and answer in session memory is cut to (DR-004)."
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.tuning.SessionTuning", "logic.session.Session.__init__"]
+
+[[claim]]
+id = "DR-021.c8"
+quote = '`tuning.tool_output.max_chars` has a floor of 300 characters (DR-011): a smaller value is raised to it, as a count below 1 is raised to 1.'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.tool_output.BoundedToolOutput.__init__", "logic.tuning.ToolOutputTuning"]
+
+[[claim]]
+id = "DR-021.c9"
+quote = "Now when the address in use comes only from a workspace's own `.autose/config.yaml` and is not the provider's usual address, no key of the user's is sent to it: only a key that file itself gives, and otherwise none, with a warning."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.config._withhold_key_from_workspace_address", "logic.config._workspace_inference", "logic.config.load_config"]
+
+[[claim]]
+id = "DR-021.c10"
+quote = 'Its `approval.auto_approve: true` and `approval.authorized_by` are ignored'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.config._without_approval_grant"]
+
+[[claim]]
+id = "DR-021.c11"
+quote = "An address from the user's own config file or `AUTOSE_BASE_URL` gets the key as before."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.config._withhold_key_from_workspace_address"]
+
+[[claim]]
+id = "DR-021.c12"
+quote = "Each keeps its default, so a config file that does not name one behaves as before."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.settings.setting"]
+
+[[claim]]
+id = "DR-021.c13"
+quote = "a number below its minimum, a fraction above 1, a value of the wrong type, a key that is no setting, or a string with a control character is refused when the file is loaded."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.settings.check_setting"]
+
+[[claim]]
+id = "DR-021.c14"
+quote = "Settings for time, processes, disk, memory, the network or the shell check are read only from the user's own config file; in a workspace's file they are ignored, with a warning"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.settings.read_settings"]
+
+[[claim]]
+id = "DR-021.c15"
+quote = "It does not write a config file inside the workspace."
+kind = "safety"
+scope = "out-of-scope"
+reason = "Decided on resolved filesystem paths (`_is_workspace_file`); tested in tests/test_gui_providers.py."
+python = ["logic.config.own_config_file"]

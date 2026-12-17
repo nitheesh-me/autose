@@ -23,6 +23,7 @@ from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
 from .requirements import VALIDATE_STATUSES
+from .settings import setting
 
 if TYPE_CHECKING:  # the session imports half of logic; this needs only its shape
     from .session import Turn
@@ -62,6 +63,8 @@ _WHAT_FAILED = {
     "stalled": "it went in circles",
     "context_thrashing": "the context window was too small",
     "no_result": "nothing was produced",
+    "inference_failed": "a call to the model failed",
+    "error": "the run hit an error",
 }
 
 #: A decision-record number is for contributors, never for a person using the
@@ -221,10 +224,13 @@ def _after_changes(turn: Turn) -> Iterator[FollowUp]:
             yield FollowUp(f"Add tests for {_name(main)}", f"Add tests for {main}.")
         if tests or (main and _is_code(main)):
             yield FollowUp("Run the tests", "Run the tests and tell me if anything fails.")
-    if main:
+    # A run that changed only tests is explained by its first test file (#56),
+    # leaving decision records out as `sources` does.
+    explained = main or next((path for path in tests if not _RECORD_NUMBER.search(path)), "")
+    if explained:
         yield FollowUp(
-            f"Explain what you changed in {_name(main)}",
-            f"Explain what you changed in {main}, and why.",
+            f"Explain what you changed in {_name(explained)}",
+            f"Explain what you changed in {explained}, and why.",
         )
 
 
@@ -287,7 +293,7 @@ def _pick(candidates: Iterable[FollowUp]) -> tuple[FollowUp, ...]:
             continue
         seen |= keys
         chosen.append(FollowUp(label, prompt))
-        if len(chosen) == MAX_FOLLOW_UPS:
+        if len(chosen) == setting("followups.max_follow_ups", MAX_FOLLOW_UPS):
             break
     return tuple(chosen)
 

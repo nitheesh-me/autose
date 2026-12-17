@@ -1,0 +1,36 @@
+dr = "DR-002"
+title = "`src/` Layout — Logic Owns Computation, GUI/TUI Are Thin Wrappers"
+file = "docs/DecisionRecords/DR-002-src-layout-logic-gui-tui-separation.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-002.c1"
+quote = 'This is the only place decisions get made and work gets done; it must be fully usable with no UI attached.'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = []
+
+[[claim]]
+id = "DR-002.c2"
+quote = "Neither may import from the other, and neither may bypass `logic/`'s public interface to reach internal modules directly."
+kind = "architecture"
+scope = "model"
+reason = ""
+python = []
+
+[[claim]]
+id = "DR-002.c3"
+quote = 'Dependencies point one way only: `tui/` and `gui/` depend on `logic/`; `logic/` never imports from `tui/` or `gui/`.'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = []
+
+[[claim]]
+id = "DR-002.c4"
+quote = "Two patterns are the mandated mechanism for keeping the codebase plug-and-play, and are to be used from the first code written in each layer, not retrofitted once a second case appears"
+kind = "architecture"
+scope = "out-of-scope"
+reason = "A design rule for authors: whether a seam is an Adapter or a Strategy is a judgement about code to be written, not a property a table of the current source settles."
+python = []

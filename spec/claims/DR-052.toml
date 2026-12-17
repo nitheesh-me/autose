@@ -1,0 +1,60 @@
+dr = "DR-052"
+title = "A Chain of Commands Is Allowed Part by Part"
+file = "docs/DecisionRecords/DR-052-chains-are-allowed-part-by-part.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-052.c1"
+quote = "A command is cut at `&&`, `||`, `;` and newlines outside quotes. `cd` with at most one argument is neutral. Every other part is judged by DR-048 and DR-050 on its own"
+kind = "safety"
+scope = "out-of-scope"
+reason = "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
+python = []
+
+[[claim]]
+id = "DR-052.c2"
+quote = "If any part can only be allowed once, the whole chain can only be allowed once, and the note names that part"
+kind = "safety"
+scope = "out-of-scope"
+reason = "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
+python = ["logic.common.allowances.offer_for"]
+
+[[claim]]
+id = "DR-052.c3"
+quote = "Otherwise \"Always allow\" grants one allowance per distinct part"
+kind = "safety"
+scope = "out-of-scope"
+reason = "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
+python = ["logic.common.allowances.AllowanceOffer.every", "gui.bridge.SessionBridge.resolve_approval"]
+
+[[claim]]
+id = "DR-052.c4"
+quote = "a later call runs unasked only when **every** part of it is already allowed (`standing_for`)."
+kind = "safety"
+scope = "out-of-scope"
+reason = "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
+python = ["logic.common.allowances.standing_for"]
+
+[[claim]]
+id = "DR-052.c5"
+quote = "A rule written by hand stays one command; a chain is added part by part."
+kind = "safety"
+scope = "out-of-scope"
+reason = "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
+python = ["logic.common.allowances.allowance_for_rule", "gui.bridge.SessionBridge.add_allowance"]
+
+[[claim]]
+id = "DR-052.c6"
+quote = "Quoted text that contains shell syntax (`echo 'a && b'`) is still treated as syntax and stays once-only: a conservative miss, not a hole."
+kind = "safety"
+scope = "out-of-scope"
+reason = "Superseded by DR-048's amendment of 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes covers the exact command it was given for (DR-048.c11-c14), so this rule of matching no longer applies."
+python = []
+
+[[claim]]
+id = "DR-052.c7"
+quote = "Under DR-048's amendment a standing yes covers the exact command it was given for, and a chain is one command: \"Always allow\" on `cd app && python gen_docs.py` covers exactly that chain, never `python gen_docs.py` alone or a chain that reuses its parts."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.allowances.offer_for", "logic.common.allowances.standing_for"]

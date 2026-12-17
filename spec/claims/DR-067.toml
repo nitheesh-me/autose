@@ -1,0 +1,44 @@
+dr = "DR-067"
+title = "Stages Share One System Message; Each Stage's Rules Lead Its First User Message"
+file = "docs/DecisionRecords/DR-067-stages-share-one-system-message.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-067.c1"
+quote = "The system message is the shared opening only (`SHARED_PROMPT`), identical for every stage. Each stage's own rules are placed at the start of its first user message, ahead of the stage input (the request, the plan, the ledger)."
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.workflows.stages.StageAgent.system_prompt", "logic.workflows.stages.StageAgent.stage_rules", "logic.common.agent.BaseAgent._with_stage_rules"]
+
+[[claim]]
+id = "DR-067.c2"
+quote = "The same applies to the one-off repair call (`repair_output`)."
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent.repair_output", "logic.workflows.staged.StagedWorkflow._repair_format"]
+
+[[claim]]
+id = "DR-067.c3"
+quote = "A prompt configured under DR-021 is split the same way when it begins with the shared opening. One that does not is sent whole as the system message, as before."
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.workflows.stages.StageAgent._split_prompt", "logic.workflows.stages._common_prefix"]
+
+[[claim]]
+id = "DR-067.c4"
+quote = "No stage is told anything different, sees anything more, or gets a different tool."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.stages.StageAgent.system_prompt", "logic.workflows.stages.StageAgent.stage_rules"]
+
+[[claim]]
+id = "DR-067.c5"
+quote = "Measured on qwen3:8b with Ollama, reading the three stage openings took 43.9 seconds in the old layout and 30.1 seconds in the new one"
+kind = "process"
+scope = "out-of-scope"
+reason = "Performance measurement on an external runtime."
+python = []

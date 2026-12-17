@@ -1,0 +1,28 @@
+dr = "DR-020"
+title = "Request Minimal Reasoning Effort for the Classification Call"
+file = "docs/DecisionRecords/DR-020-request-minimal-reasoning-effort-for-classification.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-020.c1"
+quote = 'sent as the standard OpenAI `reasoning_effort` field when set and omitted entirely otherwise.'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible.OpenAICompatibleChatModel._request_body"]
+
+[[claim]]
+id = "DR-020.c2"
+quote = '`TaskClassifier` sets `reasoning_effort="none"` on its one call. No other caller does'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.classifier.TaskClassifier.__init__", "logic.classifier.TaskClassifier.classify"]
+
+[[claim]]
+id = "DR-020.c3"
+quote = 'The reasoning-channel scan added to `TaskClassifier._read()` stays as a second line of defence for providers that do not honour `reasoning_effort`'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.classifier.TaskClassifier._read", "logic.classifier.TaskClassifier._scan"]

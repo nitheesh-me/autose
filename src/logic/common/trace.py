@@ -32,8 +32,9 @@ import time
 from collections import deque
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
-from typing import Any
+from typing import Any, cast
 
+from ..settings import DEFAULT, Default, setting
 from .events import Event
 
 __all__ = [
@@ -88,12 +89,13 @@ _NOTE_FIELDS: dict[str, tuple[str, ...]] = {
     "approval_resolved": ("tool", "approved", "reason"),
     "agent_nudged": ("attempt",),
     "tool_call_repeated": ("tool", "count"),
-    "tool_call_malformed": ("attempt",),
+    "tool_call_malformed": ("attempt", "reason"),
     "agent_stalled": (),
     "agent_context_thrashing": (),
     "agent_round_cap_reached": (),
     "stop_requested": (),
-    "agent_cancelled": ("rounds",),
+    "stream_resent": (),
+    "agent_cancelled": ("rounds", "kept", "reason", "cause"),
     "context_truncated_by_runtime": (),
 }
 
@@ -104,6 +106,7 @@ _TOOL_KEYS = frozenset(
     {
         "type", "id", "tool", "stage", "args", "status", "elapsed_ms",
         "preview", "preview_trimmed", "truncated", "artifact", "reason",
+        "background", "background_at",
     }
 )
 _NOTE_KEYS = frozenset(
@@ -117,7 +120,7 @@ _NOTE_KEYS = frozenset(
 #: is dropped on read rather than handed on (DR-055).
 _STEP_STATUSES = frozenset({"done", "failed", "refused"})
 _FLAG_KEYS = frozenset(
-    {"preview_trimmed", "truncated", "passed", "overridden", "ratcheted", "approved"}
+    {"preview_trimmed", "truncated", "passed", "overridden", "ratcheted", "approved", "kept"}
 )
 _NUMBER_KEYS = frozenset({"elapsed_ms", "iteration", "count", "attempt", "rounds"})
 
@@ -172,6 +175,9 @@ class RunTrace:
     @classmethod
     def from_dict(cls, document: Mapping[str, Any]) -> RunTrace:
         """Read a stored trace, keeping only known fields, within the caps."""
+        max_steps = setting("trace.max_steps", MAX_TRACE_STEPS)
+        max_rounds = setting("trace.max_rounds", MAX_TRACE_ROUNDS)
+        max_stages = setting("trace.max_stages", MAX_TRACE_STAGES)
         steps = [
             step
             for step in (_step_from(item) for item in _items(document.get("steps")))
@@ -181,19 +187,22 @@ class RunTrace:
         dropped_steps = _int(document.get("dropped_steps"))
         dropped_after = min(_int(document.get("dropped_after")), len(steps))
         dropped_rounds = _int(document.get("dropped_rounds"))
-        if len(steps) > MAX_TRACE_STEPS:
-            dropped_steps += len(steps) - MAX_TRACE_STEPS
-            dropped_after = MAX_TRACE_STEPS
-            steps = steps[:MAX_TRACE_STEPS]
-        if len(rounds) > MAX_TRACE_ROUNDS:
-            dropped_rounds += len(rounds) - MAX_TRACE_ROUNDS
-            rounds = rounds[:MAX_TRACE_ROUNDS]
+        if len(steps) > max_steps:
+            dropped_steps += len(steps) - max_steps
+            dropped_after = max_steps
+            steps = steps[:max_steps]
+        if len(rounds) > max_rounds:
+            dropped_rounds += len(rounds) - max_rounds
+            rounds = rounds[:max_rounds]
         return cls(
             started_at=_float(document.get("started_at")),
             finished_at=_float(document.get("finished_at")),
             stages=tuple(
-                {"stage": _text(item.get("stage"), 80), "title": _text(item.get("title"), 80)}
-                for item in _items(document.get("stages"))[:MAX_TRACE_STAGES]
+                {
+                    "stage": _text(item.get("stage"), 80),
+                    "title": _text(item.get("title"), 80),
+                }
+                for item in _items(document.get("stages"))[:max_stages]
             ),
             stage_times=tuple(
                 {
@@ -201,7 +210,7 @@ class RunTrace:
                     "start": _float(item.get("start")),
                     "end": _float(item.get("end")),
                 }
-                for item in _items(document.get("stage_times"))[:MAX_TRACE_STAGES]
+                for item in _items(document.get("stage_times"))[:max_stages]
             ),
             steps=tuple(steps),
             rounds=tuple(rounds),
@@ -210,10 +219,12 @@ class RunTrace:
                     "title": _text(item.get("title"), 80),
                     "statuses": {
                         _text(key, 40): _text(value, 40)
-                        for key, value in list(_mapping(item.get("statuses")).items())[:100]
+                        for key, value in list(_mapping(item.get("statuses")).items())[
+                            :100
+                        ]
                     },
                 }
-                for item in _items(document.get("ledger"))[:MAX_TRACE_STAGES]
+                for item in _items(document.get("ledger"))[:max_stages]
             ),
             dropped_steps=dropped_steps,
             dropped_after=dropped_after,
@@ -257,13 +268,13 @@ class _Kept:
             self.tail.append(item)
 
     def last(self, match: Callable[[dict[str, Any]], bool]) -> dict[str, Any] | None:
-        item: dict[str, Any]
+        # (`cast`: some versions of the stubs type reversed() over a deque as Any)
         for item in reversed(self.tail):
             if match(item):
-                return item
+                return cast("dict[str, Any]", item)
         for item in reversed(self.head):
             if match(item):
-                return item
+                return cast("dict[str, Any]", item)
         return None
 
     def items(self) -> list[dict[str, Any]]:
@@ -285,14 +296,23 @@ class TraceRecorder:
     def __init__(
         self,
         *,
-        max_steps: int = MAX_TRACE_STEPS,
-        max_rounds: int = MAX_TRACE_ROUNDS,
+        max_steps: int | Default = DEFAULT,
+        max_rounds: int | Default = DEFAULT,
         clock: Callable[[], float] = time.time,
     ) -> None:
+        max_steps = setting("trace.max_steps", MAX_TRACE_STEPS, max_steps)
+        max_rounds = setting("trace.max_rounds", MAX_TRACE_ROUNDS, max_rounds)
         self._max_steps = max_steps
         self._max_rounds = max_rounds
         self._clock = clock
-        self._lock = threading.Lock()
+        # Re-entrant, and with what arrives while busy held back: a ctrl-c
+        # handler runs on the main thread between bytecodes, possibly while
+        # this thread is inside the recorder, and asks the turn to stop, which
+        # emits `stop_requested` back here. Waiting on the lock its own thread
+        # holds would hang the run (#96, as #34 was in the JSON writer).
+        self._lock = threading.RLock()
+        self._busy = False
+        self._deferred: list[Event] = []
         self._active = False
         self._reset(0.0)
         self._handlers: dict[str, Callable[[Event], None]] = {
@@ -301,6 +321,7 @@ class TraceRecorder:
             "stage_finished": self._stage_finished,
             "tool_called": self._tool_called,
             "tool_completed": self._tool_completed,
+            "process_started": self._process_started,
             "approval_requested": self._approval_requested,
             "approval_resolved": self._approval_resolved,
             "round_usage": self._round_usage,
@@ -314,55 +335,97 @@ class TraceRecorder:
     def start(self) -> None:
         """Begin a new turn's trace, discarding anything left from the last."""
         with self._lock:
-            self._reset(self._clock())
-            self._active = True
+            self._busy = True
+            try:
+                self._reset(self._clock())
+                self._active = True
+            finally:
+                self._drain()
 
     def finish(self) -> RunTrace | None:
         """End the turn and return its trace; ``None`` if none was started."""
         with self._lock:
-            if not self._active:
-                return None
-            self._active = False
-            now = self._clock()
-            for item in self._stage_times:
-                if not item["end"]:
-                    # Ended with the turn: stopped, stalled, or out of budget.
-                    item["end"] = now
-            steps = self._steps.items()
-            for step in steps:
-                if step.get("status") == "running":
-                    # Nothing came back before the turn ended.
-                    step["status"] = "failed"
-            return RunTrace(
-                started_at=self._started_at,
-                finished_at=now,
-                stages=tuple(dict(item) for item in self._stages),
-                stage_times=tuple(dict(item) for item in self._stage_times),
-                steps=tuple(dict(step) for step in steps),
-                rounds=tuple(dict(item) for item in self._rounds.items()),
-                ledger=tuple(
-                    {"title": item["title"], "statuses": dict(item["statuses"])}
-                    for item in self._ledger
-                ),
-                dropped_steps=self._steps.dropped,
-                dropped_after=len(self._steps.head) if self._steps.dropped else 0,
-                dropped_rounds=self._rounds.dropped,
-            )
+            self._busy = True
+            try:
+                return self._finish()
+            finally:
+                # Anything held back arrived as the turn ended: after it.
+                self._deferred.clear()
+                self._busy = False
+
+    def _finish(self) -> RunTrace | None:
+        if not self._active:
+            return None
+        self._active = False
+        now = self._clock()
+        for item in self._stage_times:
+            if not item["end"]:
+                # Ended with the turn: stopped, stalled, or out of budget.
+                item["end"] = now
+        steps = self._steps.items()
+        for step in steps:
+            if step.get("status") == "running":
+                # Nothing came back before the turn ended.
+                step["status"] = "failed"
+        return RunTrace(
+            started_at=self._started_at,
+            finished_at=now,
+            stages=tuple(dict(item) for item in self._stages),
+            stage_times=tuple(dict(item) for item in self._stage_times),
+            steps=tuple(dict(step) for step in steps),
+            rounds=tuple(dict(item) for item in self._rounds.items()),
+            ledger=tuple(
+                {"title": item["title"], "statuses": dict(item["statuses"])}
+                for item in self._ledger
+            ),
+            dropped_steps=self._steps.dropped,
+            dropped_after=len(self._steps.head) if self._steps.dropped else 0,
+            dropped_rounds=self._rounds.dropped,
+        )
 
     # -- EventSink ----------------------------------------------------------
 
     def emit(self, event: Event) -> None:  # Protocol implementation.
         with self._lock:
-            if not self._active:
+            if self._busy:
+                # Re-entered from a signal handler on this same thread (no
+                # other thread can be inside the lock now): recorded once
+                # the event it interrupted is.
+                self._deferred.append(event)
                 return
+            self._busy = True
             try:
-                handler = self._handlers.get(event.type)
-                if handler is not None:
-                    handler(event)
-                elif event.type in _NOTE_FIELDS:
-                    self._note(event)
-            except Exception:  # noqa: BLE001 - a record must never break a run
+                self._record(event)
+            finally:
+                self._drain()
+
+    def _drain(self) -> None:
+        """Record what was held back while busy, then stop being busy.
+
+        Checked again once not busy: a handler can land after the last check
+        and before `_busy` is cleared, and hold its event back too.
+        """
+        while True:
+            try:
+                while self._deferred:
+                    self._record(self._deferred.pop(0))
+            finally:
+                self._busy = False
+            if not self._deferred:
                 return
+            self._busy = True
+
+    def _record(self, event: Event) -> None:
+        if not self._active:
+            return
+        try:
+            handler = self._handlers.get(event.type)
+            if handler is not None:
+                handler(event)
+            elif event.type in _NOTE_FIELDS:
+                self._note(event)
+        except Exception:  # noqa: BLE001 - a record must never break a run
+            return
 
     # -- internals ----------------------------------------------------------
 
@@ -398,19 +461,22 @@ class TraceRecorder:
     def _workflow_started(self, event: Event) -> None:
         self._stages = [
             {"stage": str(name), "title": ""}
-            for name in list(event.data.get("stages") or ())[:MAX_TRACE_STAGES]
+            for name in list(event.data.get("stages") or ())[
+                : setting("trace.max_stages", MAX_TRACE_STAGES)
+            ]
         ]
 
     def _stage_started(self, event: Event) -> None:
+        max_stages = setting("trace.max_stages", MAX_TRACE_STAGES)
         data = event.data
         self._stage = str(data.get("stage") or "")
         title = _text(data.get("title"), 80)
         known = next((item for item in self._stages if item["stage"] == self._stage), None)
-        if known is None and len(self._stages) < MAX_TRACE_STAGES:
+        if known is None and len(self._stages) < max_stages:
             self._stages.append({"stage": self._stage, "title": title})
         elif known is not None and title:
             known["title"] = title
-        if len(self._stage_times) < MAX_TRACE_STAGES:
+        if len(self._stage_times) < max_stages:
             self._stage_times.append(
                 {"stage": self._stage, "start": event.timestamp, "end": 0.0}
             )
@@ -427,7 +493,9 @@ class TraceRecorder:
                 break
         requirements = event.data.get("requirements") or ()
         title = _text(event.data.get("title") or event.message, 80)
-        if requirements and len(self._ledger) < MAX_TRACE_STAGES:
+        if requirements and len(self._ledger) < setting(
+            "trace.max_stages", MAX_TRACE_STAGES
+        ):
             self._ledger.append(
                 {
                     "title": title,
@@ -454,6 +522,29 @@ class TraceRecorder:
                 "status": "running",
             }
         )
+
+    def _process_started(self, event: Event) -> None:
+        """Mark the `run_command` that sent a command to the background.
+
+        A watched run's step says so and links to the command's terminal
+        (DR-062, `markBackgroundStep`); the stored step keeps the process id
+        so a reload draws it the same way (DR-055, #172). The match is the
+        dashboard's: the newest `run_command` still running. A process the
+        person started from Terminals is no step's. Ids start again at `p1`
+        with each AutoSE, so the start time is kept too: the dashboard links
+        a stored step only to the process with both.
+        """
+        origin = event.data.get("origin")
+        if isinstance(origin, Mapping) and origin.get("by") == "person":
+            return
+        step = self._steps.last(
+            lambda item: item.get("type") == "tool"
+            and item.get("tool") == "run_command"
+            and item.get("status") == "running"
+        )
+        if step is not None:
+            step["background"] = _text(event.data.get("id"), 40)
+            step["background_at"] = _float(event.data.get("started_at"))
 
     def _tool_completed(self, event: Event) -> None:
         data = event.data
@@ -576,6 +667,13 @@ def _step_from(item: Any) -> dict[str, Any] | None:
         # when the turn ended was closed as failed (TraceRecorder.finish).
         if step.get("status") not in _STEP_STATUSES:
             step["status"] = "failed"
+        background = item.get("background")
+        step.pop("background", None)
+        step.pop("background_at", None)
+        if isinstance(background, str) and background:
+            # As the recorder wrote it (#172); anything else is no mark.
+            step["background"] = _text(background, 40)
+            step["background_at"] = _float(item.get("background_at"))
         if "preview" in item:
             step["preview"], cut = _preview(str(item.get("preview") or ""))
             step["preview_trimmed"] = item.get("preview_trimmed") is True or cut
@@ -621,11 +719,16 @@ def _mapping(value: Any) -> Mapping[str, Any]:
     return value if isinstance(value, Mapping) else {}
 
 
+#: Past any real count; see the same bound in persistence.py.
+_INT_LIMIT = 2**63 - 1
+
+
 def _int(value: Any) -> int:
     try:
-        return int(value)
+        number = int(value)
     except (TypeError, ValueError, OverflowError):
         return 0
+    return number if -_INT_LIMIT <= number <= _INT_LIMIT else 0
 
 
 def _float(value: Any) -> float:

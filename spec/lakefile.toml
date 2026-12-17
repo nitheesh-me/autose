@@ -1,0 +1,45 @@
+name = "AutoSEModel"
+version = "0.1.0"
+defaultTargets = ["AutoSEModel", "autose-model", "trace"]
+
+[leanOptions]
+autoImplicit = false
+relaxedAutoImplicit = false
+
+[[require]]
+name = "batteries"
+git = "https://github.com/leanprover-community/batteries"
+rev = "v4.34.0"
+
+[[require]]
+name = "plausible"
+git = "https://github.com/leanprover-community/plausible"
+rev = "v4.34.0"
+
+[[lean_lib]]
+name = "AutoSEModel"
+
+# Python translated mechanically by scripts/pyextract (spec/EXTRACTION.md).
+# Its generated C is compiled at -O1, not the default -O3: the files are very large (one holds 36
+# modules of an import cycle) and -O3 spent most of a build optimising them. The executable built
+# from it only runs the differential tests.
+[[lean_lib]]
+name = "PyExtracted"
+moreLeancArgs = ["-O1"]
+
+# JSON-in/JSON-out executable used by the Python differential tests.
+[[lean_exe]]
+name = "autose-model"
+root = "Main"
+
+# Dumps the traceability tags (mirrors/claim/refutes) and each theorem's axioms.
+[[lean_exe]]
+name = "trace"
+root = "TraceMain"
+supportInterpreter = true
+
+# The extracted Python (spec/PyExtracted) as a JSON-lines evaluator for tests/model/test_extracted.py.
+[[lean_exe]]
+name = "py-extracted"
+root = "PyExtracted.Main"
+moreLeancArgs = ["-O1"]  # (its root module too: see PyExtracted above)

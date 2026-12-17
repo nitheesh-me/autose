@@ -12,6 +12,7 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+from ..settings import setting
 from .tools.filesystem import _SKIP_DIRECTORIES as SKIP_DIRECTORIES
 from .workspace import Workspace
 
@@ -40,7 +41,7 @@ def list_workspace(workspace: Workspace) -> tuple[list[dict[str, object]], bool]
             except OSError:
                 continue
             files.append({"path": path.relative_to(root).as_posix(), "size": size})
-            if len(files) >= MAX_LISTED:
+            if len(files) >= setting("dashboard.max_listed_files", MAX_LISTED):
                 return files, True
     return files, False
 
@@ -67,6 +68,7 @@ def read_workspace_file(workspace: Workspace, path: str) -> FileText:
     """A file's text for showing. Raises ``WorkspaceEscapeError`` for a path
     outside the root, ``FileNotFoundError`` for one that is not a file, and
     ``PermissionError`` for a file inside a directory that is never listed."""
+    max_shown_file_bytes = setting("dashboard.max_shown_file_bytes", MAX_SHOWN_BYTES)
     resolved = workspace.resolve(path)
     relative = resolved.relative_to(workspace.root)
     if any(part in SKIP_DIRECTORIES for part in relative.parts[:-1]):
@@ -75,7 +77,7 @@ def read_workspace_file(workspace: Workspace, path: str) -> FileText:
         raise FileNotFoundError(f"{relative.as_posix()} is not a file")
     size = resolved.stat().st_size
     with resolved.open("rb") as handle:
-        data = handle.read(MAX_SHOWN_BYTES)
+        data = handle.read(max_shown_file_bytes)
     if b"\0" in data[:8192]:
         return FileText(relative.as_posix(), size, "", True, False)
     return FileText(
@@ -83,5 +85,5 @@ def read_workspace_file(workspace: Workspace, path: str) -> FileText:
         size,
         data.decode("utf-8", errors="replace"),
         False,
-        size > MAX_SHOWN_BYTES,
+        size > max_shown_file_bytes,
     )

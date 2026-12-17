@@ -2033,6 +2033,17 @@ select {
   color: var(--text-2);
 }
 
+/* While the session runs the other tiers are not on offer (DR-031, #31):
+ * faded, so the switch does not look pressable, with the reason under the composer's controls. */
+.tier-switch.busy button:disabled:not([aria-pressed="true"]) {
+  opacity: 0.45;
+}
+
+.tier-lock {
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
 .switch {
   display: inline-flex;
   align-items: center;
@@ -5526,6 +5537,15 @@ body.yolo .app-shell {
   grid-column: 1 / -1;
 }
 
+/* A saved key that is not the one in use, with its own Remove (#183). */
+.provider-key .provider-saved-key {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .key-chip {
   padding: 3px 10px;
   border: 0;
@@ -7364,5 +7384,109 @@ body.night::after {
 @media (max-width: 1120px) {
   #status-ctx .ctx-ruler {
     display: none;
+  }
+}
+
+/* ---------- settings: limits and prompts (DR-021) ---------- */
+
+#settings-filter {
+  width: 100%;
+  margin: 4px 0 10px;
+}
+
+.setting-group {
+  border: 1px solid var(--edge-2);
+  border-radius: 12px;
+  background: var(--sheet);
+  margin-bottom: 8px;
+}
+
+.setting-group > summary {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 10px 14px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.setting-count {
+  color: var(--text-2);
+  font-weight: 400;
+  font-size: 12.5px;
+}
+
+.setting-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 9.5rem 8.5rem 4.5rem;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 14px;
+  border-top: 1px solid var(--edge);
+}
+
+.setting-row input[type="text"] {
+  grid-column: span 1;
+  min-width: 0;
+}
+
+.setting-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.setting-name {
+  font-size: 13px;
+}
+
+.setting-help {
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+
+.setting-source {
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.setting-source.yours {
+  color: var(--pen);
+}
+
+.setting-source.workspace {
+  color: var(--red-text);
+}
+
+.setting-prompt {
+  border-top: 1px solid var(--edge);
+  padding: 8px 14px;
+}
+
+.setting-prompt > summary {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  cursor: pointer;
+}
+
+.setting-prompt textarea {
+  width: 100%;
+  margin-top: 8px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  resize: vertical;
+}
+
+.setting-prompt-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+@media (max-width: 720px) {
+  .setting-row {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 }

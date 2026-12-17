@@ -1,0 +1,84 @@
+dr = "DR-051"
+title = "A Read-Only Files View in the Dashboard"
+file = "docs/DecisionRecords/DR-051-a-read-only-files-view.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-051.c1"
+quote = "It is **read-only**. Nothing in it writes, renames or deletes."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.browse.list_workspace", "logic.common.browse.read_workspace_file", "gui.bridge.SessionBridge.files", "gui.bridge.SessionBridge.file_text"]
+
+[[claim]]
+id = "DR-051.c2"
+quote = "Reads go through `Workspace.resolve`, the boundary every tool uses: a path outside the root, or a symlink whose target is outside it, is refused (403)."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.browse.read_workspace_file", "logic.common.workspace.Workspace.resolve"]
+
+[[claim]]
+id = "DR-051.c3"
+quote = "The folders the tools never walk (`.git`, `.venv`, `node_modules`, caches, `.autose`) are neither listed nor read."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.browse.list_workspace", "logic.common.browse.read_workspace_file"]
+
+[[claim]]
+id = "DR-051.c4"
+quote = "A file is shown up to 1 MB; a binary file is reported, not shown. A listing stops at 5,000 files."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.browse.list_workspace", "logic.common.browse.read_workspace_file"]
+
+[[claim]]
+id = "DR-051.c5"
+quote = "**Watch**, which re-reads the open file every three seconds and marks the lines that changed."
+kind = "ux"
+scope = "out-of-scope"
+reason = "Polling and highlighting happen in files.js in the browser."
+python = []
+
+[[claim]]
+id = "DR-051.c910"
+quote = "`list_files` now refuses a `pattern` that is absolute (`/…`, `\\…`) or holds a `..` part, and lists an entry only when the folder it is in lands inside the workspace; `search_files` does not read a symlinked file whose target is outside it."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.filesystem.list_files", "logic.common.tools.filesystem._pattern_escapes", "logic.common.tools.filesystem._folder_inside", "logic.common.tools.filesystem.search_files"]
+
+[[claim]]
+id = "DR-051.c911"
+quote = "A link is still listed by name, and a `..` part is refused even where it would land inside again."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.filesystem.list_files"]
+
+[[claim]]
+id = "DR-051.c912"
+quote = "The Validate stage's kept check scripts (`_keep_checks`) skip a link for the same reason."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.workflows.staged._keep_checks"]
+
+[[claim]]
+id = "DR-051.c6"
+quote = "A file name that exists in the workspace becomes a link wherever the page shows a command or a step, and opens in the view."
+kind = "ux"
+scope = "out-of-scope"
+reason = "Browser rendering in gui/static (app.js, files.js); waits for the dashboard page model (SCOPE.md, dashboard group)."
+python = []
+
+[[claim]]
+id = "DR-051.c7"
+quote = "Anything in the workspace is readable by whoever holds the dashboard's token, `.env` files included."
+kind = "safety"
+scope = "out-of-scope"
+reason = "A consequence accepted, not a rule: the token is DR-029's, and what is readable is DR-051.c2's boundary."
+python = []

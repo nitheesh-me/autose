@@ -19,11 +19,13 @@ construction: there is no path to a tool result that goes around it.
 
 from __future__ import annotations
 
+import inspect
 import time
 from collections.abc import Mapping
 from typing import Any
 
 from ..inference.types import ToolCall
+from ..settings import setting
 from .approval import (
     ApprovalDecision,
     ApprovalGate,
@@ -33,7 +35,7 @@ from .approval import (
     denial_result,
 )
 from .events import Event, EventSink, NullEventSink
-from .tool import Tool
+from .tool import NothingStarted, Tool
 from .tool_output import DEFAULT_MAX_TOOL_OUTPUT_CHARS, BoundedToolOutput
 from .workspace import Workspace
 
@@ -44,12 +46,18 @@ __all__ = ["ToolExecutor", "ToolResult"]
 #: ``workspace`` argument can never redirect a tool outside its sandbox. The
 #: same goes for ``processes``, the session's background commands (DR-062).
 _RESERVED_ARGUMENT_NAMES = frozenset({"workspace", "processes"})
+#: Every other argument must be one the tool's schema offers. A handler's own
+#: keywords that the schema does not list are configuration the stage binds
+#: (``timeout``, ``max_edits_per_call``, ``max_chars``, ``wait``): a call that
+#: names one is refused before it reaches the gate, as a precheck refuses
+#: (#200), so a model cannot lift the caps a person configured
+#: (GHSA-r238-5fvh-pr53).
 
 
 class ToolResult:
     """What one tool call produced, plus how it was handled."""
 
-    __slots__ = ("tool_name", "content", "approved", "executed", "artifact")
+    __slots__ = ("tool_name", "content", "approved", "executed", "started", "artifact")
 
     def __init__(
         self,
@@ -58,12 +66,18 @@ class ToolResult:
         *,
         approved: bool = True,
         executed: bool = True,
+        started: bool | None = None,
         artifact: str | None = None,
     ) -> None:
         self.tool_name = tool_name
         self.content = content
         self.approved = approved
+        #: Whether the executor called the handler.
         self.executed = executed
+        #: Whether the handler got as far as doing anything: false when it was
+        #: not called, its arguments did not fit it, or it refused before
+        #: starting (`NothingStarted`, #121).
+        self.started = executed if started is None else started
         self.artifact = artifact
 
 
@@ -133,7 +147,18 @@ class ToolExecutor:
             for key, value in call.arguments.items()
             if key not in _RESERVED_ARGUMENT_NAMES
         }
-        if self._approval_policy.requires(call.name):
+        # A call its tool refuses whatever the answer is not put to the person
+        # first (#200): the refusal is the result, as if the handler gave it.
+        # So is a call naming an argument the schema does not offer: a cap the
+        # stage binds is not the model's to set (GHSA-r238-5fvh-pr53), and the
+        # handler is never entered, so nothing started (#121).
+        unexpected = sorted(name for name in arguments if name not in tool.parameters)
+        refusal = (
+            NothingStarted(_unexpected_arguments(tool, unexpected))
+            if unexpected
+            else self._precheck(tool, arguments)
+        )
+        if refusal is None and self._approval_policy.requires(call.name):
             request = ApprovalRequest(tool_name=call.name, arguments=arguments)
             decision = self._resolve_approval(request)
             if not decision.approved:
@@ -152,7 +177,11 @@ class ToolExecutor:
             call_id=call.id,
         )
         started = time.monotonic()
-        raw = self._invoke(tool, arguments)
+        raw = refusal if refusal is not None else self._invoke(tool, arguments)
+        # A handler that refused before doing anything says so by the type of
+        # its result (#121); from here on it is plain text.
+        did_start = not isinstance(raw, NothingStarted)
+        raw = str(raw)
         elapsed_ms = round((time.monotonic() - started) * 1000)
         content, artifact = self._output.apply(call.name, arguments, raw)
         self._emit(
@@ -169,7 +198,12 @@ class ToolExecutor:
             failed=content.lstrip().startswith("Error"),
             elapsed_ms=elapsed_ms,
         )
-        return ToolResult(call.name, content, artifact=artifact)
+        return ToolResult(
+            call.name,
+            content,
+            started=did_start,
+            artifact=artifact,
+        )
 
     # -- internals --------------------------------------------------------
 
@@ -194,12 +228,33 @@ class ToolExecutor:
         )
         return decision
 
+    def _precheck(self, tool: Tool, arguments: dict[str, Any]) -> str | None:
+        """The tool's refusal before the gate, as `NothingStarted`, or ``None``.
+
+        A precheck that fails, or whose arguments do not fit, refuses nothing:
+        the call goes on to the gate and the handler as before, and the
+        handler's own checks still apply.
+        """
+        if tool.precheck is None:
+            return None
+        try:
+            refusal = tool.precheck(workspace=self._workspace, **arguments)
+        except Exception:  # noqa: BLE001 - a broken precheck must not skip the gate
+            return None
+        if refusal is None:
+            return None
+        return refusal if isinstance(refusal, NothingStarted) else NothingStarted(refusal)
+
     def _invoke(self, tool: Tool, arguments: dict[str, Any]) -> str:
         try:
             return tool(workspace=self._workspace, **arguments)
         except TypeError as exc:
             # Wrong or missing arguments: tell the model, do not fail the stage.
-            return f"Error: invalid arguments for tool '{tool.name}': {exc}"
+            message = f"Error: invalid arguments for tool '{tool.name}': {exc}"
+            if not _binds(tool, self._workspace, arguments):
+                # Refused at the call itself: the handler started nothing (#121).
+                return NothingStarted(message)
+            return message
         except Exception as exc:  # noqa: BLE001 - a tool fault is model-visible data
             return f"Error: tool '{tool.name}' failed: {exc}"
 
@@ -220,7 +275,41 @@ class ToolExecutor:
 TOOL_PREVIEW_CHARS = 1_200
 
 
+def _unexpected_arguments(tool: Tool, names: list[str]) -> str:
+    """The refusal of a call that names arguments *tool*'s schema does not offer."""
+    offered = ", ".join(tool.parameters) or "none"
+    listed = ", ".join(f"'{name}'" for name in names)
+    return (
+        f"Error: invalid arguments for tool '{tool.name}': it takes no argument {listed}. "
+        f"Its arguments are: {offered}. Nothing was run; call it again without {listed}."
+    )
+
+
+def _binds(tool: Tool, workspace: Workspace, arguments: dict[str, Any]) -> bool:
+    """Whether *arguments* fit *tool*, so a `TypeError` came from inside its handler.
+
+    Checked against the tool's schema as well as the handler's signature: a
+    wrapper the stage put around the handler (`_track_commands`, the read-only
+    stages' shell) takes ``**kwargs`` and so binds anything. A handler whose
+    signature cannot be read is judged by the schema alone.
+    """
+    if any(name not in tool.parameters for name in arguments) or any(
+        name not in arguments for name in tool.required
+    ):
+        return False
+    try:
+        signature = inspect.signature(tool.fn)
+    except (TypeError, ValueError):
+        return True
+    try:
+        signature.bind(workspace=workspace, **arguments)
+    except TypeError:
+        return False
+    return True
+
+
 def _preview(content: str) -> str:
-    if len(content) <= TOOL_PREVIEW_CHARS:
+    tool_preview_chars = setting("events.tool_preview_chars", TOOL_PREVIEW_CHARS)
+    if len(content) <= tool_preview_chars:
         return content
-    return content[:TOOL_PREVIEW_CHARS].rstrip() + "\n…"
+    return content[:tool_preview_chars].rstrip() + "\n…"

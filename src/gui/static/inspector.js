@@ -111,8 +111,9 @@ function toolStepMarkup(step, run) {
   ]
     .filter(Boolean)
     .join(" · ");
+  // A list or an object (edit_file's `edits`) as JSON, as the approval card shows it (#199).
   const args = Object.entries(step.args || {})
-    .map(([key, value]) => `<div><span class="arg-key">${escapeHtml(key)}</span> ${escapeHtml(String(value))}</div>`)
+    .map(([key, value]) => `<div><span class="arg-key">${escapeHtml(key)}</span> ${escapeHtml(typeof value === "string" ? value : JSON.stringify(value))}</div>`)
     .join("");
   // DR-062: a command sent to the background says so, and links to its terminal.
   const verb = step.background ? "Started in the background:" : spec.verb;
@@ -135,7 +136,9 @@ function toolStepMarkup(step, run) {
     `<span class="step-title">${escapeHtml(verb)}${target ? ` <span class="mono">${escapeHtml(elideMiddle(target, 48))}</span>` : ""}</span>` +
     `<span class="step-meta">${escapeHtml(meta)}</span>` +
     `</button>` +
-    (step.background ? `<div class="step-link">${terminalLink(step.background)}</div>` : "") +
+    (step.background && (!step.saved || terminalListed(step.background, step.backgroundAt))
+      ? `<div class="step-link">${terminalLink(step.background)}</div>`
+      : "") +
     `${body}</div>`
   );
 }

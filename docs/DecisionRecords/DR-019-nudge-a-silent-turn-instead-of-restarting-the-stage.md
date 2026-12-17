@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-08-29
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `src/logic/common/agent.py`, the shared agent loop. **Refines DR-016 and DR-009.**
+- **Scope:** `src/logic/common/agent.py`, the shared agent loop. **Refines DR-016 and DR-009.** Amended for a turn stopped by the output cap (#20).
 
 ## Context
 
@@ -33,6 +33,8 @@ The nudge is emitted as an `agent_nudged` event, so a silent model is visible in
 ### `finish_reason` distinguishes two silences
 
 A turn stopped by the output cap (`finish_reason: "length"`) gets the distinct outcome `output_budget_exhausted` rather than `empty_answer`. They look identical to the loop but call for opposite advice: one means the model chose to say nothing and should be asked again, the other means it had no room left and asking again will fail the same way — the user needs a narrower request or more reserved output.
+
+**Amended (2026-12-08, #20):** A silent turn stopped by the output cap is not nudged, by either nudge (the silent-turn nudge above or an Execute stage's "make the changes" nudge), and a draft earlier in the call does not turn it into an answer: the call ends `output_budget_exhausted` in that round, with the draft, if any, as its text. The same holds for the answer asked for without tools after a stall (DR-030): cut off by the output cap, it ends the call `output_budget_exhausted`, not `stalled`. Asking again would fail the same way, and a draft written before the cap was hit is not the answer the model was trying to write.
 
 ### This does not weaken DR-004's clean-retry rule
 

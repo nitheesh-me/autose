@@ -1,0 +1,108 @@
+dr = "DR-025"
+title = "Read-Only Git Inspection Is a Built-In Tool, Not an Approved Shell Command"
+file = "docs/DecisionRecords/DR-025-read-only-git-tools.md"
+status = "accepted"
+
+[[claim]]
+id = "DR-025.c1"
+quote = '`git_status`, `git_diff`, and `git_log` are built-in tools in `READ_ONLY_TOOL_NAMES`, available to every stage entitled to observe the workspace, and **not** approval-gated.'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.workflows.stages._read_only", "logic.common.approval.ApprovalPolicy.requires", "logic.common.approval.requires_approval"]
+
+[[claim]]
+id = "DR-025.c2"
+quote = 'Every invocation is an argv list passed to `subprocess.run` with `shell=False`.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.git._git", "logic.common.repository.run_git"]
+
+[[claim]]
+id = "DR-025.c3"
+quote = 'It is resolved through `Workspace` — so it cannot name a file outside the root — and placed after a `--` separator'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.git._pathspec", "logic.common.workspace.Workspace.resolve"]
+
+[[claim]]
+id = "DR-025.c4"
+quote = 'None of these handlers accepts a revision or a range.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.git.git_status", "logic.common.tools.git.git_diff", "logic.common.tools.git.git_log"]
+
+[[claim]]
+id = "DR-025.c5"
+quote = 'Anything past those three subcommands stays with `run_command`, where a human reads the exact command first.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.approval.requires_approval"]
+
+[[claim]]
+id = "DR-025.c6"
+quote = 'All three handlers return an ordinary informational string'
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.git.git_status", "logic.common.tools.git.git_diff", "logic.common.tools.git.git_log", "logic.common.repository.run_git"]
+
+[[claim]]
+id = "DR-025.c7"
+quote = 'Environment hardening on every call: `GIT_OPTIONAL_LOCKS=0` so an inspection never blocks on or takes the index lock, `GIT_PAGER=cat` so a repository that configures a forced pager cannot hang a captured pipe, and `GIT_TERMINAL_PROMPT=0` so nothing can block waiting for credentials.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.repository.run_git", "logic.common.repository._invoke"]
+
+[[claim]]
+id = "DR-025.c8"
+quote = 'A 30-second timeout, so a hung git does not hang the stage.'
+kind = "bound"
+scope = "out-of-scope"
+reason = "Wall-clock subprocess timeout against an external process."
+python = []
+
+[[claim]]
+id = "DR-025.c910"
+quote = "Every call passes `--literal-pathspecs`, so git reads the path as a path: `:/x` and `:(top)x`, which would name `x` from the top of the repository, name a file under the workspace like any other. When the workspace is a directory inside a larger repository, or git cannot say where it is, a call without a path is limited to it (`-- .`), so status, diff and log show only the workspace's files."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.git._git", "logic.common.tools.git._scope", "logic.common.tools.git._pathspec"]
+
+[[claim]]
+id = "DR-025.c912"
+quote = "The git tools run no program a repository's config names: every git call AutoSE makes passes `-c core.fsmonitor= -c core.hooksPath=/dev/null -c diff.external=`, and `diff`, `log` and `show` also pass `--no-ext-diff --no-textconv`; and `write_file` and `edit_file` refuse any path in git's own folder"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.repository._harden", "logic.common.repository.run_git", "logic.common.workspace.Workspace.git_refusal", "logic.common.tools.filesystem.write_file", "logic.common.tools.editing.edit_file"]
+
+[[claim]]
+id = "DR-025.c911"
+quote = "The config git reads is an allowlist: AutoSE's own command line, and config files outside the workspace or in git's own folder in it. git runs with `GIT_CONFIG_NOSYSTEM=1`, and `GIT_CONFIG_GLOBAL`, `HOME` and `XDG_CONFIG_HOME` set to the null device, so it reads no system or global file; of those, only `safe.directory` is carried over, on the command line, read from no file in the workspace and with no includes or trace output. Before each call git lists the files it would read, with their includes, and a file in the workspace outside git's own folder refuses the call. Every call passes `-c safe.bareRepository=explicit`, and AutoSE refuses a top folder that has no `.git` but has `HEAD` with `refs` or `commondir`, which covers every layout git opens as a bare repository, on a git too old to know that setting as well. Signature checks are pinned off: `-c log.showSignature=false` and empty `gpg.program`, `gpg.x509.program` and `gpg.ssh.program`; `log` and `show` also pass `--no-show-signature`. No git starts inside a submodule: `-c diff.submodule=short -c status.submoduleSummary=false`, and `status` and `diff` pass `--ignore-submodules=dirty`. The git that runs is the first on `PATH` outside the workspace, and the `PATH` git is given keeps only absolute folders outside it. Every filter driver the config names is switched off (empty `clean`, `smudge` and `process`, `required=false`), since the agent chooses which files use a filter and git runs it in the work tree, where a relative script or `python -m` loads code the agent wrote. A filter whose name holds `=` cannot be switched off that way, so it refuses the call; and git runs with `GIT_NO_LAZY_FETCH=1`, so a partial clone fetches nothing through the remote's programs."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.repository._harden", "logic.common.repository.run_git", "logic.common.repository._bare_at", "logic.common.repository._carried", "logic.common.repository._read_carried", "logic.common.repository._workspace_config", "logic.common.repository._git_program", "logic.common.repository._outside_path", "logic.common.repository._filter_pins"]
+
+[[claim]]
+id = "DR-025.c12"
+quote = "At a repository's top nothing is added, so its log is unchanged."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.tools.git._scope"]
+
+[[claim]]
+id = "DR-025.c13"
+quote = '`_read_only()` in `workflows/stages.py` now returns `READ_ONLY_TOOL_NAMES` rather than restating a list'
+kind = "architecture"
+scope = "model"
+reason = ""
+python = ["logic.workflows.stages._read_only"]

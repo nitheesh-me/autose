@@ -28,6 +28,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
+from ..settings import setting
 from .catalog import ModelInfo, fetch_json
 from .context_advice import COMFORTABLE_CONTEXT_TOKENS
 from .ollama import native_root
@@ -105,7 +106,11 @@ class OllamaCloudCatalog:
             known = {name: _shown[(self.root, name)] for name in names if (self.root, name) in _shown}
         missing = [name for name in names if name not in known]
         if missing:
-            with ThreadPoolExecutor(max_workers=min(_SHOW_WORKERS, len(missing))) as pool:
+            with ThreadPoolExecutor(
+                max_workers=min(
+                    setting("inference.cloud_lookup_workers", _SHOW_WORKERS), len(missing)
+                )
+            ) as pool:
                 for name, facts in zip(missing, pool.map(self._show, missing), strict=True):
                     if facts is not None:
                         known[name] = facts
