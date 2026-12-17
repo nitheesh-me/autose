@@ -509,7 +509,16 @@ _REPEATED_FAILED_WRITE_NOTICE = (
     "Refused: you already sent this exact {tool} call for {path} and it "
     "failed. No file has changed since, so it would fail the same way, and it "
     "was not run. Do not send it again: re-read the file and send a different "
-    "call, or move on to your next step."
+    "call, replace the whole file with write_file, or move on to your next step."
+)
+
+#: Said once, instead of ending a stage that must change files, when its edits
+#: to a file keep failing (DR-070): another way to make the same change.
+_REWRITE_NUDGE = (
+    "Your edits to {path} keep failing, so do not send edit_file for it again. "
+    "Read {path} if you need to, then send write_file with path {path} and the "
+    "complete new content of the file: what it must keep, and every change the "
+    "plan calls for."
 )
 
 _REPEATED_FAILED_WRITE_STALL = (
@@ -875,6 +884,8 @@ class BaseAgent:
         opened: set[str] = set()
         reminded: set[str] = set()
         stalled_rounds = 0
+        asked_to_rewrite = False
+        last_failed_path = "the file"
         patient_waits = 0
         # How many of the current no-progress rounds were also rounds the
         # budget had to drop history from. When the two counts agree, the
@@ -1408,6 +1419,7 @@ class BaseAgent:
                         # #119). It is not recorded itself (DR-070).
                         if write_key is not None and _is_error_result(result.content):
                             failed_writes[write_key] = 1
+                            last_failed_path = str(call.arguments.get("path") or "the file")
                             failed_on[write_key] = state
                         # A denial names only the path, so two different
                         # writes the person declined read the same: one is
@@ -1472,6 +1484,27 @@ class BaseAgent:
                     "agent.max_stalled_rounds", _MAX_STALLED_ROUNDS
                 ):
                     continue
+            if (
+                self.requires_changes
+                and failed_writes
+                and not asked_to_rewrite
+                and self.has_tool("write_file")
+                and not self._cancel.requested
+            ):
+                # Stuck on an edit, not on the task: offer the other way to
+                # make the change once before giving up on it (DR-070).
+                asked_to_rewrite = True
+                stalled_rounds = evicting_rounds = 0
+                path = last_failed_path
+                memory.add_user(_REWRITE_NUDGE.format(path=path))
+                self._emit(
+                    "agent_nudged",
+                    f"asked to rewrite {path}; its edits kept failing",
+                    stage=self.name,
+                    cause="failed_edits",
+                    attempt=1,
+                )
+                continue
             # Unlimited rounds (DR-030) means nothing else would ever end this
             # call: the model is answering every refusal with another call the
             # refusal already covered. Surface what it has rather than spend

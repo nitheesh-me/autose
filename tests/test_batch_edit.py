@@ -308,3 +308,48 @@ def test_malformed_edit_entries_are_refused(workspace):
     assert "requires string" in edit_file(
         "m.txt", [{"old_str": "x", "new_str": 5}], workspace=workspace
     )
+
+
+_STUB = "class A:\n    def get(self):\n        pass\n\n    def post(self):\n        pass\n"
+
+
+def test_an_ambiguous_edit_says_where_it_matches(workspace):
+    """Seen with gemma4:e4b: `pass` in a stub of several methods, sent again
+    unchanged until the run was stopped."""
+    path = _write(workspace, "a.py", _STUB)
+    result = edit_file("a.py", [{"old_str": "        pass", "new_str": "        return 1"}],
+                       workspace=workspace)
+    assert "appears 2 times" in result
+    assert "- line 3, below:     def get(self):" in result
+    assert "- line 6, below:     def post(self):" in result
+    assert path.read_text() == _STUB
+
+
+def test_an_edit_that_matches_nothing_shows_a_short_file(workspace):
+    _write(workspace, "a.py", _STUB)
+    result = edit_file("a.py", [{"old_str": "def put", "new_str": "x"}], workspace=workspace)
+    assert "was not found in a.py" in result
+    assert "write_file" in result
+    assert result.endswith(_STUB)
+
+
+def test_a_long_file_is_not_shown(workspace):
+    _write(workspace, "a.py", "x = 1\n" * 1000)
+    result = edit_file("a.py", [{"old_str": "def put", "new_str": "x"}], workspace=workspace)
+    assert result.endswith("since you last read it.")
+
+
+def test_a_long_file_shows_the_part_most_like_the_edit(workspace):
+    body = "".join(f"def f{n}():\n    return {n}\n" for n in range(300))
+    _write(workspace, "a.py", body)
+    result = edit_file("a.py", [{"old_str": "def f200():\n    return 'x'", "new_str": "y"}],
+                       workspace=workspace)
+    assert "a.py from line 401 now holds:\ndef f200():\n    return 200\n" in result
+    assert len(result) < 4000
+
+
+def test_only_the_first_places_are_listed(workspace):
+    _write(workspace, "a.txt", "dup\n" * 50)
+    result = edit_file("a.txt", [{"old_str": "dup", "new_str": "x"}], workspace=workspace)
+    assert "appears 50 times" in result
+    assert result.count("\n- line ") == 5

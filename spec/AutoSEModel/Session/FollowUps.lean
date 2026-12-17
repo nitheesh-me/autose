@@ -435,7 +435,7 @@ def turnAttributesRead : List String :=
 
 def followupsImports : List String :=
   ["__future__", "re", "collections.abc", "dataclasses", "pathlib", "typing", "requirements",
-   "session"]
+   "session", "settings"]
 
 /-- DR-063.c1: the rules read only fields a stored turn also has (`succeeded` is derived from
 `stop_reason` on both), and the module imports nothing that could reach a model. The mirror

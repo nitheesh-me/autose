@@ -9,8 +9,13 @@ only reports.
 
 from __future__ import annotations
 
+import re
 import warnings
 from pathlib import Path
+
+_DEFINED = re.compile(r"^[ \t]*(?:async[ \t]+def|def|class)[ \t]+(\w+)", re.MULTILINE)
+#: Names listed when a write drops definitions.
+_SHOWN_NAMES = 10
 
 
 def python_problem(target: Path, text: str) -> str:
@@ -30,3 +35,23 @@ def python_problem(target: Path, text: str) -> str:
     except (ValueError, MemoryError, RecursionError):
         return ""
     return ""
+
+
+def dropped_definitions(target: Path, before: str, after: str) -> str:
+    """A sentence naming the functions and classes a write left out, or "".
+
+    Read from the text, not parsed: the file often does not parse at that
+    moment. One gemma4:e4b run replaced a class and lost two of its methods,
+    then spent its remaining rounds editing text that was gone (DR-085).
+    """
+    if target.suffix != ".py":
+        return ""
+    kept = set(_DEFINED.findall(after))
+    lost = [name for name in dict.fromkeys(_DEFINED.findall(before)) if name not in kept]
+    if not lost:
+        return ""
+    names = ", ".join(lost[:_SHOWN_NAMES]) + (", ..." if len(lost) > _SHOWN_NAMES else "")
+    return (
+        f". Note: {target.name} no longer defines {names}; if you did not mean "
+        "to remove or rename that, put it back"
+    )

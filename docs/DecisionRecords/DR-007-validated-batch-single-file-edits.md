@@ -24,6 +24,8 @@ The editor:
 
 A full-file write tool remains available separately for new files and intentional complete rewrites, with its own description explicitly steering targeted modifications toward the batch edit tool instead.
 
+**Amended (2026-12-17):** A refused edit says what would work, not only that it failed. When `old_str` matches several places, the error names up to five by line, each with the line above it. When it matches none and the file is at most 3,500 characters, the error includes the file as it is now and offers replacing it whole with `write_file`; of a longer file it shows 30 lines from the one most like the first line of `old_str`. Matching is as strict as before and nothing is applied. Seen with `gemma4:e4b`: told only to re-read the file or add context, it sent the same or another wrong `old_str` until the run was stopped, twice in two runs of a nine-line file.
+
 ## Consequences
 
 ### Positive

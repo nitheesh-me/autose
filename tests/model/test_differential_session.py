@@ -896,7 +896,7 @@ def test_fact_followups_reads():
         elif isinstance(node, ast.ImportFrom):
             imports.add(node.module or "")
     assert imports == {"__future__", "re", "collections.abc", "dataclasses", "pathlib", "typing",
-                       "requirements", "session"}
+                       "requirements", "session", "settings"}
 
 
 @mirrors("logic.tuning.ClassifierTuning")

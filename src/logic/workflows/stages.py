@@ -82,6 +82,16 @@ _FORCED_VERDICT_NOTICE = (
     "required format exactly."
 )
 
+#: Sent to an execute stage that stalled, with its tools removed: it reported
+#: every requirement implemented in a file its last edits had never reached.
+_FORCED_REPORT_NOTICE = (
+    "You can make no more changes. Write your final response now, in the "
+    "required format, about what the files hold at this moment: not what you "
+    "planned, and not an edit that was refused. Mark a requirement Implemented "
+    "only if a write that succeeded put all of it there and you ran it; mark "
+    "every other one In Progress or Blocked, with what is missing."
+)
+
 
 @dataclass(frozen=True)
 class StageSpec:
@@ -411,6 +421,8 @@ class StageAgent(BaseAgent):
             # A stalled validator answering with its tools removed used to
             # approve work it had not checked, ending runs an hour early.
             self.forced_answer_notice = _FORCED_VERDICT_NOTICE
+        elif spec.name == EXECUTE:
+            self.forced_answer_notice = _FORCED_REPORT_NOTICE
 
     def system_prompt(self) -> str:
         return self._split_prompt()[0]

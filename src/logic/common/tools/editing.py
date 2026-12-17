@@ -27,6 +27,7 @@ rather than land a plausible-looking edit in the wrong place.
 from __future__ import annotations
 
 import codecs
+import difflib
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -37,7 +38,7 @@ from typing import Any
 from ...errors import WorkspaceEscapeError
 from ...limits import count_limit
 from ..workspace import Workspace
-from .syntax import python_problem
+from .syntax import dropped_definitions, python_problem
 
 __all__ = ["edit_file", "MAX_EDITS_PER_CALL"]
 
@@ -46,6 +47,17 @@ __all__ = ["edit_file", "MAX_EDITS_PER_CALL"]
 #: original file and still applied atomically, so a larger one is not a weaker
 #: guarantee, only a bigger call to get wrong in one go.
 MAX_EDITS_PER_CALL = 20
+
+
+#: Longest file shown whole when an edit does not match it. Under the default
+#: cap on a tool result, which would cut the middle out of it (DR-007).
+_SHOWN_FILE_CHARS = 3500
+#: Of a longer file, the lines shown from the one most like the edit's first.
+_SHOWN_LINES = 30
+#: Lines looked through for it, so a huge file costs no noticeable time.
+_SEARCHED_LINES = 5000
+#: Places named when an old_str matches more than one.
+_SHOWN_MATCHES = 5
 
 
 @dataclass(frozen=True)
@@ -139,7 +151,11 @@ def edit_file(
             f" (skipped {names}: old_str and new_str were identical, so "
             "there was nothing to change — do not resend it)"
         )
-    return message + python_problem(target, updated)
+    return (
+        message
+        + python_problem(target, updated)
+        + dropped_definitions(target, content, updated)
+    )
 
 
 def _text_of(edit: dict, crlf_only: bool) -> str:
@@ -278,6 +294,7 @@ def _plan_replacement(
         return (
             f"Error: edits[{index}].old_str was not found in {path}. "
             "Re-read the file — it may have changed since you last read it."
+            + _as_it_is_now(content, path, old)
         )
     # A second start, even one inside the first match, makes it ambiguous:
     # str.count alone skips overlaps ("}\n}" is in "}\n}\n}" twice, but count
@@ -293,8 +310,64 @@ def _plan_replacement(
         return (
             f"Error: edits[{index}].old_str appears {where}; "
             "include more surrounding context to make it unique."
+            + _places(content, old)
         )
     return _Replacement(start=start, end=start + len(old), new=new, index=index)
+
+
+def _as_it_is_now(content: str, path: str, old: str) -> str:
+    """The file an edit did not match, or the part of it most like *old*.
+
+    Told only to re-read it, a small model sent the same wrong text again
+    until the run was stopped (DR-007).
+    """
+    if not content.strip():
+        return ""
+    if len(content) > _SHOWN_FILE_CHARS:
+        return _closest_part(content, path, old)
+    return (
+        " Copy old_str exactly from the text below, or replace the whole file "
+        f"by sending all of its new content with write_file.\n{path} now holds:\n{content}"
+    )
+
+
+def _closest_part(content: str, path: str, old: str) -> str:
+    """The lines of a long file from the one most like *old*'s first, or "".
+
+    Shown for the model to copy from, never edited on a guess.
+    """
+    lines = content.split("\n")[:_SEARCHED_LINES]
+    first = next((line.strip() for line in old.split("\n") if line.strip()), "")
+    stripped = [line.strip() for line in lines]
+    close = [first] if first in stripped else difflib.get_close_matches(first, stripped, n=1)
+    if not first or not close:
+        return ""
+    start = stripped.index(close[0])
+    shown = "\n".join(lines[start : start + _SHOWN_LINES])[:_SHOWN_FILE_CHARS]
+    return (
+        " Copy old_str exactly from the text below, as short as still makes it "
+        f"unique.\n{path} from line {start + 1} now holds:\n{shown}"
+    )
+
+
+def _places(content: str, old: str) -> str:
+    """Where an ambiguous *old* starts, each with the line above it, which is
+    what usually tells the places apart (DR-007)."""
+    lines = content.split("\n")
+    places: list[str] = []
+    start = content.find(old)
+    while start != -1 and len(places) < _SHOWN_MATCHES:
+        number = content.count("\n", 0, start)
+        above = next((line for line in reversed(lines[:number]) if line.strip()), "")
+        places.append(
+            f"\n- line {number + 1}" + (f", below: {above[:120]}" if above else "")
+        )
+        start = content.find(old, start + len(old))
+    return (
+        " It starts at:" + "".join(places)
+        + "\nBegin old_str with the line above the one you mean, and begin new_str "
+        "with that same line."
+    )
 
 
 def _is_consistently_crlf(text: str) -> bool:

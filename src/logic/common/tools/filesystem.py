@@ -34,7 +34,7 @@ from ...settings import DEFAULT, Default, setting
 from ..environment import child_environment
 from ..workspace import SettingsFolder, Workspace
 from .invisible import invisible_note
-from .syntax import python_problem
+from .syntax import dropped_definitions, python_problem
 
 if sys.platform == "win32":
     from ..processes import _Job
@@ -652,9 +652,20 @@ def write_file(
             f"Appended {len(content.splitlines())} line(s) to {workspace.display(target)} "
             f"({total} in total)"
         )
+    before = _text_before(target)
     target.write_text(content, encoding="utf-8", newline="")
     wrote = f"Wrote {len(content.splitlines())} line(s) to {workspace.display(target)}"
-    return wrote + python_problem(target, content)
+    return wrote + python_problem(target, content) + dropped_definitions(target, before, content)
+
+
+def _text_before(target: Path) -> str:
+    """What a Python file about to be replaced holds; "" when there is none to compare."""
+    if target.suffix != ".py" or not target.is_file():
+        return ""
+    try:
+        return target.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return ""
 
 
 def _pattern_escapes(pattern: str) -> bool:

@@ -2165,3 +2165,49 @@ def test_what_counts_as_the_same_reason():
     assert _failure_reason("Duplicate requirement ID:  R1") == _failure_reason(
         "duplicate requirement id: r1"
     )
+
+
+# -- another way before giving up (DR-070, amended) ---------------------------
+
+
+def _rewrite(content="x = 2\n"):
+    return calls(tool_call("write_file", path="t.py", content=content), content="writing")
+
+
+def test_a_stage_that_must_change_files_is_asked_to_rewrite_once(workspace):
+    agent, events = _editing_agent(
+        workspace, [_bad_edit(), _bad_edit(), _bad_edit(), _rewrite(), answer("done")]
+    )
+    agent.requires_changes = True
+    result = agent.run("fix it")
+    assert [e.data["cause"] for e in events.of_type("agent_nudged")] == ["failed_edits"]
+    assert not events.of_type("agent_stalled")
+    assert result.content == "done"
+    assert (workspace.root / "t.py").read_text() == "x = 2\n"
+
+
+def test_the_same_edit_after_that_still_ends_the_stage(workspace):
+    agent, events = _editing_agent(
+        workspace, [*[_bad_edit()] * 4, answer("what I did")]
+    )
+    agent.requires_changes = True
+    agent.run("fix it")
+    assert [e.data["cause"] for e in events.of_type("agent_nudged")] == [
+        "failed_edits", "stalled"]
+    assert len(events.of_type("agent_stalled")) == 1
+
+
+@pytest.mark.parametrize("tool", ["edit", "write"])
+def test_a_write_that_drops_a_method_names_it(workspace, tool):
+    from logic.common.tools.editing import edit_file
+    from logic.common.tools.filesystem import write_file
+
+    before = "class A:\n    def get(self):\n        pass\n\n    def post(self):\n        pass\n"
+    (workspace.root / "a.py").write_text(before)
+    after = "class A:\n    def get(self):\n        return 1\n"
+    if tool == "edit":
+        said = edit_file("a.py", [{"old_str": before, "new_str": after}], workspace=workspace)
+    else:
+        said = write_file("a.py", after, workspace=workspace)
+    assert "no longer defines post;" in said
+    assert "no longer defines" not in write_file("a.py", after + "\nx = 1\n", workspace=workspace)

@@ -23,6 +23,8 @@ The record is cleared when any write succeeds and whenever a shell command runs,
 
 **Amended (2026-12-11, #120):** The record also keeps what the failed write's file held when it failed, and a later send is refused only while the file still holds it. A command left running in the background (DR-062) keeps running between calls and can rewrite the file with no call reaching the loop; when it has, the send runs as a first send would, and a failure is recorded again against what the file now holds.
 
+**Amended (2026-12-17):** A stage that must change files is not ended the first time its edits to a file keep failing. It is asked once to send the whole file with `write_file` instead (`agent_nudged`, cause `failed_edits`). If it stalls again it ends as before, and is told to report what the files hold, not what it planned.
+
 ## Consequences
 
 ### Positive
