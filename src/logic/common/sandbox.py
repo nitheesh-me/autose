@@ -118,7 +118,8 @@ HOME_CACHES = (
 #: inside a toolchain directory.
 HOME_SECRETS = (
     ".ssh", ".gnupg", ".aws", ".azure", ".config/gcloud", ".kube", ".docker", ".netrc",
-    ".git-credentials", ".npmrc", ".pypirc", ".cargo/credentials", ".cargo/credentials.toml",
+    ".git-credentials", ".config/git/credentials", ".npmrc", ".pypirc", ".cargo/credentials",
+    ".cargo/credentials.toml",
     ".config/gh", ".config/hub", ".password-store", ".local/share/keyrings", ".vault-token",
     ".config/autose",
 )
@@ -285,6 +286,11 @@ def _policy_inputs(
         if exists(path := os.path.join(home, name)) and os.path.isdir(path)
     ]
     secrets = [os.path.join(home, name) for home in homes for name in HOME_SECRETS]
+    # git's credential store also reads `$XDG_CONFIG_HOME/git/credentials`, which
+    # can lie outside the home directory (and so outside its stand-in).
+    xdg = os.environ.get("XDG_CONFIG_HOME", "")
+    if xdg and os.path.isabs(xdg):
+        secrets.append(os.path.join(xdg, "git", "credentials"))
     from ..user_config import user_config_dir  # a leaf module; imported late to stay one
 
     secrets.append(str(user_config_dir()))

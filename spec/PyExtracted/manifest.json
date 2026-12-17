@@ -63136,7 +63136,7 @@
    "source_sha": ""
   },
   "logic.common.sandbox.HOME_SECRETS": {
-   "end_line": 124,
+   "end_line": 125,
    "kind": "const",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00abHOME_SECRETS\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
@@ -63146,6 +63146,9 @@
    "params": [],
    "ret": {
     "args": [
+     {
+      "kind": "str"
+     },
      {
       "kind": "str"
      },
@@ -63373,11 +63376,11 @@
    "source_sha": ""
   },
   "logic.common.sandbox.RUN_KEEP": {
-   "end_line": 128,
+   "end_line": 129,
    "kind": "const",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00abRUN_KEEP\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 128,
+   "line": 129,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [],
@@ -63410,11 +63413,11 @@
    "calls": [
     "logic.common.sandbox.MODES"
    ],
-   "end_line": 144,
+   "end_line": 145,
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00abSandboxSettings\u00bb.\u00ab__post_init__\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 142,
+   "line": 143,
    "method_of": "logic.common.sandbox.SandboxSettings",
    "module": "logic.common.sandbox",
    "ok": true,
@@ -63466,7 +63469,7 @@
    "source_sha": ""
   },
   "logic.common.sandbox._account_home": {
-   "end_line": 348,
+   "end_line": 354,
    "ext": {
     "os.getuid": {
      "draw": {
@@ -63595,7 +63598,7 @@
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00ab_account_home\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 341,
+   "line": 347,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [],
@@ -63605,7 +63608,7 @@
    "source_sha": "b4e2cc611b3d3f7c"
   },
   "logic.common.sandbox._bwrap": {
-   "end_line": 396,
+   "end_line": 402,
    "ext": {
     "shutil.which": {
      "kind": "call",
@@ -63635,7 +63638,7 @@
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00ab_bwrap\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 393,
+   "line": 399,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [],
@@ -63650,14 +63653,14 @@
    "source_sha": "7e1b97779792bb1f"
   },
   "logic.common.sandbox._command_flags": {
-   "end_line": 445,
+   "end_line": 451,
    "kind": "function",
    "kwonly": [
     "die_with_parent"
    ],
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00ab_command_flags\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 427,
+   "line": 433,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [
@@ -63694,7 +63697,7 @@
     "logic.common.sandbox.RW",
     "logic.common.sandbox.TMPFS"
    ],
-   "end_line": 424,
+   "end_line": 430,
    "ext": {
     "os.path.isdir": {
      "draw": {
@@ -63743,7 +63746,7 @@
    ],
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00ab_flags\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 399,
+   "line": 405,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [
@@ -63780,7 +63783,7 @@
    "calls": [
     "logic.common.environment.child_environment"
    ],
-   "end_line": 467,
+   "end_line": 473,
    "ext": {
     "_thread.LockType.__enter__": {
      "kind": "method",
@@ -63902,7 +63905,7 @@
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00ab_has_overlays\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 452,
+   "line": 458,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [
@@ -63919,10 +63922,10 @@
    "source_sha": "4fe69ad0c0c05164"
   },
   "logic.common.sandbox._lock": {
-   "end_line": 166,
+   "end_line": 167,
    "kind": "outside-global",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00ab_lock\u00bb",
-   "line": 166,
+   "line": 167,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [],
@@ -63933,10 +63936,10 @@
    "source_sha": ""
   },
   "logic.common.sandbox._overlays": {
-   "end_line": 449,
+   "end_line": 455,
    "kind": "global",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00ab_overlays\u00bb",
-   "line": 449,
+   "line": 455,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [],
@@ -64132,7 +64135,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 321,
+   "end_line": 327,
    "ext": {
     "callable.__call__": {
      "draw": {
@@ -64314,7 +64317,7 @@
    ],
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00ab_policy_inputs\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 261,
+   "line": 262,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [
@@ -64346,7 +64349,7 @@
     "kind": "user",
     "name": "logic.common.sandbox._Inputs"
    },
-   "source_sha": "6263559b8c83fa68"
+   "source_sha": "d1edcb2e4cf23fa7"
   },
   "logic.common.sandbox._probe": {
    "calls": [
@@ -64354,7 +64357,7 @@
     "logic.common.sandbox._bwrap",
     "logic.common.sandbox._command_flags"
    ],
-   "end_line": 501,
+   "end_line": 507,
    "ext": {
     "_thread.LockType.__enter__": {
      "kind": "method",
@@ -64443,7 +64446,7 @@
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00ab_probe\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 470,
+   "line": 476,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [
@@ -64473,10 +64476,10 @@
    "source_sha": "5bddeff82f894543"
   },
   "logic.common.sandbox._probed": {
-   "end_line": 168,
+   "end_line": 169,
    "kind": "global",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00ab_probed\u00bb",
-   "line": 168,
+   "line": 169,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [],
@@ -64508,7 +64511,7 @@
    "state": true
   },
   "logic.common.sandbox._real": {
-   "end_line": 246,
+   "end_line": 247,
    "ext": {
     "os.path.abspath": {
      "draw": {
@@ -64554,7 +64557,7 @@
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00ab_real\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 244,
+   "line": 245,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [
@@ -64741,7 +64744,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 387,
+   "end_line": 393,
    "ext": {
     "callable.__call__": {
      "draw": {
@@ -64882,7 +64885,7 @@
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00ab_repository_mounts\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 351,
+   "line": 357,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [
@@ -64925,10 +64928,10 @@
    "source_sha": "2e1cb62f2efe3f68"
   },
   "logic.common.sandbox._settings": {
-   "end_line": 165,
+   "end_line": 166,
    "kind": "global",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00ab_settings\u00bb",
-   "line": 165,
+   "line": 166,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [],
@@ -64940,11 +64943,11 @@
    "state": true
   },
   "logic.common.sandbox._under": {
-   "end_line": 190,
+   "end_line": 191,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00ab_under\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 186,
+   "line": 187,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [
@@ -64970,11 +64973,11 @@
    "calls": [
     "logic.common.sandbox.status"
    ],
-   "end_line": 600,
+   "end_line": 606,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00abauto_approval_notice\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 584,
+   "line": 590,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [
@@ -65002,7 +65005,7 @@
    "source_sha": "66ff1cf1ba4f4079"
   },
   "logic.common.sandbox.configure": {
-   "end_line": 175,
+   "end_line": 176,
    "ext": {
     "_thread.LockType.__enter__": {
      "kind": "method",
@@ -65030,7 +65033,7 @@
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00abconfigure\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 171,
+   "line": 172,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [
@@ -65048,7 +65051,7 @@
    "source_sha": "ff323471b2b43316"
   },
   "logic.common.sandbox.current_settings": {
-   "end_line": 180,
+   "end_line": 181,
    "ext": {
     "_thread.LockType.__enter__": {
      "kind": "method",
@@ -65076,7 +65079,7 @@
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00abcurrent_settings\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 178,
+   "line": 179,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [],
@@ -65097,7 +65100,7 @@
     "logic.common.sandbox.TMPFS",
     "logic.common.sandbox._under"
    ],
-   "end_line": 232,
+   "end_line": 233,
    "kind": "function",
    "kwonly": [
     "homes",
@@ -65111,7 +65114,7 @@
    ],
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00abmount_table\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 193,
+   "line": 194,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [
@@ -65225,11 +65228,11 @@
    "calls": [
     "logic.common.sandbox.status"
    ],
-   "end_line": 581,
+   "end_line": 587,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00abnotice\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 558,
+   "line": 564,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [
@@ -65261,11 +65264,11 @@
     "logic.common.sandbox.current_settings",
     "logic.common.sandbox.status"
    ],
-   "end_line": 555,
+   "end_line": 561,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00abrefusal\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 544,
+   "line": 550,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [],
@@ -65283,11 +65286,11 @@
    "calls": [
     "logic.common.sandbox._under"
    ],
-   "end_line": 241,
+   "end_line": 242,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00abresolve_mount\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 235,
+   "line": 236,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [
@@ -65491,7 +65494,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 541,
+   "end_line": 547,
    "kind": "function",
    "kwonly": [
     "root",
@@ -65500,7 +65503,7 @@
    ],
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00abshell\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 537,
+   "line": 543,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [
@@ -65551,11 +65554,11 @@
     "logic.common.sandbox._probe",
     "logic.common.sandbox.current_settings"
    ],
-   "end_line": 512,
+   "end_line": 518,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00abstatus\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 504,
+   "line": 510,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [
@@ -65751,7 +65754,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 338,
+   "end_line": 344,
    "ext": {
     "genericpath.exists": {
      "kind": "call",
@@ -65774,7 +65777,7 @@
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00abtable_for\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 324,
+   "line": 330,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [
@@ -65985,7 +65988,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 534,
+   "end_line": 540,
    "kind": "function",
    "kwonly": [
     "root",
@@ -65994,7 +65997,7 @@
    ],
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00abwrap\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 515,
+   "line": 521,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [
