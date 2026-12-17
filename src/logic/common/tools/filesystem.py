@@ -30,6 +30,7 @@ from typing import Any
 
 from ...errors import WorkspaceEscapeError
 from ...limits import count_limit
+from ...settings import DEFAULT, Default, setting
 from ..environment import child_environment
 from ..workspace import SettingsFolder, Workspace
 from .invisible import invisible_note
@@ -102,7 +103,7 @@ def read_file(
     end_line: int = -1,
     *,
     workspace: Workspace,
-    max_chars: int | None = READ_FILE_DEFAULT_MAX_CHARS,
+    max_chars: int | Default | None = DEFAULT,
 ) -> str:
     """Return a bounded, line-numbered-range view of a text file.
 
@@ -112,6 +113,12 @@ def read_file(
     the model that most needs it is the one least likely to compose the call
     itself.
     """
+    max_chars = setting(
+        "read_file.default_max_chars", READ_FILE_DEFAULT_MAX_CHARS, max_chars
+    )
+    default_max_lines = setting(
+        "read_file.default_max_lines", READ_FILE_DEFAULT_MAX_LINES
+    )
     try:
         target = workspace.resolve(path)
     except WorkspaceEscapeError as exc:
@@ -133,8 +140,8 @@ def read_file(
     # full is never announced as truncated.
     requested_end = min(int(end_line), total) if explicit_end else total
     high = requested_end
-    if not explicit_end and (high - low) > READ_FILE_DEFAULT_MAX_LINES:
-        high = low + READ_FILE_DEFAULT_MAX_LINES
+    if not explicit_end and (high - low) > default_max_lines:
+        high = low + default_max_lines
 
     body = _clip_lines(lines[low:high], count_limit(max_chars, minimum=200))
     shown_end = low + len(body)
@@ -279,7 +286,9 @@ _PROGRESS_LINES = 1000
 #: Seconds of CPU the child may use, enforced by the kernel where it can be
 #: (`RLIMIT_CPU`): when AutoSE itself is killed outright, its own kill never
 #: comes, and the child would otherwise run its match to the end.
-_CHILD_CPU_SECONDS = int(SEARCH_TIMEOUT_SECONDS) + 5
+def _child_cpu_seconds() -> int:
+    return int(setting("search.timeout_seconds", SEARCH_TIMEOUT_SECONDS)) + 5
+
 
 #: The child: reads the job from stdin, prints a bare "." line once it is
 #: ready and then as progress, and one JSON line per match. Files are read as
@@ -358,8 +367,9 @@ def search_files(
         results.append(
             "... (search stopped: the pattern took too long on some line, as nested "
             "repetition like (a+)+ does, or the search ran past "
-            f"{SEARCH_TIMEOUT_SECONDS:g} s. Simplify the pattern, or narrow directory or "
-            "file_pattern.)"
+            f"{setting('search.timeout_seconds', SEARCH_TIMEOUT_SECONDS):g} s. "
+            "Simplify the "
+            "pattern, or narrow directory or file_pattern.)"
         )
         return "\n".join(results)
     if len(results) >= cap:
@@ -385,8 +395,12 @@ def _match_in_child(
     out, a ctrl-c included.
     """
     job = json.dumps(
-        {"pattern": pattern, "cap": cap,
-         "every": _PROGRESS_LINES, "cpu": _CHILD_CPU_SECONDS}
+        {
+            "pattern": pattern,
+            "cap": cap,
+            "every": _PROGRESS_LINES,
+            "cpu": _child_cpu_seconds(),
+        }
     )
     try:
         # -I: the child ignores PYTHON* variables, the user's site and the
@@ -414,7 +428,8 @@ def _match_in_child(
             held = _Job.around(child)
     except OSError:
         return [], "failed"
-    deadline = time.monotonic() + SEARCH_TIMEOUT_SECONDS
+    budget = setting("search.timeout_seconds", SEARCH_TIMEOUT_SECONDS)
+    deadline = time.monotonic() + budget
     # Whole batches of lines, not one line each: a child that writes faster
     # than they are handed over would otherwise keep this thread so busy that
     # the caller hardly ran, and never got to its own check of the limit.
@@ -475,7 +490,11 @@ def _match_in_child(
         writer.start()
         started = False
         while outcome == "done":
-            silence = SEARCH_STALL_SECONDS if started else SEARCH_START_SECONDS
+            silence = (
+                setting("search.stall_seconds", SEARCH_STALL_SECONDS)
+                if started
+                else setting("search.start_seconds", SEARCH_START_SECONDS)
+            )
             left = deadline - time.monotonic()
             if left <= 0:
                 outcome = "timeout"

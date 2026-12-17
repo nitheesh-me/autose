@@ -41,6 +41,7 @@ import os
 from pathlib import Path
 
 from ...errors import WorkspaceEscapeError
+from ...settings import DEFAULT, Default, setting
 from ..repository import GIT_TIMEOUT_SECONDS, run_git
 from ..workspace import SettingsFolder, Workspace
 
@@ -100,17 +101,18 @@ def git_diff(
 
 
 def git_log(
-    max_count: int = GIT_LOG_DEFAULT_COUNT,
+    max_count: int | Default = DEFAULT,
     path: str = "",
     *,
     workspace: Workspace,
 ) -> str:
     """List recent commits — hash, relative date, author, subject."""
+    max_count = setting("git_log.default_count", GIT_LOG_DEFAULT_COUNT, max_count)
     try:
         count = int(max_count)
     except (TypeError, ValueError):
         return f"Error: max_count must be an integer, got {max_count!r}"
-    count = max(1, min(count, GIT_LOG_MAX_COUNT))
+    count = max(1, min(count, setting("git_log.max_count", GIT_LOG_MAX_COUNT)))
 
     pathspec = _pathspec(path, workspace)
     if isinstance(pathspec, str):

@@ -50,6 +50,7 @@ from .common import sandbox
 from .common.environment import child_environment
 from .common.tools.shell import refuse_escaping_command
 from .errors import AutoSEError
+from .settings import DEFAULT, Default, setting
 from .tiers import is_tier
 from .user_config import atomic_write_text
 
@@ -390,7 +391,7 @@ class CommandRunner(Protocol):
 
 
 def run_watch_command(
-    command: str, *, root: Path, timeout: float = WATCH_TIMEOUT_SECONDS
+    command: str, *, root: Path, timeout: float | Default = DEFAULT
 ) -> CommandResult:
     """Run a watcher's command in the workspace, under ``run_command``'s checks.
 
@@ -398,6 +399,7 @@ def run_watch_command(
     that cannot be turned off. A command that times out or cannot start is a
     failure (exit code -1), so a ``failure`` watcher notices a hung probe.
     """
+    timeout = setting("automation.watch_timeout_seconds", WATCH_TIMEOUT_SECONDS, timeout)
     refusal = refuse_escaping_command(command)
     if refusal:
         raise InvalidAutomationError(refusal.removeprefix("Error: "))
@@ -430,8 +432,9 @@ def run_watch_command(
     return CommandResult(completed.returncode, output)
 
 
-def bound_output(output: str, limit: int = OUTPUT_LIMIT) -> str:
+def bound_output(output: str, limit: int | Default = DEFAULT) -> str:
     """The tail of *output*, at most *limit* characters, saying what was cut."""
+    limit = setting("automation.output_chars", OUTPUT_LIMIT, limit)
     text = output.strip()
     if len(text) <= limit:
         return text
@@ -910,13 +913,16 @@ class AutomationStore:
         *,
         now: float,
         runner: CommandRunner = run_watch_command,
-        timeout: float = WATCH_TIMEOUT_SECONDS,
+        timeout: float | Default = DEFAULT,
     ) -> WatchOutcome:
         """Run one watcher's command and decide whether it is news.
 
         The first check only records a baseline. The command runs outside the
         store's lock, so a slow probe never holds up the dashboard.
         """
+        timeout = setting(
+            "automation.watch_timeout_seconds", WATCH_TIMEOUT_SECONDS, timeout
+        )
         with self._fresh():
             watcher = replace(self._watcher(watcher_id))
         if not self._trust.allows(watcher.command):
@@ -1141,7 +1147,12 @@ def _minutes(value: Any) -> int:
 
 
 def _command(value: Any) -> str:
-    text = _text({"command": value}, "command", _COMMAND_LIMIT, "command")
+    text = _text(
+        {"command": value},
+        "command",
+        setting("automation.max_command_chars", _COMMAND_LIMIT),
+        "command",
+    )
     refusal = refuse_escaping_command(text)
     if refusal:
         raise InvalidAutomationError(refusal.removeprefix("Error: "))
@@ -1170,8 +1181,15 @@ def _collect(
 
 def _schedule_values(fields: Mapping[str, Any], *, required: bool) -> dict[str, Any]:
     parsers: dict[str, Callable[[Any], Any]] = {
-        "name": lambda v: _text({"v": v}, "v", _NAME_LIMIT, "a name"),
-        "prompt": lambda v: _text({"v": v}, "v", _PROMPT_LIMIT, "a prompt"),
+        "name": lambda v: _text(
+            {"v": v}, "v", setting("automation.max_name_chars", _NAME_LIMIT), "a name"
+        ),
+        "prompt": lambda v: _text(
+            {"v": v},
+            "v",
+            setting("automation.max_prompt_chars", _PROMPT_LIMIT),
+            "a prompt",
+        ),
         "every": lambda v: parse_cadence(v).spec,
         "tier": _tier,
         "enabled": _enabled,
@@ -1196,11 +1214,18 @@ def _trigger(value: Any) -> str:
 
 def _watcher_values(fields: Mapping[str, Any], *, required: bool) -> dict[str, Any]:
     parsers: dict[str, Callable[[Any], Any]] = {
-        "name": lambda v: _text({"v": v}, "v", _NAME_LIMIT, "a name"),
+        "name": lambda v: _text(
+            {"v": v}, "v", setting("automation.max_name_chars", _NAME_LIMIT), "a name"
+        ),
         "command": _command,
         "every_minutes": _minutes,
         "trigger": _trigger,
-        "prompt_template": lambda v: _text({"v": v}, "v", _PROMPT_LIMIT, "a prompt template"),
+        "prompt_template": lambda v: _text(
+            {"v": v},
+            "v",
+            setting("automation.max_prompt_chars", _PROMPT_LIMIT),
+            "a prompt template",
+        ),
         "tier": _tier,
         "enabled": _enabled,
     }

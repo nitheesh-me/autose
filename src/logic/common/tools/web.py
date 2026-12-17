@@ -39,6 +39,7 @@ import urllib.request
 from html.parser import HTMLParser
 from typing import Final
 
+from ...settings import DEFAULT, Default, setting
 from ..workspace import Workspace
 
 __all__ = ["fetch_url", "web_search", "BlockedRedirectError", "NonPublicAddressError"]
@@ -281,33 +282,38 @@ def _refused_connection(exc: BaseException) -> str:
 
 def fetch_url(
     url: str,
-    max_chars: int = _DEFAULT_FETCH_CHARS,
+    max_chars: int | Default = DEFAULT,
     *,
     workspace: Workspace | None = None,
 ) -> str:
     """Fetch a public web page and return its visible text, bounded."""
+    max_chars = setting("web.default_fetch_chars", _DEFAULT_FETCH_CHARS, max_chars)
+    default_fetch_chars = setting("web.default_fetch_chars", _DEFAULT_FETCH_CHARS)
+    max_fetch_bytes = setting("web.max_fetch_bytes", _MAX_FETCH_BYTES)
     refusal = _refuse_non_public_url(url)
     if refusal:
         return refusal
     try:
-        limit = int(max_chars) if max_chars else _DEFAULT_FETCH_CHARS
+        limit = int(max_chars) if max_chars else default_fetch_chars
     except (TypeError, ValueError):
-        limit = _DEFAULT_FETCH_CHARS
-    limit = max(1, min(limit, _MAX_FETCH_CHARS))
+        limit = default_fetch_chars
+    limit = max(1, min(limit, setting("web.max_fetch_chars", _MAX_FETCH_CHARS)))
 
     # S310: `url` has already been validated as public http(s), and is
     # re-validated on every redirect hop (DR-023).
     request = urllib.request.Request(  # noqa: S310
         url,
         headers={
-            "User-Agent": _USER_AGENT,
+            "User-Agent": setting("web.user_agent", _USER_AGENT),
             "Accept": "text/html,application/xhtml+xml",
         },
     )
     try:
-        with _guarded_opener().open(request, timeout=_REQUEST_TIMEOUT) as response:
+        with _guarded_opener().open(
+            request, timeout=setting("web.request_timeout_seconds", _REQUEST_TIMEOUT)
+        ) as response:
             content_type = response.headers.get("Content-Type", "")
-            raw = response.read(_MAX_FETCH_BYTES + 1)
+            raw = response.read(max_fetch_bytes + 1)
     except BlockedRedirectError as exc:
         return (
             f"Error: {url} redirected to a non-public address, which was refused. "
@@ -327,7 +333,7 @@ def fetch_url(
                 f"which was refused. {refused}"
             )
         return f"Error: could not fetch {url}: {exc}"
-    raw = raw[:_MAX_FETCH_BYTES]
+    raw = raw[:max_fetch_bytes]
 
     charset = _CHARSET.search(content_type)
     try:
@@ -364,7 +370,7 @@ def web_search(
         count = int(max_results) if max_results else 5
     except (TypeError, ValueError):
         count = 5
-    count = max(1, min(count, _MAX_SEARCH_RESULTS))
+    count = max(1, min(count, setting("web.max_search_results", _MAX_SEARCH_RESULTS)))
 
     search_url = "https://duckduckgo.com/html/?q=" + urllib.parse.quote(query)
     refusal = _refuse_non_public_url(search_url)
@@ -372,11 +378,19 @@ def web_search(
         return refusal
 
     request = urllib.request.Request(
-        search_url, headers={"User-Agent": _USER_AGENT, "Accept": "text/html"}
+        search_url,
+        headers={
+            "User-Agent": setting("web.user_agent", _USER_AGENT),
+            "Accept": "text/html",
+        },
     )
     try:
-        with _guarded_opener().open(request, timeout=_REQUEST_TIMEOUT) as response:
-            body = response.read(_MAX_FETCH_BYTES).decode("utf-8", errors="replace")
+        with _guarded_opener().open(
+            request, timeout=setting("web.request_timeout_seconds", _REQUEST_TIMEOUT)
+        ) as response:
+            body = response.read(setting("web.max_fetch_bytes", _MAX_FETCH_BYTES)).decode(
+                "utf-8", errors="replace"
+            )
     except BlockedRedirectError as exc:
         return (
             "Error: the search backend redirected to a non-public address, "

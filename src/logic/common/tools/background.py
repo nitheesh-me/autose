@@ -17,6 +17,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
+from ...settings import DEFAULT, Default, setting
 from .. import sandbox
 from ..processes import BackgroundProcess, ProcessError, ProcessManager
 from ..tool import NothingStarted
@@ -84,7 +85,11 @@ def start_in_background(
     workspace *root*, the command runs in its sandbox when there is one
     (DR-086).
     """
-    settle = FIRST_LOOK_SECONDS if settle is None else settle
+    settle = (
+        setting("background.first_look_seconds", FIRST_LOOK_SECONDS)
+        if settle is None
+        else settle
+    )
     argv = (
         sandbox.shell(command, root=root, cwd=cwd, die_with_parent=False)
         if root is not None
@@ -97,7 +102,7 @@ def start_in_background(
     except (OSError, ValueError) as exc:
         return NothingStarted(f"Error: could not start the command: {exc}")
     exited = process.wait(settle)
-    seen = process.tail(_FIRST_LOOK_LINES)
+    seen = process.tail(setting("background.first_look_lines", _FIRST_LOOK_LINES))
     process.shown_lines = process.line_count
     shown = "\n".join(seen) if seen else "(no output yet)"
     head = f"Started in the background as process {process.id}: {command}"
@@ -118,13 +123,14 @@ def start_in_background(
 
 def process_output(
     process_id: str = "",
-    lines: int = OUTPUT_DEFAULT_LINES,
+    lines: int | Default = DEFAULT,
     wait: float | None = None,
     *,
     workspace: Workspace,
     processes: ProcessManager | None = None,
 ) -> str:
     """The latest output of one background process, or a list of them all."""
+    lines = setting("background.output_default_lines", OUTPUT_DEFAULT_LINES, lines)
     if processes is None:
         return _NO_MANAGER
     if not str(process_id or "").strip():
@@ -160,11 +166,18 @@ def process_output(
 
 def _wait_seconds(wait: object) -> float:
     """The model's *wait* as seconds within bounds; the default when unreadable."""
+    wait_default_seconds = setting(
+        "background.wait_default_seconds", WAIT_DEFAULT_SECONDS
+    )
     try:
-        seconds = float(str(wait).strip()) if wait not in (None, "") else WAIT_DEFAULT_SECONDS
+        seconds = (
+            float(str(wait).strip()) if wait not in (None, "") else wait_default_seconds
+        )
     except ValueError:
-        seconds = WAIT_DEFAULT_SECONDS
-    return max(0.0, min(seconds, WAIT_MAX_SECONDS))
+        seconds = wait_default_seconds
+    return max(
+        0.0, min(seconds, setting("background.wait_max_seconds", WAIT_MAX_SECONDS))
+    )
 
 
 def _wait_for_news(process: BackgroundProcess, seconds: float) -> float:
@@ -227,11 +240,16 @@ def _said(process: BackgroundProcess) -> str:
 
 
 def _clamp(lines: object) -> int:
+    output_default_lines = setting(
+        "background.output_default_lines", OUTPUT_DEFAULT_LINES
+    )
     try:
-        count = int(str(lines).strip()) if lines not in (None, "") else OUTPUT_DEFAULT_LINES
+        count = (
+            int(str(lines).strip()) if lines not in (None, "") else output_default_lines
+        )
     except ValueError:
-        count = OUTPUT_DEFAULT_LINES
-    return max(1, min(count, OUTPUT_MAX_LINES))
+        count = output_default_lines
+    return max(1, min(count, setting("background.output_max_lines", OUTPUT_MAX_LINES)))
 
 
 def _ago(started_at: float) -> str:

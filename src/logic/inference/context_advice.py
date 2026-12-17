@@ -18,6 +18,8 @@ from typing import Any, Literal
 
 from logic.inference.catalog import ModelInfo
 
+from ..settings import DEFAULT, Default, setting
+
 __all__ = [
     "COMFORTABLE_CONTEXT_TOKENS",
     "ContextAdvice",
@@ -104,7 +106,7 @@ def advise_context(
     *,
     provider: str = "",
     min_usable: int,
-    comfortable: int = COMFORTABLE_CONTEXT_TOKENS,
+    comfortable: int | Default = DEFAULT,
     adjustable: bool = False,
 ) -> ContextAdvice:
     """Judge ``info``'s served window for AutoSE's needs (DR-034).
@@ -113,6 +115,9 @@ def advise_context(
     (``tuning.context.min_usable_context_tokens``), passed in so the advice and
     the refusal can never disagree about where it is.
     """
+    comfortable = setting(
+        "inference.comfortable_context_tokens", COMFORTABLE_CONTEXT_TOKENS, comfortable
+    )
     served = info.context_length
     maximum = info.max_context_length
     if served is None:
@@ -296,7 +301,7 @@ def window_choices(
     info: ModelInfo,
     *,
     min_usable: int,
-    comfortable: int = COMFORTABLE_CONTEXT_TOKENS,
+    comfortable: int | Default = DEFAULT,
     lowest: int | None = None,
 ) -> tuple[WindowChoice, ...]:
     """The windows worth offering for *info*, each explained (DR-035).
@@ -317,7 +322,12 @@ def window_choices(
     window above it is tight, room for every stage, or more room, against
     *comfortable*.
     """
-    ceiling = info.max_context_length or _UNKNOWN_MAXIMUM_CAP
+    comfortable = setting(
+        "inference.comfortable_context_tokens", COMFORTABLE_CONTEXT_TOKENS, comfortable
+    )
+    ceiling = info.max_context_length or setting(
+        "inference.unknown_maximum_cap", _UNKNOWN_MAXIMUM_CAP
+    )
     gpu = info.gpu_fraction
     larger_note = (
         "more room for long runs, but slower — the model already spills to the CPU"

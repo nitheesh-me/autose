@@ -185,3 +185,95 @@ function modelPickerMarkup(payload, current) {
     )
     .join("");
 }
+
+/* Every setting in the config file's `settings:` section, and every prompt
+ * (DR-021), drawn from `/api/settings`. The server says what each setting does,
+ * its default, its bounds and which file set it; nothing here knows a setting
+ * by name. A change is saved to your own config file. */
+
+function settingLabel(key) {
+  return key.split(".").slice(1).join(".").replace(/_/g, " ");
+}
+
+function settingSourceMarkup(item) {
+  if (item.source === "workspace") return `<span class="setting-source workspace">this workspace's file</span>`;
+  if (item.source === "yours") return `<span class="setting-source yours">your file</span>`;
+  return `<span class="setting-source">default</span>`;
+}
+
+function settingInputMarkup(item, locked) {
+  const id = `setting-${item.key.replace(/[^a-z0-9]/gi, "-")}`;
+  const shared = `id="${id}" data-setting-input="${escapeHtml(item.key)}" aria-label="${escapeHtml(item.key)}"${locked ? " disabled" : ""}`;
+  if (item.kind === "str") {
+    return `<input type="text" spellcheck="false" ${shared} value="${escapeHtml(String(item.value))}" />`;
+  }
+  const step = item.kind === "int" ? "1" : "any";
+  const bounds = `min="${item.minimum}"${item.maximum !== null ? ` max="${item.maximum}"` : ""}`;
+  return `<input type="number" step="${step}" ${bounds} ${shared} value="${escapeHtml(String(item.value))}" />`;
+}
+
+function settingRowMarkup(item, locked) {
+  const changed = item.source !== "default";
+  return (
+    `<div class="setting-row" data-setting-row="${escapeHtml(item.key)}">` +
+    `<div class="setting-text"><span class="setting-name mono">${escapeHtml(settingLabel(item.key))}</span>` +
+    `<span class="setting-help">${escapeHtml(item.help.charAt(0).toUpperCase() + item.help.slice(1))}. Default ${escapeHtml(String(item.default))}.` +
+    `${item.workspace ? "" : " Only your own config file can set it."}</span></div>` +
+    settingInputMarkup(item, locked || item.source === "workspace") +
+    settingSourceMarkup(item) +
+    (changed && item.source === "yours" && !locked
+      ? `<button type="button" class="ghost-button small" data-setting-reset="${escapeHtml(item.key)}">Reset</button>`
+      : `<span></span>`) +
+    `</div>`
+  );
+}
+
+function promptMarkup(prompt, locked) {
+  return (
+    `<details class="setting-prompt" data-prompt="${escapeHtml(prompt.name)}">` +
+    `<summary><span class="setting-name mono">${escapeHtml(prompt.name)}</span>` +
+    `<span class="setting-source${prompt.changed ? " yours" : ""}">${prompt.changed ? "changed" : "built in"}</span></summary>` +
+    `<textarea rows="12" spellcheck="false" data-prompt-input="${escapeHtml(prompt.name)}"${locked ? " disabled" : ""}>${escapeHtml(prompt.value)}</textarea>` +
+    `<div class="setting-prompt-actions">` +
+    (locked ? "" : `<button type="button" class="primary-button small" data-prompt-save="${escapeHtml(prompt.name)}">Save</button>`) +
+    (prompt.changed && !locked
+      ? `<button type="button" class="ghost-button small" data-prompt-reset="${escapeHtml(prompt.name)}">Use the built-in prompt</button>`
+      : "") +
+    `</div></details>`
+  );
+}
+
+function allSettingsMarkup(view, filter) {
+  if (!view) return `<p class="panel-note">Reading settings…</p>`;
+  const locked = Boolean(view.refused);
+  const words = (filter || "").trim().toLowerCase();
+  const matches = (item) =>
+    !words || item.key.toLowerCase().includes(words) || item.help.toLowerCase().includes(words);
+  const groups = view.groups
+    .map((group) => {
+      const items = group.settings.filter(matches);
+      if (!items.length) return "";
+      const changed = items.filter((item) => item.source !== "default").length;
+      return (
+        `<details class="setting-group"${words ? " open" : ""}>` +
+        `<summary>${escapeHtml(group.title)}<span class="setting-count">${items.length}` +
+        `${changed ? ` · ${changed} changed` : ""}</span></summary>` +
+        items.map((item) => settingRowMarkup(item, locked)).join("") +
+        `</details>`
+      );
+    })
+    .join("");
+  const prompts = view.prompts.filter((prompt) => !words || prompt.name.includes(words));
+  return (
+    (locked
+      ? `<p class="panel-note">${escapeHtml(view.refused)}</p>`
+      : `<p class="panel-note">Saved to <span class="mono">${escapeHtml(view.file)}</span>. ` +
+        `A change applies to what starts after it; a prompt, to sessions opened after it.</p>`) +
+    (groups || `<p class="panel-note">No setting matches.</p>`) +
+    (prompts.length
+      ? `<details class="setting-group"${words ? " open" : ""}><summary>Prompts<span class="setting-count">${prompts.length}</span></summary>` +
+        prompts.map((prompt) => promptMarkup(prompt, locked)).join("") +
+        `</details>`
+      : "")
+  );
+}

@@ -3,8 +3,9 @@
 Every prompt AutoSE sends has a name and a built-in default written alongside
 the code that sends it. A repo's ``.autose/config.yaml`` ``prompts:`` section
 may replace any of them, by that name, with its own text. Nothing here
-decides what a default *is* — each module still owns its own — this only
-resolves a name to whichever text should actually be used.
+decides what a default *is* — each module still owns its own — this
+resolves a name to whichever text should actually be used, and collects the
+defaults for the dashboard's Settings panel (:func:`built_in_prompts`).
 """
 
 from __future__ import annotations
@@ -13,7 +14,13 @@ from collections.abc import Mapping
 
 from .errors import ConfigurationError
 
-__all__ = ["PromptOverrides", "KNOWN_PROMPT_NAMES", "resolve_prompt", "format_prompt"]
+__all__ = [
+    "PromptOverrides",
+    "KNOWN_PROMPT_NAMES",
+    "built_in_prompts",
+    "resolve_prompt",
+    "format_prompt",
+]
 
 #: A prompt name -> replacement text mapping, as loaded from config.
 PromptOverrides = Mapping[str, str]
@@ -31,6 +38,23 @@ KNOWN_PROMPT_NAMES: tuple[str, ...] = (
     "validate",
     "session_summary",
 )
+
+
+def built_in_prompts() -> dict[str, str]:
+    """Each prompt's built-in text, by name, as the module that sends it has it."""
+    from . import classifier, session
+    from .workflows import prompts, spark
+
+    return {
+        "classifier_system": classifier.SYSTEM_PROMPT,
+        "classifier_user": classifier.USER_PROMPT,
+        "spark_system": spark.SYSTEM_PROMPT,
+        "design": prompts.DESIGN_PROMPT,
+        "plan": prompts.PLAN_PROMPT,
+        "execute": prompts.EXECUTE_PROMPT,
+        "validate": prompts.VALIDATE_PROMPT,
+        "session_summary": session.SUMMARY_PROMPT,
+    }
 
 
 def resolve_prompt(name: str, default: str, overrides: PromptOverrides | None) -> str:

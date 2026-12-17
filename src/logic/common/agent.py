@@ -28,6 +28,7 @@ from ..errors import MalformedToolCallError
 from ..inference.base import ChatModel
 from ..inference.types import CompletionResult, ToolCall, Usage
 from ..limits import UNLIMITED, count_limit, describe_limit
+from ..settings import DEFAULT, Default, setting
 from .approval import ApprovalGate, ApprovalPolicy
 from .cancel import CancelToken
 from .changes import DEFAULT_MAX_SNAPSHOT_BYTES
@@ -400,10 +401,15 @@ class BaseAgent:
         tool_overrides: Mapping[str, ToolHandler] | None = None,
         bounded_output: BoundedToolOutput | None = None,
         max_tool_rounds: int | None = DEFAULT_MAX_TOOL_ROUNDS,
-        max_empty_turn_nudges: int | None = DEFAULT_MAX_EMPTY_TURN_NUDGES,
+        max_empty_turn_nudges: int | Default | None = DEFAULT,
         cancel: CancelToken | None = None,
         name: str | None = None,
     ) -> None:
+        max_empty_turn_nudges = setting(
+            "agent.max_empty_turn_nudges",
+            DEFAULT_MAX_EMPTY_TURN_NUDGES,
+            max_empty_turn_nudges,
+        )
         if name:
             self.name = name
         self._model = model
@@ -657,7 +663,9 @@ class BaseAgent:
                 # DR-039: one bad generation, not a broken connection. Say what
                 # was wrong and ask again in this call, keeping what the stage
                 # has gathered; only a model that keeps failing ends the stage.
-                if malformed_calls >= _MAX_MALFORMED_TOOL_CALLS:
+                if malformed_calls >= setting(
+                    "agent.max_malformed_tool_calls", _MAX_MALFORMED_TOOL_CALLS
+                ):
                     raise
                 malformed_calls += 1
                 detail = " ".join(str(exc).split())[:240]
@@ -776,7 +784,8 @@ class BaseAgent:
                     # the changes on top of them.
                     and not completion.is_empty
                     and changes_made == 0
-                    and change_nudges < _MAX_NO_CHANGE_NUDGES
+                    and change_nudges
+                    < setting("agent.max_no_change_nudges", _MAX_NO_CHANGE_NUDGES)
                 ):
                     # A stage whose job is to change files is about to finish
                     # having changed none. An execute stage once spent half an
@@ -883,7 +892,8 @@ class BaseAgent:
                     elif (
                         call.name == "process_output"
                         and STILL_WORKING in result.content
-                        and patient_waits < _MAX_PATIENT_WAITS
+                        and patient_waits
+                        < setting("agent.max_patient_waits", _MAX_PATIENT_WAITS)
                     ):
                         # Waiting on a slow command is not re-reading.
                         patient_waits += 1
@@ -923,7 +933,10 @@ class BaseAgent:
                                 tool=call.name, path=path
                             ),
                         )
-                        if sends >= _MAX_SENDS_OF_A_FAILED_WRITE:
+                        if sends >= setting(
+                            "agent.max_sends_of_a_failed_write",
+                            _MAX_SENDS_OF_A_FAILED_WRITE,
+                        ):
                             repeated_write_stop = _REPEATED_FAILED_WRITE_STALL.format(
                                 name=self.name, tool=call.name, path=path, count=sends
                             )
@@ -1020,7 +1033,9 @@ class BaseAgent:
                     evicting_rounds = 0
                     continue
                 stalled_rounds += 1
-                if stalled_rounds < _MAX_STALLED_ROUNDS:
+                if stalled_rounds < setting(
+                    "agent.max_stalled_rounds", _MAX_STALLED_ROUNDS
+                ):
                     continue
             # Unlimited rounds (DR-030) means nothing else would ever end this
             # call: the model is answering every refusal with another call the
@@ -1187,7 +1202,9 @@ class BaseAgent:
             return None
         count = repeat_counts.get(key, 0) + 1
         repeat_counts[key] = count
-        if count <= _MAX_IDENTICAL_READ_ONLY_CALLS:
+        if count <= setting(
+            "agent.max_identical_read_only_calls", _MAX_IDENTICAL_READ_ONLY_CALLS
+        ):
             return None
         args = ", ".join(f"{k}={v!r}" for k, v in call.arguments.items())
         self._emit(
@@ -1548,7 +1565,9 @@ def _looks_truncated(metrics: ContextMetrics | None, usage: Usage) -> bool:
     estimated = metrics.estimated_input_tokens
     if estimated <= 0:
         return False
-    return usage.prompt_tokens < estimated * TRUNCATION_WARNING_RATIO
+    return usage.prompt_tokens < estimated * setting(
+        "agent.truncation_warning_ratio", TRUNCATION_WARNING_RATIO
+    )
 
 
 def _add_usage(total: Usage, addition: Usage) -> Usage:

@@ -30,6 +30,8 @@ from logic.inference.catalog import ModelInfo
 from logic.inference.registry import Provider, get_provider, register_provider
 from logic.inference.settings import InferenceSettings
 from logic.persistence import SessionRecord, TurnRecord
+from logic.settings import GROUPS, SETTINGS, setting
+from logic.user_config import user_config_file
 from tests.support.fakes import ScriptedChatModel, answer
 
 _KEY = "sk-secret-cloud-key-5678wxyz"
@@ -883,3 +885,71 @@ def test_a_new_session_never_starts_on_a_key_replaced_by_an_unusable_one(tmp_pat
 
     CredentialStore().save("ollama-cloud", _ROTATED)  # fixed: the next session uses it
     assert bridge._open[bridge.new_session()["focus"]].session.inference.api_key == _ROTATED
+
+
+# -- limits and prompts in the Settings panel (DR-021) ------------------------------
+
+
+
+def test_the_panel_lists_every_setting_and_prompt_with_its_default(world):
+    view = world["bridge"].settings_view()
+    shown = {item["key"]: item for group in view["groups"] for item in group["settings"]}
+    assert set(shown) == set(SETTINGS)
+    assert shown["git.timeout_seconds"] == {
+        "key": "git.timeout_seconds", "kind": "float", "help": "how long one git command may run",
+        "default": 30.0, "value": 30.0, "source": "default", "minimum": 1, "maximum": None,
+        "workspace": False,
+    }
+    assert [group["title"] for group in view["groups"]] == list(GROUPS.values())
+    prompts = {prompt["name"]: prompt for prompt in view["prompts"]}
+    assert prompts["plan"]["value"] == prompts["plan"]["default"] and not prompts["plan"]["changed"]
+
+
+def test_a_change_is_saved_to_your_file_and_used_at_once(world, tmp_path):
+    bridge = world["bridge"]
+    view = bridge.change_setting("setting", "git.timeout_seconds", 75)
+    saved = user_config_file().read_text(encoding="utf-8")
+    assert "timeout_seconds: 75" in saved
+    assert setting("git.timeout_seconds", 30.0) == 75.0
+    row = next(i for g in view["groups"] for i in g["settings"] if i["key"] == "git.timeout_seconds")
+    assert (row["value"], row["source"]) == (75, "yours")
+    bridge.change_setting("setting", "git.timeout_seconds", None)
+    assert setting("git.timeout_seconds", 30.0) == 30.0
+
+
+def test_a_prompt_of_several_lines_is_saved_and_read_back(world):
+    bridge = world["bridge"]
+    text = 'Plan it.\n\tQuote "this", brace {{x}}.\n'
+    view = bridge.change_setting("prompt", "plan", text)
+    plan = next(prompt for prompt in view["prompts"] if prompt["name"] == "plan")
+    assert (plan["value"], plan["changed"]) == (text, True)
+    view = bridge.change_setting("prompt", "plan", None)
+    plan = next(prompt for prompt in view["prompts"] if prompt["name"] == "plan")
+    assert not plan["changed"]
+
+
+@pytest.mark.parametrize(
+    ("body", "says"),
+    [
+        ({"kind": "setting", "key": "git.timeout_seconds", "value": 0}, "at least 1"),
+        ({"kind": "setting", "key": "nope.nope", "value": 1}, "unknown setting"),
+        ({"kind": "prompt", "key": "plan", "value": "  "}, "cannot be empty"),
+        ({"kind": "colour", "key": "x", "value": 1}, "not setting or prompt"),
+    ],
+)
+def test_a_bad_change_is_refused_over_http_and_nothing_is_written(served, tmp_path, body, says):
+    status, payload, _ = _request(served, "/api/settings", body=body)
+    assert status == 400 and says in payload["error"]
+    assert not user_config_file().exists()
+
+
+def test_the_panel_will_not_write_a_file_the_workspace_brought(world, tmp_path):
+    bridge = world["bridge"]
+    inside = tmp_path / ".autose" / "config.yaml"
+    inside.parent.mkdir()
+    inside.write_text("inference:\n  model: local-model\n", encoding="utf-8")
+    bridge._config_path = inside
+    assert "a file in the workspace" in bridge.settings_view()["refused"]
+    with pytest.raises(BridgeError, match="a file in the workspace"):
+        bridge.change_setting("setting", "git.timeout_seconds", 45)
+    assert "settings" not in inside.read_text(encoding="utf-8")

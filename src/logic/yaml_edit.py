@@ -347,4 +347,10 @@ def _render(value: Scalar) -> str | None:
         {"k": value}, default_flow_style=False, allow_unicode=True, width=1 << 30
     )
     text = dumped[len("k: "):].rstrip("\n")
+    if "\n" in text and isinstance(value, str):
+        # Text of several lines (a prompt) as one double-quoted line: JSON's
+        # escapes are YAML's, so it reads back as the same string.
+        import json
+
+        return json.dumps(value, ensure_ascii=False)
     return None if "\n" in text else text

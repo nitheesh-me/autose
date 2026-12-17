@@ -83,6 +83,7 @@ from logic.config import (
     AutoSEConfig,
     key_from_elsewhere,
     load_config,
+    own_config_file,
     save_workspace_context_limit,
 )
 from logic.connections import allowed_key, list_connections
@@ -100,6 +101,7 @@ from logic.persistence import (
     SessionRecord,
     same_session_file,
 )
+from logic.prompt_overrides import KNOWN_PROMPT_NAMES, built_in_prompts
 from logic.saved_allowances import AllowanceFile
 from logic.session import (
     Session,
@@ -110,8 +112,13 @@ from logic.session import (
     setup_from_config,
     shared_offer,
 )
+from logic.settings import DEFAULT, GROUPS, SETTINGS, Default, check_setting, setting
 from logic.tiers import SPARK, is_tier
-from logic.user_config import save_default_inference, user_config_dir
+from logic.user_config import (
+    save_default_inference,
+    update_yaml_scalars,
+    user_config_dir,
+)
 from logic.workflows import UnavailableTierError
 from logic.workflows.review import PlanDecision, PlanReview
 
@@ -245,7 +252,7 @@ class _Subscriber:
 
     def __init__(self) -> None:
         self.frames: queue.Queue[tuple[int, dict[str, Any]]] = queue.Queue(
-            maxsize=_QUEUE_LIMIT
+            maxsize=setting("dashboard.queue_limit", _QUEUE_LIMIT)
         )
         #: Set when a frame had to be dropped. The stream then tells the
         #: browser to refetch state rather than pretending it is up to date.
@@ -258,7 +265,9 @@ class _Bus:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._subscribers: list[_Subscriber] = []
-        self._history: deque[tuple[int, dict[str, Any]]] = deque(maxlen=_FRAME_HISTORY)
+        self._history: deque[tuple[int, dict[str, Any]]] = deque(
+            maxlen=setting("dashboard.frame_history", _FRAME_HISTORY)
+        )
         self._sequence = 0
 
     def publish(self, frame: dict[str, Any]) -> None:
@@ -282,7 +291,9 @@ class _Bus:
         """
         subscriber = _Subscriber()
         with self._lock:
-            if len(self._subscribers) >= _MAX_SUBSCRIBERS:
+            if len(self._subscribers) >= setting(
+                "dashboard.max_subscribers", _MAX_SUBSCRIBERS
+            ):
                 raise BridgeError(
                     "too many dashboards are connected to this session", status=503
                 )
@@ -490,21 +501,22 @@ class _Live:
 
     def record(self, payload: dict[str, Any]) -> None:
         """Keep one event of the running turn, bounded (DR-033)."""
+        stream_tail_chars = setting("dashboard.stream_tail_chars", _STREAM_TAIL)
         kind = payload.get("event")
         message = str(payload.get("message") or "")
         if kind == "stage_output_delta":
-            self.narration = (self.narration + message)[-_STREAM_TAIL:]
+            self.narration = (self.narration + message)[-stream_tail_chars:]
         elif kind == "agent_reasoning_delta":
-            self.thinking = (self.thinking + message)[-_STREAM_TAIL:]
+            self.thinking = (self.thinking + message)[-stream_tail_chars:]
         elif kind == "agent_reasoning":
-            self.thinking = (self.thinking + message + "\n")[-_STREAM_TAIL:]
+            self.thinking = (self.thinking + message + "\n")[-stream_tail_chars:]
         self._note_strip(kind, payload.get("data") or {})
         if kind in _STREAMED_EVENTS:
             return
         if kind == "stage_started":
             # The card shows the running stage's output, not the last one's.
             self.narration = ""
-        if len(self.timeline) >= _TIMELINE_LIMIT:
+        if len(self.timeline) >= setting("dashboard.timeline_limit", _TIMELINE_LIMIT):
             # Keep the head, `workflow_started`, which names the stages and
             # comes third when the tier was classified first, and each
             # `stage_started`, which marks its station; drop the oldest of the
@@ -534,12 +546,17 @@ class SessionBridge:
         config_path: str | Path | None = None,
         default_tier: str | None = None,
         resume: str | None = None,
-        approval_timeout: float = APPROVAL_TIMEOUT_SECONDS,
+        approval_timeout: float | Default = DEFAULT,
         credentials: CredentialStore | None = None,
         clock: Callable[[], float] = time.time,
         automation_interval: float = TICK_SECONDS,
         command_runner: CommandRunner = run_watch_command,
     ) -> None:
+        approval_timeout = setting(
+            "dashboard.approval_timeout_seconds",
+            APPROVAL_TIMEOUT_SECONDS,
+            approval_timeout,
+        )
         self._config = config
         #: The provider and address configured at start-up: the only ones a
         #: reload gives ``AUTOSE_API_KEY`` to (DR-036).
@@ -874,6 +891,110 @@ class SessionBridge:
         self._config_path = target
         return self.reload()
 
+    def settings_view(self) -> dict[str, Any]:
+        """The ``settings:`` section and the prompts, for the Settings panel
+        (DR-021): each with its default, the value in force, and which file
+        set it."""
+        with self._lock:
+            config = self._config
+        try:
+            target = str(
+                own_config_file(self._config_path, config.resolve_workspace_root())
+            )
+            refused = ""
+        except ConfigurationError as exc:
+            target, refused = "", str(exc)
+        rows = [
+            {
+                "key": key,
+                "kind": spec.kind,
+                "help": spec.help,
+                "default": spec.default,
+                "value": config.settings.get(key, spec.default),
+                "source": (
+                    "workspace"
+                    if key in config.settings_from_workspace
+                    else "yours"
+                    if key in config.settings
+                    else "default"
+                ),
+                "minimum": spec.minimum,
+                "maximum": 1 if spec.fraction else None,
+                "workspace": spec.workspace,
+            }
+            for key, spec in SETTINGS.items()
+        ]
+        built_in = built_in_prompts()
+        return {
+            "file": target,
+            "refused": refused,
+            "groups": [
+                {
+                    "name": name,
+                    "title": title,
+                    "settings": [
+                        row
+                        for key, row in zip(SETTINGS, rows, strict=True)
+                        if key.split(".")[0] == name
+                    ],
+                }
+                for name, title in GROUPS.items()
+            ],
+            "prompts": [
+                {
+                    "name": name,
+                    "default": built_in[name],
+                    "value": config.prompt_overrides.get(name, built_in[name]),
+                    "changed": name in config.prompt_overrides,
+                }
+                for name in KNOWN_PROMPT_NAMES
+            ],
+        }
+
+    def change_setting(self, kind: str, key: str, value: Any) -> dict[str, Any]:
+        """Save one setting or prompt to the user's own config file, or reset it
+        with *value* ``None``, and use it from now on (DR-021). A setting is read
+        where it is used, so it applies to what starts after the change; a
+        prompt applies to sessions opened after it."""
+        if kind == "setting":
+            try:
+                checked = None if value is None else check_setting(key, value)
+            except ConfigurationError as exc:
+                raise BridgeError(str(exc)) from exc
+            dotted = f"settings.{key}"
+        elif kind == "prompt":
+            if key not in KNOWN_PROMPT_NAMES:
+                raise BridgeError(f"there is no prompt named {key!r}")
+            if value is not None and (not isinstance(value, str) or not value.strip()):
+                raise BridgeError(
+                    "a prompt cannot be empty; reset it to use the built-in one"
+                )
+            checked = value
+            dotted = f"prompts.{key}"
+        else:
+            raise BridgeError(f"'{kind}' is not setting or prompt")
+        with self._lock:
+            root = self._config.resolve_workspace_root()
+            try:
+                target = own_config_file(self._config_path, root)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                update_yaml_scalars(target, {dotted: checked})
+                fresh = load_config(
+                    target,
+                    workspace_root=self._config.workspace_root,
+                    environment_key_for=self._environment_key_for,
+                )
+            except ConfigurationError as exc:
+                raise BridgeError(str(exc)) from exc
+            self._config_path = target
+            self._config = replace(
+                self._config,
+                settings=fresh.settings,
+                settings_from_workspace=fresh.settings_from_workspace,
+                prompt_overrides=fresh.prompt_overrides,
+            )
+        return self.settings_view()
+
     def new_session(self) -> dict[str, Any]:
         """Open a fresh session beside whatever else is running (DR-031)."""
         with self._lock:
@@ -1067,7 +1188,7 @@ class SessionBridge:
             "sequence": sequence,
             "focus": focus,
             "open": desk,
-            "max_open": MAX_OPEN_SESSIONS,
+            "max_open": setting("dashboard.max_open_sessions", MAX_OPEN_SESSIONS),
             "running_elsewhere": running_elsewhere,
             "tiers": tier_payloads(),
             "auto_approve": self._config.auto_approve,
@@ -1076,7 +1197,11 @@ class SessionBridge:
             "require_edit_approval": self._config.require_edit_approval,
             "gated_tools": sorted(
                 APPROVAL_REQUIRED_TOOLS
-                | (EDIT_APPROVAL_TOOLS if self._config.require_edit_approval else frozenset())
+                | (
+                    EDIT_APPROVAL_TOOLS
+                    if self._config.require_edit_approval
+                    else frozenset()
+                )
             ),
             # DR-086: whether commands run in a sandbox, and, with
             # auto-approval or YOLO on and no sandbox, the warning that
@@ -1089,7 +1214,9 @@ class SessionBridge:
             "warnings": warnings_payload(
                 self._config.warnings,
                 setup.warnings if setup else (),
-                (unconfined,) if unconfined and (self._config.auto_approve or self._yolo) else (),
+                (unconfined,)
+                if unconfined and (self._config.auto_approve or self._yolo)
+                else (),
             ),
             "runtimes": [
                 runtime_payload(runtime) for runtime in (setup.runtimes if setup else ())
@@ -2414,9 +2541,10 @@ class SessionBridge:
             if self._setup is None or not self._setup.is_ready:
                 raise SkippedRun(self._problem or "there is no model to run it on")
             self._make_room_for_unattended()
-            if len(self._open) >= MAX_OPEN_SESSIONS:
+            most = setting("dashboard.max_open_sessions", MAX_OPEN_SESSIONS)
+            if len(self._open) >= most:
                 raise SkippedRun(
-                    f"desk full: {MAX_OPEN_SESSIONS} sessions are open; close one "
+                    f"desk full: {most} sessions are open; close one "
                     "and it runs on the next tick"
                 )
             live = self._open_session(None, focus=False)
@@ -2442,7 +2570,8 @@ class SessionBridge:
             and not one.queue
             and one.id != self._focus
         ]
-        while len(self._open) >= MAX_OPEN_SESSIONS and idle:
+        most = setting("dashboard.max_open_sessions", MAX_OPEN_SESSIONS)
+        while len(self._open) >= most and idle:
             closing = idle.pop(0)
             closing.session.close(wait=False)
             del self._open[closing.id]
@@ -2858,7 +2987,8 @@ class SessionBridge:
                     live.answer.append(_RESENT_MARK)
                     self._publish_for(live, {"kind": "answer", "text": _RESENT_MARK})
                 elif live.narration.strip():
-                    live.narration = (live.narration + _RESENT_MARK)[-_STREAM_TAIL:]
+                    tail = setting("dashboard.stream_tail_chars", _STREAM_TAIL)
+                    live.narration = (live.narration + _RESENT_MARK)[-tail:]
 
     def _publish(self, frame: dict[str, Any]) -> None:
         """A frame about the dashboard rather than about one session."""
@@ -2895,9 +3025,10 @@ class SessionBridge:
             )
 
     def _require_desk_room(self) -> None:
-        if len(self._open) >= MAX_OPEN_SESSIONS:
+        most = setting("dashboard.max_open_sessions", MAX_OPEN_SESSIONS)
+        if len(self._open) >= most:
             raise BridgeError(
-                f"{MAX_OPEN_SESSIONS} sessions are already open — close one first",
+                f"{most} sessions are already open — close one first",
                 status=409,
             )
 

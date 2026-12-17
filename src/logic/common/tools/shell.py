@@ -44,6 +44,7 @@ from pathlib import Path
 
 from ...errors import WorkspaceEscapeError
 from ...limits import describe_limit, duration_limit
+from ...settings import setting
 from .. import sandbox
 from ..environment import child_environment
 from ..processes import ProcessManager, background_form
@@ -133,7 +134,10 @@ def run_command(
         asked = own_timeout(command)
         if limit is not None and asked is not None and asked > limit:
             # A little past its own limit, so `timeout` ends it and reports.
-            limit = min(asked + 5, COMMAND_MAX_TIMEOUT_SECONDS)
+            limit = min(
+                asked + 5,
+                setting("shell.max_timeout_seconds", COMMAND_MAX_TIMEOUT_SECONDS),
+            )
         moved = ""
         try:
             resolved_cwd = workspace.resolve(cwd)
@@ -487,7 +491,7 @@ def _refuse_command(
     command: str, root: Path | None, base: Path | None, depth: int
 ) -> str | None:
     """`refuse_escaping_command` for *command*, run *depth* shells deep."""
-    if depth > _MAX_DEPTH:
+    if depth > setting("shell.max_nesting", _MAX_DEPTH):
         return _NESTED_REFUSAL
     text, bodies = _split_heredocs(command)
     if _HOME_VAR.search(text):
@@ -824,7 +828,7 @@ def _split_heredocs(command: str) -> tuple[str, list[tuple[str, str]]]:
                 index += 2
                 word_start = True
                 continue
-            if len(found) + len(pending) >= _MAX_HEREDOCS:
+            if len(found) + len(pending) >= setting("shell.max_heredocs", _MAX_HEREDOCS):
                 return command, []
             pending.append((delimiter, strip_tabs, sum(map(len, kept))))
             kept.append(command[index:end])
@@ -1139,7 +1143,9 @@ def _brace_alternatives(word: str) -> list[str] | None:
                 current[: match.start()] + choice + current[match.end() :]
                 for choice in match.group(1).split(",")
             )
-        if len(pending) + len(done) > _MAX_ALTERNATIVES:
+        if len(pending) + len(done) > setting(
+            "shell.max_brace_alternatives", _MAX_ALTERNATIVES
+        ):
             return None
     return done
 

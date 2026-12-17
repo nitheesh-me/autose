@@ -38,7 +38,7 @@ from .tuning import ClassifierTuning
 
 __all__ = ["Classification", "TaskClassifier"]
 
-_SYSTEM_PROMPT = """\
+SYSTEM_PROMPT = """\
 You classify a software engineering request by how much work it needs.
 
 Answer with JSON and nothing else: {{"tier": "<name>"}}
@@ -55,7 +55,7 @@ Guidance:
 Answer with the JSON object only.
 """
 
-_USER_PROMPT = """\
+USER_PROMPT = """\
 Classify this request:
 
 <request>
@@ -167,12 +167,12 @@ class TaskClassifier:
             if TIER_SPECS[name].classifier_examples
         )
         template = resolve_prompt(
-            "classifier_system", _SYSTEM_PROMPT, self._prompt_overrides
+            "classifier_system", SYSTEM_PROMPT, self._prompt_overrides
         )
         return format_prompt(template, tiers=tiers, guidance=guidance)
 
     def _user_prompt(self) -> str:
-        return resolve_prompt("classifier_user", _USER_PROMPT, self._prompt_overrides)
+        return resolve_prompt("classifier_user", USER_PROMPT, self._prompt_overrides)
 
     def _read(self, content: str, *, reasoning: str = "") -> Classification:
         text = (content or "").strip()

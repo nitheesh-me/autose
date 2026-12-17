@@ -31,6 +31,17 @@ def commands_run_in_a_sandbox(monkeypatch):
     monkeypatch.setattr(allowances, "commands_confined", lambda: True)
 
 
+@pytest.fixture(autouse=True)
+def settings_at_their_defaults():
+    """Every test starts with no ``settings:`` section in force: loading a
+    config file sets them for the whole process (DR-021)."""
+    from logic.settings import configure_settings
+
+    configure_settings({})
+    yield
+    configure_settings({})
+
+
 @pytest.fixture
 def without_a_sandbox(monkeypatch):
     """No sandbox backend, as on macOS, Windows or a kernel without user

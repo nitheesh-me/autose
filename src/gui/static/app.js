@@ -2906,7 +2906,42 @@ function renderSettings() {
 async function openSettings() {
   overlays.settings.hidden = false;
   renderSettings();
-  await loadProviders();
+  renderAllSettings();
+  await Promise.all([loadProviders(), loadAllSettings()]);
+}
+
+/* ---------- settings: limits and prompts (DR-021) ---------- */
+
+let allSettings = null;
+
+async function loadAllSettings() {
+  try {
+    allSettings = await api("/api/settings");
+  } catch (error) {
+    toast(String(error.message || error), "bad");
+  }
+  renderAllSettings();
+}
+
+function renderAllSettings() {
+  // Keep open what was open: a re-render follows every change.
+  const body = el("settings-all");
+  const open = new Set([...body.querySelectorAll("details[open]")].map((node) => node.querySelector("summary").textContent));
+  body.innerHTML = allSettingsMarkup(allSettings, el("settings-filter").value);
+  body.querySelectorAll("details").forEach((node) => {
+    if (open.has(node.querySelector("summary").textContent)) node.open = true;
+  });
+}
+
+async function changeSetting(body, note) {
+  const result = await post("/api/settings", body, note);
+  if (result) allSettings = result;
+  renderAllSettings();
+}
+
+function settingValue(input) {
+  if (input.type !== "number") return input.value;
+  return input.value.trim() === "" ? null : Number(input.value);
 }
 
 async function providerAction(button) {
@@ -3281,7 +3316,36 @@ el("toggle-notify").addEventListener("click", async () => {
 renderNotifyButton();
 el("open-settings-header").addEventListener("click", openSettings);
 el("settings-close").addEventListener("click", closeOverlays);
-el("settings-refresh").addEventListener("click", loadProviders);
+el("settings-refresh").addEventListener("click", () => {
+  loadProviders();
+  loadAllSettings();
+});
+el("settings-filter").addEventListener("input", renderAllSettings);
+el("settings-all").addEventListener("change", (event) => {
+  const input = event.target.closest("[data-setting-input]");
+  if (!input) return;
+  const value = settingValue(input);
+  if (value === null) return;
+  changeSetting({ kind: "setting", key: input.dataset.settingInput, value }, `Saved ${input.dataset.settingInput}.`);
+});
+el("settings-all").addEventListener("click", (event) => {
+  const reset = event.target.closest("[data-setting-reset]");
+  if (reset) {
+    changeSetting({ kind: "setting", key: reset.dataset.settingReset, reset: true }, `${reset.dataset.settingReset} is back to its default.`);
+    return;
+  }
+  const save = event.target.closest("[data-prompt-save]");
+  if (save) {
+    const name = save.dataset.promptSave;
+    const text = el("settings-all").querySelector(`[data-prompt-input="${CSS.escape(name)}"]`).value;
+    changeSetting({ kind: "prompt", key: name, value: text }, `Saved the ${name} prompt.`);
+    return;
+  }
+  const builtIn = event.target.closest("[data-prompt-reset]");
+  if (builtIn) {
+    changeSetting({ kind: "prompt", key: builtIn.dataset.promptReset, reset: true }, `The ${builtIn.dataset.promptReset} prompt is the built-in one again.`);
+  }
+});
 el("settings-body").addEventListener("click", (event) => {
   const button = event.target.closest("[data-provider-action]");
   if (button) providerAction(button);

@@ -20,6 +20,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 
 from ..limits import count_limit
+from ..settings import DEFAULT, Default, setting
 
 __all__ = ["AgentMemory", "RequestMemory", "SessionMemory", "Exchange"]
 
@@ -152,8 +153,11 @@ class RequestMemory:
         self,
         prompt: str,
         *,
-        max_artifact_chars: int = DEFAULT_MAX_ARTIFACT_CHARS,
+        max_artifact_chars: int | Default = DEFAULT,
     ) -> None:
+        max_artifact_chars = setting(
+            "memory.max_artifact_chars", DEFAULT_MAX_ARTIFACT_CHARS, max_artifact_chars
+        )
         self.prompt = prompt
         self._max_artifact_chars = max_artifact_chars
         self._artifacts: dict[str, str] = {}
@@ -209,10 +213,14 @@ class RequestMemory:
             Attempt(
                 stage=stage,
                 number=number,
-                feedback=" ".join((feedback or "").split())[:_MAX_RETRY_FEEDBACK_CHARS],
+                feedback=" ".join((feedback or "").split())[
+                    : setting(
+                        "memory.max_retry_feedback_chars", _MAX_RETRY_FEEDBACK_CHARS
+                    )
+                ],
             )
         )
-        del self._attempts[:-_MAX_RETRY_DIGEST]
+        del self._attempts[: -setting("memory.max_retry_digest", _MAX_RETRY_DIGEST)]
 
     def attempts_for(self, stage: str) -> tuple[Attempt, ...]:
         return tuple(item for item in self._attempts if item.stage == stage)
@@ -247,10 +255,13 @@ class RequestMemory:
 
     def note_command(self, command: str, output: str) -> None:
         """Keep a finished command's output until the next write (DR-072)."""
-        if len(output) > _MAX_COMMAND_OUTPUT_CHARS:
-            output = "…" + output[-_MAX_COMMAND_OUTPUT_CHARS:]
+        max_command_output_chars = setting(
+            "memory.max_command_output_chars", _MAX_COMMAND_OUTPUT_CHARS
+        )
+        if len(output) > max_command_output_chars:
+            output = "…" + output[-max_command_output_chars:]
         self._commands.append((command, output))
-        del self._commands[:-_MAX_COMMANDS_KEPT]
+        del self._commands[: -setting("memory.max_commands_kept", _MAX_COMMANDS_KEPT)]
 
     @property
     def commands_since_change(self) -> tuple[tuple[str, str], ...]:

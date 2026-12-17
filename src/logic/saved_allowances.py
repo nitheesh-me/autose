@@ -34,6 +34,7 @@ from pathlib import Path
 from typing import Any
 
 from .common.allowances import Allowance, allowance_for_rule
+from .settings import setting
 from .user_config import atomic_write_text, user_config_dir
 
 __all__ = ["ALLOWANCES_FILENAME", "AllowanceFile", "recheck_rule"]
@@ -165,7 +166,9 @@ class AllowanceFile:
                 if f"{pair[0]}:{pair[1]}" != allowance.key
             ]
             rules.append((allowance.tool, allowance.pattern))
-            document["workspaces"][self._workspace] = rules[-MAX_WORKSPACE_RULES:]
+            document["workspaces"][self._workspace] = rules[
+                -setting("allowances.max_workspace_rules", MAX_WORKSPACE_RULES) :
+            ]
             self._write(document)
         return self.rules()
 
