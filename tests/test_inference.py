@@ -799,3 +799,39 @@ def test_any_other_os_error_from_the_connection_ends_with_a_message_not_a_crash(
         else:
             model.complete([{"role": "user", "content": "hi"}])
     assert len(calls) == 1
+
+
+#: Ollama 0.40.22 refusing a Gemma 4 call that held a raw tab.
+_GEMMA_PARSE_ERROR = (
+    'invalid arguments in call to tool "edit_file": invalid character '
+    "'\\t' in string literal\nrepair failed to produce valid JSON arguments"
+)
+
+
+@pytest.mark.parametrize("client", ["openai-compatible", "ollama"])
+def test_a_tool_call_the_runtime_could_not_parse_is_reported_mid_stream(monkeypatch, client):
+    """DR-039: the stream opens with 200 and ends in an error. Skipped, the
+    round reads as a silent model and the call is lost."""
+    from logic.errors import MalformedToolCallError
+    from logic.inference.ollama_chat import OllamaChatModel
+
+    if client == "ollama":
+        model = OllamaChatModel(_settings())
+        lines = [
+            json.dumps({"message": {"thinking": "I will edit."}}),
+            json.dumps({"error": _GEMMA_PARSE_ERROR}),
+        ]
+    else:
+        model = OpenAICompatibleChatModel(_settings())
+        error = {"error": {"message": _GEMMA_PARSE_ERROR, "type": "api_error"}}
+        lines = [
+            'data: {"choices":[{"delta":{"reasoning":"I will edit."}}]}',
+            f"data: {json.dumps(error)}",
+            "",
+            "data: [DONE]",
+        ]
+    monkeypatch.setattr(
+        "urllib.request.urlopen", lambda request, timeout=None: _sse_response(lines)
+    )
+    with pytest.raises(MalformedToolCallError, match="edit_file"):
+        list(model.stream([]))

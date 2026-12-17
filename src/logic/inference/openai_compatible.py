@@ -134,6 +134,23 @@ def _strip_markers(text: str) -> str:
     return markers.feed(text) + markers.flush()
 
 
+#: A runtime's own parser rejecting the tool call a model wrote (DR-039). Seen
+#: from Ollama as "XML syntax error on line 3: element <function> closed by
+#: </parameter>" (Qwen) and as "invalid arguments in call to tool "edit_file":
+#: invalid character '\\t' in string literal" (Gemma 4).
+_TOOL_CALL_ERROR_HINTS = (
+    "xml syntax error", "tool call", "parsing tool", "parse tool", "in call to tool",
+)
+
+
+def raise_for_unparsed_tool_call(text: str) -> None:
+    """Raise :class:`MalformedToolCallError` if *text* is a runtime's parser
+    refusing the tool call the model wrote, so the agent loop asks again (DR-039)."""
+    lowered = text.lower()
+    if any(hint in lowered for hint in _TOOL_CALL_ERROR_HINTS):
+        raise MalformedToolCallError(text)
+
+
 #: The error code (or type) a provider gives a request over its rate limit.
 _RATE_LIMIT_CODE = "rate_limit_exceeded"
 
@@ -823,6 +840,13 @@ class _StreamAccumulator(_RepetitionCheck):
 
     def absorb(self, payload: dict) -> tuple[str, str]:
         """Fold one chunk in, returning its ``(content, reasoning)`` deltas."""
+        # Ollama reports a tool call it could not parse as an error chunk in a
+        # stream that opened with 200. Skipped, the round looked like a model
+        # that chose to say nothing, and the call was lost (DR-039).
+        error = payload.get("error")
+        if error:
+            message = error.get("message") if isinstance(error, dict) else error
+            raise_for_unparsed_tool_call(str(message or ""))
         usage = payload.get("usage")
         if isinstance(usage, dict):
             self._usage = Usage.from_payload(usage)

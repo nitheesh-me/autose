@@ -317,6 +317,13 @@ _MALFORMED_TOOL_CALL_NUDGE = (
     "{error}. Write the tool call again with every parameter given exactly "
     "once and correctly closed, or answer without a tool call."
 )
+#: Added when the lost call was an edit: its list of objects, with code quoted
+#: inside, is what small models get wrong (DR-039).
+_MALFORMED_EDIT_ADVICE = (
+    " Nothing was changed. Do not send edit_file again for this: send write_file "
+    "instead, with only `path` and `content`, where `content` is the complete new "
+    "text of the file, what it must keep included."
+)
 
 _NUDGE_BEFORE_TOOLS = (
     "You produced no response. Start now: use your tools to read whatever you "
@@ -930,7 +937,12 @@ class BaseAgent:
                     raise
                 malformed_calls += 1
                 detail = " ".join(str(exc).split())[:240]
-                memory.add_user(_MALFORMED_TOOL_CALL_NUDGE.format(error=detail))
+                advice = (
+                    _MALFORMED_EDIT_ADVICE
+                    if "edit_file" in detail and self.has_tool("write_file")
+                    else ""
+                )
+                memory.add_user(_MALFORMED_TOOL_CALL_NUDGE.format(error=detail) + advice)
                 self._emit(
                     "tool_call_malformed",
                     detail,
@@ -943,6 +955,9 @@ class BaseAgent:
                 )
                 counted_rounds -= 1
                 continue
+            # The limit is on failures in a row: a long stage that recovers
+            # each time is making progress (DR-039).
+            malformed_calls = 0
             usage = _add_usage(usage, completion.usage)
             # Per-round usage, so an adapter can show tokens and context fill
             # while a stage is still running rather than only when it ends

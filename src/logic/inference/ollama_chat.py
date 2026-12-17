@@ -23,7 +23,6 @@ from typing import Any
 from ..errors import (
     InferenceError,
     InferenceTimeoutError,
-    MalformedToolCallError,
     ProviderContextLengthError,
 )
 from .ollama import native_root
@@ -36,6 +35,7 @@ from .openai_compatible import (
     _RepetitionCheck,
     _stop_if_repeating,
     _Tail,
+    raise_for_unparsed_tool_call,
 )
 from .types import CompletionResult, StreamChunk, ToolCall, Usage
 
@@ -51,11 +51,6 @@ _RATE_LIMIT_HINT = "rate limit"
 class _RateLimitedInStream(InferenceError):
     """Ollama reported a rate limit inside a stream; the stream falls back to
     the retried non-streaming request, as for a 429 (DR-079, #43)."""
-
-#: Ollama's own parser rejecting the tool call a model wrote — seen in practice
-#: as "XML syntax error on line 3: element <function> closed by </parameter>"
-#: from a Qwen model (DR-039).
-_TOOL_CALL_ERROR_HINTS = ("xml syntax error", "tool call", "parsing tool", "parse tool")
 
 
 class OllamaChatModel(OpenAICompatibleChatModel):
@@ -344,8 +339,7 @@ def _raise_for_error_text(
     reply) with no status, where "rate limit" in the text is a rate limit.
     """
     lowered = text.lower()
-    if any(hint in lowered for hint in _TOOL_CALL_ERROR_HINTS):
-        raise MalformedToolCallError(text)
+    raise_for_unparsed_tool_call(text)
     if status is not None:
         _raise_for_per_minute_limit(status, text)
     if in_stream and _RATE_LIMIT_HINT in lowered:

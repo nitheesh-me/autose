@@ -9,7 +9,7 @@ from logic.common.context import ContextBudget
 from logic.common.events import RecordingEventSink
 from logic.common.tools import catalog_subset
 from logic.errors import ContextBudgetError
-from logic.inference.types import CompletionResult, Usage
+from logic.inference.types import CompletionResult, ToolCall, Usage
 from tests.support.fakes import (
     RecordingApprovalGate,
     ScriptedChatModel,
@@ -685,3 +685,47 @@ def test_a_text_answer_that_changed_nothing_is_still_asked_to_make_the_changes(w
     agent.run("q")
     causes = [e.data.get("cause") for e in events.of_type("agent_nudged")]
     assert causes == ["no_changes"] * 3
+
+
+# -- tool calls the runtime could not parse (DR-039) ----------------------------------
+
+
+class _Unparsed:
+    """A model some of whose replies the runtime refuses, as Ollama does Gemma's."""
+
+    def __init__(self, replies):
+        self._replies, self.requests = list(replies), []
+
+    def complete(self, messages, **kwargs):
+        from logic.errors import MalformedToolCallError
+
+        self.requests.append(list(messages))
+        reply = self._replies.pop(0)
+        if isinstance(reply, str):
+            raise MalformedToolCallError(reply)
+        return reply
+
+
+_LOST_EDIT = 'invalid arguments in call to tool "edit_file": unexpected end of JSON input'
+
+
+def test_a_lost_edit_is_answered_with_the_simpler_tool(workspace):
+    model = _Unparsed([_LOST_EDIT, CompletionResult(content="ok")])
+    _Stage(model=model, tools=catalog_subset("edit_file", "write_file"),
+           workspace=workspace).run("q")
+    assert "send write_file instead" in str(model.requests[-1][-1]["content"])
+
+
+def test_only_lost_calls_in_a_row_count_towards_the_limit(workspace):
+    from logic.errors import MalformedToolCallError
+
+    (workspace.root / "a.txt").write_text("a")
+    read = CompletionResult(tool_calls=(
+        ToolCall(id="c", name="read_file", arguments={"path": "a.txt"}),))
+    model = _Unparsed([*[_LOST_EDIT] * 3, read, *[_LOST_EDIT] * 3,
+                       CompletionResult(content="ok")])
+    agent = _Stage(model=model, tools=catalog_subset("read_file"), workspace=workspace)
+    assert agent.run("q").content == "ok"
+    with pytest.raises(MalformedToolCallError):
+        _Stage(model=_Unparsed([_LOST_EDIT] * 4), tools=catalog_subset("read_file"),
+               workspace=workspace).run("q")
