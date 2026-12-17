@@ -529,7 +529,7 @@ def test_numbers_json_cannot_carry_are_read_as_nothing(tmp_path):
 
 
 def test_a_stage_the_time_budget_stopped_keeps_its_reason_and_cause():
-    """the stored note for `agent_cancelled` keeps `reason` and `cause`, so a reloaded run words
+    """The stored note for `agent_cancelled` keeps `reason` and `cause`, so a reloaded run words
     a budget stop as the live view did; read back from the file shape too."""
     recorder = _recorder()
     recorder.emit(_event("agent_cancelled", "the time budget ran out", stage="execute", rounds=3,

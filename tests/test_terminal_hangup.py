@@ -171,7 +171,7 @@ with exit_cleanly_on_termination(), release_input_on_termination():
 
 
 def test_a_slow_call_on_a_live_terminal_still_restores_it():
-    """the watcher only replaces a terminal that has hung up. On a live one a slow
+    """The watcher only replaces a terminal that has hung up. On a live one a slow
     SIGTERM is left to the handler, so the terminal can still be put back out of
     cbreak mode; swapped, the user's shell would be left without echo."""
     termios = pytest.importorskip("termios")

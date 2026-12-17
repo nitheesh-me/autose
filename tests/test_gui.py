@@ -251,7 +251,7 @@ def test_a_stop_before_the_worker_starts_the_turn_stops_it(scripted, tmp_path, m
 
 
 def test_a_stop_is_asked_under_the_lock_submit_clears_it_under(scripted, tmp_path):
-    """the running check and the stop happen under one hold of the bridge's lock, the lock
+    """The running check and the stop happen under one hold of the bridge's lock, the lock
     `submit` clears the stop under, so a Stop cannot land on a queued turn that started
     between them."""
     holding = threading.Event()
@@ -341,7 +341,7 @@ def test_a_resent_stream_in_a_stage_marks_its_narration(scripted, tmp_path):
 
 
 def test_the_page_says_a_resent_stream_in_the_feed_and_the_stored_steps():
-    """the live feed and the stored steps each have a line for `stream_resent`."""
+    """The live feed and the stored steps each have a line for `stream_resent`."""
     app = (STATIC_ROOT / "app.js").read_text(encoding="utf-8")
     steps = (STATIC_ROOT / "steps.js").read_text(encoding="utf-8")
     assert 'case "stream_resent"' in app and 'case "stream_resent"' in steps
@@ -447,7 +447,7 @@ def test_undo_reports_what_it_restored(scripted, tmp_path):
 
 
 def test_undo_reports_the_runs_it_passed_over(scripted, tmp_path):
-    """the payload names a newer run's files undo can never put back, and the run it
+    """The payload names a newer run's files undo can never put back, and the run it
     undid, and the page shows both."""
     from gui.payloads import revert_payload
     from logic.common.changes import RevertReport
@@ -471,7 +471,7 @@ def test_undo_reports_the_runs_it_passed_over(scripted, tmp_path):
 def test_the_state_says_which_run_undo_reverts_and_the_page_offers_undo_only_there(
     scripted, tmp_path
 ):
-    """the run the whole-run undo reverts is not always the newest that wrote, so the page
+    """The run the whole-run undo reverts is not always the newest that wrote, so the page
     reads it from the state instead of working it out from the history."""
     (tmp_path / "config.py").write_text("VALUE = 1\n")
     bridge = _bridge(
@@ -2103,7 +2103,7 @@ out.onlyShort = paletteView.shown[paletteView.active].id;
 
 
 def test_the_menu_says_what_a_waiting_re_plan_comes_after():
-    """the palette row for a waiting plan, before and after Execute wrote."""
+    """The palette row for a waiting plan, before and after Execute wrote."""
     out = _run_palette(
         r"""
 const row = () => paletteView.shown.find((item) => item.id === "plan:p1");
@@ -2313,7 +2313,7 @@ def test_a_turn_that_ends_failed_without_raising_holds_the_queue(scripted, tmp_p
 
 
 def test_a_run_that_fails_after_writing_arrives_as_its_turn(scripted, tmp_path):
-    """the failed run is recorded, so the browser gets it as a turn (with what it
+    """The failed run is recorded, so the browser gets it as a turn (with what it
     changed, for Undo), not as a separate "failed" card the history does not have."""
     from logic.errors import InferenceError
 
@@ -2746,7 +2746,7 @@ def test_allowing_for_the_session_answers_matching_calls_already_waiting(scripte
 
 
 def test_a_call_in_another_directory_is_never_allowed_or_answered_by_an_allowance(scripted, tmp_path):
-    """: an allowance holds the command's text, not its `cwd`. A card for `find. -delete` in
+    """An allowance holds the command's text, not its `cwd`. A card for `find . -delete` in
     `build` offers no standing yes, and allowing the same text in the root does not answer a
     waiting call of it in `build`, nor the other way round."""
     bridge = _bridge(scripted, tmp_path, [answer("x")])
@@ -2811,7 +2811,7 @@ def test_a_revise_without_saying_what_is_refused(scripted, tmp_path):
 
 
 def test_a_parked_plan_carries_the_files_already_changed():
-    """a re-plan Validate asked for comes after Execute; the card needs the files."""
+    """A re-plan Validate asked for comes after Execute; the card needs the files."""
     from gui.bridge import _PlanPending
     from logic.workflows.review import PlanReview
 
@@ -2908,7 +2908,7 @@ def test_the_plan_card_says_nothing_changed_only_when_nothing_has():
 
 
 def test_the_plan_notification_and_inbox_say_nothing_changed_only_when_nothing_has():
-    """the notification and the inbox item for a waiting re-plan count the files."""
+    """The notification and the inbox item for a waiting re-plan count the files."""
     _plan_card({"id": "p1", "plan": "", "pass_number": 1, "files_changed": []})
     none, one, two = _plan_card.notes
     assert none.startswith("Nothing has been changed yet.")

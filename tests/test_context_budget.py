@@ -406,7 +406,7 @@ def _budget(limit: int) -> ContextBudget:
 
 
 def test_a_follow_up_keeps_its_newest_round_and_drops_session_history_first():
-    """the request is the current one; history in front of it goes first when the rounds
+    """The request is the current one; history in front of it goes first when the rounds
     do not all fit and the history does not fit beside them."""
     kept = _contents(_budget(2500).prepare(_follow_up(), request_index=3).messages)
     assert kept[0] == "sys"
@@ -417,7 +417,7 @@ def test_a_follow_up_keeps_its_newest_round_and_drops_session_history_first():
 
 
 def test_a_round_too_big_to_keep_leaves_room_for_history():
-    """the huge round stops this call's rounds, and the history in front of the request
+    """The huge round stops this call's rounds, and the history in front of the request
     still fills what is left, newest exchange first."""
     kept = _contents(_budget(4000).prepare(_follow_up(), request_index=3).messages)
     assert kept[0] == "sys"

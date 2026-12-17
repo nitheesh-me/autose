@@ -59,7 +59,7 @@ def test_ids_sort_chronologically():
 
 
 def test_an_id_is_stamped_in_utc_whatever_the_local_zone(monkeypatch):
-    """local time repeats an hour when clocks fall back; UTC does not."""
+    """Local time repeats an hour when clocks fall back; UTC does not."""
     monkeypatch.setenv("TZ", "America/New_York")
     time.tzset()
     try:
@@ -486,7 +486,7 @@ def test_a_change_past_the_cap_keeps_its_kind_through_a_reload(store, before, af
 
 
 def test_a_session_file_from_before_fingerprints_still_loads(store):
-    """a session file written before changes kept fingerprints loads as it did."""
+    """A session file written before changes kept fingerprints loads as it did."""
     old = {
         "version": 1, "id": "old", "workspace": "/work", "model": "m", "tier": SPARK,
         "turns": [{
@@ -540,7 +540,7 @@ def _undone_turn(name: str, size: int, *, changes: tuple[FileChange, ...] = ()) 
 
 
 def test_an_undone_change_past_the_file_cap_loses_its_content():
-    """what an undo put back is held to the per-file cap too (DR-026)."""
+    """What an undo put back is held to the per-file cap too (DR-026)."""
     record = _record("s1", turns=(_undone_turn("big", 5000),)).bounded(max_change_bytes=100)
 
     (change,) = record.turns[0].undone
@@ -551,7 +551,7 @@ def test_an_undone_change_past_the_file_cap_loses_its_content():
 
 
 def test_undone_content_is_charged_to_the_session_budget():
-    """newest first, like the changes, from the same 8 MiB-style budget."""
+    """Newest first, like the changes, from the same 8 MiB-style budget."""
     record = _record("s1", turns=(_undone_turn("first", 400), _undone_turn("second", 400))).bounded(
         max_change_bytes=10_000, max_session_bytes=900
     )
@@ -562,7 +562,7 @@ def test_undone_content_is_charged_to_the_session_budget():
 
 
 def test_undone_content_never_costs_a_change_that_can_still_be_undone():
-    """the changes are charged first, whichever turn the undone content is in."""
+    """The changes are charged first, whichever turn the undone content is in."""
     older = TurnRecord(
         prompt="older",
         answer="",

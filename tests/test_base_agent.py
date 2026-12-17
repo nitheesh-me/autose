@@ -474,7 +474,7 @@ def test_a_malformed_tool_call_is_retried_with_what_was_wrong(workspace):
 
 
 def test_the_retry_event_carries_the_reason_in_words_for_the_person(workspace):
-    """the event carries the error's words for the person, apart from the message the
+    """The event carries the error's words for the person, apart from the message the
     model is told; empty when the runtime's error is all there is."""
     from logic.errors import MalformedToolCallError
 
@@ -523,7 +523,7 @@ def test_a_malformed_round_does_not_count_against_the_round_limit(workspace):
 
 
 def test_the_round_limit_still_counts_every_round_that_came_back(workspace):
-    """only the malformed round is taken back. Rounds whose reply came back whole still count,
+    """Only the malformed round is taken back. Rounds whose reply came back whole still count,
     so a limit of 1 ends the call after the one tool round that follows the retry."""
     model = ScriptedChatModel(
         [_malformed(), calls(tool_call("read_file", path="a.txt")), answer("done")]
@@ -538,7 +538,7 @@ def test_the_round_limit_still_counts_every_round_that_came_back(workspace):
 
 
 def test_malformed_retries_under_a_round_limit_are_still_bounded(workspace):
-    """not counting a malformed round cannot loop: the fourth malformed reply in a call
+    """Not counting a malformed round cannot loop: the fourth malformed reply in a call
     re-raises whatever the round limit (DR-039)."""
     from logic.errors import MalformedToolCallError
 
@@ -628,7 +628,7 @@ def test_endless_waiting_is_still_stopped(workspace):
 
 
 def test_a_follow_up_with_history_keeps_this_calls_newest_round(workspace):
-    """with session history in front, fitting drops the history first and keeps
+    """With session history in front, fitting drops the history first and keeps
     the current request and the round the model just asked for."""
     (workspace.root / "big.txt").write_text("B" * 9000, encoding="utf-8")
     (workspace.root / "small.txt").write_text("small file body", encoding="utf-8")

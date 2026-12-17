@@ -199,7 +199,7 @@ def test_a_here_document_runs_nothing_unasked(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("cwd", ["build", "./", "..", " .", "src/app"])
 def test_a_call_in_another_directory_gets_no_standing_yes(cwd):
-    """: allowing `find. -delete` in `build` must not allow it in the root. An allowance holds
+    """Allowing `find . -delete` in `build` must not allow it in the root. An allowance holds
     the command's text only, so a call with another `cwd` is only once."""
     request = ApprovalRequest("run_command", {"command": "find . -delete", "cwd": cwd})
     offer = offer_for(request)
@@ -279,7 +279,7 @@ def test_a_rule_for_a_program_no_longer_covers_its_other_commands():
 @pytest.mark.parametrize(
     ("allowed", "command"),
     [
-        # The advisory (`! true` itself is only once now: `!` is in the shell's list).
+        # A word the shell reads before the command (`!` itself is in the shell's list).
         ("true", "! rm -rf ."),
         ("coproc true", "coproc rm -rf src"),
         ("gh repo view", "gh repo delete x --yes"),
@@ -287,14 +287,14 @@ def test_a_rule_for_a_program_no_longer_covers_its_other_commands():
         ("mv a b", "mv src/main.py /dev/null"),
         ("sed -n 1p f", "sed -i s/a/b/ f"),
         ("git diff", "git diff --output=src/main.py"),
-        # : abbreviations and options that run a program.
+        # Abbreviations and options that run a program.
         ("sort a.txt", "sort --out=f a.txt"),
         ("git grep x", "git grep --open-files='touch m' x"),
         ("git fetch", "git fetch --upload-pack='touch m' ."),
         ("git ls-remote", "git ls-remote --upload-pack='touch m' ."),
         ("git clone a c", "git clone -c core.fsmonitor='touch m' a c"),
         ("git archive HEAD", "git archive -o f HEAD"),
-        # : commands and subcommands missing from the tables.
+        # Commands and subcommands missing from the tables.
         ("uniq a", "uniq a f"),
         ("split a", "split a f"),
         ("git switch main", "git switch -f main"),
@@ -306,7 +306,7 @@ def test_a_rule_for_a_program_no_longer_covers_its_other_commands():
     ],
 )
 def test_no_allowance_covers_a_command_it_was_not_given_for(allowed, command):
-    """each command once ran unasked under the allowance next to it."""
+    """Each command once ran unasked under the allowance next to it."""
     assert not _covered(allowed, command)
 
 
@@ -321,7 +321,7 @@ def test_no_allowance_covers_a_command_it_was_not_given_for(allowed, command):
     ],
 )
 def test_an_expansion_that_becomes_an_option_is_only_once(allowed, command):
-    """bash turned these into writing options after the words were read. Now they are never
+    """Bash turned these into writing options after the words were read. Now they are never
     covered, and never offered."""
     assert not _covered(allowed, command)
     assert _command(command).allowance is None
@@ -415,11 +415,11 @@ def test_the_approved_command_itself_still_runs_unasked(tmp_path, monkeypatch):
 @pytest.mark.parametrize(
     ("allowed", "command"),
     [
-        # The advisory: an allowance for `cat` covered both.
+        # A read of a file outside the workspace, under an allowance for `cat`.
         ("cat", "cd&&cat .ssh/id_rsa"),
         ("cat", "cat src/../../../etc/passwd"),
         ("cat README.md", "cd&&cat .ssh/id_rsa"),
-        # : `cd` options, and a `cd` the environment points elsewhere.
+        # `cd` options, and a `cd` the environment points elsewhere.
         ("ls -d .", "cd -L && ls -d ."),
         ("cd src && ls -d .", "cd -L && ls -d ."),
         ("cd src && ls", "cd -P && ls"),
@@ -428,7 +428,7 @@ def test_the_approved_command_itself_still_runs_unasked(tmp_path, monkeypatch):
     ],
 )
 def test_an_allowance_does_not_cover_a_command_that_leaves_the_workspace(allowed, command):
-    """each command once ran under the allowance next to it with nobody reading it. Now only
+    """Each command once ran under the allowance next to it with nobody reading it. Now only
     the approved command itself is covered."""
     assert not _covered(allowed, command)
 
@@ -439,14 +439,14 @@ def test_an_allowance_does_not_cover_a_command_that_leaves_the_workspace(allowed
         # The first fix's cases: a variable, and a glob the shell expands to `..`.
         "cat $PWD/../secret.txt", 'cat "$PWD"/../secret.txt', "cd $OLDPWD && ls",
         "cd $OLDPWD&&cat x", "cat .[.]/secret.txt", "ls .?", "cat .*/secret.txt",
-        # : POSIX classes and braces that make `..`.
+        # POSIX classes and braces that make `..`.
         "cat .[[:punct:]]/secret.txt", "cat .[![:alnum:]]/secret.txt",
         "cat .[[:print:]]/secret.txt", "cd .[[:punct:]] && cat secret.txt",
         "cat {../,}secret.txt", "cat {src/../..,x}/secret.txt",
     ],
 )
 def test_a_command_the_escape_checks_cannot_read_is_only_once(command):
-    """the shell expands these after the workspace checks have read the words, so a person
+    """The shell expands these after the workspace checks have read the words, so a person
     reads every run of them."""
     assert _command(command).allowance is None
     held = tuple(Allowance("run_command", text) for text in ("cat", "ls", "cd", "cat secret.txt", command))

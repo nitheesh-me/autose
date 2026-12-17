@@ -280,16 +280,17 @@ def adopt_context_window(
             return inference.with_context_limit(info.context_length), info
         return inference, info
     maximum = info.max_context_length if info is not None else None
+    comfortable = setting("inference.comfortable_context_tokens", COMFORTABLE_CONTEXT_TOKENS)
     if explicit:
         window = explicit
     elif (
         info is not None
         and info.context_length
-        and info.context_length >= COMFORTABLE_CONTEXT_TOKENS
+        and info.context_length >= comfortable
     ):
         window = info.context_length
     else:
-        window = COMFORTABLE_CONTEXT_TOKENS
+        window = comfortable
     if maximum:
         window = min(window, maximum)
     if info is None:

@@ -100,7 +100,7 @@ def test_changes_to_one_place_is_not_a_request(neg, verb, det, noun, place):
     "Commit says there are no changes needed to push.",
 ])
 def test_a_bug_report_that_mentions_no_changes_is_not_a_request(report):
-    """the words "no changes" inside a bug report ask for a fix."""
+    """The words "no changes" inside a bug report ask for a fix."""
     assert not asks_for_no_changes(report)
 
 

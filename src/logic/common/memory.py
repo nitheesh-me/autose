@@ -460,7 +460,7 @@ def cut_marker(cap: int) -> str:
 
 
 def _cut(text: str, cap: int | None) -> str:
-    """*text*, or its first *cap* characters and:func:`cut_marker`."""
+    """*text*, or its first *cap* characters and :func:`cut_marker`."""
     if cap is None or len(text) <= cap:
         return text
     return text[:cap] + cut_marker(cap)

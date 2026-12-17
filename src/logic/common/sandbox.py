@@ -119,6 +119,7 @@ HOME_CACHES = (
 HOME_SECRETS = (
     ".ssh", ".gnupg", ".aws", ".azure", ".config/gcloud", ".kube", ".docker", ".netrc",
     ".git-credentials", ".config/git/credentials", ".npmrc", ".pypirc", ".cargo/credentials",
+    ".local/share/uv/credentials",
     ".cargo/credentials.toml",
     ".config/gh", ".config/hub", ".password-store", ".local/share/keyrings", ".vault-token",
     ".config/autose",
@@ -291,6 +292,13 @@ def _policy_inputs(
     xdg = os.environ.get("XDG_CONFIG_HOME", "")
     if xdg and os.path.isabs(xdg):
         secrets.append(os.path.join(xdg, "git", "credentials"))
+    # And uv's (`uv auth login`), kept in its data directory, which a toolchain
+    # entry above shows: wherever the variables uv reads put it.
+    for variable, below in (("UV_CREDENTIALS_DIR", ""), ("UV_DATA_DIR", "credentials"),
+                            ("XDG_DATA_HOME", "uv/credentials")):
+        place = os.environ.get(variable, "")
+        if place and os.path.isabs(place):
+            secrets.append(os.path.join(place, below) if below else place)
     from ..user_config import user_config_dir  # a leaf module; imported late to stay one
 
     secrets.append(str(user_config_dir()))

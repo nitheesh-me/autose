@@ -241,7 +241,7 @@ def _slow_reader(monkeypatch, gate: threading.Event) -> None:
 
 @posix_only
 def test_a_stop_returns_only_once_the_output_is_read_so_clear_works(monkeypatch, tmp_path):
-    """after the SIGKILL, `stop` waited only for the command to be reaped. The
+    """After the SIGKILL, `stop` waited only for the command to be reaped. The
     reader had not seen the end of the pipe, so the process was still
     `alive` while the kernel listed its group, and a `clear` straight after
     was refused."""

@@ -111,7 +111,7 @@ def test_a_retried_stage_gets_a_bounded_digest_not_the_discarded_draft():
 
 @pytest.mark.parametrize("seed", range(40))
 def test_each_attempt_is_numbered_by_how_many_came_before_it(seed):
-    """the number counts every send-back of the stage, not the few still kept."""
+    """The number counts every send-back of the stage, not the few still kept."""
     import random
 
     from logic.common.memory import RequestMemory
@@ -192,7 +192,7 @@ def test_a_failing_compressor_drops_the_oldest_and_records_it():
 
 
 def test_a_failure_whose_message_cannot_be_read_is_still_a_counted_drop():
-    """the error text is read last, and reading it never raises out of the memory."""
+    """The error text is read last, and reading it never raises out of the memory."""
     from logic.common.memory import SessionMemory
 
     class Unprintable(RuntimeError):
@@ -212,7 +212,7 @@ def test_a_failure_whose_message_cannot_be_read_is_still_a_counted_drop():
 @pytest.mark.parametrize(("raised", "said"), [(KeyboardInterrupt, "interrupted"),
                                                (SystemExit, "terminated")])
 def test_an_interrupted_summary_is_a_counted_drop_and_the_interrupt_goes_on(raised, said):
-    """ctrl-c (or a headless SIGTERM) in the summary request is a failed summary."""
+    """Ctrl-c (or a headless SIGTERM) in the summary request is a failed summary."""
     from logic.common.memory import SessionMemory
 
     def interrupted(old, new):
@@ -312,7 +312,7 @@ def test_session_memory_zero_keeps_nothing_and_never_summarises():
 
 
 def test_a_long_answer_is_stored_cut_with_a_marker():
-    """an answer over `max_exchange_chars` is stored as its first characters and a marker;
+    """An answer over `max_exchange_chars` is stored as its first characters and a marker;
     a prompt likewise."""
     memory = SessionMemory(max_exchange_chars=10)
     memory.record("p" * 25, "a" * 25)
@@ -329,7 +329,7 @@ def test_an_answer_within_the_cap_is_stored_whole():
 
 
 def test_the_default_cap_is_100000_characters():
-    """unset, the cap is 100,000 characters; the marker groups the digits."""
+    """Unset, the cap is 100,000 characters; the marker groups the digits."""
     memory = SessionMemory()
     memory.record("p", "x" * 100_001)
     answer = memory.exchanges[0].answer
@@ -346,7 +346,7 @@ def test_minus_one_keeps_an_exchange_whole():
 
 
 def test_a_restored_record_is_cut_too():
-    """a record saved before the cap existed is cut when it is loaded."""
+    """A record saved before the cap existed is cut when it is loaded."""
     memory = SessionMemory(max_exchange_chars=5)
     memory.restore("", [("prompt", "a long answer")])
     assert memory.exchanges[0].answer == "a lon\n[… cut from the stored copy at 5 characters]"

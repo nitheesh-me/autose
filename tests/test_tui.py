@@ -1147,7 +1147,7 @@ def test_the_dashboard_words_a_stop_the_time_budget_made_from_its_reason():
 
 
 def test_the_terminal_words_a_stop_the_time_budget_made_from_its_reason():
-    """the terminal's line for `agent_cancelled` with the budget's cause."""
+    """The terminal's line for `agent_cancelled` with the budget's cause."""
     console = _console()
     indicator = ActivityIndicator(console)
     indicator.emit(Event("agent_cancelled", "the time budget ran out",
@@ -1208,7 +1208,7 @@ def test_the_activity_sink_renders_a_whole_staged_run():
 
 
 def test_a_rejection_that_ends_the_run_at_the_cap_is_not_shown_as_sent_back():
-    """at the cap nothing is sent back, so no "sent back" panel; one within the cap still
+    """At the cap nothing is sent back, so no "sent back" panel; one within the cap still
     has it."""
     console = _console()
     indicator = ActivityIndicator(console)
@@ -1287,7 +1287,7 @@ def test_a_loopback_with_unlimited_iterations_says_unlimited():
 
 
 def test_the_status_after_a_tool_in_a_stage_names_the_stage():
-    """inside a stage, the status line goes back to the stage's label after a tool, and to
+    """Inside a stage, the status line goes back to the stage's label after a tool, and to
     "thinking" once the stage is over."""
     indicator = ActivityIndicator(_console())
     indicator.start("thinking")
@@ -1579,7 +1579,7 @@ def test_the_first_interrupt_asks_the_run_to_stop_and_the_second_aborts():
 
 
 def test_a_ctrl_c_just_before_the_turn_starts_is_that_turns_stop(tmp_path):
-    """the terminal clears the stop before it installs its ctrl-c handler, not after.
+    """The terminal clears the stop before it installs its ctrl-c handler, not after.
 
     A ctrl-c is raised the moment the turn is asked for (inside `Session.stream`, before
     anything of the turn has run), with the handler installed. The handler says it is stopping;
@@ -1708,7 +1708,7 @@ def test_a_stream_resent_after_a_drop_marks_the_text_above_as_cut_off(tmp_path):
 
 
 def test_text_cut_off_by_a_resent_stream_is_not_called_the_answer():
-    """like a discarded reply, text the re-send cut off is not the answer: until more answer text
+    """Like a discarded reply, text the re-send cut off is not the answer: until more answer text
     streams, the stop panel and the end of the turn must not point at it as such."""
     indicator = ActivityIndicator(_console())
     indicator.start()
@@ -1776,7 +1776,7 @@ def test_terminals_lists_shows_and_stops_background_commands(app):
 
 
 def test_a_run_that_fails_after_writing_shows_what_it_changed_and_how_to_undo(tmp_path):
-    """the failed run is recorded, so the TUI reports it as a run that did not
+    """The failed run is recorded, so the TUI reports it as a run that did not
     complete (what it wrote, /undo, why it stopped), not as a bare error panel."""
     from logic.errors import InferenceError
     from tests.support.fakes import calls, tool_call
@@ -1897,7 +1897,7 @@ def _stopped_reply_app(tmp_path, first, error="the reply was stopped because it 
 
 
 def test_a_reply_stopped_part_way_is_marked_as_discarded_before_the_retry(tmp_path):
-    """the cut-off text stays on screen (it was already streamed), but a line of its own
+    """The cut-off text stays on screen (it was already streamed), but a line of its own
     under it says it was discarded and the model is being asked again, before the
     retried answer starts (DR-039, DR-014 as amended)."""
     app, model = _stopped_reply_app(tmp_path, ["Here are the cases:\n", "x1 = check(1)"])
@@ -2272,7 +2272,7 @@ def test_a_reply_discarded_before_any_text_does_not_repeat_the_kept_answer(tmp_p
 
 
 def test_an_abort_in_the_history_summary_says_the_turn_was_kept(tmp_path):
-    """a second ctrl-c that lands in the history summary request comes after the turn was
+    """A second ctrl-c that lands in the history summary request comes after the turn was
     recorded, so the terminal says /undo can reach it; an abort before that still says not."""
     from logic.tuning import SessionTuning, Tuning
     from tui.app import App

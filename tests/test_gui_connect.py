@@ -156,7 +156,7 @@ def test_a_stored_key_is_never_sent_to_another_server(setup, keyed, open_server)
 def test_a_malformed_key_is_refused_before_the_server_is_asked(
     setup, open_server, typed, message
 ):
-    """a typed key the credentials file would refuse never reaches the server."""
+    """A typed key the credentials file would refuse never reaches the server."""
     with pytest.raises(BridgeError, match=message):
         setup["bridge"].connect(open_server.url, api_key=typed)
     assert open_server.seen == []

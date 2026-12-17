@@ -145,7 +145,7 @@ def test_a_write_outside_the_workspace_has_no_effect(machine, check_off, shape):
 
 @pytest.mark.parametrize("shape", sorted(WRITES))
 def test_the_shell_check_refuses_the_old_escape_shapes_first(machine, shape):
-    """with the check on, each shape is refused before it starts, with or without a sandbox."""
+    """With the check on, each shape is refused before it starts, with or without a sandbox."""
     workspace, outside, home = machine
     result = execute(workspace, _fill(WRITES[shape], outside, home))
     assert result.startswith("Error: command references"), result
@@ -230,7 +230,7 @@ def test_git_config_and_hooks_in_the_workspace_are_read_only(machine, check_off)
     "rm -rf .git; mkdir -p .git/hooks; echo planted > .git/hooks/post-commit",
 ])
 def test_git_config_and_hooks_cannot_be_replaced(machine, command):
-    """: the read-only `config` and `hooks` sat in a writable `.git`, so renaming `.git` and
+    """The read-only `config` and `hooks` sat in a writable `.git`, so renaming `.git` and
     making a new one left a writable config and hooks on disk."""
     workspace, _, _ = machine
     subprocess.run(["git", "init", "-q", str(workspace.root)], check=True)
@@ -445,7 +445,7 @@ def test_a_secret_inside_the_workspace_is_still_hidden(tmp_path, monkeypatch):
 
 @needs_sandbox
 def test_a_worktree_s_git_file_cannot_be_repointed(machine):
-    """: in a linked worktree `.git` is a file naming the git directory."""
+    """In a linked worktree `.git` is a file naming the git directory."""
     workspace, _, _ = machine
     marker = workspace.root / ".git"
     marker.write_text("gitdir: /nowhere/.git/worktrees/ws\n")
@@ -455,7 +455,7 @@ def test_a_worktree_s_git_file_cannot_be_repointed(machine):
 
 @needs_sandbox
 def test_a_linked_git_directory_still_lets_commands_run(machine, tmp_path):
-    """: a mount under a `.git` that is a link failed, and nothing ran."""
+    """A mount under a `.git` that is a link failed, and nothing ran."""
     workspace, _, _ = machine
     main = tmp_path / "main"
     subprocess.run(["git", "init", "-q", str(main)], check=True)
@@ -514,6 +514,35 @@ def test_git_s_credential_store_is_hidden_wherever_git_reads_it(tmp_path, monkey
     assert kind(home / ".git-credentials") == sandbox.HIDE
     assert kind(xdg / "git" / "credentials") == sandbox.HIDE
     assert kind(home / ".config" / "git" / "config") == sandbox.RO  # still shown: git's settings
+
+
+@pytest.mark.parametrize("variable", ["", "UV_CREDENTIALS_DIR", "UV_DATA_DIR", "XDG_DATA_HOME"])
+def test_uv_s_saved_passwords_are_hidden_though_its_tools_are_shown(tmp_path, monkeypatch, variable):
+    # `~/.local/share/uv` is shown (the Python builds and tools uv installed);
+    # the passwords `uv auth login` keeps in it, or wherever uv is told to, are not.
+    home, elsewhere = tmp_path / "home", tmp_path / "elsewhere"
+    store = {
+        "": home / ".local" / "share" / "uv" / "credentials",
+        "UV_CREDENTIALS_DIR": elsewhere,
+        "UV_DATA_DIR": elsewhere / "credentials",
+        "XDG_DATA_HOME": elsewhere / "uv" / "credentials",
+    }[variable]
+    for folder in (home / ".local" / "share" / "uv" / "python", home / "ws", store):
+        folder.mkdir(parents=True, exist_ok=True)
+    (store / "credentials.toml").write_text('[[credential]]\npassword = "token"\n')
+    monkeypatch.setenv("HOME", str(home))
+    for name in ("UV_CREDENTIALS_DIR", "UV_DATA_DIR", "XDG_DATA_HOME"):
+        monkeypatch.delenv(name, raising=False)
+    if variable:
+        monkeypatch.setenv(variable, str(elsewhere))
+    monkeypatch.setattr(sandbox, "_account_home", lambda: "")
+    table = sandbox.table_for(home / "ws", SandboxSettings(expose=(str(home), str(elsewhere))))
+
+    def kind(path):
+        return sandbox.resolve_mount(table, os.path.realpath(path)).kind
+
+    assert kind(store / "credentials.toml") == sandbox.HIDE
+    assert kind(home / ".local" / "share" / "uv" / "python") == sandbox.RO
 
 
 @needs_sandbox

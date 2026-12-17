@@ -412,7 +412,7 @@ def _run_with_watchdog(stream):
 
 @pytest.mark.parametrize("when", ["event", "result"])
 def test_ctrl_c_while_a_line_is_written_neither_hangs_nor_splits_it(endpoint, tmp_path, when):
-    """the ctrl-c handler asks the turn to stop, which emits an event, which
+    """The ctrl-c handler asks the turn to stop, which emits an event, which
     re-enters the writer on the same thread. It must not block on the writer's own
     lock, nor land inside the line being written; nothing follows the last."""
     endpoint["model"] = ScriptedChatModel([answer("done")])
@@ -464,7 +464,7 @@ def test_a_signal_while_setting_up_still_ends_the_stream(
 
 
 def test_a_nested_write_is_never_lost_wherever_the_signal_lands():
-    """a signal handler can run between any two lines of the writer. Run it, with a
+    """A signal handler can run between any two lines of the writer. Run it, with a
     nested write, at each line of `emit` in turn: every time, both lines are
     written whole, once each, and nothing follows the last line."""
     import sys
@@ -524,7 +524,7 @@ def test_a_nested_write_is_never_lost_wherever_the_signal_lands():
 
 
 def test_a_result_line_the_stream_cannot_encode_still_ends_with_an_error(endpoint, tmp_path):
-    """on a pipe whose encoding cannot carry the answer (cp1252 on Windows, an
+    """On a pipe whose encoding cannot carry the answer (cp1252 on Windows, an
     emoji), the result line fails before any of it is written; the error line
     still follows, and the error is raised again."""
     endpoint["model"] = ScriptedChatModel([answer("done \U0001F600")])
@@ -652,7 +652,7 @@ def test_a_stored_session_can_be_resumed_by_a_later_headless_run(endpoint, tmp_p
 
 
 def test_ctrl_c_in_the_history_summary_reports_the_drop_and_saves(endpoint, tmp_path):
-    """a second ctrl-c in the history summary request is a reported drop (before the
+    """A second ctrl-c in the history summary request is a reported drop (before the
     `interrupted` error line), and the turn it came after is saved, so a resume sees it."""
     (tmp_path / ".autose").mkdir()
     (tmp_path / ".autose" / "config.yaml").write_text(
@@ -753,7 +753,7 @@ def test_nothing_is_written_after_the_last_line():
 
 
 def test_a_reply_stopped_for_repeating_itself_ends_with_words_for_the_person():
-    """the `error` line after the fourth stopped reply says why for the person, not the advice the
+    """The `error` line after the fourth stopped reply says why for the person, not the advice the
     model is given; a malformed call with no such words keeps the runtime's text."""
     from logic.errors import MalformedToolCallError
     from tui.headless import _failure
@@ -772,7 +772,7 @@ def test_a_reply_stopped_for_repeating_itself_ends_with_words_for_the_person():
 
 
 def test_a_sigint_as_the_headless_turn_starts_stops_it(endpoint, tmp_path, monkeypatch):
-    """the headless runner clears the stop before installing its SIGINT handler and starts the
+    """The headless runner clears the stop before installing its SIGINT handler and starts the
     turn armed, so a SIGINT landing as the turn is asked for stops it (a `cancelled` result)
     instead of being wiped by the turn's own clear."""
     import signal

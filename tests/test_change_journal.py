@@ -117,7 +117,7 @@ def test_the_tracked_file_count_is_bounded(workspace):
 
 
 def test_undo_past_the_file_cap_is_not_complete(workspace):
-    """the file past the cap keeps the run's bytes, and undo says so."""
+    """The file past the cap keeps the run's bytes, and undo says so."""
     for name in ("a.py", "b.py"):
         (workspace.root / name).write_text("old\n", encoding="utf-8")
     journal = ChangeJournal(workspace, max_tracked_files=1)
@@ -231,7 +231,7 @@ def _big(workspace, name: str, content: bytes) -> None:
 
 
 def test_an_edit_past_the_snapshot_cap_is_still_an_edit(workspace):
-    """neither side is held, but the fingerprints say the file existed."""
+    """Neither side is held, but the fingerprints say the file existed."""
     journal = ChangeJournal(workspace, max_snapshot_bytes=8)
     _big(workspace, "big.txt", b"ABCDEFGHIJ")
     journal.observe(write_file, tool="write_file")("big.txt", "0123456789", workspace=workspace)
@@ -299,7 +299,7 @@ def test_a_file_past_the_snapshot_cap_not_put_back_stays(workspace):
 
 
 def test_a_file_past_the_file_cap_keeps_its_kind(workspace):
-    """a file past the 500-files cap holds no content but still knows its kind."""
+    """A file past the 500-files cap holds no content but still knows its kind."""
     (workspace.root / "b.py").write_text("old\n", encoding="utf-8")
     (workspace.root / "c.py").write_text("old\n", encoding="utf-8")
     journal = ChangeJournal(workspace, max_tracked_files=1)
@@ -576,7 +576,7 @@ def test_tracking_composes_over_a_handler_rather_than_replacing_it(workspace):
 def test_a_3_mib_file_written_back_unchanged_is_no_change_for_execute_or_the_journal(
     workspace, same
 ):
-    """past the 2 MiB snapshot cap, Execute's accounting (`on_change`) and the journal agree. A
+    """Past the 2 MiB snapshot cap, Execute's accounting (`on_change`) and the journal agree. A
     file written back byte for byte is an accepted write but no change in either; a file
     whose last byte changed is a change in both."""
     big = b"a" * (3 * 1024 * 1024)

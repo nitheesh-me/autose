@@ -698,7 +698,7 @@ def _too_large(path: str) -> FileChange:
 
 
 def test_undo_passes_over_a_run_whose_only_change_is_too_large(scripted, tmp_path):
-    """run 2 edited a file over 2 MiB. `/undo` used to pick run 2 every time, skip the
+    """Run 2 edited a file over 2 MiB. `/undo` used to pick run 2 every time, skip the
     file and restore nothing, so run 1 could never be undone."""
     (tmp_path / "todo.txt").write_bytes(b"todo: v2\n")
     (tmp_path / "build.log").write_bytes(b"level=debug\n")
@@ -830,7 +830,7 @@ def test_the_one_file_refusal_never_asks_for_an_undo_that_cannot_succeed(
 
 
 def test_a_failed_turn_says_why_a_stopped_reply_failed_in_words_for_the_person():
-    """a reply the runtime could not use carries advice for the model as its message; the
+    """A reply the runtime could not use carries advice for the model as its message; the
     failed turn's answer is its words for the person when it has them, and is otherwise
     unchanged (the runtime's own error, or the type name for a bug)."""
     from logic.errors import MalformedToolCallError

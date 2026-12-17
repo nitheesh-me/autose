@@ -127,7 +127,7 @@ def test_a_diff_over_the_size_limit_is_named_not_shown(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("seed", range(30))
 def test_the_diff_never_goes_over_the_limit_and_names_the_rest(tmp_path, monkeypatch, seed):
-    """the joining newlines count, so the fenced diff stays within MAX_CHARS, and every changed
+    """The joining newlines count, so the fenced diff stays within MAX_CHARS, and every changed
     file is either shown or named. Half the cases set the limit to the exact total of the
     first few blocks, where the newlines between them used to slip over."""
     import random

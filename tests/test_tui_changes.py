@@ -259,7 +259,7 @@ def test_undo_warns_when_it_left_a_file_alone(app_that_edited, tmp_path):
 
 
 def test_undo_does_not_say_a_file_kept_out_of_undo_was_edited_since(app, monkeypatch):
-    """a file past the file cap was left alone because it was never kept, not edited."""
+    """A file past the file cap was left alone because it was never kept, not edited."""
     reason = "it came after the 500 files AutoSE keeps for undo in one turn"
     monkeypatch.setattr(
         app.session,
@@ -312,7 +312,7 @@ def test_undo_of_an_edited_file_alone_gives_only_the_changed_since_warning(
 
 
 def test_undo_says_which_newer_runs_it_passed_over_and_which_run_it_undid(app, monkeypatch):
-    """a newer run whose changes can never be undone is passed over, and said so."""
+    """A newer run whose changes can never be undone is passed over, and said so."""
     why = "run 2's change to it cannot be undone: it is larger than the 2048 KiB AutoSE keeps for undo"
     report = RevertReport(restored=("todo.txt",), passed_over=(("build.log", why),), turn=0)
     monkeypatch.setattr(app.session, "undo_last_change", lambda: report)

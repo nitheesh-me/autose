@@ -173,7 +173,7 @@ def test_scratch_is_link_is_false_for_a_directory_and_for_nothing(tmp_path):
 
 @needs_symlinks
 def test_restored_checks_never_write_through_links_inside_scratch(tmp_path):
-    """: a command during Execute can plant links named after the previous pass's
+    """A command during Execute can plant links named after the previous pass's
     checks inside a real scratch directory; the restore used to write through
     them, outside the workspace too."""
     root, victim = _workspace_with_victim(tmp_path)
@@ -201,7 +201,7 @@ def test_restored_checks_never_write_through_links_inside_scratch(tmp_path):
 
 @needs_symlinks
 def test_validate_never_writes_through_a_hard_link_in_scratch(tmp_path):
-    """: `resolve` cannot see a hard link, and write_file rewrites in place, so the
+    """`resolve` cannot see a hard link, and write_file rewrites in place, so the
     shared source file changed."""
     root, victim = _workspace_with_victim(tmp_path)
     scratch = root / VALIDATE_SCRATCH_DIRECTORY

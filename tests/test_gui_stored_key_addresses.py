@@ -100,7 +100,7 @@ def test_a_key_saved_later_does_not_go_to_their_address(world, stored_first):
 
 
 def test_make_default_does_not_save_their_address_as_the_users(world, tmp_path):
-    """: "Make default" on the provider in use copied the repository's address
+    """"Make default" on the provider in use copied the repository's address
     into the user's own file, whose address then gets the key on every later
     start."""
     from gui.bridge import BridgeError
@@ -147,7 +147,7 @@ def test_a_planted_records_address_keeps_no_key_saved_later(tmp_path, monkeypatc
 
 
 def test_connect_does_not_save_their_address_as_the_users(world, tmp_path, monkeypatch):
-    """: the connect form, filled in with the repository's address, saved it as
+    """The connect form, filled in with the repository's address, saved it as
     the user's own server and dropped the withholding."""
     from gui.bridge import BridgeError
 

@@ -138,7 +138,7 @@ def test_write_file_elsewhere_in_the_home_workspace_still_works(home):
 
 
 def test_read_and_search_never_show_the_seal_key(home):
-    """: the key read from the home workspace sealed rules for any other
+    """The key read from the home workspace sealed rules for any other
     workspace, which then restored them. No read tool opens the settings
     folder now."""
     project = home / "project"
@@ -162,7 +162,7 @@ def test_read_and_search_never_show_the_seal_key(home):
 
 
 def test_a_differently_cased_or_aliased_path_is_still_the_settings_folder(home, monkeypatch):
-    """: on a case-insensitive disk `.Config/AutoSE` opens the settings folder,
+    """On a case-insensitive disk `.Config/AutoSE` opens the settings folder,
     and `resolve` keeps the spelling it was given."""
     settings = home / ".config" / "autose"
     settings.mkdir(parents=True)
@@ -181,7 +181,7 @@ def test_a_differently_cased_or_aliased_path_is_still_the_settings_folder(home, 
 
 
 def test_search_skips_a_link_into_the_settings_folder_and_survives_a_link_loop(home):
-    """: the per-file check resolved every file, which raised on a link loop
+    """The per-file check resolved every file, which raised on a link loop
     (Python 3.11 and 3.12) and slowed every search. The settings folder is now
     pruned from the walk, and only links are resolved."""
     settings = home / ".config" / "autose"
@@ -231,7 +231,7 @@ def _git(cwd, *args):
 
 @pytest.mark.parametrize("path", ["", ".config", ".config/autose/allowances.json", ".Config/AutoSE"])
 def test_git_diff_never_shows_the_settings_folder(home, path):
-    """: a repository at the home directory that tracks the settings folder
+    """A repository at the home directory that tracks the settings folder
     (dotfiles) let `git_diff` show `allowances.json`, seal key included. A
     path there is refused; a wider diff leaves the folder out."""
     from logic.common.tools.git import git_diff
@@ -259,7 +259,7 @@ def test_git_diff_never_shows_the_settings_folder(home, path):
 def test_git_diff_in_a_workspace_below_the_repository_never_shows_the_settings_folder(
     home, path, no_sandbox
 ):
-    """: with the repository at the home directory and the workspace a
+    """With the repository at the home directory and the workspace a
     folder inside it, a diff with no path covered the whole repository,
     and `:(top)` magic reached past the workspace."""
     from logic.common.tools.git import git_diff
@@ -287,7 +287,7 @@ def test_git_diff_in_a_workspace_below_the_repository_never_shows_the_settings_f
 @pytest.mark.parametrize("folder", [".config/autose", "конфиг/autose"])
 @pytest.mark.parametrize("colour", [False, True])
 def test_git_diff_filters_by_the_files_it_covers(home, monkeypatch, folder, colour, no_sandbox):
-    """: git quotes non-ASCII paths in diff headers, so a header check missed a
+    """Git quotes non-ASCII paths in diff headers, so a header check missed a
     settings folder under `конфиг`; with colour on, no line began `diff --git`
     and every file was cut. The files are now listed raw and each is checked,
     and a neighbour with a similar name is still shown."""
@@ -323,7 +323,7 @@ def test_git_diff_filters_by_the_files_it_covers(home, monkeypatch, folder, colo
 
 
 def test_git_diff_hides_a_submodule_that_holds_the_settings_folder(home):
-    """: `~/.config` as its own repository, a submodule of one at `~`; with
+    """`~/.config` as its own repository, a submodule of one at `~`; with
     `diff.submodule=diff` its files are shown inline under the one name
     `.config`, which the file check did not hold."""
     from logic.common.tools.git import git_diff

@@ -233,7 +233,7 @@ def _unchecked_r2(verdict: str) -> str:
 
 
 def test_a_re_check_is_told_the_defect_an_explicit_fail_named(tmp_path):
-    """the pass that checked nothing is run again (DR-068), and is told what it
+    """The pass that checked nothing is run again (DR-068), and is told what it
     said; once the re-check confirms the defect, Execute gets it."""
     events = RecordingEventSink()
     request = _request(
@@ -294,7 +294,7 @@ def _two_unchecked(tmp_path, first: str, second: str):
 
 
 def test_a_re_check_that_also_checked_nothing_hands_on_the_first_reason(tmp_path):
-    """the defect the first pass named reaches Execute, marked as unconfirmed, after the
+    """The defect the first pass named reaches Execute, marked as unconfirmed, after the
     re-check's own feedback; it is still kept out of every "do not repeat" list."""
     loopbacks, model = _two_unchecked(
         tmp_path,
@@ -333,7 +333,7 @@ def test_a_second_unchecked_pass_adds_nothing_new_when_there_is_nothing_new(
 
 
 def test_a_re_check_that_verified_part_of_it_says_what_it_verified(tmp_path):
-    """review: the re-check verified R2, the requirement the first pass's reason was about,
+    """The re-check verified R2, the requirement the first pass's reason was about,
     and left only R3 unchecked. Execute is not told that neither pass checked it."""
     events = RecordingEventSink()
     unchecked_both = (
@@ -372,7 +372,7 @@ def test_a_re_check_that_verified_part_of_it_says_what_it_verified(tmp_path):
 
 
 def test_a_cap_reached_on_the_re_check_keeps_the_first_pass_s_defect(tmp_path):
-    """review: with `max_validation_iterations: 1` the run ends on the re-check (the first pass's
+    """With `max_validation_iterations: 1` the run ends on the re-check (the first pass's
     send-back is the one allowed); the message the person reads still carries the defect the
     first pass named."""
     request = _request(
@@ -393,7 +393,7 @@ def test_a_cap_reached_on_the_re_check_keeps_the_first_pass_s_defect(tmp_path):
 
 
 def test_a_re_check_is_recorded_as_a_fact_not_an_instruction(tmp_path):
-    """under "Do not repeat these approaches" the re-check reads only that the pass did not
+    """Under "Do not repeat these approaches" the re-check reads only that the pass did not
     check R2, neither the instruction it is given nor the reason."""
     _, model = _two_unchecked(
         tmp_path,
@@ -706,7 +706,7 @@ def test_the_cap_is_the_number_of_send_backs(tmp_path, cap):
 
 
 def test_only_the_rejection_at_the_cap_ends_the_run(tmp_path):
-    """the verdict that ends the run at the cap says so; the ones before it do not."""
+    """The verdict that ends the run at the cap says so; the ones before it do not."""
     failing = validate("R1", status="Failed", verdict="VERDICT: FAIL execute — nope")
     request = _request(tmp_path, [plan("R1"), execute("R1"), failing, execute("R1"), failing])
     StagedWorkflow(
@@ -1360,7 +1360,7 @@ def test_a_stop_says_how_to_review_in_the_adapter_s_own_words(tmp_path):
 
 
 def test_a_stop_with_no_words_for_review_still_names_the_files(tmp_path):
-    """an Adapter that gives no words (empty) still gets the file list."""
+    """An Adapter that gives no words (empty) still gets the file list."""
     from logic.workflows.review import PlanDecision
 
     outcome, _ = _replanned_after_execute_wrote(
@@ -1440,7 +1440,7 @@ def test_the_re_plan_review_shows_the_files_already_changed(tmp_path):
 
 
 def test_a_re_plan_sent_back_after_execute_tells_the_model_what_is_on_disk(tmp_path):
-    """the reviewer's words go to Plan with the files already changed, not "before
+    """The reviewer's words go to Plan with the files already changed, not "before
     anything is done"."""
     from logic.workflows.review import PlanDecision
 
@@ -1741,7 +1741,7 @@ def test_the_time_budget_stops_a_stage_between_rounds(tmp_path):
 
 
 def test_the_time_budget_abandons_a_streaming_reply(tmp_path):
-    """a reply still streaming when the budget runs out is abandoned there, as for a person's stop.
+    """A reply still streaming when the budget runs out is abandoned there, as for a person's stop.
     Execute streams one long reply over 100 s against a 10 s budget."""
     long = execute("R1") + "\n\n" + "More detail. " * 200
     outcome, model, events = _budget_run(
@@ -1754,7 +1754,7 @@ def test_the_time_budget_abandons_a_streaming_reply(tmp_path):
 
 
 def test_a_person_s_stop_wins_over_the_time_budget(tmp_path):
-    """when the person asks to stop and the budget runs out in the same stage, the stop is the
+    """When the person asks to stop and the budget runs out in the same stage, the stop is the
     person's: `cancelled`, with their reason."""
     def stop_during_execute(n, request):
         if n == 2:
@@ -1809,7 +1809,7 @@ def test_a_stage_the_budget_stopped_keeps_nothing_of_that_stage(tmp_path):
 
 
 def test_a_call_that_ends_incomplete_past_the_budget_is_not_retried(tmp_path):
-    """review: the budget runs out during a tool call, and the call then ends incomplete (here
+    """The budget runs out during a tool call, and the call then ends incomplete (here
     at `max_tool_rounds: 1`). The run ends `time_budget_exhausted` at once: no `stage_retry`,
     no pause."""
     from logic.common.changes import ChangeJournal
@@ -1838,7 +1838,7 @@ def test_a_call_that_ends_incomplete_past_the_budget_is_not_retried(tmp_path):
 
 
 def test_whose_stop_it_is_is_decided_once():
-    """review: the stage's stop says whose it is the first time it reads as requested, so a
+    """The stage's stop says whose it is the first time it reads as requested, so a
     person's stop arriving after the budget stopped the stage does not change the cause."""
     from logic.common.cancel import CancelToken
     from logic.workflows.staged import TIME_BUDGET_REASON, _StageStop
@@ -1889,7 +1889,7 @@ def test_execute_cannot_rewrite_what_a_requirement_says(tmp_path):
 
 
 def test_validate_checks_the_planned_text_not_executes(tmp_path):
-    """what Validate is asked to check is the plan's promise."""
+    """What Validate is asked to check is the plan's promise."""
     model = ScriptedChatModel([_answer(t) for t in (
         plan("R1", "R2"), _rewritten_execute(), validate("R1", "R2"))])
     request = WorkflowRequest(

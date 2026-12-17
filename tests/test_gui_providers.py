@@ -590,7 +590,7 @@ def test_autose_api_key_never_follows_the_default_to_another_provider(
 def test_a_reload_keeps_the_start_up_record_of_keys_from_elsewhere(
     tmp_path, world, monkeypatch
 ):
-    """which provider a key from elsewhere is for is decided at start-up;
+    """Which provider a key from elsewhere is for is decided at start-up;
     re-reading the configuration does not change it."""
     monkeypatch.setenv("AUTOSE_API_KEY", _KEY)
     path = tmp_path / "c.yaml"
@@ -612,7 +612,7 @@ def test_a_reload_keeps_the_start_up_record_of_keys_from_elsewhere(
 def test_a_reload_takes_the_legacy_key_as_the_file_now_has_it(
     tmp_path, world, monkeypatch, line
 ):
-    """after a reload, a removed stored key falls back to the legacy key the file
+    """After a reload, a removed stored key falls back to the legacy key the file
     holds now, not to one deleted or replaced since start-up."""
     monkeypatch.delenv("AUTOSE_API_KEY", raising=False)
     CredentialStore().save("ollama-cloud", _KEY)
@@ -706,7 +706,7 @@ def _key_row(tmp_path, monkeypatch, *, env: str = "", legacy: str = "", stored: 
 
 
 def test_a_key_from_autose_api_key_says_environment(tmp_path, world, monkeypatch):
-    """no config key and nothing saved, so the key is the variable's."""
+    """No config key and nothing saved, so the key is the variable's."""
     row = _key_row(tmp_path, monkeypatch, env="sk-test-000-env-abcd")
     assert (row["has_key"], row["masked_key"], row["key_source"]) == (True, "••••abcd", "environment")
 
@@ -724,7 +724,7 @@ def test_a_saved_key_still_says_stored(tmp_path, world, monkeypatch):
 
 
 def test_the_card_shows_autose_api_key_over_a_saved_key(tmp_path, world, monkeypatch):
-    """start-up uses `AUTOSE_API_KEY` (DR-036), so the card shows it, labelled `environment`,
+    """Start-up uses `AUTOSE_API_KEY` (DR-036), so the card shows it, labelled `environment`,
     and the overridden saved key's tail beside it."""
     row = _key_row(tmp_path, monkeypatch, env="sk-test-000-env-abcd", stored=_KEY)
     assert (row["masked_key"], row["key_source"], row["saved_key"]) == (
@@ -733,7 +733,7 @@ def test_the_card_shows_autose_api_key_over_a_saved_key(tmp_path, world, monkeyp
 
 
 def test_the_same_key_saved_and_in_the_variable_is_still_removable(tmp_path, world, monkeypatch):
-    """the variable's key is shown; the saved copy is still listed, so Remove stays."""
+    """The variable's key is shown; the saved copy is still listed, so Remove stays."""
     row = _key_row(tmp_path, monkeypatch, env=_KEY, stored=_KEY)
     assert (row["masked_key"], row["key_source"], row["saved_key"], row["saved_is_shown"]) == (
         "••••wxyz", "environment", "••••wxyz", True)
@@ -788,7 +788,7 @@ def test_removing_the_overridden_saved_key_changes_only_the_file(tmp_path, world
 
 
 def test_a_key_saved_after_start_up_is_the_key_in_use(tmp_path, world, monkeypatch):
-    """a key saved from the dashboard replaces the variable's for the default (DR-058), so the
+    """A key saved from the dashboard replaces the variable's for the default (DR-058), so the
     card shows it as `stored`, with no overridden line."""
     bridge = _overridden_bridge(tmp_path, monkeypatch)
     row = _cloud_row(bridge.save_key("ollama-cloud", _ROTATED))
@@ -953,3 +953,32 @@ def test_the_panel_will_not_write_a_file_the_workspace_brought(world, tmp_path):
     with pytest.raises(BridgeError, match="a file in the workspace"):
         bridge.change_setting("setting", "git.timeout_seconds", 45)
     assert "settings" not in inside.read_text(encoding="utf-8")
+
+
+def test_the_dashboard_checks_automations_as_often_as_the_setting_says(world):
+    from logic.settings import configure_settings
+
+    configure_settings({"automation.tick_seconds": 5.0})
+    bridge = SessionBridge(world["bridge"]._config, default_tier="spark")
+    assert bridge._runner._interval == 5.0
+
+
+def test_a_change_that_does_not_load_leaves_your_file_as_it_was(world, monkeypatch):
+    from gui import bridge as bridge_module
+    from logic.errors import ConfigurationError
+
+    path = user_config_file()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("# mine\nsettings:\n  git:\n    timeout_seconds: 40\n", encoding="utf-8")
+    real, calls = bridge_module.load_config, []
+
+    def failing_once(*args, **kwargs):
+        calls.append(args)
+        if len(calls) == 1:
+            raise ConfigurationError("the sandbox section is broken")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(bridge_module, "load_config", failing_once)
+    with pytest.raises(BridgeError, match="the sandbox section is broken"):
+        world["bridge"].change_setting("setting", "git.timeout_seconds", 75)
+    assert path.read_text(encoding="utf-8") == "# mine\nsettings:\n  git:\n    timeout_seconds: 40\n"

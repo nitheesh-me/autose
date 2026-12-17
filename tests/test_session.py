@@ -718,7 +718,7 @@ def _floor(value: int) -> Tuning:
 
 
 def test_a_tuned_floor_is_what_the_refusal_asks_for(scripted, tmp_path):
-    """with the floor tuned to 65,536, a model served at 32,768 was told to serve
+    """With the floor tuned to 65,536, a model served at 32,768 was told to serve
     "at least 32,768 tokens", the window it already had."""
     served = replace(_CAPPED, context_length=32768)
     scripted["model"] = ScriptedChatModel([answer("unreached")])
@@ -743,7 +743,7 @@ def test_a_tuned_floor_is_what_the_refusal_asks_for(scripted, tmp_path):
 
 
 def test_a_model_too_small_to_raise_is_told_to_pick_another(scripted, tmp_path):
-    """a 4,096-token model served at 2,048 cannot reach 8,192 at all."""
+    """A 4,096-token model served at 2,048 cannot reach 8,192 at all."""
     small = replace(_CAPPED, context_length=2048, max_context_length=4096)
     scripted["model"] = ScriptedChatModel([answer("unreached")])
     scripted["models"] = (small,)
@@ -865,7 +865,7 @@ def test_a_stop_says_the_words_the_adapter_gave(scripted, tmp_path):
 
 
 def test_a_prompts_entry_replaces_the_session_summary_prompt(scripted, tmp_path):
-    """the summariser's prompt is named `session_summary`, like every other prompt."""
+    """The summariser's prompt is named `session_summary`, like every other prompt."""
     session = _session(
         scripted, tmp_path, [answer("a1"), answer("a2"), answer("summary of p1")],
         tuning=_history_tuning(1),
@@ -892,7 +892,7 @@ def test_without_an_entry_the_built_in_summary_prompt_is_sent(scripted, tmp_path
 
 
 def test_the_session_shows_the_whole_answer_and_stores_a_cut_copy(scripted, tmp_path):
-    """the turn's answer, which the person is shown, is never cut; only session memory's copy is,
+    """The turn's answer, which the person is shown, is never cut; only session memory's copy is,
     with a marker."""
     from logic.tuning import SessionTuning
 

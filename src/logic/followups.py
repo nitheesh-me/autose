@@ -292,9 +292,9 @@ def _pick(candidates: Iterable[FollowUp]) -> tuple[FollowUp, ...]:
         if keys & seen:
             continue
         seen |= keys
-        chosen.append(FollowUp(label, prompt))
-        if len(chosen) == setting("followups.max_follow_ups", MAX_FOLLOW_UPS):
+        if len(chosen) >= setting("followups.max_follow_ups", MAX_FOLLOW_UPS):
             break
+        chosen.append(FollowUp(label, prompt))
     return tuple(chosen)
 
 

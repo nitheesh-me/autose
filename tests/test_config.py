@@ -276,7 +276,7 @@ def test_stream_defaults_to_true():
     ],
 )
 def test_a_badly_typed_tuning_value_is_refused_naming_section_and_key(section, key, value):
-    """refused with `ConfigurationError`, never coerced into something else."""
+    """Refused with `ConfigurationError`, never coerced into something else."""
     from logic.tuning import Tuning
 
     with pytest.raises(ConfigurationError, match=rf"'tuning\.{section}\.{key}' must be a"):

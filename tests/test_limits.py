@@ -1856,7 +1856,7 @@ def _malformed(i: int) -> CompletionResult:
 
 
 def test_a_stage_refused_the_same_way_five_times_in_a_row_fails(tmp_path):
-    """with no cap configured, a model that never writes the ledger is not asked
+    """With no cap configured, a model that never writes the ledger is not asked
     forever. Five attempts (each a call and a repair), three pauses (none before
     the first retry), then a failed stage whose message names the reason."""
     from logic.workflows.staged import (
@@ -1882,7 +1882,7 @@ def test_a_stage_refused_the_same_way_five_times_in_a_row_fails(tmp_path):
 
 
 def test_a_malformed_line_that_changes_each_time_is_still_the_same_reason(tmp_path):
-    """the complaint quotes the model's line, but the line is the model's text, not the reason.
+    """The complaint quotes the model's line, but the line is the model's text, not the reason.
     A different malformed line each time is the same reason, so the stage stops after five,
     as for a missing ledger."""
     script = [r for i in range(8) for r in (_malformed(i), _malformed(100 + i))]
@@ -1895,7 +1895,7 @@ def test_a_malformed_line_that_changes_each_time_is_still_the_same_reason(tmp_pa
 
 
 def test_a_status_the_stage_may_not_use_is_one_reason_whatever_it_says(tmp_path):
-    """a refused status counts by its requirement and the statuses allowed, not by the status
+    """A refused status counts by its requirement and the statuses allowed, not by the status
     the model wrote."""
     statuses = ["Done", "Finished", "Complete", "Implemented", "Verified", "OK", "Yes"]
     script = [r for status in statuses for r in (

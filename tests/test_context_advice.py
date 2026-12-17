@@ -147,7 +147,7 @@ def test_where_autose_chooses_the_window_the_remedy_keeps_the_current_one():
 
 
 def test_a_model_whose_maximum_is_below_the_floor_gets_no_setting_to_raise():
-    """a 4,096-token model served at 4,096 cannot be raised to anything.
+    """A 4,096-token model served at 4,096 cannot be raised to anything.
 
     The advice used to recommend `min(32k, model max)` = 4,096, the window
     already in use, with a remedy that set it again.
@@ -166,7 +166,7 @@ def test_a_model_whose_maximum_is_below_the_floor_gets_no_setting_to_raise():
 
 
 def test_a_blocking_target_is_never_below_a_tuned_floor():
-    """with `min_usable` tuned above 32k the target was 32k, a window the run
+    """With `min_usable` tuned above 32k the target was 32k, a window the run
     would still be refused at (and, served at 32k, the window in use)."""
     advice = advise_context(_model(32_768), provider="ollama", min_usable=65_536)
     assert advice.level == "blocking"
@@ -213,7 +213,7 @@ def test_the_suggested_window_choice_is_the_blocking_target():
 
 @pytest.mark.parametrize("maximum", [524_288, 1_048_576])
 def test_the_choices_reach_the_model_maximum(maximum):
-    """every power of two from the minimum to the model's maximum, not only up to 262,144."""
+    """Every power of two from the minimum to the model's maximum, not only up to 262,144."""
     from logic.inference.context_advice import window_choices
 
     offered = [c.tokens for c in window_choices(_model(32_768, maximum=maximum), min_usable=8_192)]
@@ -260,7 +260,7 @@ def test_the_floor_s_row_is_the_minimum_and_the_rows_above_it_are_not(floor, not
 
 
 def test_with_the_floor_off_the_default_minimum_is_the_minimum():
-    """with the floor off, the list starts at 8,192, and that row is the minimum."""
+    """With the floor off, the list starts at 8,192, and that row is the minimum."""
     from logic.inference.context_advice import window_choices
 
     notes = {c.tokens: c.note for c in window_choices(_model(4_096, maximum=131_072),

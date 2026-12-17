@@ -122,7 +122,7 @@ def test_a_key_that_cannot_be_a_header_is_refused(store):
     ids=["nbsp", "nel", "c1", "ogham", "em-space", "line-sep", "narrow-nbsp", "ideographic"],
 )
 def test_a_key_with_a_unicode_space_or_c1_control_is_refused(store, inside):
-    """every Unicode space and every control character, not only ASCII's."""
+    """Every Unicode space and every control character, not only ASCII's."""
     with pytest.raises(ConfigurationError, match="spaces or control characters"):
         store.save("ollama-cloud", f"sk-test-000{inside}000")
     assert not store.path.exists()
@@ -141,7 +141,7 @@ def test_a_key_with_other_characters_is_still_accepted(store):
     ids=["zero-width-space", "word-joiner", "bom", "cyrillic", "euro", "emoji"],
 )
 def test_a_key_that_cannot_be_a_header_is_not_saved(store, inside):
-    """a character `http.client` cannot put in a header is refused when saved."""
+    """A character `http.client` cannot put in a header is refused when saved."""
     with pytest.raises(ConfigurationError, match="cannot be sent in a request header"):
         store.save("ollama-cloud", f"sk-test-000{inside}000")
     assert not store.path.exists()
@@ -188,7 +188,7 @@ def test_autose_api_key_still_wins_for_the_configured_provider(tmp_path, monkeyp
 def test_an_empty_autose_api_key_does_not_hide_the_stored_one(
     tmp_path, monkeypatch, value
 ):
-    """a variable set to nothing supplies no key."""
+    """A variable set to nothing supplies no key."""
     CredentialStore().save("ollama-cloud", _KEY)
     monkeypatch.setenv("AUTOSE_API_KEY", value)
     path = tmp_path / "c.yaml"
@@ -197,7 +197,7 @@ def test_an_empty_autose_api_key_does_not_hide_the_stored_one(
 
 
 def test_an_empty_autose_api_key_does_not_hide_a_legacy_one(tmp_path, monkeypatch):
-    """with nothing stored, the config file's legacy key is the last resort."""
+    """With nothing stored, the config file's legacy key is the last resort."""
     monkeypatch.setenv("AUTOSE_API_KEY", "")
     path = tmp_path / "c.yaml"
     _write_config(path, {"provider": "ollama-cloud", "model": "m", "api_key": "sk-test-000-legacy"})
@@ -223,7 +223,7 @@ def test_an_autose_api_key_that_cannot_be_used_is_refused_at_start_up(
 
 
 def test_a_legacy_key_that_cannot_be_used_is_refused_at_start_up(tmp_path, monkeypatch):
-    """a legacy `inference.api_key` is checked too."""
+    """A legacy `inference.api_key` is checked too."""
     monkeypatch.delenv("AUTOSE_API_KEY", raising=False)
     path = tmp_path / "c.yaml"
     _write_config(path, {"provider": "ollama-cloud", "model": "m", "api_key": "sk-test-000\u200b"})
@@ -937,7 +937,7 @@ def test_a_removed_key_falls_back_to_the_same_autose_api_key(
 def test_a_removed_key_falls_back_to_autose_api_key_after_switching_back(
     two_providers, tmp_path, store, monkeypatch
 ):
-    """back on the start-up provider the stored key is used (DR-036); once it is
+    """Back on the start-up provider the stored key is used (DR-036); once it is
     removed, the key from `AUTOSE_API_KEY` is, as at start-up."""
     store.save("test-hosted", "sk-test-000-stored-1111")
     session = _started_on_hosted(tmp_path, store, monkeypatch, _KEY)
@@ -1008,7 +1008,7 @@ def test_a_hosted_session_whose_key_was_removed_refuses_the_turn(
 def test_start_up_switch_and_turn_refuse_with_one_message(
     two_providers, tmp_path, store
 ):
-    """the same words wherever a missing key is refused (DR-058)."""
+    """The same words wherever a missing key is refused (DR-058)."""
     hosted = InferenceSettings(
         base_url="https://hosted.example", provider="test-hosted", model="hosted-model"
     )

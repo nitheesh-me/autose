@@ -88,7 +88,7 @@ def _land_a_ctrl_c_on_every_line(method: str, stray: bool) -> list[dict]:
 
 @pytest.mark.parametrize("stray", [False, True], ids=["armed", "after-a-stray-stop"])
 def test_a_ctrl_c_during_clear_never_hangs_and_leaves_a_whole_state(stray):
-    """every turn calls `clear()` as it starts, under the ctrl-c handler. A ctrl-c on any of its
+    """Every turn calls `clear()` as it starts, under the ctrl-c handler. A ctrl-c on any of its
     lines returns, and leaves the token either cleared (it landed before the clear took
     effect, like a press before the turn: DR-030) or holding this stop and its reason."""
     for result in _land_a_ctrl_c_on_every_line("clear", stray):
@@ -96,7 +96,7 @@ def test_a_ctrl_c_during_clear_never_hangs_and_leaves_a_whole_state(stray):
 
 
 def test_a_ctrl_c_while_the_reason_is_read_is_recorded():
-    """the stop's reason is read on the main thread (`BaseAgent._cancelled`). A ctrl-c on any
+    """The stop's reason is read on the main thread (`BaseAgent._cancelled`). A ctrl-c on any
     line of that read returns, and the stop stands with its reason."""
     for result in _land_a_ctrl_c_on_every_line("reason", stray=False):
         assert (result["requested"], result["reason"]) == (True, "ctrl-c"), result
