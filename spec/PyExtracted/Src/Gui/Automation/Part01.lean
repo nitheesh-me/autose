@@ -11,7 +11,7 @@ import PyExtracted.Src.Tui.Keys
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
--- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
+-- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.prompt_overrides, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
 def Py.«logic».«common».«processes».«_sandboxed_members» («leader» : Int) : Py.M (List Int) := do
   let mut «groups» : (Py.Dict Int (Int × Int)) := default
   let mut «entries» : (List String) := default
@@ -211,9 +211,6 @@ def Py.«logic».«workflows».«base».«TERMINAL_REVIEW_CHANGES» : String :=
   "Review them with /diff; /undo puts back what it can."
 
 
-def Py.«logic».«persistence».«DEFAULT_MAX_STORED_TRACE_BYTES» : Int :=
-  ((2 * 1024) * 1024)
-
 def Py.«logic».«persistence».«_safe_id» («session_id» : String) : Py.M String := do
   let mut «cleaned» : String := default
   «cleaned» := (Py.Str.join "" (((«session_id».toList.map String.singleton).filter (fun «character» => ((Py.Str.isalnum «character») || (Py.Str.contains "-_" «character»)))).map (fun «character» => «character»)))
@@ -227,6 +224,9 @@ def Py.«logic».«persistence».«DEFAULT_MAX_STORED_CHANGE_BYTES» : Int :=
 
 def Py.«logic».«persistence».«DEFAULT_MAX_STORED_SESSION_BYTES» : Int :=
   ((8 * 1024) * 1024)
+
+def Py.«logic».«persistence».«DEFAULT_MAX_STORED_TRACE_BYTES» : Int :=
+  ((2 * 1024) * 1024)
 
 def Py.«logic».«common».«changes».«ABSENT» : String :=
   "absent"

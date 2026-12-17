@@ -2,118 +2,69 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
-import PyExtracted.Src.Logic.Tiers
-import PyExtracted.Src.Gui.Automation.Part00
+import PyExtracted.Src.Logic.Connections
+import PyExtracted.Src.Logic.Credentials
+import PyExtracted.Src.Logic.Inference.Catalog
+import PyExtracted.Src.Logic.Inference.Settings
+import PyExtracted.Src.Logic.User_config
+import PyExtracted.Src.Logic.Workflows.Review
 import PyExtracted.Src.Gui.Automation.Part01
-import PyExtracted.Src.Gui.Automation.Part16
-import PyExtracted.Src.Gui.Automation.Part27
-import PyExtracted.Src.Gui.Automation.Part37
-import PyExtracted.Src.Gui.Automation.Part45
-import PyExtracted.Src.Gui.Automation.Part50
+import PyExtracted.Src.Gui.Automation.Part06
+import PyExtracted.Src.Gui.Automation.Part09
+import PyExtracted.Src.Gui.Automation.Part15
+import PyExtracted.Src.Gui.Automation.Part21
+import PyExtracted.Src.Gui.Automation.Part26
+import PyExtracted.Src.Gui.Automation.Part36
+import PyExtracted.Src.Gui.Automation.Part44
+import PyExtracted.Src.Gui.Automation.Part47
+import PyExtracted.Src.Gui.Automation.Part49
+import PyExtracted.Src.Gui.Automation.Part54
 import PyExtracted.Src.Gui.Automation.Part55
 import PyExtracted.Src.Gui.Automation.Part56
-import PyExtracted.Src.Gui.Automation.Part59
-import PyExtracted.Src.Gui.Automation.Part65
-import PyExtracted.Src.Gui.Automation.Part68
-import PyExtracted.Src.Gui.Automation.Part69
-import PyExtracted.Src.Gui.Automation.Part71
-import PyExtracted.Src.Gui.Automation.Part79
+import PyExtracted.Src.Gui.Automation.Part66
+import PyExtracted.Src.Gui.Automation.Part67
+import PyExtracted.Src.Gui.Automation.Part73
+import PyExtracted.Src.Gui.Automation.Part78
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
--- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
-def Py.«gui».«bridge».«SessionBridge».«focus» [Py.Funcs] («self» : Py.Value) («session_id» : String) : Py.M (Py.Dict String Py.Value) := do
+-- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.prompt_overrides, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
+def Py.«gui».«bridge».«SessionBridge».«save_context_default» [Py.Funcs] («self» : Py.Value) («tokens» : Int) («session_id» : (Option String)) : Py.M (Py.Dict String Py.Value) := do
   let mut «self» := «self»
   let mut «live» : Py.Value := default
-  let __cm1 ← Py.getAttr «self» "_lock"
-  let _ ← Py.ext "_thread.RLock.__enter__" [__cm1]
-  let __tok1 ← Py.token
-  try
-    «live» := (← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_open"; (Py.fromValue __v2 : Py.M (Py.Dict String Py.Value))); pure ((__v3.getD «session_id» Py.Value.none))))
-    if «live».isNone then
-      (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := ("session '" ++ «session_id» ++ "' is not open"); let __k0 := 404; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 __k0; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
-    let _ ← (do let __v5 ← (do let __v4 ← Py.«gui».«bridge».«_Live».«id» «live»; pure ((Py.toValue (__v4 : String)))); Py.setAttr «self» "_focus" __v5)
-    pure ()
-  catch __e1 =>
-    Py.markExited __tok1
-    if !(Py.truthy (← Py.ext "_thread.RLock.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
-      throw __e1
-  finally
-    if !(← Py.exitedQ __tok1) then
-      let _ ← Py.ext "_thread.RLock.__exit__" [__cm1, Py.Value.none]
-  return (← Py.«gui».«bridge».«SessionBridge».«_broadcast_state» «self»)
-
-def Py.«gui».«bridge».«SessionBridge».«new_session» [Py.Funcs] («self» : Py.Value) : Py.M (Py.Dict String Py.Value) := do
-  let __cm1 ← Py.getAttr «self» "_lock"
-  let _ ← Py.ext "_thread.RLock.__enter__" [__cm1]
-  let __tok1 ← Py.token
-  try
-    if (← (do if (← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_setup"; (Py.fromValue __v2 : Py.M (Option Py.«logic».«session».«SessionSetup»))); pure (__v3.isNone))) then pure true else (do let __v7 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← Py.getAttr «self» "_setup"; (Py.fromValue __v4 : Py.M (Option Py.«logic».«session».«SessionSetup»))); pure ((Py.narrow __v5))); Py.«logic».«session».«SessionSetup».«is_ready» __v6); pure ((!__v7))))) then
-      (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := "there is no runtime to start a session against"; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 400; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
-    let _ ← Py.«gui».«bridge».«SessionBridge».«_require_desk_room» «self»
-    if (← (do let __v8 ← Py.«gui».«bridge».«SessionBridge».«_open_session» «self» none true; pure (__v8.isNone))) then
-      (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 ← (do let __b10 ← (do let __v9 ← Py.getAttr «self» "_problem"; (Py.fromValue __v9 : Py.M String)); (do if (← Py.__bool__ __b10) then pure __b10 else pure "could not start a session")); Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 400; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
-    pure ()
-  catch __e1 =>
-    Py.markExited __tok1
-    if !(Py.truthy (← Py.ext "_thread.RLock.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
-      throw __e1
-  finally
-    if !(← Py.exitedQ __tok1) then
-      let _ ← Py.ext "_thread.RLock.__exit__" [__cm1, Py.Value.none]
-  return (← Py.«gui».«bridge».«SessionBridge».«_broadcast_state» «self»)
-
-def Py.«gui».«bridge».«SessionBridge».«queue_action» [Py.Funcs] («self» : Py.Value) («action» : String) («session_id» : (Option String)) («item_id» : (Option String)) («to» : (Option Int)) : Py.M (Py.Dict String Py.Value) := do
-  let mut «following» : (Option (Py.Dict String Py.Value)) := default
-  let mut «live» : Py.Value := default
-  let mut «before» : Int := default
-  let mut «_ds_13» : (Option Int) := default
-  let mut «index» : (Option Int) := default
-  let mut «item» : (Py.Dict String Py.Value) := default
-  let mut «payload» : (Py.Dict String Py.Value) := default
-  «following» := none
+  let mut «saved» : Py.Value := default
   let __cm1 ← Py.getAttr «self» "_lock"
   let _ ← Py.ext "_thread.RLock.__enter__" [__cm1]
   let __tok1 ← Py.token
   try
     «live» := (← Py.«gui».«bridge».«SessionBridge».«_target» «self» «session_id»)
-    if (← Py.__eq__ «action» "remove") then
-      «before» := (← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.getAttr «live» "queue"; Py.deref __v2); (Py.fromValue __v3 : Py.M (List (Py.Dict String Py.Value)))); Py.len __v4))
-      let _ ← (do let __v9 ← (do let __v8 ← (List.flatten <$> ((← (do let __v6 ← (do let __v5 ← Py.getAttr «live» "queue"; Py.deref __v5); (Py.fromValue __v6 : Py.M (List (Py.Dict String Py.Value)))))).mapM (fun «item» => (do if (← (do let __v7 ← Py.Dict.getItem «item» "id" (Py.Value.pyRepr (Py.toValue ("id" : String))); pure ((__v7 != (Py.toValue («item_id» : (Option String))))))) then pure [«item»] else pure []))); pure ((Py.toValue (__v8 : (List (Py.Dict String Py.Value)))))); Py.setAttr «live» "queue" __v9)
-      if (← (do let __v13 ← (do let __v12 ← (do let __v11 ← (do let __v10 ← Py.getAttr «live» "queue"; Py.deref __v10); (Py.fromValue __v11 : Py.M (List (Py.Dict String Py.Value)))); Py.len __v12); pure ((← Py.__eq__ __v13 «before»)))) then
-        (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := ("nothing queued with id '" ++ Py.PyStr.str «item_id» ++ "'"); let __k0 := 404; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 __k0; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
-    else
-      if (← Py.__eq__ «action» "move") then
-        «_ds_13» := none
-        for («_ds_11», «_ds_12») in (← (do let __v18 ← (do let __v17 ← (do let __v16 ← Py.getAttr «live» "queue"; Py.deref __v16); (Py.fromValue __v17 : Py.M (List (Py.Dict String Py.Value)))); pure ((Py.List.enumerate __v18)))) do
-          if (← (do let __v19 ← Py.Dict.getItem «_ds_12» "id" (Py.Value.pyRepr (Py.toValue ("id" : String))); pure ((__v19 == (Py.toValue («item_id» : (Option String))))))) then
-            «_ds_13» := (some «_ds_11»)
-            break
-        «index» := «_ds_13»
-        if «index».isNone then
-          (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := ("nothing queued with id '" ++ Py.PyStr.str «item_id» ++ "'"); let __k0 := 404; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 __k0; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
-        if «to».isNone then
-          (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := "move needs a position"; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 400; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
-        «item» := (← (do let __c ← Py.fieldRef «live» "queue" (.list (.dict .leaf)); (do let __v21 ← (do let __v20 ← Py.cPop __c (some (Py.Value.int (Py.narrow «index»))); Py.deref __v20); (Py.fromValue __v21 : Py.M (Py.Dict String Py.Value)))))
-        let _ ← (do let __c ← Py.fieldRef «live» "queue" (.list (.dict .leaf)); (do let __v27 ← (do let __v26 ← (do let __v25 ← (do let __v24 ← (do let __v23 ← (do let __v22 ← Py.getAttr «live» "queue"; Py.deref __v22); (Py.fromValue __v23 : Py.M (List (Py.Dict String Py.Value)))); Py.len __v24); pure ((min (Py.narrow «to») __v25))); pure ((max 0 __v26))); let __v28 ← Py.boxAs (.dict .leaf) (Py.toValue («item» : (Py.Dict String Py.Value))); Py.cInsert __c __v27 __v28))
+    let _ ← Py.«gui».«bridge».«SessionBridge».«_require_idle» «self» «live»
+    if (← (do let __v6 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.getAttr «live» "session"; Py.Value.asObject __v2 ["logic.session.Session"]); Py.«logic».«session».«Session».«inference» __v3); pure (__v4.«provider»)); Py.«logic».«session».«serves_requested_window» __v5); pure ((!__v6)))) then
+      (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 ← (do let __v10 ← (do let __v9 ← (do let __v8 ← (do let __v7 ← Py.getAttr «live» "session"; Py.Value.asObject __v7 ["logic.session.Session"]); Py.«logic».«session».«Session».«inference» __v8); pure (__v9.«provider»)); pure ((__v10 ++ " serves the window it was started with; there is no window for AutoSE to save"))); Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 400; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
+    if (← (do let __v13 ← (do let __v12 ← (do let __v11 ← Py.getAttr «live» "session"; Py.Value.asObject __v11 ["logic.session.Session"]); Py.«gui».«bridge».«SessionBridge».«_on_default_provider» «self» __v12); pure ((!__v13)))) then
+      (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 ← (do let __v20 ← (do let __v16 ← (do let __v15 ← (do let __v14 ← Py.getAttr «self» "_config"; (Py.fromValue __v14 : Py.M Py.«logic».«config».«AutoSEConfig»)); pure (__v15.«inference»)); pure (__v16.«provider»)); let __v21 ← (do let __v19 ← (do let __v18 ← (do let __v17 ← Py.getAttr «live» "session"; Py.Value.asObject __v17 ["logic.session.Session"]); Py.«logic».«session».«Session».«inference» __v18); pure (__v19.«provider»)); pure (("a saved window applies to " ++ __v20 ++ ", the default provider, not " ++ __v21))); Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 400; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
+    try
+      let _ ← (do let __v24 ← (do let __v23 ← Py.getAttr «live» "session"; Py.Value.asObject __v23 ["logic.session.Session"]); Py.«logic».«session».«Session».«set_context_window» __v24 «tokens»)
+    catch __e22 =>
+      if __e22.isa "AutoSEError" then
+        let «exc» := __e22
+        (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := «exc».msg; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 400; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
       else
-        if (← Py.__eq__ «action» "clear") then
-          Py.setAttr «live» "queue" (Py.toValue ([] : (List (Py.Dict String Py.Value))))
-        else
-          if (← Py.__eq__ «action» "resume") then
-            Py.setAttr «live» "queue_held" (Py.toValue (false : Bool))
-            if (← (do if (← (do let __v31 ← (do let __v30 ← (do let __v29 ← Py.getAttr «live» "queue"; Py.deref __v29); (Py.fromValue __v30 : Py.M (List (Py.Dict String Py.Value)))); Py.__bool__ __v31)) then (do let __v33 ← (do let __v32 ← Py.getAttr «live» "running"; (Py.fromValue __v32 : Py.M Bool)); pure ((!__v33))) else pure false)) then
-              «following» := (← (do let __v36 ← (do let __c ← Py.fieldRef «live» "queue" (.list (.dict .leaf)); (do let __v35 ← (do let __v34 ← Py.cPop __c (some (Py.Value.int 0)); Py.deref __v34); (Py.fromValue __v35 : Py.M (Py.Dict String Py.Value)))); pure ((some __v36))))
-          else
-            (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := ("'" ++ «action» ++ "' is not remove, move, clear or resume"); Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 400; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
-    if (← (do let __v40 ← (do let __v39 ← (do let __v38 ← (do let __v37 ← Py.getAttr «live» "queue"; Py.deref __v37); (Py.fromValue __v38 : Py.M (List (Py.Dict String Py.Value)))); Py.__bool__ __v39); pure ((!__v40)))) then
-      Py.setAttr «live» "queue_held" (Py.toValue (false : Bool))
-    if (← (do let __v42 ← (do let __v41 ← Py.getAttr «live» "queue_held"; (Py.fromValue __v41 : Py.M Bool)); pure ((!__v42)))) then
-      Py.setAttr «live» "queue_reopened" (Py.toValue (false : Bool))
-    let _ ← Py.«gui».«bridge».«_keep_queue» «live»
-    «payload» := (← Py.«gui».«bridge».«_Live».«queue_payload» «live»)
-    let _ ← Py.«gui».«bridge».«SessionBridge».«_publish_for» «self» «live» ((Py.Dict.ofList [("kind", (Py.toValue ("queue" : String)))]) |>.update «payload»)
+        throw __e22
+    try
+      «saved» := (← (do let __c28 ← (do let __v27 ← (do let __v26 ← Py.getAttr «self» "_config"; (Py.fromValue __v26 : Py.M Py.«logic».«config».«AutoSEConfig»)); Py.«logic».«config».«AutoSEConfig».«resolve_workspace_root» __v27); Py.«logic».«config».«save_workspace_context_limit» __c28 «tokens» : Py.M Py.Value))
+    catch __e25 =>
+      if __e25.isa "ConfigurationError" then
+        let «exc» := __e25
+        (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := «exc».msg; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 400; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
+      else if __e25.isa "OSError" then
+        let «exc» := __e25
+        (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := ("could not save the default: " ++ «exc».msg); let __k0 := 500; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 __k0; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
+      else
+        throw __e25
+    let _ ← (do let __v36 ← (do let __v35 ← (do let __v33 ← (do let __v29 ← Py.getAttr «self» "_config"; (Py.fromValue __v29 : Py.M Py.«logic».«config».«AutoSEConfig»)); let __v34 ← (do let __o := (← (do let __v32 ← (do let __v31 ← (do let __v30 ← Py.getAttr «self» "_config"; (Py.fromValue __v30 : Py.M Py.«logic».«config».«AutoSEConfig»)); pure (__v31.«inference»)); pure ({ __v32 with «context_limit» := (some «tokens») }))); Py.«logic».«inference».«settings».«InferenceSettings».«__post_init__» __o); Py.«logic».«config».«AutoSEConfig».«with_inference» __v33 __v34); pure ((Py.toValue (__v35 : Py.«logic».«config».«AutoSEConfig»)))); Py.setAttr «self» "_config" __v36)
+    let _ ← (do let __v42 ← (do let __v41 ← (do let __c38 ← (do let __v37 ← Py.getAttr «self» "_setup"; (Py.fromValue __v37 : Py.M (Option Py.«logic».«session».«SessionSetup»))); let __c40 ← (do let __v39 ← Py.getAttr «self» "_config"; (Py.fromValue __v39 : Py.M Py.«logic».«config».«AutoSEConfig»)); Py.«gui».«bridge».«_setup_with_window» __c38 __c40 «tokens» : Py.M (Option Py.«logic».«session».«SessionSetup»)); pure ((Py.toValue (__v41 : (Option Py.«logic».«session».«SessionSetup»))))); Py.setAttr «self» "_setup" __v42)
     pure ()
   catch __e1 =>
     Py.markExited __tok1
@@ -122,25 +73,44 @@ def Py.«gui».«bridge».«SessionBridge».«queue_action» [Py.Funcs] («self�
   finally
     if !(← Py.exitedQ __tok1) then
       let _ ← Py.ext "_thread.RLock.__exit__" [__cm1, Py.Value.none]
-  if «following».isSome then
-    let _ ← Py.«gui».«bridge».«SessionBridge».«_start_queued» «self» «live» (Py.narrow «following»)
-  return (← (do let __v45 ← (do let __v44 ← (do let __v43 ← Py.«gui».«bridge».«_Live».«id» «live»; pure ((Py.toValue (__v43 : String)))); pure ((Py.Dict.ofList [("session", __v44)]))); pure ((__v45 |>.update «payload»))))
+  return (← (do let __v46 ← Py.«gui».«bridge».«SessionBridge».«_broadcast_state» «self»; let __v47 ← (do let __v45 ← (do let __v44 ← (do let __v43 ← Py.ext "pathlib.Path.__str__" [«saved»]; (Py.fromValue __v43 : Py.M String)); pure ((Py.toValue (__v44 : String)))); pure ((Py.Dict.ofList [("saved_to", __v45)]))); pure ((__v46 |>.update __v47))))
 
-def Py.«gui».«bridge».«SessionBridge».«rename_session» [Py.Funcs] («self» : Py.Value) («session_id» : String) («name» : String) : Py.M (Py.Dict String Py.Value) := do
-  let mut «name» := «name»
+def Py.«gui».«bridge».«SessionBridge».«select_model» [Py.Funcs] («self» : Py.Value) («name» : String) («session_id» : (Option String)) («provider» : (Option String)) («base_url» : (Option String)) : Py.M (Py.Dict String Py.Value) := do
+  let mut «self» := «self»
+  let mut «base_url» := «base_url»
   let mut «live» : Py.Value := default
-  let mut «record» : (Option Py.«logic».«persistence».«SessionRecord») := default
-  «name» := (Py.Str.slice (Py.Str.join " " (Py.Str.splitWs «name»)) none (some 80))
+  let mut «session» : Py.Value := default
+  let mut «before» : (String × String) := default
+  let mut «setup» : (Option Py.«logic».«session».«SessionSetup») := default
+  let mut «after» : (String × String) := default
+  let mut «on_default» : Bool := default
   let __cm1 ← Py.getAttr «self» "_lock"
   let _ ← Py.ext "_thread.RLock.__enter__" [__cm1]
   let __tok1 ← Py.token
   try
-    «live» := (← Py.«gui».«bridge».«SessionBridge».«_open_on_file» «self» «session_id» false)
-    if «live».isNone then
-      «record» := (← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_store"; Py.Value.asObject __v2 ["logic.persistence.FileSessionStore"]); Py.«logic».«persistence».«FileSessionStore».«load» __v3 «session_id»))
-      if «record».isNone then
-        (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := ("no session '" ++ «session_id» ++ "'"); let __k0 := 404; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 __k0; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
-      let _ ← (do let __v5 ← (do let __v4 ← Py.getAttr «self» "_store"; Py.Value.asObject __v4 ["logic.persistence.FileSessionStore"]); Py.«logic».«persistence».«FileSessionStore».«save» __v5 ({ (Py.narrow «record») with «name» := «name» }))
+    «live» := (← Py.«gui».«bridge».«SessionBridge».«_target» «self» «session_id»)
+    let _ ← Py.«gui».«bridge».«SessionBridge».«_require_idle» «self» «live»
+    «session» := (← (do let __v2 ← Py.getAttr «live» "session"; Py.Value.asObject __v2 ["logic.session.Session"]))
+    «before» := (← (do let __v5 ← (do let __v3 ← Py.«logic».«session».«Session».«inference» «session»; pure (__v3.«provider»)); let __v6 ← (do let __v4 ← Py.«logic».«session».«Session».«inference» «session»; pure (__v4.«base_url»)); pure ((__v5, __v6))))
+    «setup» := (← (do let __v7 ← Py.getAttr «self» "_setup"; (Py.fromValue __v7 : Py.M (Option Py.«logic».«session».«SessionSetup»))))
+    if (← (do if (← Py.__bool__ «provider») then (do if (← (do let __v8 ← Py.__bool__ «base_url»; pure ((!__v8)))) then (do if «setup».isSome then (do if (((Py.narrow «setup»).«inference»).isSome) then Py.__eq__ (Py.Str.lower (Py.Str.strip (Py.narrow «provider»))) (Py.Str.lower ((Py.narrow ((Py.narrow «setup»).«inference»)).«provider»)) else pure false) else pure false) else pure false) else pure false)) then
+      «base_url» := (some (Py.narrow ((Py.narrow «setup»).«inference»)).«base_url»)
+    try
+      let _ ← Py.«logic».«session».«Session».«select_model» «session» «name» «provider» «base_url»
+    catch __e9 =>
+      if __e9.isa "AutoSEError" then
+        let «exc» := __e9
+        (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := «exc».msg; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 400; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
+      else
+        throw __e9
+    «after» := (← (do let __v12 ← (do let __v10 ← Py.«logic».«session».«Session».«inference» «session»; pure (__v10.«provider»)); let __v13 ← (do let __v11 ← Py.«logic».«session».«Session».«inference» «session»; pure (__v11.«base_url»)); pure ((__v12, __v13))))
+    Py.setAttr «live» "notice" (Py.toValue ("" : String))
+    «on_default» := (← (do if «setup».isSome then (do if ((Py.narrow «setup»).«inference»).isSome then Py.__eq__ «after» ((Py.narrow ((Py.narrow «setup»).«inference»)).«provider», (Py.narrow ((Py.narrow «setup»).«inference»)).«base_url») else pure false) else pure false))
+    if (← (do pure (!(← Py.__eq__ «after» «before»)))) then
+      let _ ← (do let __v16 ← (do let __v15 ← (do if «on_default» then pure none else (do let __v14 ← Py.«logic».«session».«Session».«available_models» «session»; pure ((some __v14)))); pure ((Py.toValue (__v15 : (Option (List Py.«logic».«inference».«catalog».«ModelInfo»)))))); Py.setAttr «live» "models" __v16)
+    else
+      if (← (do if «on_default» then (do let __v19 ← (do let __v18 ← (do let __v17 ← Py.getAttr «live» "models"; (Py.fromValue __v17 : Py.M (Option (List Py.«logic».«inference».«catalog».«ModelInfo»)))); pure (__v18.isNone)); pure ((__v19 && «setup».isSome))) else pure false)) then
+        let _ ← (do let __v22 ← (do let __v21 ← (do let __v20 ← Py.«logic».«session».«SessionSetup».«with_model» (Py.narrow «setup») «name»; pure ((some __v20))); pure ((Py.toValue (__v21 : (Option Py.«logic».«session».«SessionSetup»))))); Py.setAttr «self» "_setup" __v22)
     pure ()
   catch __e1 =>
     Py.markExited __tok1
@@ -149,12 +119,9 @@ def Py.«gui».«bridge».«SessionBridge».«rename_session» [Py.Funcs] («sel
   finally
     if !(← Py.exitedQ __tok1) then
       let _ ← Py.ext "_thread.RLock.__exit__" [__cm1, Py.Value.none]
-  if !«live».isNone then
-    let _ ← (do let __v7 ← (do let __v6 ← Py.getAttr «live» "session"; Py.Value.asObject __v6 ["logic.session.Session"]); Py.«logic».«session».«Session».«rename» __v7 «name»)
-    let _ ← Py.«gui».«bridge».«SessionBridge».«_broadcast_state» «self»
-  return (← (do let __v9 ← (do let __v8 ← Py.«gui».«bridge».«SessionBridge».«sessions» «self»; pure ((Py.toValue (__v8 : (Py.Dict String Py.Value))))); pure ((Py.Dict.ofList [("renamed", (Py.toValue («session_id» : String))), ("name", (Py.toValue («name» : String))), ("sessions", __v9)]))))
+  return (← Py.«gui».«bridge».«SessionBridge».«_broadcast_state» «self»)
 
-def Py.«gui».«bridge».«SessionBridge».«request_tier» [Py.Funcs] («self» : Py.Value) («tier» : String) («session_id» : (Option String)) : Py.M (Py.Dict String Py.Value) := do
+def Py.«gui».«bridge».«SessionBridge».«set_context_window» [Py.Funcs] («self» : Py.Value) («tokens» : Int) («session_id» : (Option String)) : Py.M (Py.Dict String Py.Value) := do
   let mut «live» : Py.Value := default
   let __cm1 ← Py.getAttr «self» "_lock"
   let _ ← Py.ext "_thread.RLock.__enter__" [__cm1]
@@ -162,13 +129,14 @@ def Py.«gui».«bridge».«SessionBridge».«request_tier» [Py.Funcs] («self�
   try
     «live» := (← Py.«gui».«bridge».«SessionBridge».«_target» «self» «session_id»)
     let _ ← Py.«gui».«bridge».«SessionBridge».«_require_idle» «self» «live»
-    if (← Py.__eq__ «tier» "auto") then
-      let _ ← (do let __v3 ← (do let __v2 ← Py.getAttr «live» "session"; Py.Value.asObject __v2 ["logic.session.Session"]); Py.setAttr __v3 "auto_classify" (Py.toValue (true : Bool)))
-      return (← Py.«gui».«bridge».«SessionBridge».«_broadcast_state» «self»)
-    if (← (do let __v4 ← Py.«logic».«tiers».«is_tier» «tier»; pure ((!__v4)))) then
-      (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := ("'" ++ «tier» ++ "' is not a tier"); Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 400; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
-    let _ ← (do let __v6 ← (do let __v5 ← Py.getAttr «live» "session"; Py.Value.asObject __v5 ["logic.session.Session"]); Py.setAttr __v6 "auto_classify" (Py.toValue (false : Bool)))
-    let _ ← (do let __v8 ← (do let __v7 ← Py.getAttr «live» "session"; Py.Value.asObject __v7 ["logic.session.Session"]); Py.«logic».«session».«Session».«choose_tier» __v8 «tier»)
+    try
+      let _ ← (do let __v4 ← (do let __v3 ← Py.getAttr «live» "session"; Py.Value.asObject __v3 ["logic.session.Session"]); Py.«logic».«session».«Session».«set_context_window» __v4 «tokens»)
+    catch __e2 =>
+      if __e2.isa "AutoSEError" then
+        let «exc» := __e2
+        (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := «exc».msg; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 400; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
+      else
+        throw __e2
     pure ()
   catch __e1 =>
     Py.markExited __tok1
@@ -179,31 +147,75 @@ def Py.«gui».«bridge».«SessionBridge».«request_tier» [Py.Funcs] («self�
       let _ ← Py.ext "_thread.RLock.__exit__" [__cm1, Py.Value.none]
   return (← Py.«gui».«bridge».«SessionBridge».«_broadcast_state» «self»)
 
-def Py.«gui».«bridge».«SessionBridge».«resume» [Py.Funcs] («self» : Py.Value) («reference» : String) : Py.M (Py.Dict String Py.Value) := do
+def Py.«gui».«bridge».«SessionBridge».«set_default» [Py.Funcs] («self» : Py.Value) («provider» : String) («model» : String) («base_url» : (Option String)) : Py.M (Py.Dict String Py.Value) := do
   let mut «self» := «self»
-  let mut «already» : Py.Value := default
-  let mut «record» : (Option Py.«logic».«persistence».«SessionRecord») := default
-  let mut «existing» : Py.Value := default
+  let mut «name» : String := default
+  let mut «config» : Py.«logic».«config».«AutoSEConfig» := default
+  let mut «setup» : Py.«logic».«session».«SessionSetup» := default
+  let mut «chosen» : (Option Py.«logic».«inference».«settings».«InferenceSettings») := default
+  let mut «saved» : Py.Value := default
+  «name» := (← Py.«gui».«bridge».«SessionBridge».«_registered» «self» «provider»)
+  if (← (do let __v3 ← (do let __v2 ← (do let __v1 ← (do if (← Py.__bool__ «model») then pure «model» else pure ""); pure ((Py.Str.strip __v1))); Py.__bool__ __v2); pure ((!__v3)))) then
+    (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := "which model? a name is required"; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 400; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
+  let __cm4 ← Py.getAttr «self» "_lock"
+  let _ ← Py.ext "_thread.RLock.__enter__" [__cm4]
+  let __tok4 ← Py.token
+  try
+    «config» := (← (do let __v5 ← Py.getAttr «self» "_config"; (Py.fromValue __v5 : Py.M Py.«logic».«config».«AutoSEConfig»)))
+    pure ()
+  catch __e4 =>
+    Py.markExited __tok4
+    if !(Py.truthy (← Py.ext "_thread.RLock.__exit__" [__cm4, (Py.Value.str __e4.cls)])) then
+      throw __e4
+  finally
+    if !(← Py.exitedQ __tok4) then
+      let _ ← Py.ext "_thread.RLock.__exit__" [__cm4, Py.Value.none]
+  try
+    «setup» := (← (do let __c8 ← (do let __v7 ← Py.getAttr «self» "_credentials"; Py.Value.asObject __v7 ["logic.credentials.CredentialStore"]); Py.«logic».«session».«setup_for_provider» «config» «name» (Py.Str.strip «model») «base_url» __c8 : Py.M Py.«logic».«session».«SessionSetup»))
+    «chosen» := «setup».«inference»
+    if !«chosen».isSome then
+      Py.builtinRaise "AssertionError" ""
+    if (← (do let __v10 ← (do let __c9 ← Py.«logic».«config».«AutoSEConfig».«keyless_addresses» «config»; Py.«logic».«connections».«allowed_key» ((Py.narrow «chosen»).«base_url») (some __c9) : Py.M (Option String)); pure (__v10.isSome))) then
+      (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := ((Py.narrow «chosen»).«base_url» ++ " comes from this workspace's config file, so it is not saved as your default: your key would go there. To use it with your key, write it in your own config file or AUTOSE_BASE_URL."); let __k0 := 409; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 __k0; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
+    «saved» := (← Py.«logic».«user_config».«save_default_inference» ((Py.narrow «chosen»).«provider») ((Py.narrow «chosen»).«model») ((Py.narrow «chosen»).«base_url») Py.Value.none)
+  catch __e6 =>
+    if __e6.isa "ConfigurationError" then
+      let «exc» := __e6
+      (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := «exc».msg; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 400; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
+    else if __e6.isa "OSError" then
+      let «exc» := __e6
+      (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := ("could not save the default: " ++ «exc».msg); let __k0 := 500; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 __k0; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
+    else
+      throw __e6
+  let __cm11 ← Py.getAttr «self» "_lock"
+  let _ ← Py.ext "_thread.RLock.__enter__" [__cm11]
+  let __tok11 ← Py.token
+  try
+    let _ ← (do let __v23 ← (do let __v22 ← (do let __v20 ← (do let __v12 ← Py.getAttr «self» "_config"; (Py.fromValue __v12 : Py.M Py.«logic».«config».«AutoSEConfig»)); let __v21 ← (do let __o := (← (do let __v18 ← (do let __v14 ← (do let __v13 ← Py.getAttr «self» "_config"; (Py.fromValue __v13 : Py.M Py.«logic».«config».«AutoSEConfig»)); pure (__v14.«inference»)); let __v19 ← (do if (← Py.__eq__ ((Py.narrow «chosen»).«provider») «config».«inference».«provider») then (do let __v17 ← (do let __v16 ← (do let __v15 ← Py.getAttr «self» "_config"; (Py.fromValue __v15 : Py.M Py.«logic».«config».«AutoSEConfig»)); pure (__v16.«inference»)); pure (__v17.«context_limit»)) else pure none); pure ({ __v18 with «provider» := (Py.narrow «chosen»).«provider», «base_url» := (Py.narrow «chosen»).«base_url», «model» := (Py.narrow «chosen»).«model», «api_key» := (Py.narrow «chosen»).«api_key», «context_limit» := __v19 }))); Py.«logic».«inference».«settings».«InferenceSettings».«__post_init__» __o); Py.«logic».«config».«AutoSEConfig».«with_inference» __v20 __v21); pure ((Py.toValue (__v22 : Py.«logic».«config».«AutoSEConfig»)))); Py.setAttr «self» "_config" __v23)
+    Py.setAttr «self» "_setup" (Py.toValue ((some «setup») : (Option Py.«logic».«session».«SessionSetup»)))
+    if (← (do let __v26 ← (do let __v25 ← (do let __v24 ← Py.getAttr «self» "_open"; (Py.fromValue __v24 : Py.M (Py.Dict String Py.Value))); Py.__bool__ __v25); pure ((!__v26)))) then
+      Py.setAttr «self» "_problem" (Py.toValue ("" : String))
+      let _ ← Py.«gui».«bridge».«SessionBridge».«_open_session» «self» none true
+    pure ()
+  catch __e11 =>
+    Py.markExited __tok11
+    if !(Py.truthy (← Py.ext "_thread.RLock.__exit__" [__cm11, (Py.Value.str __e11.cls)])) then
+      throw __e11
+  finally
+    if !(← Py.exitedQ __tok11) then
+      let _ ← Py.ext "_thread.RLock.__exit__" [__cm11, Py.Value.none]
+  let _ ← Py.«gui».«bridge».«SessionBridge».«_broadcast_state» «self»
+  return (← (do let __v30 ← Py.«gui».«bridge».«SessionBridge».«providers» «self»; let __v31 ← (do let __v29 ← (do let __v28 ← (do let __v27 ← Py.ext "pathlib.Path.__str__" [«saved»]; (Py.fromValue __v27 : Py.M String)); pure ((Py.toValue (__v28 : String)))); pure ((Py.Dict.ofList [("saved_to", __v29)]))); pure ((__v30 |>.update __v31))))
+
+def Py.«gui».«bridge».«SessionBridge».«set_plan_review» [Py.Funcs] («self» : Py.Value) («enabled» : Bool) («session_id» : (Option String)) : Py.M (Py.Dict String Py.Value) := do
+  let mut «live» : Py.Value := default
   let __cm1 ← Py.getAttr «self» "_lock"
   let _ ← Py.ext "_thread.RLock.__enter__" [__cm1]
   let __tok1 ← Py.token
   try
-    «already» := (← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_open"; (Py.fromValue __v2 : Py.M (Py.Dict String Py.Value))); pure ((__v3.getD «reference» Py.Value.none))))
-    if !«already».isNone then
-      let _ ← (do let __v5 ← (do let __v4 ← Py.«gui».«bridge».«_Live».«id» «already»; pure ((Py.toValue (__v4 : String)))); Py.setAttr «self» "_focus" __v5)
-      return (← Py.«gui».«bridge».«SessionBridge».«_broadcast_state» «self»)
-    «record» := (← (do if (← Py.__eq__ «reference» "latest") then (do let __v7 ← (do let __v6 ← Py.getAttr «self» "_store"; Py.Value.asObject __v6 ["logic.persistence.FileSessionStore"]); Py.«logic».«persistence».«FileSessionStore».«latest» __v7) else (do let __v9 ← (do let __v8 ← Py.getAttr «self» "_store"; Py.Value.asObject __v8 ["logic.persistence.FileSessionStore"]); Py.«logic».«persistence».«FileSessionStore».«resolve» __v9 «reference»)))
-    if «record».isNone then
-      (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := ("no stored session matches '" ++ «reference» ++ "'"); let __k0 := 404; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 __k0; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
-    «existing» := (← (do let __v11 ← (do let __v10 ← Py.getAttr «self» "_open"; (Py.fromValue __v10 : Py.M (Py.Dict String Py.Value))); pure ((__v11.getD ((Py.narrow «record»).«id») Py.Value.none))))
-    if !«existing».isNone then
-      let _ ← (do let __v13 ← (do let __v12 ← Py.«gui».«bridge».«_Live».«id» «existing»; pure ((Py.toValue (__v12 : String)))); Py.setAttr «self» "_focus" __v13)
-      return (← Py.«gui».«bridge».«SessionBridge».«_broadcast_state» «self»)
-    if (← (do if (← (do let __v15 ← (do let __v14 ← Py.getAttr «self» "_setup"; (Py.fromValue __v14 : Py.M (Option Py.«logic».«session».«SessionSetup»))); pure (__v15.isNone))) then pure true else (do let __v19 ← (do let __v18 ← (do let __v17 ← (do let __v16 ← Py.getAttr «self» "_setup"; (Py.fromValue __v16 : Py.M (Option Py.«logic».«session».«SessionSetup»))); pure ((Py.narrow __v17))); Py.«logic».«session».«SessionSetup».«is_ready» __v18); pure ((!__v19))))) then
-      (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := "there is no runtime to resume against"; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 400; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
-    let _ ← Py.«gui».«bridge».«SessionBridge».«_require_desk_room» «self»
-    if (← (do let __v20 ← Py.«gui».«bridge».«SessionBridge».«_open_session» «self» (some (Py.narrow «record»)) true; pure (__v20.isNone))) then
-      (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 ← (do let __b22 ← (do let __v21 ← Py.getAttr «self» "_problem"; (Py.fromValue __v21 : Py.M String)); (do if (← Py.__bool__ __b22) then pure __b22 else pure "could not resume that session")); Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 400; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
+    «live» := (← Py.«gui».«bridge».«SessionBridge».«_target» «self» «session_id»)
+    Py.setAttr «live» "review_plans" (Py.toValue («enabled» : Bool))
+    let _ ← (do let __v4 ← (do let __v2 ← Py.getAttr «live» "session"; Py.Value.asObject __v2 ["logic.session.Session"]); let __v5 ← (do if «enabled» then (do let __o ← Py.alloc "gui.bridge._BridgePlanGate"; let _ ← (do let __v3 ← Py.ext "functools.partial" [(Py.methodValue «self» "gui.bridge.SessionBridge._review_plan"), «live»]; Py.«gui».«bridge».«_BridgePlanGate».«__init__» __o __v3); pure __o) else pure Py.Value.none); Py.«logic».«session».«Session».«review_plans_with» __v4 __v5)
     pure ()
   catch __e1 =>
     Py.markExited __tok1

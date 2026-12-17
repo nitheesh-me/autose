@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 846,
-    "in_scope": 737,
+    "claims": 850,
+    "in_scope": 740,
     "by_status": {
-      "out-of-scope": 109,
-      "proved": 737
+      "out-of-scope": 110,
+      "proved": 740
     },
     "settled_pct": 100.0,
     "modelled_modules": [
@@ -64,6 +64,7 @@
       "logic.requirements",
       "logic.saved_allowances",
       "logic.session",
+      "logic.settings",
       "logic.tiers",
       "logic.tuning",
       "logic.user_config",
@@ -85,16 +86,16 @@
       "tui.interrupt",
       "tui.keys"
     ],
-    "functions_in_modelled_modules": 718,
-    "functions_mirrored": 327,
-    "mirrors_diff_tested": 470,
-    "mirrors_total": 655,
-    "lean_theorems": 859,
+    "functions_in_modelled_modules": 729,
+    "functions_mirrored": 330,
+    "mirrors_diff_tested": 469,
+    "mirrors_total": 658,
+    "lean_theorems": 862,
     "sorry_free": true,
     "bridges": 17,
-    "bridgeable": 644,
+    "bridgeable": 647,
     "claims_on_extracted": 64,
-    "claims_proved": 737,
+    "claims_proved": 740,
     "headlines": {
       "missing": 1,
       "proved": 78
@@ -490,7 +491,8 @@
       "proved": 3
     },
     "DR-021": {
-      "proved": 11
+      "proved": 14,
+      "out-of-scope": 1
     },
     "DR-022": {
       "proved": 6
@@ -3565,6 +3567,64 @@
       ],
       "refuted_by": [],
       "reason": ""
+    },
+    {
+      "id": "DR-021.c12",
+      "dr": "DR-021",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "Each keeps its default, so a config file that does not name one behaves as before.",
+      "python": [
+        "logic.settings.setting"
+      ],
+      "proved_by": [
+        "AutoSE.Providers.Settings.unset_setting_is_its_default"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-021.c13",
+      "dr": "DR-021",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "a number below its minimum, a fraction above 1, a value of the wrong type, a key that is no setting, or a string with a control character is refused when the file is loaded.",
+      "python": [
+        "logic.settings.check_setting"
+      ],
+      "proved_by": [
+        "AutoSE.Providers.Settings.bad_values_refused"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-021.c14",
+      "dr": "DR-021",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "Settings for time, processes, disk, memory, the network or the shell check are read only from the user's own config file; in a workspace's file they are ignored, with a warning",
+      "python": [
+        "logic.settings.read_settings"
+      ],
+      "proved_by": [
+        "AutoSE.Providers.Settings.workspace_cannot_set_the_rest"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-021.c15",
+      "dr": "DR-021",
+      "kind": "safety",
+      "status": "out-of-scope",
+      "quote": "It does not write a config file inside the workspace.",
+      "python": [
+        "logic.config.own_config_file"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Decided on resolved filesystem paths (`_is_workspace_file`); tested in tests/test_gui_providers.py."
     },
     {
       "id": "DR-022.c1",
@@ -14015,6 +14075,12 @@
       "bridged": []
     },
     {
+      "python": "gui.bridge.SessionBridge.change_setting",
+      "status": "untouched",
+      "lean": [],
+      "bridged": []
+    },
+    {
       "python": "gui.bridge.SessionBridge.changes",
       "status": "mirrored",
       "lean": [
@@ -14266,6 +14332,12 @@
       "lean": [
         "AutoSE.Approval.Bridge.setYolo"
       ],
+      "bridged": []
+    },
+    {
+      "python": "gui.bridge.SessionBridge.settings_view",
+      "status": "untouched",
+      "lean": [],
       "bridged": []
     },
     {
@@ -16616,6 +16688,12 @@
       "bridged": []
     },
     {
+      "python": "logic.config.own_config_file",
+      "status": "untouched",
+      "lean": [],
+      "bridged": []
+    },
+    {
       "python": "logic.config.save_workspace_context_limit",
       "status": "mirrored+diff-tested",
       "lean": [
@@ -17171,7 +17249,7 @@
     },
     {
       "python": "logic.inference.settings.InferenceSettings.require_model",
-      "status": "mirrored+diff-tested",
+      "status": "mirrored",
       "lean": [
         "AutoSE.Providers.Config.InferenceSettings.requireModel"
       ],
@@ -17179,7 +17257,7 @@
     },
     {
       "python": "logic.inference.settings.InferenceSettings.with_context_limit",
-      "status": "mirrored+diff-tested",
+      "status": "mirrored",
       "lean": [
         "AutoSE.Providers.Config.InferenceSettings.withContextLimit"
       ],
@@ -17187,7 +17265,7 @@
     },
     {
       "python": "logic.inference.settings.InferenceSettings.with_model",
-      "status": "mirrored+diff-tested",
+      "status": "mirrored",
       "lean": [
         "AutoSE.Providers.Config.InferenceSettings.withModel"
       ],
@@ -17516,6 +17594,12 @@
       "lean": [
         "AutoSE.Session.Queue.sameFile"
       ],
+      "bridged": []
+    },
+    {
+      "python": "logic.prompt_overrides.built_in_prompts",
+      "status": "untouched",
+      "lean": [],
       "bridged": []
     },
     {
@@ -18148,6 +18232,54 @@
       "python": "logic.session.shared_offer",
       "status": "untouched",
       "lean": [],
+      "bridged": []
+    },
+    {
+      "python": "logic.settings.Setting.kind",
+      "status": "untouched",
+      "lean": [],
+      "bridged": []
+    },
+    {
+      "python": "logic.settings.check_setting",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Providers.Settings.checkSetting"
+      ],
+      "bridged": []
+    },
+    {
+      "python": "logic.settings.configure_settings",
+      "status": "untouched",
+      "lean": [],
+      "bridged": []
+    },
+    {
+      "python": "logic.settings.current_settings",
+      "status": "untouched",
+      "lean": [],
+      "bridged": []
+    },
+    {
+      "python": "logic.settings.example_section",
+      "status": "untouched",
+      "lean": [],
+      "bridged": []
+    },
+    {
+      "python": "logic.settings.read_settings",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Providers.Settings.readSettings"
+      ],
+      "bridged": []
+    },
+    {
+      "python": "logic.settings.setting",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Providers.Settings.setting"
+      ],
       "bridged": []
     },
     {
@@ -20892,7 +21024,7 @@
       "lean": [
         "AutoSE.Providers.Config.InferenceSettings.init"
       ],
-      "status": "mirrored+diff-tested",
+      "status": "mirrored",
       "bridged": []
     },
     {

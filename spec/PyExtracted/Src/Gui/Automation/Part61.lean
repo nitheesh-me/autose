@@ -3,207 +3,231 @@ import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
 import PyExtracted.Src.Logic.Common.Environment
-import PyExtracted.Src.Logic.Common.Sandbox
-import PyExtracted.Src.Logic.Common.Workspace
-import PyExtracted.Src.Gui.Automation.Part00
-import PyExtracted.Src.Gui.Automation.Part01
-import PyExtracted.Src.Gui.Automation.Part02
-import PyExtracted.Src.Gui.Automation.Part03
-import PyExtracted.Src.Gui.Automation.Part05
-import PyExtracted.Src.Gui.Automation.Part09
-import PyExtracted.Src.Gui.Automation.Part10
+import PyExtracted.Src.Logic.Settings
 import PyExtracted.Src.Gui.Automation.Part11
-import PyExtracted.Src.Gui.Automation.Part15
-import PyExtracted.Src.Gui.Automation.Part16
-import PyExtracted.Src.Gui.Automation.Part22
-import PyExtracted.Src.Gui.Automation.Part24
-import PyExtracted.Src.Gui.Automation.Part29
-import PyExtracted.Src.Gui.Automation.Part32
-import PyExtracted.Src.Gui.Automation.Part43
-import PyExtracted.Src.Gui.Automation.Part46
-import PyExtracted.Src.Gui.Automation.Part50
-import PyExtracted.Src.Gui.Automation.Part52
-import PyExtracted.Src.Gui.Automation.Part53
-import PyExtracted.Src.Gui.Automation.Part57
+import PyExtracted.Src.Gui.Automation.Part23
+import PyExtracted.Src.Gui.Automation.Part54
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
--- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
-def Py.«gui».«server».«Dashboard».«allowed_hosts» («self» : Py.Value) : Py.M (List String) := do
-  let mut «names» : (List String) := default
-  «names» := (Py.dedup Py.«gui».«server».«_LOOPBACK_NAMES»)
-  «names» := (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "host"; (Py.fromValue __v1 : Py.M String)); pure ((if «names».contains __v2 then «names» else «names» ++ [__v2]))))
-  if (← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "host"; (Py.fromValue __v3 : Py.M String)); Py.«gui».«server».«_serves_every_interface» __v4)) then
-    «names» := (if «names».contains "*" then «names» else «names» ++ ["*"])
-  return (Py.dedup «names»)
-
-def Py.«gui».«server».«Dashboard».«url» («self» : Py.Value) : Py.M String := do
-  let mut «bound» : Py.Value := default
-  let mut «_ds_1» : String := default
-  let mut «_ds_2» : Int := default
-  let mut «host» : String := default
-  let mut «port» : Int := default
-  let mut «shown» : String := default
-  «bound» := (← Py.ext "socketserver.TCPServer.server_address" [«self»])
-  «_ds_1» := (← (do let __v1 ← Py.Value.getItem «bound» (Py.toValue (0 : Int)); Py.Value.strM __v1))
-  «_ds_2» := (← (do let __v2 ← Py.Value.getItem «bound» (Py.toValue (1 : Int)); (Py.fromValue __v2 : Py.M Int)))
-  «host» := «_ds_1»
-  «port» := «_ds_2»
-  «shown» := (if ([("127.0.0.1", "::1").1, ("127.0.0.1", "::1").2].contains «host») then "localhost" else «host»)
-  if (Py.Str.contains «shown» ":") then
-    «shown» := ("[" ++ «shown» ++ "]")
-  return (← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "token"; (Py.fromValue __v3 : Py.M String)); pure (("http://" ++ «shown» ++ ":" ++ Py.PyStr.str «port» ++ "/?token=" ++ __v4))))
-
-def Py.«gui».«server».«DashboardHandler».«_plan» («self» : Py.Value) («body» : (Py.Dict String Py.Value)) : Py.M (Py.Dict String Py.Value) := do
-  let mut «identifier» : String := default
-  «identifier» := (← (do let __v1 ← (do if (← Py.__bool__ («body».getD "id" Py.Value.none)) then pure («body».getD "id" Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v1))
-  if (← (do let __v2 ← Py.__bool__ «identifier»; pure ((!__v2)))) then
-    (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := "which plan? an id is required"; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 400; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
-  return (← (do let __p9 ← Py.«gui».«server».«DashboardHandler».«_bridge» «self»; let __c4 ← (do let __v3 ← (do if (← Py.__bool__ («body».getD "action" Py.Value.none)) then pure («body».getD "action" Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v3); let __c6 ← (do let __v5 ← (do if (← Py.__bool__ («body».getD "feedback" Py.Value.none)) then pure («body».getD "feedback" Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v5); let __c8 ← (do let __v7 ← (do if (← Py.__bool__ («body».getD "plan" Py.Value.none)) then pure («body».getD "plan" Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v7); Py.«gui».«bridge».«SessionBridge».«resolve_plan» __p9 «identifier» __c4 __c6 __c8 : Py.M (Py.Dict String Py.Value)))
-
-def Py.«gui».«server».«DashboardHandler».«_stream_events» («self» : Py.Value) («query» : (Py.Dict String (List String))) : Py.M Unit := do
-  let mut «self» := «self»
-  let mut «since» : Int := default
-  let mut «subscriber» : Py.Value := default
-  let mut «sequence» : Int := default
-  let mut «frame» : (Py.Dict String Py.Value) := default
-  «since» := (← (do let __v5 ← (do let __v4 ← (do let __b3 ← (do let __v2 ← (do let __v1 ← Py.ext "http.server.BaseHTTPRequestHandler.headers" [«self»]; Py.ext "email.message.Message.get" [__v1, (Py.toValue ("Last-Event-ID" : String))]); (Py.fromValue __v2 : Py.M (Option String))); (do if (← Py.__bool__ __b3) then pure (Py.narrow __b3) else Py.«gui».«server».«_first» («query».get? "since"))); pure ((some __v4))); Py.«gui».«server».«_int_or_zero» __v5))
-  try
-    «subscriber» := (← (do let __v7 ← Py.«gui».«server».«DashboardHandler».«_bridge» «self»; Py.«gui».«bridge».«SessionBridge».«subscribe» __v7 «since»))
-  catch __e6 =>
-    if __e6.isa "BridgeError" then
-      let «exc» := __e6
-      let _ ← (do let __c9 ← (do let __v8 ← Py.Exc.attr «exc» "status"; (Py.fromValue __v8 : Py.M Int)); Py.«gui».«server».«DashboardHandler».«_send_json» «self» (Py.toValue ((Py.Dict.ofList [((Py.toValue ("error" : String)), (Py.toValue («exc».msg : String)))]) : (Py.Dict Py.Value Py.Value))) __c9 : Py.M Unit)
-      return ()
+-- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.prompt_overrides, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
+def Py.«logic».«common».«tools».«filesystem».«_match_in_child».«pump0» [Py.Funcs] («child» : Py.Value) («deadline» : Float) («overran» : Py.Value) («received» : Py.Value) : Py.M Unit := do
+  let mut «_ds_1» : (List Py.Bytes) := default
+  let mut «data» : Py.Bytes := default
+  let mut «lines» : (List Py.Bytes) := default
+  let mut «pending» : (List Py.Bytes) := default
+  let mut «rest» : Py.Bytes := default
+  let mut «source» : Int := default
+  if !(← (do let __v74 ← Py.ext "subprocess.Popen.stdout" [«child»]; pure (!__v74.isNone))) then
+    Py.builtinRaise "AssertionError" ""
+  «source» := (← (do let __v76 ← (do let __v75 ← Py.ext "subprocess.Popen.stdout" [«child»]; Py.ext "typing.IO.fileno" [__v75]); (Py.fromValue __v76 : Py.M Int)))
+  «pending» := []
+  for _ in Py.forever do
+    if !true then break
+    «data» := (← (do let __v77 ← Py.ext "os.read" [(Py.toValue («source» : Int)), (Py.toValue (65536 : Int))]; (Py.fromValue __v77 : Py.M Py.Bytes)))
+    if (← (do let __v78 ← Py.__bool__ «data»; pure ((!__v78)))) then
+      break
+    if !(Py.Bytes.contains «data» (⟨[10]⟩ : Py.Bytes)) then
+      «pending» := «pending» ++ [«data»]
     else
-      throw __e6
-  let _ ← (do let __v10 ← Py.ext "http.server.BaseHTTPRequestHandler.send_response" [«self», (Py.toValue ((200 : Int) : Int))]; (Py.fromValue __v10 : Py.M Unit))
-  let _ ← (do let __v11 ← Py.ext "http.server.BaseHTTPRequestHandler.send_header" [«self», (Py.toValue ("Content-Type" : String)), (Py.toValue ("text/event-stream; charset=utf-8" : String))]; (Py.fromValue __v11 : Py.M Unit))
-  let _ ← (do let __v12 ← Py.ext "http.server.BaseHTTPRequestHandler.send_header" [«self», (Py.toValue ("Cache-Control" : String)), (Py.toValue ("no-store" : String))]; (Py.fromValue __v12 : Py.M Unit))
-  let _ ← (do let __v13 ← Py.ext "http.server.BaseHTTPRequestHandler.send_header" [«self», (Py.toValue ("Connection" : String)), (Py.toValue ("close" : String))]; (Py.fromValue __v13 : Py.M Unit))
-  let _ ← (do let __v14 ← Py.ext "http.server.BaseHTTPRequestHandler.send_header" [«self», (Py.toValue ("X-Accel-Buffering" : String)), (Py.toValue ("no" : String))]; (Py.fromValue __v14 : Py.M Unit))
-  let _ ← (do let __v15 ← Py.ext "http.server.BaseHTTPRequestHandler.end_headers" [«self»]; (Py.fromValue __v15 : Py.M Unit))
-  Py.setAttr «self» "close_connection" (Py.toValue (true : Bool))
-  try
-    let _ ← Py.«gui».«server».«DashboardHandler».«_write_frame» «self» 0 (Py.Dict.ofList [("kind", (Py.toValue ("open" : String))), ("sequence", (Py.toValue («since» : Int)))])
-    for _ in Py.forever do
-      if !(← (do let __v19 ← (do let __v18 ← (do let __v17 ← Py.ext "socketserver.BaseRequestHandler.server" [«self»]; Py.ext "socketserver.BaseServer.stopping" [__v17]); Py.__bool__ __v18); pure ((!__v19)))) then break
-      try
-        let __t23 ← (do let __v22 ← (do let __v21 ← Py.getAttr «subscriber» "frames"; Py.ext "queue.Queue.get" [__v21, (Py.Value.dict [(Py.Value.str "timeout", (Py.toValue (Py.«gui».«server».«_STREAM_PING_SECONDS» : Float)))])]); (Py.fromValue __v22 : Py.M (Int × (Py.Dict String Py.Value))))
-        «sequence» := __t23.1
-        «frame» := __t23.2
-      catch __e20 =>
-        if __e20.isa "Empty" then
-          let _ ← (do let __v25 ← (do let __v24 ← Py.ext "socketserver.StreamRequestHandler.wfile" [«self»]; Py.ext "io.BufferedIOBase.write" [__v24, (Py.toValue ((⟨[58, 32, 112, 105, 110, 103, 10, 10]⟩ : Py.Bytes) : Py.Bytes))]); (Py.fromValue __v25 : Py.M Int))
-          let _ ← (do let __v27 ← (do let __v26 ← Py.ext "socketserver.StreamRequestHandler.wfile" [«self»]; Py.ext "io.BufferedIOBase.flush" [__v26]); (Py.fromValue __v27 : Py.M Unit))
-          continue
-        else
-          throw __e20
-      if (← (do let __v28 ← Py.getAttr «subscriber» "lagged"; (Py.fromValue __v28 : Py.M Bool))) then
-        Py.setAttr «subscriber» "lagged" (Py.toValue (false : Bool))
-        let _ ← Py.«gui».«server».«DashboardHandler».«_write_frame» «self» 0 (Py.Dict.ofList [("kind", (Py.toValue ("lagged" : String)))])
-      let _ ← Py.«gui».«server».«DashboardHandler».«_write_frame» «self» «sequence» «frame»
-  catch __e16 =>
-    if __e16.isa "BrokenPipeError" || __e16.isa "ConnectionResetError" || __e16.isa "TimeoutError" || __e16.isa "OSError" then
-      pure ()
-    else
-      throw __e16
-  finally
-    let _ ← (do let __v29 ← Py.«gui».«server».«DashboardHandler».«_bridge» «self»; Py.«gui».«bridge».«SessionBridge».«unsubscribe» __v29 «subscriber»)
+      «_ds_1» := (← Py.Bytes.split (Py.Bytes.join (⟨[]⟩ : Py.Bytes) («pending» ++ [«data»])) (⟨[10]⟩ : Py.Bytes))
+      if (← (do let __v79 ← Py.len «_ds_1»; pure (decide (__v79 < 1)))) then
+        (do let __x0 ← (do let __v81 ← (do let __v80 ← Py.len «_ds_1»; pure (Py.PyStr.str __v80)); pure (("not enough values to unpack (expected at least 1, got " ++ __v81 ++ ")"))); let __m := __x0; Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+      «lines» := (← (do let __v84 ← (do let __v83 ← (do let __v82 ← Py.len «_ds_1»; pure ((__v82 - 1))); pure ((some __v83))); pure ((Py.List.slice «_ds_1» (some 0) __v84))))
+      «rest» := (← (do let __v86 ← (do let __v85 ← Py.len «_ds_1»; pure ((__v85 - 1))); Py.List.getItem «_ds_1» __v86))
+      «pending» := (← (do let __v87 ← Py.__bool__ «rest»; pure ((if __v87 then [«rest»] else []))))
+      let _ ← (do let __v88 ← Py.ext "_queue.SimpleQueue.put" [«received», (Py.toValue («lines» : (List Py.Bytes)))]; (Py.fromValue __v88 : Py.M Unit))
+    if (← (do let __v90 ← (do let __v89 ← Py.ext "time.monotonic" []; (Py.fromValue __v89 : Py.M Float)); pure (decide (__v90 ≥ «deadline»)))) then
+      let _ ← (do let __v91 ← Py.ext "threading.Event.set" [«overran»]; (Py.fromValue __v91 : Py.M Unit))
+      let _ ← (do let __v92 ← Py.ext "subprocess.Popen.kill" [«child»]; (Py.fromValue __v92 : Py.M Unit))
+      break
+  let _ ← (do let __v93 ← Py.ext "_queue.SimpleQueue.put" [«received», (Py.toValue (() : Unit))]; (Py.fromValue __v93 : Py.M Unit))
   return ()
 
-def Py.«logic».«automation».«_command» [Py.Funcs] («value» : Py.Value) : Py.M String := do
-  let mut «text» : String := default
-  let mut «refusal» : (Option String) := default
-  «text» := (← Py.«logic».«automation».«_text» (Py.Dict.ofList [("command", «value»)]) "command" Py.«logic».«automation».«_COMMAND_LIMIT» "command")
-  «refusal» := (← Py.«logic».«common».«tools».«shell».«refuse_escaping_command» «text» Py.Value.none Py.Value.none)
-  if (← Py.__bool__ «refusal») then
-    (do let __x0 := (Py.Str.removeprefix (Py.narrow «refusal») "Error: "); let __m := __x0; Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
-  return «text»
-
-def Py.«logic».«automation».«run_watch_command» [Py.Funcs] («command» : String) («root» : Py.Value) («timeout» : Float) : Py.M Py.«logic».«automation».«CommandResult» := do
-  let mut «refusal» : (Option String) := default
-  let mut «unconfined» : (Option String) := default
-  let mut «boxed» : (Option (List String)) := default
-  let mut «completed» : Py.Value := default
-  let mut «output» : String := default
-  «refusal» := (← Py.«logic».«common».«tools».«shell».«refuse_escaping_command» «command» Py.Value.none Py.Value.none)
-  if (← Py.__bool__ «refusal») then
-    (do let __x0 := (Py.Str.removeprefix (Py.narrow «refusal») "Error: "); let __m := __x0; Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
-  «unconfined» := (← Py.«logic».«common».«sandbox».«refusal»)
-  if (← Py.__bool__ «unconfined») then
-    return ({ «exit_code» := (-1), «output» := (Py.Str.removeprefix (Py.narrow «unconfined») "Error: ") } : Py.«logic».«automation».«CommandResult»)
-  «boxed» := (← Py.«logic».«common».«sandbox».«shell» «command» «root» Py.Value.none true)
+def Py.«logic».«common».«tools».«filesystem».«_match_in_child».«feed1» [Py.Funcs] («child» : Py.Value) («job» : String) («overran» : Py.Value) («paths» : (List Py.Value)) («read» : Py.Value) : Py.M Unit := do
+  let mut «content» : (Option String) := default
+  if !(← (do let __v94 ← Py.ext "subprocess.Popen.stdin" [«child»]; pure (!__v94.isNone))) then
+    Py.builtinRaise "AssertionError" ""
   try
-    «completed» := (← (do let __v3 ← (do if (← Py.__bool__ «boxed») then pure (Py.toValue («boxed» : (Option (List String)))) else pure (Py.toValue («command» : String))); let __v4 ← (do let __v2 ← Py.«logic».«common».«environment».«child_environment» false; pure ((Py.toValue (__v2 : (Py.Dict String String))))); Py.ext "subprocess.run" [__v3, (Py.Value.dict [(Py.Value.str "shell", (Py.toValue («boxed».isNone : Bool))), (Py.Value.str "cwd", «root»), (Py.Value.str "capture_output", (Py.toValue (true : Bool))), (Py.Value.str "text", (Py.toValue (true : Bool))), (Py.Value.str "timeout", (Py.toValue («timeout» : Float))), (Py.Value.str "env", __v4), (Py.Value.str "start_new_session", (Py.toValue («boxed».isSome : Bool)))])]))
-  catch __e1 =>
-    if __e1.isa "TimeoutExpired" then
-      return (← (do let __v6 ← (do let __v5 ← Py.formatFloat «timeout» "g"; pure (("the command timed out after " ++ __v5 ++ " seconds"))); pure (({ «exit_code» := (-1), «output» := __v6 } : Py.«logic».«automation».«CommandResult»))))
-    else if __e1.isa "OSError" then
-      let «exc» := __e1
-      return ({ «exit_code» := (-1), «output» := ("the command could not run: " ++ «exc».msg) } : Py.«logic».«automation».«CommandResult»)
+    let _ ← (do let __v100 ← (do let __v98 ← Py.ext "subprocess.Popen.stdin" [«child»]; let __v99 ← (do let __v97 ← (do let __v96 ← Py.Str.encode «job» "utf-8" "strict"; pure ((__v96 ++ (⟨[10]⟩ : Py.Bytes)))); pure ((Py.toValue (__v97 : Py.Bytes)))); Py.ext "typing.IO.write" [__v98, __v99]); (Py.fromValue __v100 : Py.M Int))
+    for («index», «path») in (Py.List.enumerate «paths») do
+      if (← (do if (← (do let __v101 ← Py.ext "threading.Event.is_set" [«overran»]; (Py.fromValue __v101 : Py.M Bool))) then pure true else (do let __v103 ← (do let __v102 ← Py.ext "subprocess.Popen.poll" [«child»]; (Py.fromValue __v102 : Py.M (Option Int))); pure (__v103.isSome)))) then
+        break
+      «content» := (← (do let __v104 ← Py.callValue «read» [«path»]; (Py.fromValue __v104 : Py.M (Option String))))
+      if «content».isNone then
+        continue
+      let _ ← (do let __v111 ← (do let __v109 ← Py.ext "subprocess.Popen.stdin" [«child»]; let __v110 ← (do let __v108 ← (do let __v107 ← (do let __v106 ← (do let __v105 ← Py.ext "json.dumps" [(Py.toValue ([(Py.toValue («index» : Int)), (Py.toValue ((Py.narrow «content») : String))] : (List Py.Value)))]; (Py.fromValue __v105 : Py.M String)); Py.Str.encode __v106 "utf-8" "strict"); pure ((__v107 ++ (⟨[10]⟩ : Py.Bytes)))); pure ((Py.toValue (__v108 : Py.Bytes)))); Py.ext "typing.IO.write" [__v109, __v110]); (Py.fromValue __v111 : Py.M Int))
+  catch __e95 =>
+    if __e95.isa "OSError" || __e95.isa "ValueError" then
+      pure ()
     else
-      throw __e1
-  «output» := (← (do let __b8 ← (do let __v7 ← Py.ext "subprocess.CompletedProcess.stdout" [«completed»]; (Py.fromValue __v7 : Py.M String)); (do if (← Py.__bool__ __b8) then pure __b8 else pure "")))
-  if (← (do let __v10 ← (do let __v9 ← Py.ext "subprocess.CompletedProcess.stderr" [«completed»]; (Py.fromValue __v9 : Py.M String)); Py.__bool__ __v10)) then
-    «output» := (← (do let __v15 ← (do let __v13 ← (do let __v11 ← Py.__bool__ «output»; pure ((if __v11 then "\n" else ""))); let __v14 ← (do let __v12 ← Py.ext "subprocess.CompletedProcess.stderr" [«completed»]; (Py.fromValue __v12 : Py.M String)); pure ((__v13 ++ __v14))); pure ((«output» ++ __v15))))
-  return (← (do let __v17 ← (do let __v16 ← Py.ext "subprocess.CompletedProcess.returncode" [«completed»]; (Py.fromValue __v16 : Py.M Int)); pure (({ «exit_code» := __v17, «output» := «output» } : Py.«logic».«automation».«CommandResult»))))
-
-def Py.«logic».«common».«tools».«background».«process_output» («process_id» : String) («lines» : Int) («wait» : (Option Float)) («workspace» : Py.«logic».«common».«workspace».«Workspace») («processes» : Py.Value) : Py.M String := do
-  let mut «process» : Py.Value := default
-  let mut «count» : Int := default
-  let mut «waited» : Float := default
-  let mut «tail» : (List String) := default
-  let mut «total» : Int := default
-  let mut «new» : Bool := default
-  let mut «head» : String := default
-  let mut «since» : String := default
-  let mut «shown» : String := default
-  if «processes».isNone then
-    return Py.«logic».«common».«tools».«background».«_NO_MANAGER»
-  if (← (do let __v3 ← (do let __v2 ← (do let __v1 ← (do if (← Py.__bool__ «process_id») then pure «process_id» else pure ""); pure ((Py.Str.strip __v1))); Py.__bool__ __v2); pure ((!__v3)))) then
-    return (← Py.«logic».«common».«tools».«background».«_listing» «processes»)
+      throw __e95
   try
-    «process» := (← Py.«logic».«common».«processes».«ProcessManager».«get» «processes» «process_id»)
-  catch __e4 =>
-    if __e4.isa "ProcessError" then
-      let «exc» := __e4
-      return (← (do let __v5 ← Py.«logic».«common».«tools».«background».«_listing» «processes»; pure (("Error: " ++ «exc».msg ++ ". " ++ __v5))))
+    let _ ← (do let __v114 ← (do let __v113 ← Py.ext "subprocess.Popen.stdin" [«child»]; Py.ext "typing.IO.close" [__v113]); (Py.fromValue __v114 : Py.M Unit))
+  catch __e112 =>
+    if __e112.isa "OSError" then
+      pure ()
     else
-      throw __e4
-  «count» := (← Py.«logic».«common».«tools».«background».«_clamp» (Py.toValue («lines» : Int)))
-  «waited» := (← (do let __c6 ← Py.«logic».«common».«tools».«background».«_wait_seconds» (Py.toValue («wait» : (Option Float))); Py.«logic».«common».«tools».«background».«_wait_for_news» «process» __c6 : Py.M Float))
-  «tail» := (← Py.«logic».«common».«processes».«BackgroundProcess».«tail» «process» «count»)
-  «total» := (← Py.«logic».«common».«processes».«BackgroundProcess».«line_count» «process»)
-  «new» := (← (do let __v8 ← (do let __v7 ← Py.getAttr «process» "shown_lines"; (Py.fromValue __v7 : Py.M Int)); pure (decide («total» > __v8))))
-  Py.setAttr «process» "shown_lines" (Py.toValue («total» : Int))
-  «head» := (← (do let __v14 ← (do let __v9 ← Py.getAttr «process» "id"; (Py.fromValue __v9 : Py.M String)); let __v15 ← (do let __v10 ← Py.getAttr «process» "command"; (Py.fromValue __v10 : Py.M String)); let __v16 ← Py.«logic».«common».«tools».«background».«_said» «process»; let __v17 ← (do let __v12 ← (do let __v11 ← Py.getAttr «process» "started_at"; (Py.fromValue __v11 : Py.M Float)); Py.«logic».«common».«tools».«background».«_ago» __v12); let __v18 ← Py.formatInt «total» ","; let __v19 ← (do let __v13 ← (do pure (!(← Py.__eq__ «total» 1))); pure ((if __v13 then "s" else ""))); pure (("Process " ++ __v14 ++ ": " ++ __v15 ++ "\nStatus: " ++ __v16 ++ " · started " ++ __v17 ++ " · " ++ __v18 ++ " line" ++ __v19 ++ " of output"))))
-  if (← (do let __v20 ← Py.«logic».«common».«processes».«BackgroundProcess».«running» «process»; pure ((__v20 && (!«new»))))) then
-    «since» := (← (do if decide («waited» ≥ (Float.ofInt 1)) then (do let __v21 ← Py.formatFloat «waited» ".0f"; pure (("in the last " ++ __v21 ++ " s"))) else pure "since you last looked"))
-    «head» := («head» ++ ("\nNothing new " ++ «since» ++ "; " ++ Py.«logic».«common».«tools».«background».«STILL_WORKING» ++ " Some commands print only when they finish: call process_output again to keep waiting. Stopping it throws its work away."))
-  if (← (do let __v22 ← Py.__bool__ «tail»; pure ((!__v22)))) then
-    return («head» ++ "\n(no output yet)")
-  «shown» := (← (do if (← (do let __v23 ← Py.len «tail»; pure (decide («total» > __v23)))) then (do let __v25 ← (do let __v24 ← Py.len «tail»; pure (Py.PyStr.str __v24)); pure (("last " ++ __v25))) else pure "all"))
-  return ((«head» ++ "\nOutput (" ++ «shown» ++ "):\n") ++ (Py.Str.join "\n" «tail»))
+      throw __e112
+  return ()
 
-def Py.«logic».«common».«tools».«background».«stop_process» («process_id» : String) («workspace» : Py.«logic».«common».«workspace».«Workspace») («processes» : Py.Value) : Py.M String := do
-  let mut «process» : Py.Value := default
-  let mut «tail» : (List String) := default
-  let mut «last» : String := default
-  if «processes».isNone then
-    return Py.«logic».«common».«tools».«background».«_NO_MANAGER»
+def Py.«logic».«common».«tools».«filesystem».«_match_in_child» [Py.Funcs] («pattern» : String) («paths» : (List Py.Value)) («cap» : Int) («read» : Py.Value) : Py.M ((List (Int × Int × String)) × String) := do
+  let mut «job» : String := default
+  let mut «utf8» : (List String) := default
+  let mut «flags» : Int := default
+  let mut «child» : Py.Value := default
+  let mut «held» : Py.Value := default
+  let mut «budget» : Float := default
+  let mut «deadline» : Float := default
+  let mut «received» : Py.Value := default
+  let mut «overran» : Py.Value := default
+  let mut «reader» : Py.Value := default
+  let mut «writer» : Py.Value := default
+  let mut «hits» : (List (Int × Int × String)) := default
+  let mut «outcome» : String := default
+  let mut «started» : Bool := default
+  let mut «silence» : Float := default
+  let mut «left» : Float := default
+  let mut «batch» : (Option (List Py.Bytes)) := default
+  let mut «index» : Py.Value := default
+  let mut «number» : Py.Value := default
+  let mut «line» : Py.Value := default
+  «job» := (← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.«logic».«common».«tools».«filesystem».«_child_cpu_seconds»; pure ((Py.toValue (__v1 : Int)))); pure ((Py.Dict.ofList [((Py.toValue ("pattern" : String)), (Py.toValue («pattern» : String))), ((Py.toValue ("cap" : String)), (Py.toValue («cap» : Int))), ((Py.toValue ("every" : String)), (Py.toValue (Py.«logic».«common».«tools».«filesystem».«_PROGRESS_LINES» : Int))), ((Py.toValue ("cpu" : String)), __v2)]))); pure ((Py.toValue (__v3 : (Py.Dict Py.Value Py.Value))))); Py.ext "json.dumps" [__v4]); (Py.fromValue __v5 : Py.M String)))
   try
-    «process» := (← Py.«logic».«common».«processes».«ProcessManager».«get» «processes» «process_id»)
-  catch __e1 =>
-    if __e1.isa "ProcessError" then
-      let «exc» := __e1
-      return (← (do let __v2 ← Py.«logic».«common».«tools».«background».«_listing» «processes»; pure (("Error: " ++ «exc».msg ++ ". " ++ __v2))))
+    «utf8» := (← (do let __v9 ← (do let __v8 ← (do let __v7 ← Py.ext "sys._flags.utf8_mode" [(Py.Value.handle "sys._flags" 3593442079)]; (Py.fromValue __v7 : Py.M Int)); Py.__bool__ __v8); pure ((if __v9 then ["-X", "utf8"] else []))))
+    «flags» := 0
+    if (← (do let __v11 ← (do let __v10 ← (Py.readGlobal "sys.platform"); (Py.fromValue __v10 : Py.M String)); pure ((← Py.__eq__ __v11 "win32")))) then
+      Py.Value.platformDead
+    «child» := (← (do let __v23 ← (do let __v18 ← (do let __v14 ← (do let __v13 ← (do let __v12 ← Py.«logic».«common».«tools».«filesystem».«_interpreter»; pure ([__v12, "-I"])); pure ((__v13 ++ «utf8»))); pure ((__v14 ++ ["-c", Py.«logic».«common».«tools».«filesystem».«_MATCHER»]))); pure ((Py.toValue (__v18 : (List String))))); let __v24 ← (do let __v19 ← (do let __v15 ← (Py.readGlobal "subprocess.PIPE"); (Py.fromValue __v15 : Py.M Int)); pure ((Py.toValue (__v19 : Int)))); let __v25 ← (do let __v20 ← (do let __v16 ← (Py.readGlobal "subprocess.PIPE"); (Py.fromValue __v16 : Py.M Int)); pure ((Py.toValue (__v20 : Int)))); let __v26 ← (do let __v21 ← (do let __v17 ← (Py.readGlobal "subprocess.DEVNULL"); (Py.fromValue __v17 : Py.M Int)); pure ((Py.toValue (__v21 : Int)))); let __v27 ← (do let __v22 ← Py.«logic».«common».«environment».«child_environment» false; pure ((Py.toValue (__v22 : (Py.Dict String String))))); Py.ext "subprocess.Popen" [__v23, (Py.Value.dict [(Py.Value.str "stdin", __v24), (Py.Value.str "stdout", __v25), (Py.Value.str "stderr", __v26), (Py.Value.str "env", __v27), (Py.Value.str "creationflags", (Py.toValue («flags» : Int)))])]))
+    «held» := (Py.toValue (() : Unit))
+    if (← (do let __v29 ← (do let __v28 ← (Py.readGlobal "sys.platform"); (Py.fromValue __v28 : Py.M String)); pure ((← Py.__eq__ __v29 "win32")))) then
+      Py.Value.platformDead
+  catch __e6 =>
+    if __e6.isa "OSError" then
+      return ([], "failed")
     else
-      throw __e1
-  if (← (do let __v3 ← Py.«logic».«common».«processes».«BackgroundProcess».«alive» «process»; pure ((!__v3)))) then
-    return (← (do let __v5 ← (do let __v4 ← Py.getAttr «process» "id"; (Py.fromValue __v4 : Py.M String)); let __v6 ← Py.«logic».«common».«tools».«background».«_said» «process»; pure (("Process " ++ __v5 ++ " has already ended (" ++ __v6 ++ "); nothing to stop."))))
-  let _ ← (do let __v8 ← (do let __v7 ← Py.getAttr «process» "id"; (Py.fromValue __v7 : Py.M String)); Py.«logic».«common».«processes».«ProcessManager».«stop» «processes» __v8 true)
-  «tail» := (← Py.«logic».«common».«processes».«BackgroundProcess».«tail» «process» 10)
-  «last» := (← (do let __v9 ← Py.__bool__ «tail»; pure ((if __v9 then ("\nIts last lines:\n" ++ (Py.Str.join "\n" «tail»)) else ""))))
-  return (← (do let __v12 ← (do let __v10 ← Py.getAttr «process» "id"; (Py.fromValue __v10 : Py.M String)); let __v13 ← (do let __v11 ← Py.getAttr «process» "command"; (Py.fromValue __v11 : Py.M String)); pure (("Stopped process " ++ __v12 ++ " (" ++ __v13 ++ ")." ++ «last»))))
+      throw __e6
+  «budget» := (← (do let __v30 ← Py.«logic».«settings».«setting» "search.timeout_seconds" (Py.toValue (Py.«logic».«common».«tools».«filesystem».«SEARCH_TIMEOUT_SECONDS» : Float)) (Py.toValue (Py.«logic».«settings».«DEFAULT» : Py.«logic».«settings».«Default»)); (Py.fromValue __v30 : Py.M Float)))
+  «deadline» := (← (do let __v32 ← (do let __v31 ← Py.ext "time.monotonic" []; (Py.fromValue __v31 : Py.M Float)); pure ((__v32 + «budget»))))
+  «received» := (← Py.ext "queue.SimpleQueue" [])
+  «overran» := (← Py.ext "threading.Event" [])
+  let «pump» : (Py.M Unit) := do
+    let mut «source» : Int := default
+    let mut «pending» : (List Py.Bytes) := default
+    let mut «data» : Py.Bytes := default
+    let mut «_ds_1» : (List Py.Bytes) := default
+    let mut «lines» : (List Py.Bytes) := default
+    let mut «rest» : Py.Bytes := default
+    if !(← (do let __v33 ← Py.ext "subprocess.Popen.stdout" [«child»]; pure (!__v33.isNone))) then
+      Py.builtinRaise "AssertionError" ""
+    «source» := (← (do let __v35 ← (do let __v34 ← Py.ext "subprocess.Popen.stdout" [«child»]; Py.ext "typing.IO.fileno" [__v34]); (Py.fromValue __v35 : Py.M Int)))
+    «pending» := []
+    for _ in Py.forever do
+      if !true then break
+      «data» := (← (do let __v36 ← Py.ext "os.read" [(Py.toValue («source» : Int)), (Py.toValue (65536 : Int))]; (Py.fromValue __v36 : Py.M Py.Bytes)))
+      if (← (do let __v37 ← Py.__bool__ «data»; pure ((!__v37)))) then
+        break
+      if !(Py.Bytes.contains «data» (⟨[10]⟩ : Py.Bytes)) then
+        «pending» := «pending» ++ [«data»]
+      else
+        «_ds_1» := (← Py.Bytes.split (Py.Bytes.join (⟨[]⟩ : Py.Bytes) («pending» ++ [«data»])) (⟨[10]⟩ : Py.Bytes))
+        if (← (do let __v38 ← Py.len «_ds_1»; pure (decide (__v38 < 1)))) then
+          (do let __x0 ← (do let __v40 ← (do let __v39 ← Py.len «_ds_1»; pure (Py.PyStr.str __v39)); pure (("not enough values to unpack (expected at least 1, got " ++ __v40 ++ ")"))); let __m := __x0; Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+        «lines» := (← (do let __v43 ← (do let __v42 ← (do let __v41 ← Py.len «_ds_1»; pure ((__v41 - 1))); pure ((some __v42))); pure ((Py.List.slice «_ds_1» (some 0) __v43))))
+        «rest» := (← (do let __v45 ← (do let __v44 ← Py.len «_ds_1»; pure ((__v44 - 1))); Py.List.getItem «_ds_1» __v45))
+        «pending» := (← (do let __v46 ← Py.__bool__ «rest»; pure ((if __v46 then [«rest»] else []))))
+        let _ ← (do let __v47 ← Py.ext "_queue.SimpleQueue.put" [«received», (Py.toValue («lines» : (List Py.Bytes)))]; (Py.fromValue __v47 : Py.M Unit))
+      if (← (do let __v49 ← (do let __v48 ← Py.ext "time.monotonic" []; (Py.fromValue __v48 : Py.M Float)); pure (decide (__v49 ≥ «deadline»)))) then
+        let _ ← (do let __v50 ← Py.ext "threading.Event.set" [«overran»]; (Py.fromValue __v50 : Py.M Unit))
+        let _ ← (do let __v51 ← Py.ext "subprocess.Popen.kill" [«child»]; (Py.fromValue __v51 : Py.M Unit))
+        break
+    let _ ← (do let __v52 ← Py.ext "_queue.SimpleQueue.put" [«received», (Py.toValue (() : Unit))]; (Py.fromValue __v52 : Py.M Unit))
+    return ()
+  let «feed» : (Py.M Unit) := do
+    let mut «content» : (Option String) := default
+    if !(← (do let __v53 ← Py.ext "subprocess.Popen.stdin" [«child»]; pure (!__v53.isNone))) then
+      Py.builtinRaise "AssertionError" ""
+    try
+      let _ ← (do let __v59 ← (do let __v57 ← Py.ext "subprocess.Popen.stdin" [«child»]; let __v58 ← (do let __v56 ← (do let __v55 ← Py.Str.encode «job» "utf-8" "strict"; pure ((__v55 ++ (⟨[10]⟩ : Py.Bytes)))); pure ((Py.toValue (__v56 : Py.Bytes)))); Py.ext "typing.IO.write" [__v57, __v58]); (Py.fromValue __v59 : Py.M Int))
+      for («index», «path») in (Py.List.enumerate «paths») do
+        if (← (do if (← (do let __v60 ← Py.ext "threading.Event.is_set" [«overran»]; (Py.fromValue __v60 : Py.M Bool))) then pure true else (do let __v62 ← (do let __v61 ← Py.ext "subprocess.Popen.poll" [«child»]; (Py.fromValue __v61 : Py.M (Option Int))); pure (__v62.isSome)))) then
+          break
+        «content» := (← (do let __v63 ← Py.callValue «read» [«path»]; (Py.fromValue __v63 : Py.M (Option String))))
+        if «content».isNone then
+          continue
+        let _ ← (do let __v70 ← (do let __v68 ← Py.ext "subprocess.Popen.stdin" [«child»]; let __v69 ← (do let __v67 ← (do let __v66 ← (do let __v65 ← (do let __v64 ← Py.ext "json.dumps" [(Py.toValue ([(Py.toValue («index» : Int)), (Py.toValue ((Py.narrow «content») : String))] : (List Py.Value)))]; (Py.fromValue __v64 : Py.M String)); Py.Str.encode __v65 "utf-8" "strict"); pure ((__v66 ++ (⟨[10]⟩ : Py.Bytes)))); pure ((Py.toValue (__v67 : Py.Bytes)))); Py.ext "typing.IO.write" [__v68, __v69]); (Py.fromValue __v70 : Py.M Int))
+    catch __e54 =>
+      if __e54.isa "OSError" || __e54.isa "ValueError" then
+        pure ()
+      else
+        throw __e54
+    try
+      let _ ← (do let __v73 ← (do let __v72 ← Py.ext "subprocess.Popen.stdin" [«child»]; Py.ext "typing.IO.close" [__v72]); (Py.fromValue __v73 : Py.M Unit))
+    catch __e71 =>
+      if __e71.isa "OSError" then
+        pure ()
+      else
+        throw __e71
+    return ()
+  «reader» := (← Py.ext "threading.Thread" [(Py.Value.dict [(Py.Value.str "target", (Py.Value.record "builtins.function" [("__qualname__", Py.Value.str "logic.common.tools.filesystem._match_in_child.<locals>.pump"), ("__lean__", Py.Value.str "Py.«logic».«common».«tools».«filesystem».«_match_in_child».«pump0»"), ("__captured__", Py.Value.list [«child», (Py.toValue («deadline» : Float)), «overran», «received»]), ("__kwdefaults__", Py.Value.dict [])])), (Py.Value.str "name", (Py.toValue ("search_files" : String))), (Py.Value.str "daemon", (Py.toValue (true : Bool)))])])
+  «writer» := (← Py.ext "threading.Thread" [(Py.Value.dict [(Py.Value.str "target", (Py.Value.record "builtins.function" [("__qualname__", Py.Value.str "logic.common.tools.filesystem._match_in_child.<locals>.feed"), ("__lean__", Py.Value.str "Py.«logic».«common».«tools».«filesystem».«_match_in_child».«feed1»"), ("__captured__", Py.Value.list [«child», (Py.toValue («job» : String)), «overran», (Py.toValue («paths» : (List Py.Value))), «read»]), ("__kwdefaults__", Py.Value.dict [])])), (Py.Value.str "name", (Py.toValue ("search_files_job" : String))), (Py.Value.str "daemon", (Py.toValue (true : Bool)))])])
+  «hits» := []
+  «outcome» := "done"
+  try
+    let _ ← (do let __v115 ← Py.ext "threading.Thread.start" [«reader»]; (Py.fromValue __v115 : Py.M Unit))
+    let _ ← (do let __v116 ← Py.ext "threading.Thread.start" [«writer»]; (Py.fromValue __v116 : Py.M Unit))
+    «started» := false
+    for _ in Py.forever do
+      if !(← Py.__eq__ «outcome» "done") then break
+      «silence» := (← (do if «started» then (do let __v117 ← Py.«logic».«settings».«setting» "search.stall_seconds" (Py.toValue (Py.«logic».«common».«tools».«filesystem».«SEARCH_STALL_SECONDS» : Float)) (Py.toValue (Py.«logic».«settings».«DEFAULT» : Py.«logic».«settings».«Default»)); (Py.fromValue __v117 : Py.M Float)) else (do let __v118 ← Py.«logic».«settings».«setting» "search.start_seconds" (Py.toValue (Py.«logic».«common».«tools».«filesystem».«SEARCH_START_SECONDS» : Float)) (Py.toValue (Py.«logic».«settings».«DEFAULT» : Py.«logic».«settings».«Default»)); (Py.fromValue __v118 : Py.M Float))))
+      «left» := (← (do let __v120 ← (do let __v119 ← Py.ext "time.monotonic" []; (Py.fromValue __v119 : Py.M Float)); pure ((«deadline» - __v120))))
+      if decide («left» ≤ (Float.ofInt 0)) then
+        «outcome» := "timeout"
+        break
+      try
+        «batch» := (← (do let __v122 ← Py.ext "_queue.SimpleQueue.get" [«received», (Py.Value.dict [(Py.Value.str "timeout", (Py.toValue ((Py.fmin «silence» «left») : Float)))])]; (Py.fromValue __v122 : Py.M (Option (List Py.Bytes)))))
+      catch __e121 =>
+        if __e121.isa "Empty" then
+          «outcome» := "timeout"
+          break
+        else
+          throw __e121
+      if «batch».isNone then
+        if (← (do let __v123 ← Py.ext "threading.Event.is_set" [«overran»]; (Py.fromValue __v123 : Py.M Bool))) then
+          «outcome» := "timeout"
+        break
+      «started» := true
+      for «raw» in (Py.narrow «batch») do
+        if (← Py.__eq__ (Py.Bytes.strip «raw») (⟨[46]⟩ : Py.Bytes)) then
+          continue
+        try
+          let __t125 ← Py.Value.unpack (← Py.ext "json.loads" [(Py.toValue («raw» : Py.Bytes))]) 3
+          «index» := (__t125.getD 0 Py.Value.none)
+          «number» := (__t125.getD 1 Py.Value.none)
+          «line» := (__t125.getD 2 Py.Value.none)
+        catch __e124 =>
+          if __e124.isa "ValueError" then
+            continue
+          else
+            throw __e124
+        «hits» := (← (do let __v133 ← (do let __t129 := («index», «number», «line»); (do let __v130 ← (Py.fromValue __t129.1 : Py.M Int); let __v131 ← (Py.fromValue __t129.2.1 : Py.M Int); let __v132 ← (Py.fromValue __t129.2.2 : Py.M String); pure ((__v130, __v131, __v132)))); pure («hits» ++ [__v133])))
+        if (← (do let __v135 ← (do let __v134 ← Py.ext "time.monotonic" []; (Py.fromValue __v134 : Py.M Float)); pure (decide (__v135 ≥ «deadline»)))) then
+          «outcome» := "timeout"
+          break
+    pure ()
+  finally
+    if (← (do let __v137 ← (do let __v136 ← Py.ext "subprocess.Popen.poll" [«child»]; (Py.fromValue __v136 : Py.M (Option Int))); pure (__v137.isNone))) then
+      let _ ← (do let __v138 ← Py.ext "subprocess.Popen.kill" [«child»]; (Py.fromValue __v138 : Py.M Unit))
+    let _ ← (do let __v139 ← Py.ext "subprocess.Popen.wait" [«child»]; (Py.fromValue __v139 : Py.M Int))
+    if !«held».isNone then
+      let _ ← (do let __o := «held»; match __o with | .ref "logic.session.Session" _ => (do (do let __v140 ← Py.«logic».«session».«Session».«close» __o true; pure ((Py.toValue (__v140 : Unit))))) | .handle __c _ => (do let __f ← Py.ext (__c ++ ".close") [__o]; Py.callValueKw __f [] []) | .none => Py.builtinRaise "AttributeError" "'NoneType' object has no attribute 'close'" | __v => Py.Value.castError "the method close of a value, dynamically" __v)
+    if (← (do let __v142 ← (do let __v141 ← Py.ext "threading.Thread.ident" [«reader»]; (Py.fromValue __v141 : Py.M (Option Int))); pure (__v142.isSome))) then
+      let _ ← (do let __v143 ← Py.ext "threading.Thread.join" [«reader», (Py.Value.dict [(Py.Value.str "timeout", (Py.toValue (5 : Int)))])]; (Py.fromValue __v143 : Py.M Unit))
+    if (← (do let __v145 ← (do let __v144 ← Py.ext "threading.Thread.ident" [«writer»]; (Py.fromValue __v144 : Py.M (Option Int))); pure (__v145.isSome))) then
+      let _ ← (do let __v146 ← Py.ext "threading.Thread.join" [«writer», (Py.Value.dict [(Py.Value.str "timeout", (Py.toValue (5 : Int)))])]; (Py.fromValue __v146 : Py.M Unit))
+    if (← (do if (← (do let __v147 ← Py.ext "subprocess.Popen.stdout" [«child»]; pure (!__v147.isNone))) then (do let __v149 ← (do let __v148 ← Py.ext "threading.Thread.is_alive" [«reader»]; (Py.fromValue __v148 : Py.M Bool)); pure ((!__v149))) else pure false)) then
+      let _ ← (do let __v151 ← (do let __v150 ← Py.ext "subprocess.Popen.stdout" [«child»]; Py.ext "typing.IO.close" [__v150]); (Py.fromValue __v151 : Py.M Unit))
+  if (← (do if (← Py.__eq__ «outcome» "done") then (do let __v152 ← Py.ext "subprocess.Popen.returncode" [«child»]; pure ((__v152 != (Py.toValue (0 : Int))))) else pure false)) then
+    «outcome» := "failed"
+  return ((Py.List.slice «hits» none (some «cap»)), «outcome»)

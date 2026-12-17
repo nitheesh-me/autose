@@ -6,6 +6,7 @@ import PyExtracted.Src.Logic.Inference.Catalog
 import PyExtracted.Src.Logic.Inference.Context_advice
 import PyExtracted.Src.Logic.Inference.Ollama
 import PyExtracted.Src.Logic.Inference.Settings
+import PyExtracted.Src.Logic.Settings
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -116,21 +117,21 @@ def Py.«logic».«inference».«ollama_cloud».«OllamaCloudCatalog».«_show_a
       let _ ← Py.ext "_thread.LockType.__exit__" [__cm1, Py.Value.none]
   «missing» := ((«names».filter (fun «name» => (!(«known».contains «name»)))).map (fun «name» => «name»))
   if (← Py.__bool__ «missing») then
-    let __cm15 ← (do let __v14 ← (do let __v13 ← (do let __v12 ← Py.len «missing»; pure ((min Py.«logic».«inference».«ollama_cloud».«_SHOW_WORKERS» __v12))); pure ((Py.toValue (__v13 : Int)))); Py.ext "concurrent.futures.thread.ThreadPoolExecutor" [(Py.Value.dict [(Py.Value.str "max_workers", __v14)])])
-    «pool» := (← Py.ext "concurrent.futures.thread.ThreadPoolExecutor.__enter__" [__cm15])
-    let __tok15 ← Py.token
+    let __cm17 ← (do let __v16 ← (do let __v15 ← (do let __v13 ← (do let __v12 ← Py.«logic».«settings».«setting» "inference.cloud_lookup_workers" (Py.toValue (Py.«logic».«inference».«ollama_cloud».«_SHOW_WORKERS» : Int)) (Py.toValue (Py.«logic».«settings».«DEFAULT» : Py.«logic».«settings».«Default»)); (Py.fromValue __v12 : Py.M Int)); let __v14 ← Py.len «missing»; pure ((min __v13 __v14))); pure ((Py.toValue (__v15 : Int)))); Py.ext "concurrent.futures.thread.ThreadPoolExecutor" [(Py.Value.dict [(Py.Value.str "max_workers", __v16)])])
+    «pool» := (← Py.ext "concurrent.futures.thread.ThreadPoolExecutor.__enter__" [__cm17])
+    let __tok17 ← Py.token
     try
-      for («name», «facts») in (← (do let __v18 ← (do ((← (do let __v16 ← Py.ext "concurrent.futures.thread.ThreadPoolExecutor.map" [«pool», (Py.methodValue «self» "logic.inference.ollama_cloud.OllamaCloudCatalog._show"), (Py.toValue («missing» : (List String)))]; Py.Gen.toList (Py.Value.iterGen __v16)))).mapM (fun __x17 => (Py.fromValue __x17 : Py.M (Option ((Option Int) × (Option Bool)))))); Py.zipStrict «missing» __v18)) do
+      for («name», «facts») in (← (do let __v20 ← (do ((← (do let __v18 ← Py.ext "concurrent.futures.thread.ThreadPoolExecutor.map" [«pool», (Py.methodValue «self» "logic.inference.ollama_cloud.OllamaCloudCatalog._show"), (Py.toValue («missing» : (List String)))]; Py.Gen.toList (Py.Value.iterGen __v18)))).mapM (fun __x19 => (Py.fromValue __x19 : Py.M (Option ((Option Int) × (Option Bool)))))); Py.zipStrict «missing» __v20)) do
         if «facts».isSome then
           «known» := «known».set «name» (Py.narrow «facts»)
       pure ()
-    catch __e15 =>
-      Py.markExited __tok15
-      if !(Py.truthy (← Py.ext "concurrent.futures.thread.ThreadPoolExecutor.__exit__" [__cm15, (Py.Value.str __e15.cls)])) then
-        throw __e15
+    catch __e17 =>
+      Py.markExited __tok17
+      if !(Py.truthy (← Py.ext "concurrent.futures.thread.ThreadPoolExecutor.__exit__" [__cm17, (Py.Value.str __e17.cls)])) then
+        throw __e17
     finally
-      if !(← Py.exitedQ __tok15) then
-        let _ ← Py.ext "concurrent.futures.thread.ThreadPoolExecutor.__exit__" [__cm15, Py.Value.none]
+      if !(← Py.exitedQ __tok17) then
+        let _ ← Py.ext "concurrent.futures.thread.ThreadPoolExecutor.__exit__" [__cm17, Py.Value.none]
   return «known»
 
 def Py.«logic».«inference».«ollama_cloud».«_to_model_info» («entry» : (Py.Dict Py.Value Py.Value)) («name» : String) («shown» : (Option ((Option Int) × (Option Bool)))) : Py.M Py.«logic».«inference».«catalog».«ModelInfo» := do

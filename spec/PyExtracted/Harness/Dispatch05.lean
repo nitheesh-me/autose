@@ -8,6 +8,9 @@ namespace Py.Harness
 def part05 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : List Py.Obj)
     (globals : List (String × Py.Value)) : Option (Except String Json) :=
   match fn with
+  | "logic.common.repository._outside_path" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«common».«repository».«_outside_path» a0 a1) oracle heap globals))
+  | "logic.common.repository._read_carried" => some (do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; pure (runM (Py.«logic».«common».«repository».«_read_carried» a0 a1 a2) oracle heap globals))
+  | "logic.common.repository._reading_environment" => some (do pure (runM (Py.«logic».«common».«repository».«_reading_environment») oracle heap globals))
   | "logic.common.repository._workspace_config" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«common».«repository».«_workspace_config» a0 a1) oracle heap globals))
   | "logic.common.repository.run_git" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«common».«repository».«run_git» a0 a1) oracle heap globals))
   | "logic.common.sandbox.DEV" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«common».«sandbox».«DEV»), ("trace", Json.arr #[])]))
@@ -120,6 +123,7 @@ def part05 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : L
   | "logic.common.tools.filesystem._PROGRESS_LINES" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«common».«tools».«filesystem».«_PROGRESS_LINES»), ("trace", Json.arr #[])]))
   | "logic.common.tools.filesystem._SKIP_DIRECTORIES" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«common».«tools».«filesystem».«_SKIP_DIRECTORIES»), ("trace", Json.arr #[])]))
   | "logic.common.tools.filesystem.__all__" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«common».«tools».«filesystem».«__all__»), ("trace", Json.arr #[])]))
+  | "logic.common.tools.filesystem._child_cpu_seconds" => some (do pure (runM (Py.«logic».«common».«tools».«filesystem».«_child_cpu_seconds») oracle heap globals))
   | "logic.common.tools.filesystem._clip_lines" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«common».«tools».«filesystem».«_clip_lines» a0 a1) oracle heap globals))
   | "logic.common.tools.filesystem._descriptor_path" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«common».«tools».«filesystem».«_descriptor_path» a0) oracle heap globals))
   | "logic.common.tools.filesystem._folder_inside" => some (do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; pure (runM (Py.«logic».«common».«tools».«filesystem».«_folder_inside» a0 a1 a2) oracle heap globals))
@@ -154,10 +158,6 @@ def part05 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : L
   | "logic.common.tools.git.git_diff" => some (do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; pure (runM (Py.«logic».«common».«tools».«git».«git_diff» a0 a1 a2) oracle heap globals))
   | "logic.common.tools.git.git_log" => some (do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; pure (runM (Py.«logic».«common».«tools».«git».«git_log» a0 a1 a2) oracle heap globals))
   | "logic.common.tools.git.git_status" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«common».«tools».«git».«git_status» a0) oracle heap globals))
-  | "logic.common.tools.invisible.__all__" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«common».«tools».«invisible».«__all__»), ("trace", Json.arr #[])]))
-  | "logic.common.tools.invisible._escape" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«common».«tools».«invisible».«_escape» a0) oracle heap globals))
-  | "logic.common.tools.invisible._is_invisible" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«common».«tools».«invisible».«_is_invisible» a0) oracle heap globals))
-  | "logic.common.tools.invisible.invisible_note" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«common».«tools».«invisible».«invisible_note» a0 a1) oracle heap globals))
   | _ => none
 
 end Py.Harness

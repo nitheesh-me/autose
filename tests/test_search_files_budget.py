@@ -218,7 +218,7 @@ def test_a_search_finds_what_it_found_in_process(
 def test_the_kernel_ends_a_child_its_parent_can_no_longer_kill(tmp_path, monkeypatch):
     """When AutoSE is killed outright its own kill never comes; the child's CPU limit ends the
     match anyway. Here the parent waits far longer than the limit, so only the limit ends it."""
-    monkeypatch.setattr(filesystem, "_CHILD_CPU_SECONDS", 1)
+    monkeypatch.setattr(filesystem, "_child_cpu_seconds", lambda: 1)
     monkeypatch.setattr(filesystem, "SEARCH_STALL_SECONDS", 60.0)
     (tmp_path / "notes.txt").write_text(_HOPELESS)
     start = time.perf_counter()

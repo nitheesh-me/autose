@@ -90,3 +90,35 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.config._withhold_key_from_workspace_address"]
+
+[[claim]]
+id = "DR-021.c12"
+quote = "Each keeps its default, so a config file that does not name one behaves as before."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.settings.setting"]
+
+[[claim]]
+id = "DR-021.c13"
+quote = "a number below its minimum, a fraction above 1, a value of the wrong type, a key that is no setting, or a string with a control character is refused when the file is loaded."
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.settings.check_setting"]
+
+[[claim]]
+id = "DR-021.c14"
+quote = "Settings for time, processes, disk, memory, the network or the shell check are read only from the user's own config file; in a workspace's file they are ignored, with a warning"
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.settings.read_settings"]
+
+[[claim]]
+id = "DR-021.c15"
+quote = "It does not write a config file inside the workspace."
+kind = "safety"
+scope = "out-of-scope"
+reason = "Decided on resolved filesystem paths (`_is_workspace_file`); tested in tests/test_gui_providers.py."
+python = ["logic.config.own_config_file"]

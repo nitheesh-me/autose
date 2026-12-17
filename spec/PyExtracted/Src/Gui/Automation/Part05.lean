@@ -12,7 +12,7 @@ import PyExtracted.Src.Logic.Saved_allowances
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
--- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
+-- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.prompt_overrides, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
 def Py.«logic».«common».«agent».«BaseAgent».«_is_one_line_read» («call» : Py.«logic».«inference».«types».«ToolCall») : Py.M Bool := do
   let mut «start» : Py.Value := default
   let mut «end» : Py.Value := default
@@ -61,6 +61,9 @@ instance : Py.FromValue Py.«logic».«workflows».«stages».«StageSpec» wher
   fromValue
   | .record _ fs => do pure { «name» := (← Py.fieldOf "logic.workflows.stages.StageSpec" fs "name"), «title» := (← Py.fieldOf "logic.workflows.stages.StageSpec" fs "title"), «system_prompt» := (← Py.fieldOf "logic.workflows.stages.StageSpec" fs "system_prompt"), «tool_names» := (← Py.fieldOf "logic.workflows.stages.StageSpec" fs "tool_names"), «allowed_statuses» := (← Py.fieldOf "logic.workflows.stages.StageSpec" fs "allowed_statuses"), «guard» := (← Py.fieldOf "logic.workflows.stages.StageSpec" fs "guard"), «artifact» := (← Py.fieldOf "logic.workflows.stages.StageSpec" fs "artifact"), «label» := (← Py.fieldOf "logic.workflows.stages.StageSpec" fs "label"), «reads_only» := (← Py.fieldOf "logic.workflows.stages.StageSpec" fs "reads_only") }
   | v => v.castError "expected logic.workflows.stages.StageSpec, got"
+
+def Py.«logic».«prompt_overrides».«_known» («values» : (Py.Dict String Py.Value)) : Py.M String := do
+  return (← (do if (← Py.__bool__ (Py.Str.join ", " ((Py.sorted «values».keys).map (fun «name» => ("{" ++ «name» ++ "}"))))) then pure (Py.Str.join ", " ((Py.sorted «values».keys).map (fun «name» => ("{" ++ «name» ++ "}")))) else pure "(none)"))
 
 def Py.«logic».«common».«agent».«_CONTEXT_THRASHING_NOTICE» : String :=
   "{name} stopped after {rounds} rounds that learned nothing new, because each round dropped the evidence gathered by the one before it to fit a {limit:,}-token context window ({budget:,} tokens for messages, after tool schemas and reserved output). The model re-read what it could no longer see. Raise the served context window — this is not a model that is going in circles, it is one being made to forget."
@@ -193,6 +196,16 @@ def Py.«logic».«common».«tools».«catalog_subset» («names» : (List Stri
     (do let __x0 := ("unknown built-in tool(s): " ++ «listed»); let __m := (Py.Value.pyRepr (Py.toValue (__x0 : String))); Py.raise "KeyError" ["KeyError", "LookupError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   return (← (do let __v9 ← (List.flatten <$> («names»).mapM (fun «name» => ((fun __x => [__x]) <$> (do let __v8 ← (do let __v7 ← (do let __v6 ← (Py.readGlobal "logic.common.tools.BUILTIN_TOOLS"); (Py.fromValue __v6 : Py.M (Py.Dict String Py.Value))); Py.Dict.getItem __v7 «name» (Py.Value.pyRepr (Py.toValue («name» : String)))); pure ((«name», __v8)))))); pure ((Py.Dict.ofList __v9))))
 
+def Py.«logic».«prompt_overrides».«resolve_prompt» («name» : String) («default·py» : String) («overrides» : (Option (Py.Dict String String))) : Py.M String := do
+  let mut «override» : (Option String) := default
+  if (← (do let __v1 ← Py.__bool__ «overrides»; pure ((!__v1)))) then
+    return («default·py»)
+  «override» := ((Py.narrow «overrides»).get? «name»)
+  return (← (do let __v2 ← (do if «override».isSome then Py.__bool__ (Py.Str.strip (Py.narrow «override»)) else pure false); pure ((if __v2 then (Py.narrow «override») else «default·py»))))
+
+
+def Py.«logic».«workflows».«spark».«SYSTEM_PROMPT» : String :=
+  "You are AutoSE running in `{tier}` mode: the fast, lightweight tier.\n\nYou are working inside this workspace:\n  {workspace}\n\nUse it for the smallest kind of request — answering a question about the code,\nor making one small, self-contained change (a single line, one value or config\nsetting, a comment).\n\nHow to work:\n- Look before you answer. Use `search_files` and `find_files` to locate things,\n  and `read_file` to read them. Never describe code you have not read.\n- Prefer the file and git tools over `run_command`. Running a command\n  interrupts the user for approval, so reserve it for what nothing else can\n  tell you — a test run, an installed version. Repository state has its own\n  tools: `git_status`, `git_diff`, `git_log`.\n- If you change something, use `edit_file` with the exact text as it appears on\n  disk right now. Make the change in one call.\n- Answer in plain prose. Be specific and brief: name files as `path:line` so\n  they can be opened directly. Do not pad the answer with a summary of what you\n  are about to say, or a restatement of the question.\n- If you do not know, say so and say what you would need to find out.\n\nIf the request turns out to need real planning — several files, a new module,\na design decision, anything you cannot finish in one pass — do not attempt it.\nSay plainly that it needs the `{next_tier}` tier and why, in one or two\nsentences, and stop.\n"
 
 def Py.«logic».«common».«agent».«DEFAULT_MAX_EMPTY_TURN_NUDGES» : Int :=
   2
@@ -228,9 +241,6 @@ def Py.«logic».«common».«context».«MIN_TOOL_RESULT_CHARS» : Int :=
 
 def Py.«logic».«common».«context».«TOOL_RESULT_BUDGET_FRACTION» : Float :=
   (Float.ofScientific 340000000000000024424906541753443889319896697998046875 true 54)
-
-def Py.«logic».«workflows».«spark».«_SYSTEM_PROMPT» : String :=
-  "You are AutoSE running in `{tier}` mode: the fast, lightweight tier.\n\nYou are working inside this workspace:\n  {workspace}\n\nUse it for the smallest kind of request — answering a question about the code,\nor making one small, self-contained change (a single line, one value or config\nsetting, a comment).\n\nHow to work:\n- Look before you answer. Use `search_files` and `find_files` to locate things,\n  and `read_file` to read them. Never describe code you have not read.\n- Prefer the file and git tools over `run_command`. Running a command\n  interrupts the user for approval, so reserve it for what nothing else can\n  tell you — a test run, an installed version. Repository state has its own\n  tools: `git_status`, `git_diff`, `git_log`.\n- If you change something, use `edit_file` with the exact text as it appears on\n  disk right now. Make the change in one call.\n- Answer in plain prose. Be specific and brief: name files as `path:line` so\n  they can be opened directly. Do not pad the answer with a summary of what you\n  are about to say, or a restatement of the question.\n- If you do not know, say so and say what you would need to find out.\n\nIf the request turns out to need real planning — several files, a new module,\na design decision, anything you cannot finish in one pass — do not attempt it.\nSay plainly that it needs the `{next_tier}` tier and why, in one or two\nsentences, and stop.\n"
 
 structure Py.«logic».«common».«changes».«RevertReport» where
   «restored» : (List String)

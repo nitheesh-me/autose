@@ -19,6 +19,7 @@ import subprocess
 from functools import lru_cache
 from pathlib import Path
 
+from ..settings import setting
 from . import sandbox
 from .environment import child_environment
 from .workspace import Workspace
@@ -184,12 +185,20 @@ def _read_carried(
         for name in _CARRIED:
             try:
                 completed = subprocess.run(  # noqa: S603 - fixed argv, shell=False
-                    [git, "config", "--no-includes", "--show-origin", "-z", *source,
-                     "--get-all", name],
+                    [
+                        git,
+                        "config",
+                        "--no-includes",
+                        "--show-origin",
+                        "-z",
+                        *source,
+                        "--get-all",
+                        name,
+                    ],
                     cwd=os.path.abspath(os.sep),
                     capture_output=True,
                     text=True,
-                    timeout=GIT_TIMEOUT_SECONDS,
+                    timeout=setting("git.timeout_seconds", GIT_TIMEOUT_SECONDS),
                     env=_reading_environment(),
                     check=False,
                 )
@@ -276,6 +285,7 @@ def _invoke(root, argv: list[str], environment: dict[str, str]) -> tuple[bool, s
     # In the sandbox too (DR-086): a repository's own config and hooks can
     # name a program git runs (`core.fsmonitor`), and the workspace's `.git`
     # is where a sandboxed command can write.
+    timeout_seconds = setting("git.timeout_seconds", GIT_TIMEOUT_SECONDS)
     boxed = sandbox.wrap(argv, root=Path(root))
     try:
         completed = subprocess.run(  # noqa: S603 - fixed argv, shell=False
@@ -283,7 +293,7 @@ def _invoke(root, argv: list[str], environment: dict[str, str]) -> tuple[bool, s
             cwd=str(root),
             capture_output=True,
             text=True,
-            timeout=GIT_TIMEOUT_SECONDS,
+            timeout=timeout_seconds,
             env=environment,
             check=False,
             start_new_session=boxed is not None,
@@ -291,7 +301,8 @@ def _invoke(root, argv: list[str], environment: dict[str, str]) -> tuple[bool, s
     except FileNotFoundError:
         return (False, "Error: git is not installed or not on PATH.")
     except subprocess.TimeoutExpired:
-        return (False, f"Error: git timed out after {GIT_TIMEOUT_SECONDS:.0f} seconds.")
+        waited = timeout_seconds
+        return (False, f"Error: git timed out after {waited:.0f} seconds.")
     except OSError as exc:
         return (False, f"Error: could not run git: {exc}")
 

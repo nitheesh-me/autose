@@ -2,138 +2,238 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
-import PyExtracted.Src.Logic.Common.Allowances
 import PyExtracted.Src.Logic.Common.Approval
+import PyExtracted.Src.Logic.Common.Cancel
 import PyExtracted.Src.Logic.Common.Memory
+import PyExtracted.Src.Logic.Common.Tool
+import PyExtracted.Src.Logic.Common.Tool_output
 import PyExtracted.Src.Logic.Common.Workspace
-import PyExtracted.Src.Logic.Connections
-import PyExtracted.Src.Logic.Credentials
-import PyExtracted.Src.Logic.Inference.Catalog
-import PyExtracted.Src.Logic.Inference.Settings
+import PyExtracted.Src.Logic.Errors
+import PyExtracted.Src.Logic.Inference.Base
 import PyExtracted.Src.Logic.Inference.Types
+import PyExtracted.Src.Logic.Requirements
+import PyExtracted.Src.Logic.Settings
 import PyExtracted.Src.Logic.Tiers
+import PyExtracted.Src.Logic.Workflows.Review
 import PyExtracted.Src.Gui.Automation.Part00
 import PyExtracted.Src.Gui.Automation.Part01
-import PyExtracted.Src.Gui.Automation.Part03
 import PyExtracted.Src.Gui.Automation.Part04
+import PyExtracted.Src.Gui.Automation.Part05
+import PyExtracted.Src.Gui.Automation.Part06
+import PyExtracted.Src.Gui.Automation.Part14
 import PyExtracted.Src.Gui.Automation.Part15
-import PyExtracted.Src.Gui.Automation.Part16
 import PyExtracted.Src.Gui.Automation.Part17
 import PyExtracted.Src.Gui.Automation.Part18
-import PyExtracted.Src.Gui.Automation.Part27
-import PyExtracted.Src.Gui.Automation.Part28
+import PyExtracted.Src.Gui.Automation.Part26
 import PyExtracted.Src.Gui.Automation.Part29
-import PyExtracted.Src.Gui.Automation.Part37
+import PyExtracted.Src.Gui.Automation.Part30
+import PyExtracted.Src.Gui.Automation.Part36
 import PyExtracted.Src.Gui.Automation.Part39
+import PyExtracted.Src.Gui.Automation.Part40
+import PyExtracted.Src.Gui.Automation.Part44
 import PyExtracted.Src.Gui.Automation.Part45
-import PyExtracted.Src.Gui.Automation.Part46
+import PyExtracted.Src.Gui.Automation.Part47
+import PyExtracted.Src.Gui.Automation.Part49
 import PyExtracted.Src.Gui.Automation.Part50
+import PyExtracted.Src.Gui.Automation.Part54
 import PyExtracted.Src.Gui.Automation.Part55
+import PyExtracted.Src.Gui.Automation.Part56
+import PyExtracted.Src.Gui.Automation.Part58
 import PyExtracted.Src.Gui.Automation.Part59
+import PyExtracted.Src.Gui.Automation.Part63
 import PyExtracted.Src.Gui.Automation.Part64
 import PyExtracted.Src.Gui.Automation.Part65
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
--- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
-def Py.«gui».«bridge».«SessionBridge».«_pick_up_keys» [Py.Funcs] («self» : Py.Value) : Py.M Unit := do
-  let mut «self» := «self»
-  let mut «setup» : (Option Py.«logic».«session».«SessionSetup») := default
-  let mut «default·py» : Py.«logic».«inference».«settings».«InferenceSettings» := default
-  let mut «follower» : Py.Value := default
-  «setup» := (← (do let __v1 ← Py.getAttr «self» "_setup"; (Py.fromValue __v1 : Py.M (Option Py.«logic».«session».«SessionSetup»))))
-  «default·py» := (← (do if («setup».isSome && (((Py.narrow «setup»).«inference»).isSome)) then pure (Py.narrow ((Py.narrow «setup»).«inference»)) else (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_config"; (Py.fromValue __v2 : Py.M Py.«logic».«config».«AutoSEConfig»)); pure (__v3.«inference»))))
-  «follower» := (← (do let __v4 ← Py.getAttr «self» "_default_key"; Py.Value.asObject __v4 ["logic.credentials.ProviderKey"]))
-  if (← (do if «follower».isNone then pure true else (do let __v11 ← (do let __v8 ← (do let __v5 ← Py.getAttr «follower» "provider"; (Py.fromValue __v5 : Py.M String)); let __v9 ← (do let __v6 ← Py.getAttr «follower» "key"; (Py.fromValue __v6 : Py.M String)); let __v10 ← (do let __v7 ← Py.getAttr «self» "_default_key_at"; (Py.fromValue __v7 : Py.M String)); pure ((__v8, __v9, __v10))); pure ((__v11 != ((Py.Str.lower ((«default·py»).«provider»)), («default·py»).«api_key», («default·py»).«base_url»)))))) then
-    Py.setAttr «self» "_default_key_at" (Py.toValue ((«default·py»).«base_url» : String))
-    let _ ← (do let __v22 ← (do let __o ← Py.alloc "logic.credentials.ProviderKey"; let _ ← (do let __c13 ← (do let __v12 ← Py.getAttr «self» "_credentials"; Py.Value.asObject __v12 ["logic.credentials.CredentialStore"]); let __c16 ← (do let __c15 ← (do let __v14 ← Py.getAttr «self» "_config"; (Py.fromValue __v14 : Py.M Py.«logic».«config».«AutoSEConfig»)); Py.«logic».«config».«key_from_elsewhere» __c15 ((«default·py»).«provider») ((«default·py»).«base_url») : Py.M String); let __c21 ← (do let __v20 ← (do let __c19 ← (do let __v18 ← (do let __v17 ← Py.getAttr «self» "_config"; (Py.fromValue __v17 : Py.M Py.«logic».«config».«AutoSEConfig»)); Py.«logic».«config».«AutoSEConfig».«keyless_addresses» __v18); Py.«logic».«connections».«allowed_key» ((«default·py»).«base_url») (some __c19) : Py.M (Option String)); pure (__v20.isSome)); Py.«logic».«credentials».«ProviderKey».«__init__» __o __c13 ((«default·py»).«provider») ((«default·py»).«api_key») __c16 __c21 : Py.M Unit); pure __o); Py.setAttr «self» "_default_key" __v22)
-  else
+-- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.prompt_overrides, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
+def Py.«logic».«common».«execution».«ToolExecutor».«execute» [Py.Funcs] («self» : Py.Value) («call» : Py.«logic».«inference».«types».«ToolCall») : Py.M Py.Value := do
+  let mut «tool» : Py.Value := default
+  let mut «arguments» : (Py.Dict String Py.Value) := default
+  let mut «unexpected» : (List String) := default
+  let mut «refusal» : (Option String) := default
+  let mut «request» : Py.«logic».«common».«approval».«ApprovalRequest» := default
+  let mut «decision» : Py.«logic».«common».«approval».«ApprovalDecision» := default
+  let mut «started» : Float := default
+  let mut «raw» : String := default
+  let mut «did_start» : Bool := default
+  let mut «elapsed_ms» : Int := default
+  let mut «content» : String := default
+  let mut «artifact» : (Option String) := default
+  «tool» := (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_tools"; (Py.fromValue __v1 : Py.M (Py.Dict String Py.Value))); pure ((__v2.getD «call».«name» Py.Value.none))))
+  if «tool».isNone then
+    return (← (do let __o ← Py.alloc "logic.common.execution.ToolResult"; let _ ← (do let __c3 ← Py.«logic».«common».«execution».«ToolExecutor».«_unknown_tool_message» «self» «call».«name»; Py.«logic».«common».«execution».«ToolResult».«__init__» __o «call».«name» __c3 true false none none : Py.M Unit); pure __o))
+  if (← Py.__bool__ «call».«parse_error») then
+    return (← (do let __o ← Py.alloc "logic.common.execution.ToolResult"; let _ ← Py.«logic».«common».«execution».«ToolResult».«__init__» __o «call».«name» ("Error: " ++ «call».«parse_error» ++ ". Re-issue the call with valid JSON arguments.") true false none none; pure __o))
+  «arguments» := (Py.Dict.ofList (((«call».«arguments».items).filter (fun («key», «value») => (!(Py.«logic».«common».«execution».«_RESERVED_ARGUMENT_NAMES».contains «key»)))).map (fun («key», «value») => («key», «value»))))
+  «unexpected» := (← (do let __v8 ← (List.flatten <$> («arguments».keys).mapM (fun «name» => (do if (← (do let __v7 ← (do let __v6 ← Py.getAttr «tool» "parameters"; (Py.fromValue __v6 : Py.M (Py.Dict String (Py.Dict Py.Value Py.Value)))); pure (!(__v7.contains «name»)))) then pure [«name»] else pure []))); pure ((Py.sorted __v8))))
+  «refusal» := (← (do if (← Py.__bool__ «unexpected») then (do let __v10 ← (do let __v9 ← Py.«logic».«common».«execution».«_unexpected_arguments» «tool» «unexpected»; pure ((Py.Value.record "logic.common.tool.NothingStarted" [("__str__", Py.Value.str __v9)]))); (Py.fromValue __v10 : Py.M (Option String))) else (do let __v11 ← Py.«logic».«common».«execution».«ToolExecutor».«_precheck» «self» «tool» «arguments»; (Py.fromValue __v11 : Py.M (Option String)))))
+  if (← (do if «refusal».isNone then (do let __v13 ← (do let __v12 ← Py.getAttr «self» "_approval_policy"; (Py.fromValue __v12 : Py.M Py.«logic».«common».«approval».«ApprovalPolicy»)); Py.«logic».«common».«approval».«ApprovalPolicy».«requires» __v13 «call».«name») else pure false)) then
+    «request» := ({ «tool_name» := «call».«name», «arguments» := «arguments» } : Py.«logic».«common».«approval».«ApprovalRequest»)
+    «decision» := (← Py.«logic».«common».«execution».«ToolExecutor».«_resolve_approval» «self» «request»)
+    if (!«decision».«approved») then
+      return (← (do let __o ← Py.alloc "logic.common.execution.ToolResult"; let _ ← (do let __c14 ← Py.«logic».«common».«approval».«denial_result» «request» «decision»; Py.«logic».«common».«execution».«ToolResult».«__init__» __o «call».«name» __c14 false false none none : Py.M Unit); pure __o))
+  let _ ← Py.«logic».«common».«execution».«ToolExecutor».«_emit» «self» "tool_called" «call».«name» (Py.Dict.ofList [("tool", (Py.toValue («call».«name» : String))), ("arguments", (Py.toValue («arguments» : (Py.Dict String Py.Value)))), ("call_id", (Py.toValue («call».«id» : String)))])
+  «started» := (← (do let __v15 ← Py.ext "time.monotonic" []; (Py.fromValue __v15 : Py.M Float)))
+  «raw» := (← (do if «refusal».isSome then pure (Py.narrow «refusal») else (do let __v16 ← Py.«logic».«common».«execution».«ToolExecutor».«_invoke» «self» «tool» «arguments»; (Py.fromValue __v16 : Py.M String))))
+  «did_start» := !(Py.Value.isa (Py.toValue («raw» : String)) "logic.common.tool.NothingStarted")
+  «raw» := «raw»
+  «elapsed_ms» := (← (do let __v20 ← (do let __v19 ← (do let __v18 ← (do let __v17 ← Py.ext "time.monotonic" []; (Py.fromValue __v17 : Py.M Float)); pure ((__v18 - «started»))); pure ((__v19 * (Float.ofInt 1000)))); Py.roundHalfEven __v20))
+  let __t23 ← (do let __v22 ← (do let __v21 ← Py.getAttr «self» "_output"; Py.Value.asObject __v21 ["logic.common.tool_output.BoundedToolOutput"]); Py.«logic».«common».«tool_output».«BoundedToolOutput».«apply» __v22 «call».«name» «arguments» «raw»)
+  «content» := __t23.1
+  «artifact» := __t23.2
+  let _ ← (do let __c24 ← Py.len «raw»; let __c27 ← (do if «artifact».isSome then pure true else (do let __v25 ← Py.len «content»; let __v26 ← Py.len «raw»; pure (decide (__v25 < __v26)))); let __c28 ← Py.«logic».«common».«execution».«_preview» «content»; Py.«logic».«common».«execution».«ToolExecutor».«_emit» «self» "tool_completed" «call».«name» (Py.Dict.ofList [("tool", (Py.toValue («call».«name» : String))), ("call_id", (Py.toValue («call».«id» : String))), ("result_chars", (Py.toValue (__c24 : Int))), ("truncated", (Py.toValue (__c27 : Bool))), ("artifact", (Py.toValue («artifact» : (Option String)))), ("preview", (Py.toValue (__c28 : String))), ("failed", (Py.toValue ((Py.Str.startswith (Py.Str.lstrip «content») "Error") : Bool))), ("elapsed_ms", (Py.toValue («elapsed_ms» : Int)))]) : Py.M Unit)
+  return (← (do let __o ← Py.alloc "logic.common.execution.ToolResult"; let _ ← Py.«logic».«common».«execution».«ToolResult».«__init__» __o «call».«name» «content» true true (some «did_start») «artifact»; pure __o))
+
+def Py.«logic».«workflows».«staged».«StagedWorkflow».«_review_plan» [Py.Funcs] («self» : Py.Value) («stage» : Py.«logic».«workflows».«stages».«StageSpec») («request» : Py.«logic».«workflows».«base».«WorkflowRequest») («memory» : Py.Value) («emit» : Py.Value) («pass_number» : Int) («executed» : Bool) : Py.M String := do
+  let mut «gate» : Py.Value := default
+  let mut «problem» : String := default
+  let mut «plan» : String := default
+  let mut «review» : Py.«logic».«workflows».«review».«PlanReview» := default
+  let mut «decision» : Py.«logic».«workflows».«review».«PlanDecision» := default
+  let mut «reason» : String := default
+  «gate» := «request».«plan_review»
+  if !(!«gate».isNone) then
+    Py.builtinRaise "AssertionError" ""
+  «problem» := ""
+  for _ in Py.forever do
+    if !true then break
+    «plan» := (← (do let __v1 ← Py.«logic».«common».«memory».«RequestMemory».«artifacts» «memory»; let __v2 ← (do if (← Py.__bool__ «stage».«artifact») then pure «stage».«artifact» else pure Py.«logic».«workflows».«stages».«PLAN»); pure ((__v1.getD __v2 ""))))
+    if (← (do let __v4 ← (do let __v3 ← Py.getAttr «memory» "requirements"; (Py.fromValue __v3 : Py.M (List Py.Value))); Py.__bool__ __v4)) then
+      «plan» := (← (do let __v8 ← (do let __v7 ← (do ((← (do let __v5 ← Py.getAttr «memory» "requirements"; (Py.fromValue __v5 : Py.M (List Py.Value))))).mapM (fun __x6 => (Py.fromValue __x6 : Py.M Py.«logic».«requirements».«Requirement»))); Py.«logic».«requirements».«format_requirements» __v7); pure (((Py.Str.rstrip «plan») ++ "\n\n" ++ __v8))))
+    «review» := (← (do let __v12 ← (do let __v11 ← (do ((← (do let __v9 ← Py.getAttr «memory» "requirements"; (Py.fromValue __v9 : Py.M (List Py.Value))))).mapM (fun __x10 => (Py.fromValue __x10 : Py.M Py.«logic».«requirements».«Requirement»))); Py.«logic».«requirements».«as_payload» __v11); let __v13 ← Py.«logic».«common».«memory».«RequestMemory».«files_changed» «memory»; pure (({ «plan» := «plan», «requirements» := __v12, «pass_number» := «pass_number», «problem» := «problem», «files_changed» := __v13, «after_execute» := «executed» } : Py.«logic».«workflows».«review».«PlanReview»))))
+    let _ ← Py.«logic».«workflows».«staged».«_Emitter».«plan_review_requested» «emit» «review»
+    «decision» := (← (do let __o := «gate»; match Py.Value.typeName __o with | "gui.bridge._BridgePlanGate" => Py.«gui».«bridge».«_BridgePlanGate».«review» __o «review» | _ => (do let __v14 ← Py.ext "logic.workflows.review.PlanReviewGate.review" [__o, (Py.toValue («review» : Py.«logic».«workflows».«review».«PlanReview»))]; (Py.fromValue __v14 : Py.M Py.«logic».«workflows».«review».«PlanDecision»))))
+    let _ ← Py.«logic».«workflows».«staged».«_Emitter».«plan_reviewed» «emit» «decision» «pass_number»
+    if (← Py.__eq__ «decision».«action» "approve") then
+      return ""
+    if (← Py.__eq__ «decision».«action» "revise") then
+      return (← (do if (← Py.__bool__ (Py.Str.strip «decision».«feedback»)) then pure (Py.Str.strip «decision».«feedback») else pure "revise the plan"))
+    if (← Py.__eq__ «decision».«action» "stop") then
+      «reason» := (← (do if (← Py.__bool__ (Py.Str.strip «decision».«feedback»)) then pure (Py.Str.strip «decision».«feedback») else pure "plan not accepted"))
+      (do let __o ← Py.alloc "logic.errors.RunCancelled"; let __a0 ← (do if (← (do if «executed» then pure true else (do let __v15 ← Py.«logic».«common».«memory».«RequestMemory».«files_changed» «memory»; Py.__bool__ __v15))) then (do let __v20 ← (do let __c17 ← (do let __v16 ← Py.«logic».«workflows».«base».«WorkflowRequest».«review_words» «request»; (Py.fromValue __v16 : Py.M String)); Py.«logic».«workflows».«staged».«_cancellation_message» Py.«logic».«workflows».«stages».«PLAN» «memory» «reason» __c17 «request».«journal» : Py.M String); let __v21 ← (do let __v19 ← (do let __v18 ← Py.«logic».«common».«memory».«RequestMemory».«files_changed» «memory»; Py.__bool__ __v18); pure ((if __v19 then " Files a shell command changed are not listed; check the workspace." else " Execute has already run, so files may have changed; ones a command changed are not listed. Check the workspace."))); pure ((__v20 ++ __v21))) else (do let __v22 ← (do if (← Py.__bool__ (Py.Str.strip «decision».«feedback»)) then pure (Py.Str.strip «decision».«feedback») else pure "The plan was not accepted."); pure (("Stopped at plan review, before anything was changed. " ++ __v22)))); let __k0 := Py.«logic».«workflows».«stages».«PLAN»; let __k1 := «reason»; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«logic».«errors».«RunCancelled».«__init__» __o __a0 __k0 __k1; Py.raiseObj "RunCancelled" ["RunCancelled", "AutoSEError", "Exception", "BaseException"] __o)
     try
-      if (← Py.«logic».«credentials».«ProviderKey».«check» «follower») then
-        let _ ← (do let __c25 ← (do let __v24 ← Py.getAttr «follower» "provider"; (Py.fromValue __v24 : Py.M String)); let __c27 ← (do let __v26 ← Py.getAttr «follower» "key"; (Py.fromValue __v26 : Py.M String)); Py.«gui».«bridge».«SessionBridge».«_adopt_key» «self» __c25 __c27 : Py.M Unit)
+      let _ ← Py.«logic».«workflows».«staged».«StagedWorkflow».«_adopt» «self» «stage» «decision».«plan» «memory» true
     catch __e23 =>
-      if __e23.isa "ConfigurationError" then
-        let _ ← (do let __c29 ← (do let __v28 ← Py.getAttr «follower» "provider"; (Py.fromValue __v28 : Py.M String)); Py.«gui».«bridge».«SessionBridge».«_adopt_key» «self» __c29 "" : Py.M Unit)
+      if __e23.isa "RequirementsFormatError" || __e23.isa "ArtifactTooLargeError" then
+        let «exc» := __e23
+        «problem» := «exc».msg
+        continue
       else
         throw __e23
-  for «live» in (← (do let __v31 ← (do let __v30 ← Py.getAttr «self» "_open"; (Py.fromValue __v30 : Py.M (Py.Dict String Py.Value))); pure ((__v31.values)))) do
-    if (← (do let __v33 ← (do let __v32 ← Py.getAttr «live» "running"; (Py.fromValue __v32 : Py.M Bool)); pure ((!__v33)))) then
-      try
-        let _ ← (do let __v36 ← (do let __v35 ← Py.getAttr «live» "session"; Py.Value.asObject __v35 ["logic.session.Session"]); Py.«logic».«session».«Session».«refresh_api_key» __v36)
-      catch __e34 =>
-        if __e34.isa "ConfigurationError" then
-          pure ()
-        else
-          throw __e34
+    return ""
+  Py.builtinRaise "RuntimeError" "fell off the end"
+
+def Py.«logic».«workflows».«stages».«StageAgent».«__init__» [Py.Funcs] («self» : Py.Value) («spec» : Py.«logic».«workflows».«stages».«StageSpec») («workspace» : Py.«logic».«common».«workspace».«Workspace») («command_timeout» : Float) («max_edits_per_call» : Int) («system_prompt_template» : (Option String)) («processes» : Py.Value) («kwargs» : (Py.Dict String Py.Value)) : Py.M Unit := do
+  let mut «self» := «self»
+  let mut «overrides» : Py.Value := default
+  let mut «kwargs» ← Py.box "builtins.dict" (Py.toValue «kwargs»)
+  Py.setAttr «self» "spec" (Py.toValue («spec» : Py.«logic».«workflows».«stages».«StageSpec»))
+  let _ ← (do let __v2 ← (do let __v1 ← (do if (← Py.__bool__ «system_prompt_template») then pure (Py.narrow «system_prompt_template») else pure «spec».«system_prompt»); pure ((Py.toValue (__v1 : String)))); Py.setAttr «self» "_system_prompt_template" __v2)
+  «overrides» := (← Py.box "builtins.dict" (← (do let __v14 ← (do let __v13 ← (do ((← (do let __v11 ← (do let __b10 ← (do let __v9 ← Py.cPop «kwargs» (some (Py.toValue ("tool_overrides" : String))) (some (Py.toValue (() : Unit))); Py.deref __v9); (do if (← Py.__bool__ __b10) then pure __b10 else pure (Py.toValue ((Py.Dict.ofList []) : (Py.Dict Py.Value Py.Value))))); Py.Value.iter __v11))).mapM (fun __x12 => (Py.fromValue __x12 : Py.M (Py.Value × Py.Value)))); pure ((Py.Dict.ofList (__v13)))); pure ((Py.toValue (__v14 : (Py.Dict Py.Value Py.Value)))))))
+  let _ ← (do let __v16 ← (do let __v15 ← Py.ext "functools.partial" [(Py.Value.record "builtins.function" [("__qualname__", Py.Value.str "logic.common.tools.shell.run_command")]), (Py.Value.dict [(Py.Value.str "timeout", (Py.toValue («command_timeout» : Float))), (Py.Value.str "processes", «processes»)])]; Py.cSetDefault «overrides» (Py.toValue ("run_command" : String)) __v15); Py.deref __v16)
+  let _ ← (do let __v18 ← (do let __v17 ← Py.ext "functools.partial" [(Py.Value.record "builtins.function" [("__qualname__", Py.Value.str "logic.common.tools.background.process_output")]), (Py.Value.dict [(Py.Value.str "processes", «processes»)])]; Py.cSetDefault «overrides» (Py.toValue ("process_output" : String)) __v17); Py.deref __v18)
+  let _ ← (do let __v20 ← (do let __v19 ← Py.ext "functools.partial" [(Py.Value.record "builtins.function" [("__qualname__", Py.Value.str "logic.common.tools.background.stop_process")]), (Py.Value.dict [(Py.Value.str "processes", «processes»)])]; Py.cSetDefault «overrides» (Py.toValue ("stop_process" : String)) __v19); Py.deref __v20)
+  let _ ← (do let __v22 ← (do let __v21 ← Py.ext "functools.partial" [(Py.Value.record "builtins.function" [("__qualname__", Py.Value.str "logic.common.tools.editing.edit_file")]), (Py.Value.dict [(Py.Value.str "max_edits_per_call", (Py.toValue («max_edits_per_call» : Int)))])]; Py.cSetDefault «overrides» (Py.toValue ("edit_file" : String)) __v21); Py.deref __v22)
+  if «spec».«reads_only» then
+    let _ ← (do let __v25 ← (do let __c24 ← (do let __v23 ← (do let __v ← Py.deref «overrides»; (Py.fromValue __v : Py.M (Py.Dict Py.Value Py.Value))); Py.Dict.getItem __v23 (Py.toValue ("run_command" : String)) (Py.Value.pyRepr (Py.toValue ((Py.toValue ("run_command" : String)) : Py.Value)))); Py.«logic».«workflows».«stages».«_reading_shell» __c24 «spec».«title» : Py.M Py.Value); Py.cSetItem «overrides» (Py.toValue ("run_command" : String)) __v25)
+  if !«spec».«guard».isNone then
+    let _ ← (do let __v30 ← (do let __v29 ← (do let __v28 ← (do let __v27 ← (do let __v26 ← Py.callValueKw «spec».«guard» [(Py.toValue («workspace» : Py.«logic».«common».«workspace».«Workspace»))] [("max_edits_per_call", (Py.toValue («max_edits_per_call» : Int)))]; (Py.fromValue __v26 : Py.M (Py.Dict String Py.Value))); (Py.fromValue (Py.toValue (__v27 : (Py.Dict String Py.Value))) : Py.M (Py.Dict Py.Value Py.Value))); pure ((Py.toValue (__v28 : (Py.Dict Py.Value Py.Value))))); Py.boxAs (.dict .leaf) __v29); Py.cUpdate «overrides» __v30)
+  let _ ← (do let __c31 ← (do let __s ← Py.bindArgs "catalog_subset" [{ name := "names", kind := .varPos, dflt := none }] ((«spec».«tool_names».map Py.toValue)) ([]); Py.«logic».«common».«tools».«catalog_subset» (← (Py.fromValue (__s.getD 0 Py.Value.none) : Py.M (List String))) : Py.M (Py.Dict String Py.Value)); let __c32 ← (do let __v ← Py.deref «overrides»; (Py.fromValue __v : Py.M (Py.Dict Py.Value Py.Value))); let __c33 ← (do let __v ← Py.deref «kwargs»; (Py.fromValue __v : Py.M (Py.Dict String Py.Value))); let __s ← Py.bindArgs "__init__" [{ name := "model", kind := .kwOnly, dflt := none }, { name := "tools", kind := .kwOnly, dflt := none }, { name := "workspace", kind := .kwOnly, dflt := none }, { name := "budget", kind := .kwOnly, dflt := some Py.Value.none }, { name := "approval_gate", kind := .kwOnly, dflt := some Py.Value.none }, { name := "approval_policy", kind := .kwOnly, dflt := some (Py.toValue (none : (Option Py.«logic».«common».«approval».«ApprovalPolicy»))) }, { name := "events", kind := .kwOnly, dflt := some Py.Value.none }, { name := "tool_overrides", kind := .kwOnly, dflt := some (Py.toValue (none : (Option (Py.Dict String Py.Value)))) }, { name := "bounded_output", kind := .kwOnly, dflt := some Py.Value.none }, { name := "max_tool_rounds", kind := .kwOnly, dflt := some (Py.toValue ((some Py.«logic».«common».«agent».«DEFAULT_MAX_TOOL_ROUNDS») : (Option Int))) }, { name := "max_empty_turn_nudges", kind := .kwOnly, dflt := some (Py.toValue (Py.«logic».«settings».«DEFAULT» : Py.«logic».«settings».«Default»)) }, { name := "cancel", kind := .kwOnly, dflt := some Py.Value.none }, { name := "name", kind := .kwOnly, dflt := some (Py.toValue (none : (Option String))) }] ([]) ([("tools", (Py.toValue (__c31 : (Py.Dict String Py.Value))))] ++ [("workspace", (Py.toValue («workspace» : Py.«logic».«common».«workspace».«Workspace»)))] ++ [("tool_overrides", (Py.toValue (__c32 : (Py.Dict Py.Value Py.Value))))] ++ [("name", (Py.toValue («spec».«name» : String)))] ++ (__c33.entries.map fun (k, v) => (k, Py.toValue v))); Py.«logic».«common».«agent».«BaseAgent».«__init__» «self» (← (Py.fromValue (__s.getD 0 Py.Value.none) : Py.M Py.Value)) (← (Py.fromValue (__s.getD 1 Py.Value.none) : Py.M (Py.Dict String Py.Value))) (← (Py.fromValue (__s.getD 2 Py.Value.none) : Py.M Py.«logic».«common».«workspace».«Workspace»)) (← (Py.fromValue (__s.getD 3 Py.Value.none) : Py.M Py.Value)) (← (Py.fromValue (__s.getD 4 Py.Value.none) : Py.M Py.Value)) (← (Py.fromValue (__s.getD 5 Py.Value.none) : Py.M (Option Py.«logic».«common».«approval».«ApprovalPolicy»))) (← (Py.fromValue (__s.getD 6 Py.Value.none) : Py.M Py.Value)) (← (Py.fromValue (__s.getD 7 Py.Value.none) : Py.M (Option (Py.Dict String Py.Value)))) (← (Py.fromValue (__s.getD 8 Py.Value.none) : Py.M Py.Value)) (← (Py.fromValue (__s.getD 9 Py.Value.none) : Py.M (Option Int))) (← (Py.fromValue (__s.getD 10 Py.Value.none) : Py.M Py.Value)) (← (Py.fromValue (__s.getD 11 Py.Value.none) : Py.M Py.Value)) (← (Py.fromValue (__s.getD 12 Py.Value.none) : Py.M (Option String))) : Py.M Unit)
+  let _ ← (do let __v36 ← (do let __v35 ← (do let __v34 ← Py.__eq__ «spec».«name» Py.«logic».«workflows».«stages».«EXECUTE»; pure ((__v34 && Py.«logic».«workflows».«stages».«EXECUTE_REQUIRES_CHANGES»))); pure ((Py.toValue (__v35 : Bool)))); Py.setAttr «self» "requires_changes" __v36)
+  if (← Py.__eq__ «spec».«name» Py.«logic».«workflows».«stages».«VALIDATE») then
+    Py.setAttr «self» "forced_answer_notice" (Py.toValue (Py.«logic».«workflows».«stages».«_FORCED_VERDICT_NOTICE» : String))
   return ()
 
-def Py.«logic».«session».«Session».«select_model» [Py.Funcs] («self» : Py.Value) («name» : String) («provider» : (Option String)) («base_url» : (Option String)) : Py.M Unit := do
-  let mut «self» := «self»
-  let mut «current» : Py.«logic».«inference».«settings».«InferenceSettings» := default
-  let mut «_ds_8» : (Option Py.«logic».«inference».«catalog».«ModelInfo») := default
-  let mut «info» : (Option Py.«logic».«inference».«catalog».«ModelInfo») := default
-  let mut «inference» : Py.«logic».«inference».«settings».«InferenceSettings» := default
-  «current» := (← (do let __v1 ← Py.getAttr «self» "_inference"; (Py.fromValue __v1 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)))
-  if (← (do if (← (do if (← Py.__bool__ «provider») then (do pure (!(← Py.__eq__ (Py.Str.lower (Py.Str.strip (Py.narrow «provider»))) (Py.Str.lower «current».«provider»)))) else pure false)) then pure true else (do if (← Py.__bool__ «base_url») then (do pure (!(← Py.__eq__ (Py.Str.rstripChars (Py.Str.strip (Py.narrow «base_url»)) "/") «current».«base_url»))) else pure false))) then
-    let _ ← (do let __c2 ← (do if (← Py.__bool__ «provider») then pure (Py.narrow «provider») else pure «current».«provider»); Py.«logic».«session».«Session».«use_provider» «self» __c2 «name» «base_url» none false : Py.M Unit)
-    return ()
-  «_ds_8» := none
-  for «_ds_7» in (← Py.«logic».«session».«Session».«available_models» «self») do
-    if (← Py.__eq__ «_ds_7».«name» «name») then
-      «_ds_8» := (some «_ds_7»)
-      break
-  «info» := «_ds_8»
-  let __t10 ← (do let __c5 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_inference"; (Py.fromValue __v3 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); Py.«logic».«inference».«settings».«InferenceSettings».«with_model» __v4 «name»); let __c9 ← (do let __v8 ← (do let __v7 ← (do let __v6 ← Py.getAttr «self» "_inference"; (Py.fromValue __v6 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v7.«provider»)); Py.«logic».«session».«Session».«_explicit_window» «self» __v8); Py.«logic».«session».«adopt_context_window» __c5 «info» __c9 : Py.M (Py.«logic».«inference».«settings».«InferenceSettings» × (Option Py.«logic».«inference».«catalog».«ModelInfo»)))
-  «inference» := __t10.1
-  «info» := __t10.2
-  let _ ← (do let __v12 ← (do let __v11 ← Py.«logic».«inference».«settings».«InferenceSettings».«require_model» «inference»; pure ((Py.toValue (__v11 : Py.«logic».«inference».«settings».«InferenceSettings»)))); Py.setAttr «self» "_inference" __v12)
-  Py.setAttr «self» "_model_info" (Py.toValue («info» : (Option Py.«logic».«inference».«catalog».«ModelInfo»)))
-  Py.setAttr «self» "_window_matched" (Py.toValue (false : Bool))
-  let _ ← Py.«logic».«session».«Session».«_rebuild_model» «self»
-  let _ ← (do let __c15 ← (do let __v14 ← (do let __v13 ← Py.getAttr «self» "_inference"; (Py.fromValue __v13 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v14.«provider»)); let __c18 ← (do let __v17 ← (do let __v16 ← Py.getAttr «self» "_inference"; (Py.fromValue __v16 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v17.«base_url»)); Py.«logic».«session».«Session».«_emit» «self» "model_selected" «name» (Py.Dict.ofList [("model", (Py.toValue («name» : String))), ("provider", (Py.toValue (__c15 : String))), ("base_url", (Py.toValue (__c18 : String)))]) : Py.M Unit)
-  return ()
+def Py.«logic».«workflows».«staged».«StagedWorkflow».«_keep_ledger» [Py.Funcs] («self» : Py.Value) («stage» : Py.«logic».«workflows».«stages».«StageSpec») («result» : Py.«logic».«common».«agent».«AgentResult») («complaint» : String) («memory» : Py.Value) («emit» : Py.Value) : Py.M (Option Py.«logic».«common».«agent».«AgentResult») := do
+  let mut «kept» : (List Py.Value) := default
+  let mut «content» : String := default
+  if (← (do if (!(«stage».«allowed_statuses».contains "In Progress")) then pure true else (do if (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «memory» "requirements"; (Py.fromValue __v1 : Py.M (List Py.Value))); Py.__bool__ __v2); pure ((!__v3)))) then pure true else (do let __v5 ← (do let __v4 ← Py.«logic».«common».«memory».«RequestMemory».«files_changed» «memory»; Py.__bool__ __v4); pure ((!__v5)))))) then
+    return none
+  «kept» := (← (List.flatten <$> ((← (do let __v6 ← Py.getAttr «memory» "requirements"; (Py.fromValue __v6 : Py.M (List Py.Value))))).mapM (fun «item» => ((fun __x => [__x]) <$> (do let __o := «item»; match __o with | .record "logic.requirements.Requirement" _ => (do let __u ← (Py.fromValue __o : Py.M Py.«logic».«requirements».«Requirement»); let __r ← pure ({ __u with «status» := "In Progress", «evidence» := "no status was reported" }); pure (Py.toValue __r)) | __v => Py.builtinRaise "TypeError" "replace() should be called on dataclass instances")))))
+  «content» := (← (do let __v11 ← (do let __v8 ← (do let __v7 ← Py.«logic».«requirements».«strip_requirements_section» «result».«content»; pure ((Py.Str.strip __v7))); pure ((__v8 ++ "\n\n"))); let __v12 ← (do let __v10 ← (do («kept»).mapM (fun __x9 => (Py.fromValue __x9 : Py.M Py.«logic».«requirements».«Requirement»))); Py.«logic».«requirements».«format_requirements» __v10); pure ((__v11 ++ __v12))))
+  try
+    let _ ← Py.«logic».«workflows».«staged».«StagedWorkflow».«_adopt» «self» «stage» «content» «memory» false
+  catch __e13 =>
+    if __e13.isa "RequirementsFormatError" || __e13.isa "ArtifactTooLargeError" then
+      return none
+    else
+      throw __e13
+  let _ ← Py.«logic».«workflows».«staged».«_Emitter».«stage_repaired» «emit» «stage» («complaint» ++ " Kept the work; every requirement is In Progress.")
+  return (some { «result» with «content» := «content» })
 
-def Py.«logic».«session».«Session».«from_setup» [Py.Funcs] («setup» : Py.«logic».«session».«SessionSetup») («events» : Py.Value) («approval_gate» : Py.Value) («default_tier» : String) («auto_classify» : Bool) («store» : Py.Value) («resume» : (Option Py.«logic».«persistence».«SessionRecord»)) («credentials» : Py.Value) : Py.M Py.Value := do
-  let mut «gate» : Py.Value := default
-  let mut «session» : Py.Value := default
-  if (← (do if «setup».«inference».isNone then pure true else (do let __v1 ← Py.«logic».«inference».«settings».«InferenceSettings».«is_ready» (Py.narrow «setup».«inference»); pure ((!__v1))))) then
-    (do let __x0 := "cannot start a session before a runtime and model are resolved"; let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
-  «gate» := «approval_gate»
-  if («gate».isNone && «setup».«config».«auto_approve») then
-    «gate» := (← (do let __o ← Py.alloc "logic.common.approval.AutoApproveGate"; let _ ← Py.«logic».«common».«approval».«AutoApproveGate».«__init__» __o «setup».«config».«auto_approve_authorized_by»; pure __o))
-  «session» := (← (do let __o ← Py.alloc "logic.session.Session"; let _ ← (do let __c3 ← (do let __v2 ← Py.«logic».«config».«AutoSEConfig».«resolve_workspace_root» «setup».«config»; Py.«logic».«common».«workspace».«Workspace».«at» __v2); let __c4 ← Py.«logic».«session».«_configured_window» «setup»; let __c5 ← Py.«logic».«config».«key_from_elsewhere» «setup».«config» ((Py.narrow «setup».«inference»).«provider») ((Py.narrow «setup».«inference»).«base_url»); let __c6 ← (do if «setup».«config».«key_withheld» then (do if (← Py.__eq__ ((Py.narrow «setup».«inference»).«provider») «setup».«config».«inference».«provider») then Py.__eq__ ((Py.narrow «setup».«inference»).«base_url») «setup».«config».«inference».«base_url» else pure false) else pure false); let __c7 ← Py.«logic».«config».«AutoSEConfig».«keyless_addresses» «setup».«config»; Py.«logic».«session».«Session».«__init__» __o (Py.narrow «setup».«inference») __c3 «events» «gate» «setup».«model_info» «default_tier» «auto_classify» (some «setup».«config».«tuning») (some «setup».«config».«prompt_overrides») «setup».«config».«require_edit_approval» «store» (if «resume».isSome then (Py.narrow «resume»).«id» else "") «credentials» __c4 __c5 __c6 (some __c7) : Py.M Unit); pure __o))
-  if «resume».isSome then
-    let _ ← Py.«logic».«session».«Session».«restore» «session» (Py.narrow «resume»)
-  return «session»
+def Py.«logic».«workflows».«staged».«StagedWorkflow».«_repair_format» [Py.Funcs] («self» : Py.Value) («agent» : Py.Value) («stage» : Py.«logic».«workflows».«stages».«StageSpec») («prompt» : String) («result» : Py.«logic».«common».«agent».«AgentResult») («complaint» : String) («memory» : Py.Value) («emit» : Py.Value) («cancel» : Py.Value) : Py.M (Option Py.«logic».«common».«agent».«AgentResult») := do
+  let mut «completion» : Py.«logic».«inference».«types».«CompletionResult» := default
+  if (← Py.«logic».«common».«cancel».«CancelToken».«requested» «cancel») then
+    return none
+  try
+    «completion» := (← Py.«logic».«common».«agent».«BaseAgent».«repair_output» «agent» «prompt» «result».«content» «complaint»)
+  catch __e1 =>
+    if __e1.isa "Exception" then
+      return none
+    else
+      throw __e1
+  if (← (do if (← Py.«logic».«inference».«types».«CompletionResult».«has_tool_calls» «completion») then pure true else (do let __v2 ← Py.__bool__ (Py.Str.strip «completion».«content»); pure ((!__v2))))) then
+    return none
+  try
+    let _ ← Py.«logic».«workflows».«staged».«StagedWorkflow».«_adopt» «self» «stage» «completion».«content» «memory» false
+  catch __e3 =>
+    if __e3.isa "RequirementsFormatError" || __e3.isa "ArtifactTooLargeError" then
+      return none
+    else
+      throw __e3
+  let _ ← Py.«logic».«workflows».«staged».«_Emitter».«add_usage» «emit» (Py.toValue («completion».«usage» : Py.«logic».«inference».«types».«Usage»))
+  let _ ← Py.«logic».«workflows».«staged».«_Emitter».«stage_repaired» «emit» «stage» «complaint»
+  return (some { «result» with «content» := «completion».«content» })
 
-def Py.«logic».«session».«Session».«keep_queue» [Py.Funcs] («self» : Py.Value) («items» : (List Py.«logic».«persistence».«QueuedRequest»)) : Py.M Unit := do
-  let mut «self» := «self»
-  let mut «queued» : (List Py.«logic».«persistence».«QueuedRequest») := default
-  «queued» := «items»
-  if (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_queued"; (Py.fromValue __v1 : Py.M (List Py.«logic».«persistence».«QueuedRequest»))); pure ((← Py.__eq__ «queued» __v2)))) then
-    return ()
-  Py.setAttr «self» "_queued" (Py.Value.tuple ((«queued» : (List Py.«logic».«persistence».«QueuedRequest»)).map Py.toValue))
+def Py.«logic».«session».«Session».«choose_tier» [Py.Funcs] («self» : Py.Value) («tier» : String) : Py.M String := do
+  return (← (do let __v1 ← Py.«logic».«tiers».«normalise_tier» «tier» Py.«logic».«tiers».«DEFAULT_TIER»; Py.«logic».«session».«Session».«_set_tier» «self» __v1))
+
+def Py.«logic».«session».«Session».«request_tier» [Py.Funcs] («self» : Py.Value) («tier» : String) : Py.M String := do
+  return (← (do let __v3 ← (do let __c2 ← (do let __v1 ← Py.getAttr «self» "_tier"; (Py.fromValue __v1 : Py.M String)); Py.«logic».«tiers».«ratchet» (some __c2) «tier» : Py.M String); Py.«logic».«session».«Session».«_set_tier» «self» __v3))
+
+def Py.«logic».«session».«Session».«clear_history» [Py.Funcs] («self» : Py.Value) : Py.M Unit := do
+  let _ ← (do let __c ← Py.fieldRef «self» "_turns" (.list .leaf); Py.cClear __c)
+  let _ ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_memory"; Py.Value.asObject __v1 ["logic.common.memory.SessionMemory"]); Py.«logic».«common».«memory».«SessionMemory».«clear» __v2)
+  let _ ← Py.«logic».«session».«Session».«_emit» «self» "history_cleared" "" (Py.Dict.ofList [])
   let _ ← Py.«logic».«session».«Session».«persist» «self»
   return ()
 
-def Py.«logic».«automation».«AutomationStore».«_fresh» [Py.Funcs] («self» : Py.Value) : Py.Gen Unit :=
-  ⟨fun {β} (__k : Unit → β → Py.M (ForInStep β)) (__b : β) => do
-  let mut __acc := __b
-  let mut «self» := «self»
+def Py.«gui».«bridge».«SessionBridge».«sessions» [Py.Funcs] («self» : Py.Value) : Py.M (Py.Dict String Py.Value) := do
+  let mut «records» : (List Py.«logic».«persistence».«SessionRecord») := default
+  let mut «open_ids» : (List String) := default
+  let mut «focus» : String := default
+  «records» := (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_store"; Py.Value.asObject __v1 ["logic.persistence.FileSessionStore"]); Py.«logic».«persistence».«FileSessionStore».«list» __v2 50))
+  let __cm3 ← Py.getAttr «self» "_lock"
+  let _ ← Py.ext "_thread.RLock.__enter__" [__cm3]
+  let __tok3 ← Py.token
+  try
+    «open_ids» := (← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "_open"; (Py.fromValue __v5 : Py.M (Py.Dict String Py.Value))); pure (__v6.keys)))
+    «focus» := (← (do let __v7 ← Py.getAttr «self» "_focus"; (Py.fromValue __v7 : Py.M String)))
+    pure ()
+  catch __e3 =>
+    Py.markExited __tok3
+    if !(Py.truthy (← Py.ext "_thread.RLock.__exit__" [__cm3, (Py.Value.str __e3.cls)])) then
+      throw __e3
+  finally
+    if !(← Py.exitedQ __tok3) then
+      let _ ← Py.ext "_thread.RLock.__exit__" [__cm3, Py.Value.none]
+  return (← (do let __v18 ← (do let __v9 ← (List.flatten <$> («records»).mapM (fun «record» => ((fun __x => [__x]) <$> (do let __v8 ← Py.«gui».«payloads».«record_payload» «record»; pure ((Py.toValue (__v8 : (Py.Dict String Py.Value)))))))); pure ((Py.toValue (__v9 : (List Py.Value))))); let __v19 ← (do let __v17 ← (do pure ((← (do let __v15 ← (do let __v14 ← (do let __v13 ← Py.getAttr «self» "_store"; Py.Value.asObject __v13 ["logic.persistence.FileSessionStore"]); Py.getAttr __v14 "problems"); (Py.fromValue __v15 : Py.M (List String)))).map (fun __x16 => (Py.toValue (__x16 : String))))); pure ((Py.toValue (__v17 : (List Py.Value))))); pure ((Py.Dict.ofList [("sessions", __v18), ("problems", __v19), ("open", (Py.toValue («open_ids» : (List String)))), ("current", (Py.toValue («focus» : String)))]))))
+
+def Py.«gui».«bridge».«SessionBridge».«doctor» [Py.Funcs] («self» : Py.Value) : Py.M (Py.Dict String Py.Value) := do
+  return (← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_config"; (Py.fromValue __v1 : Py.M Py.«logic».«config».«AutoSEConfig»)); pure ((some __v2))); Py.«logic».«diagnostics».«diagnose» __v3); Py.«gui».«payloads».«diagnosis_payload» __v4))
+
+def Py.«gui».«bridge».«SessionBridge».«interrupt» [Py.Funcs] («self» : Py.Value) («session_id» : (Option String)) : Py.M (Py.Dict String Py.Value) := do
+  let mut «live» : Py.Value := default
   let __cm1 ← Py.getAttr «self» "_lock"
   let _ ← Py.ext "_thread.RLock.__enter__" [__cm1]
   let __tok1 ← Py.token
   try
-    if (← (do let __v3 ← Py.«logic».«automation».«AutomationStore».«_stamp» «self»; let __v4 ← (do let __v2 ← Py.getAttr «self» "_seen"; (Py.fromValue __v2 : Py.M (Option (Int × Int)))); pure (!(← Py.__eq__ __v3 __v4)))) then
-      let _ ← (do let __v8 ← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "_schedules"; (Py.fromValue __v5 : Py.M (Py.Dict String Py.Value))); pure (Py.Dict.empty)); pure ((Py.toValue (__v7 : (Py.Dict String Py.Value))))); Py.setAttr «self» "_schedules" __v8)
-      let _ ← (do let __v12 ← (do let __v11 ← (do let __v10 ← (do let __v9 ← Py.getAttr «self» "_watchers"; (Py.fromValue __v9 : Py.M (Py.Dict String Py.Value))); pure (Py.Dict.empty)); pure ((Py.toValue (__v11 : (Py.Dict String Py.Value))))); Py.setAttr «self» "_watchers" __v12)
-      let _ ← (do let __v16 ← (do let __v15 ← (do let __v14 ← (do let __v13 ← Py.getAttr «self» "problems"; (Py.fromValue __v13 : Py.M (List String))); pure ([])); pure ((Py.toValue (__v15 : (List String))))); Py.setAttr «self» "problems" __v16)
-      Py.setAttr «self» "_unreadable" (Py.toValue (false : Bool))
-      let _ ← Py.«logic».«automation».«AutomationStore».«_load» «self»
-    match ← __k () __acc with
-      | .done __r => return __r
-      | .yield __r => __acc := __r
+    «live» := (← Py.«gui».«bridge».«SessionBridge».«_target» «self» «session_id»)
+    if (← (do let __v3 ← (do let __v2 ← Py.getAttr «live» "running"; (Py.fromValue __v2 : Py.M Bool)); pure ((!__v3)))) then
+      (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := "nothing is running in this session"; let __k0 := 409; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 __k0; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
+    let _ ← (do let __v5 ← (do let __v4 ← Py.getAttr «live» "session"; Py.Value.asObject __v4 ["logic.session.Session"]); Py.«logic».«session».«Session».«request_stop» __v5 "you stopped this run from the dashboard")
     pure ()
   catch __e1 =>
     Py.markExited __tok1
@@ -142,93 +242,12 @@ def Py.«logic».«automation».«AutomationStore».«_fresh» [Py.Funcs] («sel
   finally
     if !(← Py.exitedQ __tok1) then
       let _ ← Py.ext "_thread.RLock.__exit__" [__cm1, Py.Value.none]
-  return __acc⟩
+  let _ ← Py.«gui».«bridge».«SessionBridge».«_deny_pending» «self» «live» "the user stopped this run before the call was made"
+  let _ ← Py.«gui».«bridge».«SessionBridge».«_publish_for» «self» «live» (Py.Dict.ofList [("kind", (Py.toValue ("stopping" : String)))])
+  return (← (do let __v7 ← (do let __v6 ← Py.«gui».«bridge».«_Live».«id» «live»; pure ((Py.toValue (__v6 : String)))); pure ((Py.Dict.ofList [("stopping", (Py.toValue (true : Bool))), ("session", __v7)]))))
 
-def Py.«logic».«automation».«AutomationStore».«__init__» [Py.Funcs] («self» : Py.Value) («workspace_root» : Py.Value) («trust» : Py.Value) («path» : Py.Value) : Py.M Unit := do
+def Py.«logic».«session».«Session».«rename» [Py.Funcs] («self» : Py.Value) («name» : String) : Py.M Unit := do
   let mut «self» := «self»
-  let _ ← (do let __v1 ← Py.ext "pathlib.Path" [«workspace_root»]; Py.setAttr «self» "_root" __v1)
-  let _ ← (do let __v3 ← (do if (← Py.__bool__ «path») then pure «path» else (do let __v2 ← Py.getAttr «self» "_root"; Py.ext "pathlib.Path.__truediv__" [__v2, (Py.Value.handle "pathlib.Path" 3788768187)])); Py.setAttr «self» "_path" __v3)
-  let _ ← (do let __v4 ← (do if (← Py.__bool__ «trust») then pure «trust» else (do let __o ← Py.alloc "logic.automation.RememberedTrust"; let _ ← Py.«logic».«automation».«RememberedTrust».«__init__» __o; pure __o)); Py.setAttr «self» "_trust" __v4)
-  let _ ← (do let __v5 ← Py.ext "threading.RLock" []; Py.setAttr «self» "_lock" __v5)
-  Py.setAttr «self» "_schedules" (Py.toValue ((Py.Dict.ofList []) : (Py.Dict String Py.Value)))
-  Py.setAttr «self» "_watchers" (Py.toValue ((Py.Dict.ofList []) : (Py.Dict String Py.Value)))
-  Py.setAttr «self» "problems" (Py.toValue ([] : (List String)))
-  Py.setAttr «self» "_unreadable" (Py.toValue (false : Bool))
-  Py.setAttr «self» "_seen" (Py.toValue (none : (Option (Int × Int))))
-  let _ ← Py.«logic».«automation».«AutomationStore».«_load» «self»
-  return ()
-
-def Py.«logic».«persistence».«FileSessionStore».«latest» [Py.Funcs] («self» : Py.Value) : Py.M (Option Py.«logic».«persistence».«SessionRecord») := do
-  let mut «found» : (List Py.«logic».«persistence».«SessionRecord») := default
-  «found» := (← Py.«logic».«persistence».«FileSessionStore».«list» «self» 1)
-  return (← (do if (← Py.__bool__ «found») then (do let __v1 ← Py.List.getItem «found» 0; pure ((some __v1))) else pure none))
-
-def Py.«logic».«persistence».«FileSessionStore».«resolve» [Py.Funcs] («self» : Py.Value) («reference» : String) : Py.M (Option Py.«logic».«persistence».«SessionRecord») := do
-  let mut «exact» : (Option Py.«logic».«persistence».«SessionRecord») := default
-  let mut «matches» : (List Py.«logic».«persistence».«SessionRecord») := default
-  «exact» := (← Py.«logic».«persistence».«FileSessionStore».«load» «self» «reference»)
-  if «exact».isSome then
-    return (some (Py.narrow «exact»))
-  «matches» := (← (List.flatten <$> ((← Py.«logic».«persistence».«FileSessionStore».«list» «self» 0)).mapM (fun «record» => (do if (Py.Str.startswith «record».«id» «reference») then pure [«record»] else pure []))))
-  return (← (do if (← (do let __v1 ← Py.len «matches»; pure ((← Py.__eq__ __v1 1)))) then (do let __v2 ← Py.List.getItem «matches» 0; pure ((some __v2))) else pure none))
-
-def Py.«logic».«session».«Session».«keep_allowances» [Py.Funcs] («self» : Py.Value) («allowances» : (List Py.«logic».«common».«allowances».«Allowance»)) : Py.M Unit := do
-  let mut «self» := «self»
-  let _ ← (do let __v8 ← (do let __v7 ← (do let __v6 ← (do let __v5 ← (List.flatten <$> («allowances»).mapM (fun «item» => ((fun __x => [__x]) <$> (do let __v4 ← Py.«logic».«common».«allowances».«Allowance».«key» «item»; pure ((__v4, «item»)))))); pure ((Py.Dict.ofList __v5))); pure ((__v6.values))); pure ((Py.Value.tuple ((__v7 : (List Py.«logic».«common».«allowances».«Allowance»)).map Py.toValue)))); Py.setAttr «self» "_allowances" __v8)
-  if (← (do if (← (do let __v9 ← Py.getAttr «self» "_on_disk"; (Py.fromValue __v9 : Py.M Bool))) then pure true else (do if (← (do let __v12 ← (do let __v11 ← (do let __v10 ← Py.getAttr «self» "_turns"; Py.deref __v10); (Py.fromValue __v11 : Py.M (List Py.«logic».«session».«Turn»))); Py.__bool__ __v12)) then pure true else (do let __v14 ← (do let __v13 ← Py.getAttr «self» "_name"; (Py.fromValue __v13 : Py.M String)); Py.__bool__ __v14)))) then
-    let _ ← Py.«logic».«session».«Session».«persist» «self»
-  return ()
-
-def Py.«gui».«bridge».«SessionBridge».«_open_on_file» («self» : Py.Value) («session_id» : String) («cautious» : Bool) : Py.M Py.Value := do
-  let mut «live» : Py.Value := default
-  let mut «record» : (Option Py.«logic».«persistence».«SessionRecord») := default
-  let mut «_ds_8» : Py.Value := default
-  «live» := (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_open"; (Py.fromValue __v1 : Py.M (Py.Dict String Py.Value))); pure ((__v2.getD «session_id» Py.Value.none))))
-  if !«live».isNone then
-    return «live»
-  «record» := (← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_store"; Py.Value.asObject __v3 ["logic.persistence.FileSessionStore"]); Py.«logic».«persistence».«FileSessionStore».«load» __v4 «session_id»))
-  if (← (do if «record».isSome then (do let __v6 ← (do let __v5 ← Py.getAttr «self» "_open"; (Py.fromValue __v5 : Py.M (Py.Dict String Py.Value))); pure ((__v6.contains ((Py.narrow «record»).«id»)))) else pure false)) then
-    return (← (do let __v8 ← (do let __v7 ← Py.getAttr «self» "_open"; (Py.fromValue __v7 : Py.M (Py.Dict String Py.Value))); Py.Dict.getItem __v8 ((Py.narrow «record»).«id») (Py.Value.pyRepr (Py.toValue ((Py.narrow «record»).«id» : String)))))
-  «_ds_8» := Py.Value.none
-  for «_ds_7» in (← (do let __v10 ← (do let __v9 ← Py.getAttr «self» "_open"; (Py.fromValue __v9 : Py.M (Py.Dict String Py.Value))); pure ((__v10.values)))) do
-    if (← (do let __c11 ← Py.«gui».«bridge».«_Live».«id» «_ds_7»; Py.«logic».«persistence».«same_session_file» __c11 «session_id» «cautious» : Py.M Bool)) then
-      «_ds_8» := «_ds_7»
-      break
-  return «_ds_8»
-
-def Py.«gui».«bridge».«SessionBridge».«_start_for_person» [Py.Funcs] («self» : Py.Value) («live» : Py.Value) («command» : String) («again_of» : String) : Py.M Py.Value := do
-  let mut «command» := «command»
-  let mut «origin» : (Py.Dict String Py.Value) := default
-  «origin» := (Py.Dict.ofList [("by", (Py.toValue (Py.«logic».«common».«processes».«BY_PERSON» : String)))])
-  if (← Py.__bool__ «again_of») then
-    «origin» := «origin».set "again_of" (Py.toValue («again_of» : String))
-  «command» := (← (do let __b1 ← Py.«logic».«common».«processes».«background_form» «command»; (do if (← Py.__bool__ __b1) then pure (Py.narrow __b1) else pure «command»)))
-  try
-    return (← (do let __p9 ← (do let __v4 ← (do let __v3 ← Py.getAttr «live» "session"; Py.Value.asObject __v3 ["logic.session.Session"]); Py.«logic».«session».«Session».«processes» __v4); let __c8 ← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.getAttr «live» "session"; Py.Value.asObject __v5 ["logic.session.Session"]); Py.«logic».«session».«Session».«workspace» __v6); pure (__v7.«root»)); Py.«logic».«common».«processes».«ProcessManager».«start» __p9 «command» __c8 "." (some «origin») none : Py.M Py.Value))
-  catch __e2 =>
-    if __e2.isa "OSError" then
-      let «exc» := __e2
-      (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := ("could not start it: " ++ «exc».msg); let __k0 := 409; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 __k0; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
-    else
-      throw __e2
-  return Py.Value.none
-
-def Py.«logic».«session».«Session».«_record» [Py.Funcs] («self» : Py.Value) («turn» : Py.«logic».«session».«Turn») : Py.M Unit := do
-  let mut «self» := «self»
-  let mut «failures» : Int := default
-  let mut «lost» : Int := default
-  let mut «error» : String := default
-  let _ ← (do let __v10 ← (do let __v9 ← (do let __v7 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_usage"; (Py.fromValue __v1 : Py.M Py.«logic».«inference».«types».«Usage»)); pure (__v2.«prompt_tokens»)); pure ((__v3 + «turn».«usage».«prompt_tokens»))); let __v8 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← Py.getAttr «self» "_usage"; (Py.fromValue __v4 : Py.M Py.«logic».«inference».«types».«Usage»)); pure (__v5.«completion_tokens»)); pure ((__v6 + «turn».«usage».«completion_tokens»))); pure (({ «prompt_tokens» := __v7, «completion_tokens» := __v8 } : Py.«logic».«inference».«types».«Usage»))); pure ((Py.toValue (__v9 : Py.«logic».«inference».«types».«Usage»)))); Py.setAttr «self» "_usage" __v10)
-  «failures» := (← (do let __v13 ← (do let __v12 ← (do let __v11 ← Py.getAttr «self» "_memory"; Py.Value.asObject __v11 ["logic.common.memory.SessionMemory"]); Py.getAttr __v12 "compression_failures"); (Py.fromValue __v13 : Py.M Int)))
-  let _ ← (do let __c ← Py.fieldRef «self» "_turns" (.list .leaf); Py.cAppend __c (Py.toValue («turn» : Py.«logic».«session».«Turn»)))
-  try
-    if (← Py.«logic».«session».«Turn».«succeeded» «turn») then
-      let _ ← (do let __v15 ← (do let __v14 ← Py.getAttr «self» "_memory"; Py.Value.asObject __v14 ["logic.common.memory.SessionMemory"]); Py.«logic».«common».«memory».«SessionMemory».«record» __v15 «turn».«prompt» «turn».«answer»)
-    pure ()
-  finally
-    «lost» := (← (do let __v19 ← (do let __v18 ← (do let __v17 ← (do let __v16 ← Py.getAttr «self» "_memory"; Py.Value.asObject __v16 ["logic.common.memory.SessionMemory"]); Py.getAttr __v17 "compression_failures"); (Py.fromValue __v18 : Py.M Int)); pure ((__v19 - «failures»))))
-    if (← Py.__bool__ «lost») then
-      «error» := (← (do let __c23 ← (do let __v22 ← (do let __v21 ← (do let __v20 ← Py.getAttr «self» "_memory"; Py.Value.asObject __v20 ["logic.common.memory.SessionMemory"]); Py.getAttr __v21 "last_compression_error"); (Py.fromValue __v22 : Py.M String)); Py.«logic».«session».«_one_line» __c23 200 : Py.M String))
-      let _ ← (do let __c26 ← (do let __v25 ← (do let __v24 ← (do pure (!(← Py.__eq__ «lost» 1))); pure ((if __v24 then "s" else ""))); pure (("Could not summarise older history (" ++ «error» ++ "); dropped " ++ Py.PyStr.str «lost» ++ " exchange" ++ __v25 ++ " from this session's memory."))); Py.«logic».«session».«Session».«_emit» «self» "history_dropped" __c26 (Py.Dict.ofList [("exchanges", (Py.toValue («lost» : Int))), ("error", (Py.toValue («error» : String)))]) : Py.M Unit)
-    let _ ← Py.«logic».«session».«Session».«persist» «self»
+  Py.setAttr «self» "_name" (Py.toValue ((Py.Str.slice (Py.Str.join " " (Py.Str.splitWs «name»)) none (some 80)) : String))
+  let _ ← Py.«logic».«session».«Session».«persist» «self»
   return ()

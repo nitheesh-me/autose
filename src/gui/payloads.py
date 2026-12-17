@@ -24,6 +24,7 @@ from logic.inference.catalog import ModelInfo
 from logic.inference.discovery import DetectedRuntime
 from logic.persistence import SessionRecord, request_title
 from logic.session import Turn
+from logic.settings import setting
 from logic.tiers import TIER_SPECS
 
 __all__ = [
@@ -82,7 +83,7 @@ def turn_payload(turn: Turn, *, index: int = -1) -> dict[str, Any]:
         # frame (the reasoning DR-040 gives for diffs).
         "has_steps": turn.trace is not None and turn.trace.has_steps,
         "artifacts": {
-            name: _clip(text, ARTIFACT_CHARS)
+            name: _clip(text, setting("dashboard.artifact_chars", ARTIFACT_CHARS))
             for name, text in dict(turn.artifacts).items()
             if text
         },

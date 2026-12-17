@@ -71,6 +71,7 @@ from ..requirements import (
     strip_requirements_section,
     summarise,
 )
+from ..settings import setting
 from ..tuning import Tuning
 from .base import WorkflowOutcome, WorkflowRequest
 from .named_files import named_files_section
@@ -163,7 +164,11 @@ def _retry_pause(attempt: int) -> float:
     Every attempt but the last of a stage ends in a retry, so attempt 1 is
     followed by the first retry, which does not wait, and every later one is.
     """
-    return RETRY_PAUSE_SECONDS if attempt >= 2 else 0.0
+    return (
+        setting("workflow.retry_pause_seconds", RETRY_PAUSE_SECONDS)
+        if attempt >= 2
+        else 0.0
+    )
 
 
 #: How often `_wait` looks at the cancel token while it waits.
@@ -870,7 +875,9 @@ class StagedWorkflow:
             reason = _failure_reason(complaint)
             same_in_a_row = same_in_a_row + 1 if reason == last_reason else 1
             last_reason = reason
-            if bounds.stage_attempts is None and same_in_a_row >= SAME_FAILURE_LIMIT:
+            if bounds.stage_attempts is None and same_in_a_row >= setting(
+                "workflow.same_failure_limit", SAME_FAILURE_LIMIT
+            ):
                 # DR-030 as amended for #130: with no cap configured, a model
                 # that failed the same way this many times is stuck.
                 if not said.endswith((".", "!", "?")):
@@ -1455,6 +1462,7 @@ def _as_sentence(text: str) -> str:
 
 def _keep_checks(workspace: Workspace, kept: dict[str, str]) -> None:
     """Remember the check scripts this validation pass wrote."""
+    max_kept_check_bytes = setting("workflow.max_kept_check_bytes", _MAX_KEPT_CHECK_BYTES)
     try:
         if scratch_is_link(workspace):
             return
@@ -1471,12 +1479,19 @@ def _keep_checks(workspace: Workspace, kept: dict[str, str]) -> None:
             ):
                 continue
             relative = path.relative_to(root).as_posix()
-            if "/" in relative or path.stat().st_size > _MAX_KEPT_CHECK_BYTES:
+            if "/" in relative or path.stat().st_size > max_kept_check_bytes:
                 continue
-            if relative not in kept and len(kept) >= _MAX_KEPT_CHECKS:
+            if relative not in kept and len(kept) >= setting(
+                "workflow.max_kept_checks", _MAX_KEPT_CHECKS
+            ):
                 continue
             # Read so that a link swapped in after the check is not followed.
-            text = read_inside(path, workspace, _MAX_KEPT_CHECK_BYTES, strict=True)
+            text = read_inside(
+                path,
+                workspace,
+                max_kept_check_bytes,
+                strict=True,
+            )
             if text is not None:
                 kept[relative] = text
     except Exception:  # noqa: BLE001, S110 - keeping checks must never fail the run

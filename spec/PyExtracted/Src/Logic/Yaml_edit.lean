@@ -144,6 +144,9 @@ def Py.«logic».«yaml_edit».«_render» («value» : Py.Value) : Py.M (Option
     return (← Py.Value.castError "code the type checker finds unreachable" Py.Value.none)
   «dumped» := (← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.ishl 1 30; pure ((Py.toValue (__v2 : Int)))); Py.ext "yaml.safe_dump" [(Py.toValue ((Py.Dict.ofList [((Py.toValue ("k" : String)), «value»)]) : (Py.Dict Py.Value Py.Value))), (Py.Value.dict [(Py.Value.str "default_flow_style", (Py.toValue (false : Bool))), (Py.Value.str "allow_unicode", (Py.toValue (true : Bool))), (Py.Value.str "width", __v3)])]); (Py.fromValue __v4 : Py.M String)))
   «text» := (← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.len "k: "; pure ((some __v5))); pure ((Py.Str.slice «dumped» __v6 none))); pure ((Py.Str.rstripChars __v7 "\n"))))
+  if ((Py.Str.contains «text» "\n") && (Py.Value.isa «value» "str")) then
+    pure ()
+    return (← (do let __v11 ← (do let __v10 ← (do let __v9 ← (do let __v8 ← (Py.fromValue «value» : Py.M String); pure ((Py.toValue (__v8 : String)))); Py.ext "json.dumps" [__v9, (Py.Value.dict [(Py.Value.str "ensure_ascii", (Py.toValue (false : Bool)))])]); (Py.fromValue __v10 : Py.M String)); pure ((some __v11))))
   return (if (Py.Str.contains «text» "\n") then none else (some «text»))
 
 def Py.«logic».«yaml_edit».«_split_value» («rest» : String) : Py.M (Option (String × String)) := do

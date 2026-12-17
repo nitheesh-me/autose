@@ -7,12 +7,13 @@ import PyExtracted.Src.Logic.Inference.Catalog
 import PyExtracted.Src.Logic.Inference.Context_advice
 import PyExtracted.Src.Logic.Inference.Discovery
 import PyExtracted.Src.Logic.Inference.Registry
+import PyExtracted.Src.Logic.Settings
 import PyExtracted.Src.Logic.User_config
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
--- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
+-- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.prompt_overrides, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
 def Py.«logic».«config».«_usable_key» («key» : String) : Py.M Bool := do
   try
     let _ ← Py.«logic».«credentials».«validate_api_key» «key»
@@ -22,9 +23,6 @@ def Py.«logic».«config».«_usable_key» («key» : String) : Py.M Bool := do
     else
       throw __e1
   return true
-
-def Py.«logic».«config».«_ENV_CONFIG» : String :=
-  "AUTOSE_CONFIG"
 
 def Py.«logic».«diagnostics».«_any_tool_capable» («runtimes» : (List Py.«logic».«inference».«discovery».«DetectedRuntime»)) : Py.M Bool := do
   return (← (Py.anyM «runtimes» (fun «runtime» => (Py.anyM «runtime».«models» (fun «model» => Py.«logic».«inference».«catalog».«ModelInfo».«is_tool_capable» «model»)))))
@@ -51,13 +49,13 @@ def Py.«logic».«diagnostics».«_context_advisories» («runtimes» : (List P
       «largest» := (← (do let __v4 ← (List.flatten <$> («too_small»).mapM (fun «model» => ((fun __x => [__x]) <$> (do if (← Py.__bool__ «model».«max_context_length») then pure (Py.narrow «model».«max_context_length») else pure 0)))); Py.max? __v4))
       «_ds_2» := ""
       for «_ds_3» in «too_small» do
-        «_ds_1» := (← Py.«logic».«inference».«context_advice».«advise_context» «_ds_3» «runtime».«provider» «floor» Py.«logic».«inference».«context_advice».«COMFORTABLE_CONTEXT_TOKENS» false)
+        «_ds_1» := (← Py.«logic».«inference».«context_advice».«advise_context» «_ds_3» «runtime».«provider» «floor» (Py.toValue (Py.«logic».«settings».«DEFAULT» : Py.«logic».«settings».«Default»)) false)
         if (← Py.__bool__ «_ds_1».«remedy») then
           «_ds_2» := «_ds_1».«remedy»
           break
       «remedy» := «_ds_2»
       «advisories» := (← (do let __v13 ← (do let __v11 ← (do let __v8 ← (do let __v5 ← Py.formatInt «smallest» ","; let __v6 ← Py.formatInt «floor» ","; pure ((«runtime».«provider» ++ " is serving " ++ __v5 ++ " tokens, below the " ++ __v6 ++ " AutoSE needs to work usefully — tool schemas and the stage prompt consume most of that before your request is counted."))); let __v9 ← (do if decide («largest» > «smallest») then (do let __v7 ← Py.formatInt «largest» ","; pure ((" The models support up to " ++ __v7 ++ "; the runtime is what caps them."))) else pure ""); pure ((__v8 ++ __v9))); let __v12 ← (do let __v10 ← Py.__bool__ «remedy»; pure ((if __v10 then (" Raise it: `" ++ «remedy» ++ "`.") else ""))); pure ((__v11 ++ __v12))); pure («advisories» ++ [__v13])))
-    «hurting» := (← (List.flatten <$> («runtime».«models»).mapM (fun «model» => (do if (← (do let __v14 ← Py.__bool__ «model».«context_length»; pure ((__v14 && (decide ((Py.narrow «model».«context_length») ≥ «floor»)))))) then (do let __s16 ← (do let __v15 ← Py.«logic».«inference».«context_advice».«advise_context» «model» «runtime».«provider» «floor» Py.«logic».«inference».«context_advice».«COMFORTABLE_CONTEXT_TOKENS» false; pure ([__v15])); List.flatten <$> __s16.mapM (fun «advice» => (do if (← Py.__eq__ «advice».«level» "warning") then pure [(«model», «advice»)] else pure []))) else pure []))))
+    «hurting» := (← (List.flatten <$> («runtime».«models»).mapM (fun «model» => (do if (← (do let __v14 ← Py.__bool__ «model».«context_length»; pure ((__v14 && (decide ((Py.narrow «model».«context_length») ≥ «floor»)))))) then (do let __s16 ← (do let __v15 ← Py.«logic».«inference».«context_advice».«advise_context» «model» «runtime».«provider» «floor» (Py.toValue (Py.«logic».«settings».«DEFAULT» : Py.«logic».«settings».«Default»)) false; pure ([__v15])); List.flatten <$> __s16.mapM (fun «advice» => (do if (← Py.__eq__ «advice».«level» "warning") then pure [(«model», «advice»)] else pure []))) else pure []))))
     if (← (do let __v17 ← Py.__bool__ «hurting»; pure ((!__v17)))) then
       continue
     «smallest» := (← (do let __v18 ← (List.flatten <$> («hurting»).mapM (fun («model», _) => ((fun __x => [__x]) <$> (do if (← Py.__bool__ «model».«context_length») then pure (Py.narrow «model».«context_length») else pure 0)))); Py.min? __v18))
@@ -239,3 +237,17 @@ instance : Py.FromValue Py.«logic».«automation».«InvalidAutomationError» w
   fromValue
   | .record _ fs => do pure {  }
   | v => v.castError "expected logic.automation.InvalidAutomationError, got"
+
+structure Py.«logic».«automation».«UnknownAutomationError» where
+
+  deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«automation».«UnknownAutomationError» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«automation».«UnknownAutomationError» := ⟨fun x => .record "logic.automation.UnknownAutomationError" []⟩
+
+instance : Py.FromValue Py.«logic».«automation».«UnknownAutomationError» where
+  fromValue
+  | .record _ fs => do pure {  }
+  | v => v.castError "expected logic.automation.UnknownAutomationError, got"

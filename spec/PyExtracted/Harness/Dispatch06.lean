@@ -8,6 +8,10 @@ namespace Py.Harness
 def part06 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : List Py.Obj)
     (globals : List (String × Py.Value)) : Option (Except String Json) :=
   match fn with
+  | "logic.common.tools.invisible.__all__" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«common».«tools».«invisible».«__all__»), ("trace", Json.arr #[])]))
+  | "logic.common.tools.invisible._escape" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«common».«tools».«invisible».«_escape» a0) oracle heap globals))
+  | "logic.common.tools.invisible._is_invisible" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«common».«tools».«invisible».«_is_invisible» a0) oracle heap globals))
+  | "logic.common.tools.invisible.invisible_note" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«common».«tools».«invisible».«invisible_note» a0 a1) oracle heap globals))
   | "logic.common.tools.shell.COMMAND_MAX_TIMEOUT_SECONDS" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«common».«tools».«shell».«COMMAND_MAX_TIMEOUT_SECONDS»), ("trace", Json.arr #[])]))
   | "logic.common.tools.shell.COMMAND_TIMEOUT_SECONDS" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«common».«tools».«shell».«COMMAND_TIMEOUT_SECONDS»), ("trace", Json.arr #[])]))
   | "logic.common.tools.shell.READ_ONLY_GIT" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«common».«tools».«shell».«READ_ONLY_GIT»), ("trace", Json.arr #[])]))
@@ -154,10 +158,6 @@ def part06 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : L
   | "logic.common.trace._PREVIEW_TAIL_CHARS" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«common».«trace».«_PREVIEW_TAIL_CHARS»), ("trace", Json.arr #[])]))
   | "logic.common.trace._STEP_STATUSES" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«common».«trace».«_STEP_STATUSES»), ("trace", Json.arr #[])]))
   | "logic.common.trace._TOOL_KEYS" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«common».«trace».«_TOOL_KEYS»), ("trace", Json.arr #[])]))
-  | "logic.common.trace.__all__" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«common».«trace».«__all__»), ("trace", Json.arr #[])]))
-  | "logic.common.trace._compact" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«common».«trace».«_compact» a0 a1) oracle heap globals))
-  | "logic.common.trace._field" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«common».«trace».«_field» a0 a1) oracle heap globals))
-  | "logic.common.trace._float" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«common».«trace».«_float» a0) oracle heap globals))
   | _ => none
 
 end Py.Harness

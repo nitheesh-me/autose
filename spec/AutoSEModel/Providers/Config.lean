@@ -462,14 +462,14 @@ def resolvePrompt (name default : String) (overrides : List (String × String)) 
 `prompts:` entry replaces it by, if any. `SHARED_PROMPT` is left out: it is the opening of the
 four stage prompts, replaced with them. Recomputed from the source by a test. -/
 def promptSites : List (String × Option String) :=
-  [("logic.classifier._SYSTEM_PROMPT", some "classifier_system"),
-   ("logic.classifier._USER_PROMPT", some "classifier_user"),
-   ("logic.session._SUMMARY_PROMPT", some "session_summary"),
+  [("logic.classifier.SYSTEM_PROMPT", some "classifier_system"),
+   ("logic.classifier.USER_PROMPT", some "classifier_user"),
+   ("logic.session.SUMMARY_PROMPT", some "session_summary"),
    ("logic.workflows.prompts.DESIGN_PROMPT", some "design"),
    ("logic.workflows.prompts.EXECUTE_PROMPT", some "execute"),
    ("logic.workflows.prompts.PLAN_PROMPT", some "plan"),
    ("logic.workflows.prompts.VALIDATE_PROMPT", some "validate"),
-   ("logic.workflows.spark._SYSTEM_PROMPT", some "spark_system")]
+   ("logic.workflows.spark.SYSTEM_PROMPT", some "spark_system")]
 
 theorem resolve_prompt_replaces (name default o : String) (rest : List (String × String))
     (h : (trimL o.toList).isEmpty = false) : resolvePrompt name default ((name, o) :: rest) = o := by
@@ -483,12 +483,12 @@ theorem every_prompt_has_a_name :
 
 /-- The fact table before #44. -/
 def promptSitesBefore : List (String × Option String) :=
-  promptSites.map fun p => if p.1 = "logic.session._SUMMARY_PROMPT" then (p.1, none) else p
+  promptSites.map fun p => if p.1 = "logic.session.SUMMARY_PROMPT" then (p.1, none) else p
 
 /-- Before #44: the session summariser's prompt had no name, so no `prompts:` entry could
 replace it. Kept as the record of the finding; no longer tagged. -/
 theorem summary_prompt_has_no_name_before :
-    ("logic.session._SUMMARY_PROMPT", none) ∈ promptSitesBefore ∧
+    ("logic.session.SUMMARY_PROMPT", none) ∈ promptSitesBefore ∧
     ∀ p ∈ promptSitesBefore, ∀ n, p.2 = some n → n ∈ knownPromptNames := by decide
 
 /-! ## DR-021.c2, c6: `tuning:` sections over their defaults -/

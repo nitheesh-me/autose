@@ -4,29 +4,12 @@ import PyExtracted.Object
 import PyExtracted.Builtins
 import PyExtracted.Src.Logic.Common.Tools.Syntax
 import PyExtracted.Src.Logic.Common.Workspace
+import PyExtracted.Src.Logic.Settings
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
--- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
-def Py.«logic».«common».«tools».«NETWORK_TOOL_NAMES» : (List String) :=
-  ["web_search", "fetch_url"]
-
-def Py.«logic».«common».«tools».«__all__» : (List String) :=
-  ["BUILTIN_TOOLS", "READ_ONLY_TOOL_NAMES", "MUTATING_TOOL_NAMES", "NETWORK_TOOL_NAMES", "GIT_TOOL_NAMES", "KNOWLEDGE_TOOL_NAMES", "BACKGROUND_TOOL_NAMES", "catalog_subset"]
-
-def Py.«logic».«common».«tools».«background».«FIRST_LOOK_SECONDS» : Float :=
-  (2.0 : Float)
-
-def Py.«logic».«common».«tools».«background».«WAIT_DEFAULT_SECONDS» : Float :=
-  (120.0 : Float)
-
-def Py.«logic».«common».«tools».«background».«WAIT_MAX_SECONDS» : Float :=
-  (600.0 : Float)
-
-def Py.«logic».«common».«tools».«background».«_FIRST_LOOK_LINES» : Int :=
-  40
-
+-- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.prompt_overrides, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
 def Py.«logic».«common».«tools».«background».«_NO_MANAGER» : String :=
   "Error: nothing in this run can keep a command running in the background, so there is no background process to read or stop."
 
@@ -256,3 +239,24 @@ def Py.«logic».«common».«tools».«shell».«_wanted» («flag» : Py.Value
 
 def Py.«logic».«common».«trace».«__all__» : (List String) :=
   ["RunTrace", "TraceRecorder", "MAX_TRACE_STEPS", "MAX_TRACE_ROUNDS", "TRACE_PREVIEW_CHARS", "TRACE_ARGUMENT_CHARS"]
+
+
+
+def Py.«logic».«config».«__all__» : (List String) :=
+  ["AutoSEConfig", "config_search_paths", "find_config_file", "key_from_elsewhere", "load_config", "write_example_config", "save_workspace_context_limit", "CONFIG_FILENAME", "WORKSPACE_CONFIG_PATH"]
+
+def Py.«logic».«config».«write_example_config» («path» : Py.Value) : Py.M Py.Value := do
+  let mut «target» : Py.Value := default
+  «target» := (← (do let __v1 ← Py.ext "pathlib.Path" [«path»]; Py.ext "pathlib.Path.expanduser" [__v1]))
+  if (← (do let __v2 ← Py.ext "pathlib.Path.exists" [«target»]; (Py.fromValue __v2 : Py.M Bool))) then
+    (do let __x0 ← (do let __v4 ← (do let __v3 ← Py.ext "pathlib.Path.__str__" [«target»]; (Py.fromValue __v3 : Py.M String)); pure (("refusing to overwrite existing config: " ++ __v4))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+  let _ ← (do let __v6 ← (do let __v5 ← Py.ext "pathlib.Path.parent" [«target»]; Py.ext "pathlib.Path.mkdir" [__v5, (Py.Value.dict [(Py.Value.str "parents", (Py.toValue (true : Bool))), (Py.Value.str "exist_ok", (Py.toValue (true : Bool)))])]); (Py.fromValue __v6 : Py.M Unit))
+  let _ ← (do let __v10 ← (do let __v9 ← (do let __v8 ← (do let __v7 ← (Py.readGlobal "logic.config.EXAMPLE_CONFIG"); (Py.fromValue __v7 : Py.M String)); pure ((Py.toValue (__v8 : String)))); Py.ext "pathlib.Path.write_text" [«target», __v9, (Py.Value.dict [(Py.Value.str "encoding", (Py.toValue ("utf-8" : String)))])]); (Py.fromValue __v10 : Py.M Int))
+  return «target»
+
+def Py.«logic».«diagnostics».«__all__» : (List String) :=
+  ["Diagnosis", "diagnose"]
+
+
+
+

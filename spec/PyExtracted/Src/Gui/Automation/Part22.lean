@@ -2,202 +2,20 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
-import PyExtracted.Src.Logic.Common.Cancel
-import PyExtracted.Src.Logic.Common.Workspace
-import PyExtracted.Src.Logic.Connections
-import PyExtracted.Src.Logic.Credentials
-import PyExtracted.Src.Logic.Inference.Catalog
-import PyExtracted.Src.Logic.User_config
-import PyExtracted.Src.Logic.Workflows.Review
-import PyExtracted.Src.Tui.Keys
+import PyExtracted.Src.Logic.Settings
 import PyExtracted.Src.Gui.Automation.Part00
-import PyExtracted.Src.Gui.Automation.Part01
 import PyExtracted.Src.Gui.Automation.Part02
 import PyExtracted.Src.Gui.Automation.Part03
+import PyExtracted.Src.Gui.Automation.Part04
 import PyExtracted.Src.Gui.Automation.Part05
 import PyExtracted.Src.Gui.Automation.Part06
 import PyExtracted.Src.Gui.Automation.Part08
-import PyExtracted.Src.Gui.Automation.Part09
 import PyExtracted.Src.Gui.Automation.Part10
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
--- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
-def Py.«logic».«config».«config_search_paths»  : Py.M (List Py.Value) := do
-  let mut «paths» : (List Py.Value) := default
-  let mut «override» : (Option String) := default
-  «paths» := []
-  «override» := (← (do let __v1 ← Py.ext "os._Environ.get" [(Py.Value.handle "os._Environ" 685895984), (Py.toValue (Py.«logic».«config».«_ENV_CONFIG» : String))]; (Py.fromValue __v1 : Py.M (Option String))))
-  if (← Py.__bool__ «override») then
-    «paths» := (← (do let __v3 ← (do let __v2 ← Py.ext "pathlib.Path" [(Py.toValue ((Py.narrow «override») : String))]; Py.ext "pathlib.Path.expanduser" [__v2]); pure («paths» ++ [__v3])))
-  if (← (do if (← (do let __v5 ← (do let __v4 ← (Py.readGlobal "os.name"); (Py.fromValue __v4 : Py.M String)); pure (!(← Py.__eq__ __v5 "nt")))) then pure true else (do let __v7 ← (do let __v6 ← Py.ext "os._Environ.get" [(Py.Value.handle "os._Environ" 685895984), (Py.toValue ("APPDATA" : String))]; (Py.fromValue __v6 : Py.M (Option String))); Py.__bool__ __v7))) then
-    «paths» := (← (do let __v9 ← (do let __v8 ← Py.«logic».«user_config».«user_config_dir»; Py.ext "pathlib.Path.__truediv__" [__v8, (Py.toValue (Py.«logic».«config».«CONFIG_FILENAME» : String))]); pure («paths» ++ [__v9])))
-  «paths» := (← (do let __v11 ← (do let __v10 ← Py.ext "pathlib.Path.cwd" []; Py.ext "pathlib.Path.__truediv__" [__v10, (Py.Value.handle "pathlib.Path" 325637091)]); pure («paths» ++ [__v11])))
-  return «paths»
-
-def Py.«gui».«payloads».«connection_payload» («connection» : Py.«logic».«connections».«Connection») : Py.M (Py.Dict String Py.Value) := do
-  return (← (do let __v4 ← (do let __v1 ← Py.«logic».«connections».«Connection».«usable» «connection»; pure ((Py.toValue (__v1 : Bool)))); let __v5 ← (do let __v3 ← (List.flatten <$> («connection».«models»).mapM (fun «model» => ((fun __x => [__x]) <$> (do let __v2 ← Py.«gui».«payloads».«model_payload» (some «model»); pure ((Py.toValue (__v2 : (Option (Py.Dict String Py.Value))))))))); pure ((Py.toValue (__v3 : (List Py.Value))))); pure ((Py.Dict.ofList [("provider", (Py.toValue («connection».«provider» : String))), ("description", (Py.toValue («connection».«description» : String))), ("is_local", (Py.toValue («connection».«is_local» : Bool))), ("requires_api_key", (Py.toValue («connection».«requires_api_key» : Bool))), ("has_key", (Py.toValue («connection».«key».«has_key» : Bool))), ("masked_key", (Py.toValue («connection».«key».«masked» : String))), ("key_source", (Py.toValue («connection».«key».«source» : String))), ("saved_key", (Py.toValue («connection».«key».«saved» : String))), ("saved_is_shown", (Py.toValue («connection».«key».«saved_is_shown» : Bool))), ("base_url", (Py.toValue («connection».«base_url» : String))), ("reachable", (Py.toValue («connection».«reachable» : Bool))), ("usable", __v4), ("error", (Py.toValue («connection».«error» : String))), ("serves_requested_window", (Py.toValue («connection».«serves_requested_window» : Bool))), ("models", __v5)]))))
-
-def Py.«logic».«common».«browse».«FileText».«to_dict» («self» : Py.«logic».«common».«browse».«FileText») : Py.M (Py.Dict String Py.Value) := do
-  return (Py.Dict.ofList [("path", (Py.toValue («self».«path» : String))), ("size", (Py.toValue («self».«size» : Int))), ("text", (Py.toValue («self».«text» : String))), ("binary", (Py.toValue («self».«binary» : Bool))), ("truncated", (Py.toValue («self».«truncated» : Bool)))])
-
-def Py.«logic».«common».«browse».«read_workspace_file» («workspace» : Py.«logic».«common».«workspace».«Workspace») («path» : String) : Py.M Py.«logic».«common».«browse».«FileText» := do
-  let mut «resolved» : Py.Value := default
-  let mut «relative» : Py.Value := default
-  let mut «size» : Int := default
-  let mut «handle» : Py.Value := default
-  let mut «data» : Py.Bytes := default
-  «resolved» := (← Py.«logic».«common».«workspace».«Workspace».«resolve» «workspace» (Py.toValue («path» : String)))
-  «relative» := (← Py.ext "pathlib.Path.relative_to" [«resolved», «workspace».«root»])
-  if (← (do Py.anyM (← (do let __v4 ← (do let __v3 ← Py.ext "pathlib.Path.parts" [«relative»]; (Py.fromValue __v3 : Py.M (List String))); pure ((Py.List.slice __v4 none (some (-1)))))) (fun «part» => pure (Py.«logic».«common».«tools».«filesystem».«_SKIP_DIRECTORIES».contains «part»)))) then
-    (do let __x0 ← (do let __v6 ← (do let __v5 ← Py.ext "pathlib.Path.as_posix" [«relative»]; (Py.fromValue __v5 : Py.M String)); pure ((__v6 ++ " is inside a folder the Files view does not show"))); let __m := __x0; Py.raise "PermissionError" ["PermissionError", "OSError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
-  if (← (do let __v8 ← (do let __v7 ← Py.ext "pathlib.Path.is_file" [«resolved»]; (Py.fromValue __v7 : Py.M Bool)); pure ((!__v8)))) then
-    (do let __x0 ← (do let __v10 ← (do let __v9 ← Py.ext "pathlib.Path.as_posix" [«relative»]; (Py.fromValue __v9 : Py.M String)); pure ((__v10 ++ " is not a file"))); let __m := __x0; Py.raise "FileNotFoundError" ["FileNotFoundError", "OSError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
-  «size» := (← (do let __v12 ← (do let __v11 ← Py.ext "pathlib.Path.stat" [«resolved»]; Py.ext "os.stat_result.st_size" [__v11]); (Py.fromValue __v12 : Py.M Int)))
-  let __cm13 ← Py.ext "pathlib.Path.open" [«resolved», (Py.toValue ("rb" : String))]
-  «handle» := (← Py.ext "_io.BufferedReader.__enter__" [__cm13])
-  let __tok13 ← Py.token
-  try
-    «data» := (← (do let __v14 ← Py.ext "_io.BufferedReader.read" [«handle», (Py.toValue (Py.«logic».«common».«browse».«MAX_SHOWN_BYTES» : Int))]; (Py.fromValue __v14 : Py.M Py.Bytes)))
-    pure ()
-  catch __e13 =>
-    Py.markExited __tok13
-    if !(Py.truthy (← Py.ext "_io.BufferedReader.__exit__" [__cm13, (Py.Value.str __e13.cls)])) then
-      throw __e13
-  finally
-    if !(← Py.exitedQ __tok13) then
-      let _ ← Py.ext "_io.BufferedReader.__exit__" [__cm13, Py.Value.none]
-  if (Py.Bytes.contains (⟨Py.List.slice («data»).data none (some 8192)⟩ : Py.Bytes) (⟨[0]⟩ : Py.Bytes)) then
-    return (← (do let __v16 ← (do let __v15 ← Py.ext "pathlib.Path.as_posix" [«relative»]; (Py.fromValue __v15 : Py.M String)); pure (({ «path» := __v16, «size» := «size», «text» := "", «binary» := true, «truncated» := false } : Py.«logic».«common».«browse».«FileText»))))
-  return (← (do let __v18 ← (do let __v17 ← Py.ext "pathlib.Path.as_posix" [«relative»]; (Py.fromValue __v17 : Py.M String)); let __v19 ← Py.Bytes.decode «data» "utf-8" "replace"; pure (({ «path» := __v18, «size» := «size», «text» := __v19, «binary» := false, «truncated» := decide («size» > Py.«logic».«common».«browse».«MAX_SHOWN_BYTES») } : Py.«logic».«common».«browse».«FileText»))))
-
-def Py.«logic».«common».«browse».«list_workspace» [Py.Funcs] («workspace» : Py.«logic».«common».«workspace».«Workspace») : Py.M ((List (Py.Dict String Py.Value)) × Bool) := do
-  let mut «root» : Py.Value := default
-  let mut «files» : (List (Py.Dict String Py.Value)) := default
-  let mut «path» : Py.Value := default
-  let mut «size» : Int := default
-  «root» := «workspace».«root»
-  «files» := []
-  for («directory», «dirnames», «filenames») in (Py.Gen.mapM (fun __v => (Py.fromValue __v : Py.M (String × (List String) × (List String)))) (Py.Gen.after (Py.ext "os.walk" [«root»]) (fun __x => Py.Value.iterGen __x))) do
-    let mut «dirnames» := «dirnames»
-    «dirnames» := Py.List.setSlice «dirnames» none none (Py.sorted ((«dirnames».filter (fun «name» => (!(Py.«logic».«common».«tools».«filesystem».«_SKIP_DIRECTORIES».contains «name»)))).map (fun «name» => «name»)))
-    for «name» in (Py.sorted «filenames») do
-      «path» := (← (do let __v1 ← Py.ext "pathlib.Path" [(Py.toValue («directory» : String))]; Py.ext "pathlib.Path.__truediv__" [__v1, (Py.toValue («name» : String))]))
-      if (← (do let __v2 ← Py.«logic».«common».«workspace».«Workspace».«contains» «workspace» «path»; pure ((!__v2)))) then
-        continue
-      try
-        «size» := (← (do let __v5 ← (do let __v4 ← Py.ext "pathlib.Path.stat" [«path»]; Py.ext "os.stat_result.st_size" [__v4]); (Py.fromValue __v5 : Py.M Int)))
-      catch __e3 =>
-        if __e3.isa "OSError" then
-          continue
-        else
-          throw __e3
-      «files» := (← (do let __v10 ← (do let __v9 ← (do let __v8 ← (do let __v7 ← (do let __v6 ← Py.ext "pathlib.Path.relative_to" [«path», «root»]; Py.ext "pathlib.Path.as_posix" [__v6]); (Py.fromValue __v7 : Py.M String)); pure ((Py.toValue (__v8 : String)))); pure ((Py.Dict.ofList [("path", __v9), ("size", (Py.toValue («size» : Int)))]))); pure («files» ++ [__v10])))
-      if (← (do let __v11 ← Py.len «files»; pure (decide (__v11 ≥ Py.«logic».«common».«browse».«MAX_LISTED»)))) then
-        return («files», true)
-  return («files», false)
-
-
-def Py.«logic».«workflows».«staged».«_StageStop».«request» («self» : Py.Value) («reason» : String) : Py.M Bool := do
-  return (← (do let __o := (← (do let __v1 ← Py.getAttr «self» "_parent"; Py.Value.asObject __v1 ["logic.common.cancel.CancelToken", "logic.workflows.staged._StageStop"])); match Py.Value.typeName __o with | "logic.common.cancel.CancelToken" => Py.«logic».«common».«cancel».«CancelToken».«request» __o «reason» | "logic.workflows.staged._StageStop" => Py.«logic».«workflows».«staged».«_StageStop».«request» __o «reason» | _ => Py.builtinRaise "TypeError" "no class of logic.common.cancel.CancelToken"))
-partial_fixpoint
-
-def Py.«tui».«activity».«ActivityIndicator».«stop» [Py.Funcs] («self» : Py.Value) : Py.M Unit := do
-  let mut «self» := «self»
-  let _ ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_keys"; Py.Value.asObject __v1 ["tui.keys.KeyReader"]); Py.«tui».«keys».«KeyReader».«stop» __v2)
-  if (← (do let __v3 ← Py.getAttr «self» "_live"; pure (!__v3.isNone))) then
-    let _ ← (do let __v5 ← (do let __v4 ← Py.getAttr «self» "_live"; Py.ext "rich.live.Live.stop" [__v4]); (Py.fromValue __v5 : Py.M Unit))
-    Py.setAttr «self» "_live" Py.Value.none
-  return ()
-
-def Py.«gui».«bridge».«_BridgePlanGate».«__init__» («self» : Py.Value) («ask» : Py.Value) : Py.M Unit := do
-  let mut «self» := «self»
-  Py.setAttr «self» "_ask" «ask»
-  return ()
-
-def Py.«gui».«bridge».«_Subscriber».«__init__» («self» : Py.Value) : Py.M Unit := do
-  let mut «self» := «self»
-  let _ ← (do let __v1 ← Py.ext "queue.Queue" [(Py.Value.dict [(Py.Value.str "maxsize", (Py.toValue (Py.«gui».«bridge».«_QUEUE_LIMIT» : Int)))])]; Py.setAttr «self» "frames" __v1)
-  Py.setAttr «self» "lagged" (Py.toValue (false : Bool))
-  return ()
-
-def Py.«logic».«common».«changes».«RevertReport».«empty» («self» : Py.«logic».«common».«changes».«RevertReport») : Py.M Bool := do
-  return (!(Py.truthy «self».«restored») && !(Py.truthy «self».«skipped»))
-
-def Py.«gui».«server».«DashboardHandler».«_host_allowed» («self» : Py.Value) : Py.M Bool := do
-  let mut «allowed» : Py.Value := default
-  let mut «name» : String := default
-  «allowed» := (← (do let __v1 ← Py.ext "socketserver.BaseRequestHandler.server" [«self»]; Py.ext "socketserver.BaseServer.allowed_hosts" [__v1]))
-  if (← Py.Value.contains «allowed» (Py.toValue ("*" : String))) then
-    return true
-  «name» := (← (do let __v5 ← (do let __b4 ← (do let __v3 ← (do let __v2 ← Py.ext "http.server.BaseHTTPRequestHandler.headers" [«self»]; Py.ext "email.message.Message.get" [__v2, (Py.toValue ("Host" : String))]); (Py.fromValue __v3 : Py.M (Option String))); (do if (← Py.__bool__ __b4) then pure (Py.narrow __b4) else pure "")); Py.«gui».«server».«_hostname» __v5))
-  return (← (do if (← Py.__bool__ «name») then Py.Value.contains «allowed» (Py.toValue («name» : String)) else pure false))
-
-def Py.«gui».«server».«_port» («netloc» : String) («scheme» : String) : Py.M String := do
-  let mut «value» : String := default
-  let mut «rest» : String := default
-  let mut «port» : String := default
-  «value» := (Py.Str.lower (Py.Str.strip «netloc»))
-  «rest» := (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.«gui».«server».«_hostname» «netloc»; Py.len __v1); pure ((some __v2))); pure ((Py.Str.slice «value» __v3 none))))
-  «port» := (if (Py.Str.startswith «rest» ":") then (Py.Str.slice «rest» (some 1) none) else «rest»)
-  return (← (do if (← Py.__bool__ «port») then pure «port» else pure (Py.«gui».«server».«_DEFAULT_PORTS».getD «scheme» "")))
-
-def Py.«gui».«server».«DashboardHandler».«_respond» («self» : Py.Value) («payload» : Py.Bytes) («content_type» : String) («status» : Int) : Py.M Unit := do
-  let mut «self» := «self»
-  try
-    let _ ← (do let __v2 ← Py.ext "http.server.BaseHTTPRequestHandler.send_response" [«self», (Py.toValue («status» : Int))]; (Py.fromValue __v2 : Py.M Unit))
-    let _ ← (do let __v3 ← Py.ext "http.server.BaseHTTPRequestHandler.send_header" [«self», (Py.toValue ("Content-Type" : String)), (Py.toValue («content_type» : String))]; (Py.fromValue __v3 : Py.M Unit))
-    let _ ← (do let __v7 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← Py.len «payload»; Py.__str__ __v4); pure ((Py.toValue (__v5 : String)))); Py.ext "http.server.BaseHTTPRequestHandler.send_header" [«self», (Py.toValue ("Content-Length" : String)), __v6]); (Py.fromValue __v7 : Py.M Unit))
-    let _ ← (do let __v8 ← Py.ext "http.server.BaseHTTPRequestHandler.send_header" [«self», (Py.toValue ("Cache-Control" : String)), (Py.toValue ("no-store" : String))]; (Py.fromValue __v8 : Py.M Unit))
-    let _ ← (do let __v9 ← Py.ext "http.server.BaseHTTPRequestHandler.send_header" [«self», (Py.toValue ("Content-Security-Policy" : String)), (Py.toValue ("default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" : String))]; (Py.fromValue __v9 : Py.M Unit))
-    let _ ← (do let __v10 ← Py.ext "http.server.BaseHTTPRequestHandler.send_header" [«self», (Py.toValue ("X-Content-Type-Options" : String)), (Py.toValue ("nosniff" : String))]; (Py.fromValue __v10 : Py.M Unit))
-    let _ ← (do let __v11 ← Py.ext "http.server.BaseHTTPRequestHandler.send_header" [«self», (Py.toValue ("Referrer-Policy" : String)), (Py.toValue ("no-referrer" : String))]; (Py.fromValue __v11 : Py.M Unit))
-    let _ ← (do let __v12 ← Py.ext "http.server.BaseHTTPRequestHandler.end_headers" [«self»]; (Py.fromValue __v12 : Py.M Unit))
-    if (← (do let __v14 ← (do let __v13 ← Py.ext "http.server.BaseHTTPRequestHandler.command" [«self»]; (Py.fromValue __v13 : Py.M String)); pure (!(← Py.__eq__ __v14 "HEAD")))) then
-      let _ ← (do let __v16 ← (do let __v15 ← Py.ext "socketserver.StreamRequestHandler.wfile" [«self»]; Py.ext "io.BufferedIOBase.write" [__v15, (Py.toValue («payload» : Py.Bytes))]); (Py.fromValue __v16 : Py.M Int))
-  catch __e1 =>
-    if __e1.isa "TimeoutError" || __e1.isa "BrokenPipeError" || __e1.isa "ConnectionResetError" then
-      Py.setAttr «self» "close_connection" (Py.toValue (true : Bool))
-    else
-      throw __e1
-  return ()
-
-def Py.«gui».«server».«DashboardHandler».«_write_frame» («self» : Py.Value) («sequence» : Int) («frame» : (Py.Dict String Py.Value)) : Py.M Unit := do
-  let mut «payload» : String := default
-  let mut «prefix» : String := default
-  «payload» := (← Py.«gui».«server».«_dump» (Py.toValue («frame» : (Py.Dict String Py.Value))))
-  «prefix» := (← (do let __v1 ← Py.__bool__ «sequence»; pure ((if __v1 then ("id: " ++ Py.PyStr.str «sequence» ++ "\n") else ""))))
-  let _ ← (do let __v5 ← (do let __v3 ← Py.ext "socketserver.StreamRequestHandler.wfile" [«self»]; let __v4 ← (do let __v2 ← Py.Str.encode («prefix» ++ "data: " ++ «payload» ++ "\n\n") "utf-8" "strict"; pure ((Py.toValue (__v2 : Py.Bytes)))); Py.ext "io.BufferedIOBase.write" [__v3, __v4]); (Py.fromValue __v5 : Py.M Int))
-  let _ ← (do let __v7 ← (do let __v6 ← Py.ext "socketserver.StreamRequestHandler.wfile" [«self»]; Py.ext "io.BufferedIOBase.flush" [__v6]); (Py.fromValue __v7 : Py.M Unit))
-  return ()
-
-def Py.«gui».«server».«DashboardHandler».«log_message» («self» : Py.Value) («format» : String) («args» : (List Py.Value)) : Py.M Unit := do
-  if (← (do let __v1 ← (do let __r ← Py.ext "socketserver.BaseRequestHandler.server" [«self»]; let __d := (Py.toValue (false : Bool)); try pure (← Py.ext "socketserver.BaseServer.verbose" [__r]) catch __e => if __e.isa "AttributeError" then pure __d else throw __e); Py.__bool__ __v1)) then
-    let _ ← (do let __v4 ← (do let __recv := «self»; let __a2 := [(Py.toValue («format» : String))]; let __a3 := («args».map Py.toValue); Py.extKw "http.server.BaseHTTPRequestHandler.log_message" ([__recv] ++ __a2 ++ __a3) ([])); (Py.fromValue __v4 : Py.M Unit))
-  return ()
-
-def Py.«logic».«automation».«Cadence».«describe» («self» : Py.Value) : Py.M String := do
-  pure ()
-  Py.Value.castError "a Protocol method body returns None" Py.Value.none
-
-def Py.«logic».«automation».«Cadence».«next_after» («self» : Py.Value) («moment» : Float) : Py.M Float := do
-  pure ()
-  Py.Value.castError "a Protocol method body returns None" Py.Value.none
-
-instance : Py.PyObject Py.«logic».«automation».«CommandResult» where
-  typeName := "CommandResult"
-  mro := ["CommandResult", "object"]
-  __repr__ x := do return "CommandResult(" ++ "exit_code=" ++ (← Py.__repr__ x.«exit_code») ++ ", " ++ "output=" ++ (← Py.__repr__ x.«output») ++ ")"
-  __eq__ a b := do
-    if !(← Py.__eq__ a.«exit_code» b.«exit_code») then return false
-    if !(← Py.__eq__ a.«output» b.«output») then return false
-    return true
-
-def Py.«logic».«automation».«CommandRunner».«__call__» («self» : Py.Value) («command» : String) («root» : Py.Value) («timeout» : Float) : Py.M Py.«logic».«automation».«CommandResult» := do
-  pure ()
-  Py.Value.castError "a Protocol method body returns None" Py.Value.none
-
+-- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.prompt_overrides, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
 def Py.«logic».«automation».«CommandTrust».«allows» («self» : Py.Value) («command» : String) : Py.M Bool := do
   pure ()
   Py.Value.castError "a Protocol method body returns None" Py.Value.none
@@ -252,3 +70,169 @@ def Py.«logic».«common».«tools».«shell».«_as_parents» («word» : Stri
   if (← (do let __v2 ← (do let __v1 ← Py.ext "re.Pattern.search" [(Py.Value.handle "re.Pattern" 482516164), (Py.toValue («word» : String))]; Py.__bool__ __v1); pure ((!__v2)))) then
     return «word»
   return (← (do let __v5 ← (List.flatten <$> ((← Py.Str.split «word» "/")).mapM (fun «part» => ((fun __x => [__x]) <$> (do let __v4 ← Py.«logic».«common».«tools».«shell».«_may_be_parent» «part»; pure ((if __v4 then ".." else «part»)))))); pure ((Py.Str.join "/" __v5))))
+
+def Py.«logic».«common».«tools».«shell».«_candidates» («word» : String) : Py.M (List String) := do
+  let mut «found» : (List String) := default
+  let mut «match» : Py.Value := default
+  let mut «glued» : (Option String) := default
+  if (Py.«logic».«common».«tools».«shell».«_OPERATORS».contains «word») then
+    return []
+  «found» := [«word»]
+  «match» := (← Py.ext "re.Pattern.match" [(Py.Value.handle "re.Pattern" 1493967521), (Py.toValue («word» : String))])
+  if (← (do if (← Py.__bool__ «match») then (do let __v1 ← Py.ext "re.Match.group" [«match», (Py.toValue ("value" : String))]; Py.__bool__ __v1) else pure false)) then
+    «found» := (← (do let __v3 ← (do let __v2 ← Py.ext "re.Match.group" [«match», (Py.toValue ("value" : String))]; (Py.fromValue __v2 : Py.M String)); pure («found» ++ [__v3])))
+  «glued» := (← Py.«logic».«common».«tools».«shell».«_glued_value» «word»)
+  if (← Py.__bool__ «glued») then
+    «found» := «found» ++ [(Py.narrow «glued»)]
+  return «found»
+
+def Py.«logic».«common».«tools».«shell».«_cd_target» («rest» : (List String)) : Py.M String := do
+  let mut «index» : Int := default
+  let mut «target» : String := default
+  «index» := 0
+  for _ in Py.forever do
+    if !(← (do if (← (do let __v1 ← Py.len «rest»; pure (decide («index» < __v1)))) then (do if (← (do let __v2 ← Py.List.getItem «rest» «index»; pure ((Py.Str.startswith __v2 "-")))) then (do let __v3 ← Py.List.getItem «rest» «index»; pure (!(← Py.__eq__ __v3 "-"))) else pure false) else pure false)) then break
+    «index» := («index» + 1)
+  «target» := (← (do if (← (do let __v4 ← Py.len «rest»; pure (decide («index» < __v4)))) then Py.List.getItem «rest» «index» else pure ""))
+  return (if (Py.«logic».«common».«tools».«shell».«_OPERATORS».contains «target») then "" else «target»)
+
+def Py.«logic».«common».«tools».«shell».«_handed_literals» [Py.Funcs] («text» : String) : Py.Gen Py.Value :=
+  ⟨fun {β} (__k : Py.Value → β → Py.M (ForInStep β)) (__b : β) => do
+  let mut __acc := __b
+  let mut «_ds_9» : Bool := default
+  let mut «_ds_8» : Py.Value := default
+  let mut «opening» : Py.Value := default
+  let mut «closing» : String := default
+  let mut «end» : Int := default
+  for «match» in (Py.Gen.mapM (fun __v => (Py.fromValue __v : Py.M Py.Value)) (Py.Gen.after (Py.ext "re.Pattern.finditer" [(Py.Value.handle "re.Pattern" 2199771354), (Py.toValue («text» : String))]) (fun __x => Py.Value.iterGen __x))) do
+    «_ds_9» := false
+    for «_ds_7» in (← (do let __v1 ← Py.ext "re.Match.groups" [«match»]; (Py.fromValue __v1 : Py.M (List Py.Value)))) do
+      if !«_ds_7».isNone then
+        «_ds_8» := «_ds_7»
+        «_ds_9» := true
+        break
+    if (!«_ds_9») then
+      (do let __m := ""; Py.raise "RuntimeError" ["RuntimeError", "Exception", "BaseException"] "generator raised StopIteration" (some [Py.Value.str "generator raised StopIteration"]))
+    match ← __k «_ds_8» __acc with
+      | .done __r => return __r
+      | .yield __r => __acc := __r
+  for «match» in (Py.Gen.mapM (fun __v => (Py.fromValue __v : Py.M Py.Value)) (Py.Gen.after (Py.ext "re.Pattern.finditer" [(Py.Value.handle "re.Pattern" 1332566626), (Py.toValue («text» : String))]) (fun __x => Py.Value.iterGen __x))) do
+    «opening» := (← Py.ext "re.Match.group" [«match», (Py.toValue (1 : Int))])
+    «closing» := (← (do let __v2 ← (Py.fromValue «opening» : Py.M String); let __v3 ← (Py.fromValue «opening» : Py.M String); pure ((Py.«logic».«common».«tools».«shell».«_CLOSING».getD __v2 __v3))))
+    «end» := (← (do let __v6 ← (do let __v5 ← (do let __v4 ← Py.ext "re.Match.end" [«match»]; (Py.fromValue __v4 : Py.M Int)); pure ((some __v5))); pure ((Py.Str.findIn «text» «closing» __v6 none))))
+    match ← __k (← (do let __v12 ← (do let __v10 ← (do let __v8 ← (do let __v7 ← Py.ext "re.Match.end" [«match»]; (Py.fromValue __v7 : Py.M Int)); pure ((some __v8))); let __v11 ← (do let __v9 ← (do if decide («end» < 0) then Py.len «text» else pure «end»); pure ((some __v9))); pure ((Py.Str.slice «text» __v10 __v11))); pure ((Py.toValue (__v12 : String))))) __acc with
+      | .done __r => return __r
+      | .yield __r => __acc := __r
+  return __acc⟩
+
+def Py.«logic».«common».«tools».«shell».«_unmask» («text» : String) : Py.M String := do
+  let mut «text» := «text»
+  for («char», «literal») in (Py.«logic».«common».«tools».«shell».«_LITERAL_GLOB».items) do
+    «text» := (Py.Str.replace «text» «literal» «char»)
+  return «text»
+
+def Py.«logic».«common».«tools».«shell».«_brace_alternatives» («word» : String) : Py.M (Option (List String)) := do
+  let mut «pending» : Py.Value := default
+  let mut «done» : (List String) := default
+  let mut «current» : String := default
+  let mut «match» : Py.Value := default
+  «pending» := (← Py.box "builtins.list" (Py.toValue ([«word»] : (List String))))
+  «done» := []
+  for _ in Py.forever do
+    if !(← (do let __v1 ← (do let __v ← Py.deref «pending»; (Py.fromValue __v : Py.M (List String))); Py.__bool__ __v1)) then break
+    «current» := (← (do let __v3 ← (do let __v2 ← Py.cPop «pending» Option.none; Py.deref __v2); (Py.fromValue __v3 : Py.M String)))
+    «match» := (← Py.ext "re.Pattern.search" [(Py.Value.handle "re.Pattern" 110812482), (Py.toValue («current» : String))])
+    if «match».isNone then
+      «done» := «done» ++ [«current»]
+    else
+      let _ ← (do let __v17 ← (List.flatten <$> ((← (do let __v5 ← (do let __v4 ← Py.ext "re.Match.group" [«match», (Py.toValue (1 : Int))]; (Py.fromValue __v4 : Py.M String)); Py.Str.split __v5 ","))).mapM (fun «choice» => ((fun __x => [__x]) <$> (do let __v15 ← (do let __v11 ← (do let __v10 ← (do let __v9 ← (do let __v8 ← (do let __v7 ← (do let __v6 ← Py.ext "re.Match.start" [«match»]; (Py.fromValue __v6 : Py.M Int)); pure ((some __v7))); pure ((Py.Str.slice «current» none __v8))); pure ((Py.toValue (__v9 : String)))); Py.Value.arith "+" __v10 (Py.toValue («choice» : String))); (Py.fromValue __v11 : Py.M String)); let __v16 ← (do let __v14 ← (do let __v13 ← (do let __v12 ← Py.ext "re.Match.end" [«match»]; (Py.fromValue __v12 : Py.M Int)); pure ((some __v13))); pure ((Py.Str.slice «current» __v14 none))); pure ((__v15 ++ __v16)))))); Py.cExtend «pending» (__v17.map Py.toValue))
+    if (← (do let __v22 ← (do let __v19 ← (do let __v18 ← (do let __v ← Py.deref «pending»; (Py.fromValue __v : Py.M (List String))); Py.len __v18); let __v20 ← Py.len «done»; pure ((__v19 + __v20))); let __v23 ← (do let __v21 ← Py.«logic».«settings».«setting» "shell.max_brace_alternatives" (Py.toValue (Py.«logic».«common».«tools».«shell».«_MAX_ALTERNATIVES» : Int)) (Py.toValue (Py.«logic».«settings».«DEFAULT» : Py.«logic».«settings».«Default»)); (Py.fromValue __v21 : Py.M Int)); pure (decide (__v22 > __v23)))) then
+      return none
+  return (some «done»)
+
+def Py.«logic».«common».«tools».«shell».«_is_redirection» («word» : String) : Py.M Bool := do
+  return (← (do if (Py.«logic».«common».«tools».«shell».«_REDIRECTS».contains «word») then pure true else (do if ([("<", "<<", "<<<").1, ("<", "<<", "<<<").2.1, ("<", "<<", "<<<").2.2].contains «word») then pure true else (do if (Py.Str.endswithAny «word» [(">", "<").1, (">", "<").2]) then pure true else (do let __v1 ← Py.__bool__ «word»; pure ((__v1 && (!(Py.truthy (Py.Str.stripChars «word» "<>&|")) && ((Py.Str.contains «word» "<") || (Py.Str.contains «word» ">"))))))))))
+
+def Py.«logic».«common».«tools».«shell».«_is_shell» («word» : String) : Py.M Bool := do
+  return (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "pathlib.Path" [(Py.toValue («word» : String))]; Py.ext "pathlib.Path.name" [__v1]); (Py.fromValue __v2 : Py.M String)); pure ((Py.«logic».«common».«tools».«shell».«_SHELLS».contains __v3))))
+
+def Py.«logic».«automation».«_trigger» («value» : Py.Value) : Py.M String := do
+  let mut «text» : String := default
+  «text» := (← (do let __v3 ← (do let __v2 ← (do let __v1 ← (do if (← Py.__bool__ «value») then pure «value» else pure (Py.toValue ("" : String))); Py.Value.strM __v1); pure ((Py.Str.strip __v2))); pure ((Py.Str.lower __v3))))
+  if (← (do let __v5 ← (do let __v4 ← (Py.readGlobal "logic.automation.TRIGGERS"); (Py.fromValue __v4 : Py.M (Py.Dict String Py.Value))); pure (!(__v5.contains «text»)))) then
+    (do let __x0 ← (do let __v15 ← (do let __v14 ← (do let __v13 ← (do let __v12 ← (do let __v11 ← (Py.readGlobal "logic.automation.TRIGGERS"); (Py.fromValue __v11 : Py.M (Py.Dict String Py.Value))); pure (__v12.keys)); pure ((Py.sorted __v13))); pure ((Py.Str.join ", " __v14))); pure (("trigger must be one of " ++ __v15))); let __m := __x0; Py.raise "InvalidAutomationError" ["InvalidAutomationError", "AutomationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+  return «text»
+
+def Py.«logic».«classifier».«Classification».«is_confident» («self» : Py.«logic».«classifier».«Classification») : Py.M Bool := do
+  return (← Py.__eq__ «self».«source» "model")
+
+instance : Py.PyObject Py.«logic».«common».«context».«ContextMetrics» where
+  typeName := "ContextMetrics"
+  mro := ["ContextMetrics", "object"]
+  __repr__ x := do return "ContextMetrics(" ++ "estimated_input_tokens=" ++ (← Py.__repr__ x.«estimated_input_tokens») ++ ", " ++ "safety_adjusted_input_tokens=" ++ (← Py.__repr__ x.«safety_adjusted_input_tokens») ++ ", " ++ "context_safety_factor=" ++ (← Py.__repr__ x.«context_safety_factor») ++ ", " ++ "context_limit=" ++ (← Py.__repr__ x.«context_limit») ++ ", " ++ "input_token_budget=" ++ (← Py.__repr__ x.«input_token_budget») ++ ", " ++ "message_budget=" ++ (← Py.__repr__ x.«message_budget») ++ ", " ++ "reserved_output_tokens=" ++ (← Py.__repr__ x.«reserved_output_tokens») ++ ", " ++ "estimated_tool_schema_tokens=" ++ (← Py.__repr__ x.«estimated_tool_schema_tokens») ++ ", " ++ "original_message_count=" ++ (← Py.__repr__ x.«original_message_count») ++ ", " ++ "sent_message_count=" ++ (← Py.__repr__ x.«sent_message_count») ++ ")"
+  __eq__ a b := do
+    if !(← Py.__eq__ a.«estimated_input_tokens» b.«estimated_input_tokens») then return false
+    if !(← Py.__eq__ a.«safety_adjusted_input_tokens» b.«safety_adjusted_input_tokens») then return false
+    if !(← Py.__eq__ a.«context_safety_factor» b.«context_safety_factor») then return false
+    if !(← Py.__eq__ a.«context_limit» b.«context_limit») then return false
+    if !(← Py.__eq__ a.«input_token_budget» b.«input_token_budget») then return false
+    if !(← Py.__eq__ a.«message_budget» b.«message_budget») then return false
+    if !(← Py.__eq__ a.«reserved_output_tokens» b.«reserved_output_tokens») then return false
+    if !(← Py.__eq__ a.«estimated_tool_schema_tokens» b.«estimated_tool_schema_tokens») then return false
+    if !(← Py.__eq__ a.«original_message_count» b.«original_message_count») then return false
+    if !(← Py.__eq__ a.«sent_message_count» b.«sent_message_count») then return false
+    return true
+
+def Py.«logic».«common».«agent».«BaseAgent».«forced_answer_notice» : String :=
+  Py.«logic».«common».«agent».«_NUDGE_AFTER_TOOLS»
+
+instance : Py.PyObject Py.«logic».«common».«browse».«FileText» where
+  typeName := "FileText"
+  mro := ["FileText", "object"]
+  __repr__ x := do return "FileText(" ++ "path=" ++ (← Py.__repr__ x.«path») ++ ", " ++ "size=" ++ (← Py.__repr__ x.«size») ++ ", " ++ "text=" ++ (← Py.__repr__ x.«text») ++ ", " ++ "binary=" ++ (← Py.__repr__ x.«binary») ++ ", " ++ "truncated=" ++ (← Py.__repr__ x.«truncated») ++ ")"
+  __eq__ a b := do
+    if !(← Py.__eq__ a.«path» b.«path») then return false
+    if !(← Py.__eq__ a.«size» b.«size») then return false
+    if !(← Py.__eq__ a.«text» b.«text») then return false
+    if !(← Py.__eq__ a.«binary» b.«binary») then return false
+    if !(← Py.__eq__ a.«truncated» b.«truncated») then return false
+    return true
+
+instance : Py.PyObject Py.«logic».«common».«changes».«RevertReport» where
+  typeName := "RevertReport"
+  mro := ["RevertReport", "object"]
+  __repr__ x := do return "RevertReport(" ++ "restored=" ++ (← Py.tupleRepr x.«restored») ++ ", " ++ "skipped=" ++ (← Py.tupleRepr x.«skipped») ++ ", " ++ "passed_over=" ++ (← Py.tupleRepr x.«passed_over») ++ ", " ++ "turn=" ++ (← Py.__repr__ x.«turn») ++ ")"
+  __eq__ a b := do
+    if !(← Py.__eq__ a.«restored» b.«restored») then return false
+    if !(← Py.__eq__ a.«skipped» b.«skipped») then return false
+    if !(← Py.__eq__ a.«passed_over» b.«passed_over») then return false
+    if !(← Py.__eq__ a.«turn» b.«turn») then return false
+    return true
+
+def Py.«logic».«common».«context».«TokenEstimator».«estimate» («self» : Py.Value) («value» : Py.Value) : Py.M Int := do
+  pure ()
+  Py.Value.castError "a Protocol method body returns None" Py.Value.none
+
+def Py.«logic».«common».«events».«Event».«to_dict» («self» : Py.«logic».«common».«events».«Event») : Py.M (Py.Dict String Py.Value) := do
+  return (← (do let __v3 ← (do let __v2 ← (do let __v1 ← (Py.fromValue (Py.toValue («self».«data» : (Py.Dict String Py.Value))) : Py.M (Py.Dict Py.Value Py.Value)); pure ((Py.Dict.ofList ((__v1.entries))))); pure ((Py.toValue (__v2 : (Py.Dict Py.Value Py.Value))))); pure ((Py.Dict.ofList [("type", (Py.toValue («self».«type» : String))), ("message", (Py.toValue («self».«message» : String))), ("data", __v3), ("timestamp", (Py.toValue («self».«timestamp» : Float)))]))))
+
+def Py.«logic».«common».«events».«EventSink».«emit» («self» : Py.Value) («event» : Py.«logic».«common».«events».«Event») : Py.M Unit := do
+  pure ()
+  return ()
+
+def Py.«logic».«common».«processes».«BackgroundProcess».«_append» («self» : Py.Value) («line» : String) : Py.M Unit := do
+  let mut «self» := «self»
+  let mut «line» := «line»
+  let mut «max_line_chars» : Int := default
+  let mut «link» : String := default
+  «max_line_chars» := (← (do let __v1 ← Py.«logic».«settings».«setting» "processes.max_line_chars" (Py.toValue (Py.«logic».«common».«processes».«_MAX_LINE_CHARS» : Int)) (Py.toValue (Py.«logic».«settings».«DEFAULT» : Py.«logic».«settings».«Default»)); (Py.fromValue __v1 : Py.M Int)))
+  if (← (do let __v2 ← Py.len «line»; pure (decide (__v2 > «max_line_chars»)))) then
+    «line» := ((Py.Str.slice «line» none (some «max_line_chars»)) ++ " …")
+  let _ ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_lines"; Py.ext "collections.deque.append" [__v3, (Py.toValue («line» : String))]); (Py.fromValue __v4 : Py.M Unit))
+  let _ ← (do let __v8 ← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "_total"; (Py.fromValue __v5 : Py.M Int)); pure ((__v6 + 1))); pure ((Py.toValue (__v7 : Int)))); Py.setAttr «self» "_total" __v8)
+  if (← (do let __v12 ← (do let __v11 ← (do let __v10 ← (do let __v9 ← Py.getAttr «self» "_links"; (Py.fromValue __v9 : Py.M (List String))); Py.len __v10); pure (decide (__v11 < Py.«logic».«common».«processes».«MAX_LINKS»))); pure ((__v12 && (Py.Str.contains «line» "://"))))) then
+    for «found» in (← (do let __v13 ← Py.ext "re.Pattern.findall" [(Py.Value.handle "re.Pattern" 173361785), (Py.toValue («line» : String))]; (Py.fromValue __v13 : Py.M (List Py.Value)))) do
+      «link» := (← (do let __v17 ← (do let __v16 ← (do let __v15 ← (do let __v14 ← (Py.fromValue «found» : Py.M String); pure ((Py.Str.rstripChars __v14 ".,;:"))); pure ((Py.toValue (__v15 : String)))); Py.ext "re.Pattern.sub" [(Py.Value.handle "re.Pattern" 1725918115), (Py.toValue ("\\1localhost" : String)), __v16]); (Py.fromValue __v17 : Py.M String)))
+      if (← (do if (← (do let __v19 ← (do let __v18 ← Py.getAttr «self» "_links"; (Py.fromValue __v18 : Py.M (List String))); pure (!(__v19.contains «link»)))) then (do let __v22 ← (do let __v21 ← (do let __v20 ← Py.getAttr «self» "_links"; (Py.fromValue __v20 : Py.M (List String))); Py.len __v21); pure (decide (__v22 < Py.«logic».«common».«processes».«MAX_LINKS»))) else pure false)) then
+        let _ ← (do let __v26 ← (do let __v25 ← (do let __v24 ← (do let __v23 ← Py.getAttr «self» "_links"; (Py.fromValue __v23 : Py.M (List String))); pure ((__v24 ++ [«link»]))); pure ((Py.toValue (__v25 : (List String))))); Py.setAttr «self» "_links" __v26)
+  return ()

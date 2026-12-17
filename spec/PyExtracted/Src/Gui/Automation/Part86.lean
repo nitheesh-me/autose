@@ -2,127 +2,166 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
+import PyExtracted.Src.Logic.Common.Memory
+import PyExtracted.Src.Logic.Common.Workspace
+import PyExtracted.Src.Logic.Errors
+import PyExtracted.Src.Logic.Inference.Types
+import PyExtracted.Src.Logic.Requirements
+import PyExtracted.Src.Logic.Settings
+import PyExtracted.Src.Logic.Workflows.Review
+import PyExtracted.Src.Logic.Workflows.Verdict
 import PyExtracted.Src.Gui.Automation.Part00
-import PyExtracted.Src.Gui.Automation.Part03
-import PyExtracted.Src.Gui.Automation.Part15
+import PyExtracted.Src.Gui.Automation.Part05
+import PyExtracted.Src.Gui.Automation.Part06
+import PyExtracted.Src.Gui.Automation.Part07
 import PyExtracted.Src.Gui.Automation.Part17
-import PyExtracted.Src.Gui.Automation.Part27
+import PyExtracted.Src.Gui.Automation.Part18
+import PyExtracted.Src.Gui.Automation.Part20
 import PyExtracted.Src.Gui.Automation.Part29
-import PyExtracted.Src.Gui.Automation.Part38
+import PyExtracted.Src.Gui.Automation.Part30
+import PyExtracted.Src.Gui.Automation.Part31
+import PyExtracted.Src.Gui.Automation.Part40
+import PyExtracted.Src.Gui.Automation.Part45
 import PyExtracted.Src.Gui.Automation.Part55
-import PyExtracted.Src.Gui.Automation.Part71
-import PyExtracted.Src.Gui.Automation.Part76
-import PyExtracted.Src.Gui.Automation.Part84
+import PyExtracted.Src.Gui.Automation.Part65
+import PyExtracted.Src.Gui.Automation.Part68
+import PyExtracted.Src.Gui.Automation.Part83
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
--- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
-def Py.«gui».«automation».«AutomationRunner».«tick» [Py.Funcs] («self» : Py.Value) : Py.M (Py.Dict String Py.Value) := do
-  let mut «store» : Py.Value := default
-  let mut «now» : Float := default
-  let mut «due» : Py.«logic».«automation».«Due» := default
-  let mut «report» : Py.Value := default
-  let mut «outcome» : Py.«logic».«automation».«WatchOutcome» := default
-  let __cm1 ← Py.getAttr «self» "_work"
-  let _ ← Py.ext "_thread.LockType.__enter__" [__cm1]
-  let __tok1 ← Py.token
+-- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.prompt_overrides, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
+def Py.«logic».«workflows».«staged».«StagedWorkflow».«stream» [Py.Funcs] («self» : Py.Value) («request» : Py.«logic».«workflows».«base».«WorkflowRequest») : Py.GenR String Py.«logic».«workflows».«base».«WorkflowOutcome» :=
+  ⟨fun {β} (__k : String → β → Py.M (ForInStep β)) (__b : β) => do
+  let mut __acc := __b
+  let mut «memory» : Py.Value := default
+  let mut «bounds» : Py.«logic».«workflows».«staged».«WorkflowBounds» := default
+  let mut «clock» : Py.Value := default
+  let mut «loopbacks» : Int := default
+  let mut «index» : Int := default
+  let mut «feedback» : String := default
+  let mut «rechecked» : Bool := default
+  let mut «unconfirmed» : String := default
+  let mut «unconfirmed_ids» : (List String) := default
+  let mut «earlier_checks» : Py.Value := default
+  let mut «plan_passes» : Int := default
+  let mut «executed» : Bool := default
+  let mut «emit» : Py.Value := default
+  let mut «last_stage» : String := default
+  let mut «stage» : Py.«logic».«workflows».«stages».«StageSpec» := default
+  let mut «notice» : String := default
+  let mut «result» : Py.«logic».«common».«agent».«AgentResult» := default
+  let mut «revision» : String := default
+  let mut «verdict» : Py.«logic».«workflows».«verdict».«Verdict» := default
+  let mut «cap» : (Option Int) := default
+  let mut «ends_run» : Bool := default
+  let mut «attempt» : String := default
+  let mut «_ds_3» : String := default
+  let mut «_ds_4» : (List String) := default
+  let mut «answer» : String := default
+  «memory» := (← (do let __o ← Py.alloc "logic.common.memory.RequestMemory"; let _ ← Py.«logic».«common».«memory».«RequestMemory».«__init__» __o «request».«prompt» (Py.toValue (Py.«logic».«settings».«DEFAULT» : Py.«logic».«settings».«Default»)); pure __o))
+  «bounds» := (← Py.«logic».«workflows».«staged».«StagedWorkflow».«_bounds_for» «self» «request»)
+  «clock» := (← (do let __o ← Py.alloc "logic.workflows.staged._Clock"; let _ ← (do let __c1 ← Py.«logic».«workflows».«staged».«WorkflowBounds».«time_budget» «bounds»; let __c2 ← Py.getAttr «self» "_clock_source"; Py.«logic».«workflows».«staged».«_Clock».«__init__» __o __c1 __c2 : Py.M Unit); pure __o))
+  «loopbacks» := 0
+  «index» := 0
+  «feedback» := ""
+  «rechecked» := false
+  «unconfirmed» := ""
+  «unconfirmed_ids» := []
+  «earlier_checks» := (← Py.box "builtins.dict" (Py.toValue ((Py.Dict.ofList []) : (Py.Dict String String))))
+  «plan_passes» := 0
+  «executed» := false
+  «emit» := (← (do let __o ← Py.alloc "logic.workflows.staged._Emitter"; let _ ← (do let __c4 ← (do let __v3 ← Py.getAttr «self» "_tier"; (Py.fromValue __v3 : Py.M String)); Py.«logic».«workflows».«staged».«_Emitter».«__init__» __o «request».«events» __c4 : Py.M Unit); pure __o))
+  let _ ← (do let __c6 ← (do let __v5 ← Py.getAttr «self» "_stages"; (Py.fromValue __v5 : Py.M (List String))); Py.«logic».«workflows».«staged».«_Emitter».«workflow_started» «emit» __c6 «bounds» : Py.M Unit)
+  «last_stage» := ""
   try
-    «store» := (← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_store"; Py.callValue __v2 []); Py.Value.asObject __v3 ["logic.automation.AutomationStore"]))
-    «now» := (← (do let __v5 ← (do let __v4 ← Py.getAttr «self» "_clock"; Py.callValue __v4 []); (Py.fromValue __v5 : Py.M Float)))
-    «due» := (← Py.«logic».«automation».«AutomationStore».«due» «store» «now»)
-    «report» := (← (do let __o ← Py.alloc "gui.automation._Report"; let _ ← Py.«gui».«automation».«_Report».«__init__» __o «now» false; pure __o))
-    for «schedule» in «due».«schedules» do
+    for _ in Py.forever do
+      if !(← (do let __v10 ← (do let __v9 ← (do let __v8 ← Py.getAttr «self» "_stages"; (Py.fromValue __v8 : Py.M (List String))); Py.len __v9); pure (decide («index» < __v10)))) then break
+      let _ ← (do let __c13 ← (do let __v12 ← (do let __v11 ← Py.getAttr «self» "_stages"; (Py.fromValue __v11 : Py.M (List String))); Py.List.getItem __v12 «index»); Py.«logic».«workflows».«staged».«StagedWorkflow».«_check_time» «self» «clock» «bounds» __c13 «loopbacks» «memory» «request» : Py.M Unit)
+      let _ ← (do let __c16 ← (do let __v15 ← (do let __v14 ← Py.getAttr «self» "_stages"; (Py.fromValue __v14 : Py.M (List String))); Py.List.getItem __v15 «index»); Py.«logic».«workflows».«staged».«StagedWorkflow».«_check_cancelled» «request» __c16 «memory» : Py.M Unit)
+      «stage» := (← (do let __v20 ← (do let __v17 ← (Py.readGlobal "logic.workflows.stages.STAGES"); (Py.fromValue __v17 : Py.M (Py.Dict String Py.«logic».«workflows».«stages».«StageSpec»))); let __v21 ← (do let __v19 ← (do let __v18 ← Py.getAttr «self» "_stages"; (Py.fromValue __v18 : Py.M (List String))); Py.List.getItem __v19 «index»); Py.Dict.getItem __v20 __v21 (Py.Value.pyRepr (Py.toValue (__v21 : String)))))
+      «last_stage» := «stage».«name»
+      let _ ← Py.«logic».«workflows».«staged».«_Emitter».«stage_started» «emit» «stage» («loopbacks» + 1)
+      if (← (do if (← Py.__eq__ «stage».«name» Py.«logic».«workflows».«stages».«VALIDATE») then (do let __c22 ← (do let __v ← Py.deref «earlier_checks»; (Py.fromValue __v : Py.M (Py.Dict String String))); Py.«logic».«workflows».«staged».«_restore_checks» «request».«workspace» __c22 : Py.M Bool) else pure false)) then
+        «notice» := (if «rechecked» then Py.«logic».«workflows».«staged».«RECHECK_CHECKS_NOTICE» else Py.«logic».«workflows».«staged».«EARLIER_CHECKS_NOTICE»)
+        «feedback» := (← (do let __v23 ← (List.flatten <$> ([(«feedback», «notice»).1, («feedback», «notice»).2]).mapM (fun «part» => (do if (← Py.__bool__ «part») then pure [«part»] else pure []))); pure ((Py.Str.join "\n\n" __v23))))
       try
-        let _ ← Py.«gui».«automation».«AutomationRunner».«_start_schedule» «self» «store» «schedule» «now» «report»
-      catch __e6 =>
-        if __e6.isa "UnknownAutomationError" then
-          pure ()
+        «result» := (← Py.«logic».«workflows».«staged».«StagedWorkflow».«_run_stage» «self» «stage» «request» «memory» «feedback» «emit» «clock» «bounds»)
+        pure ()
+      finally
+        if (← Py.__eq__ «stage».«name» Py.«logic».«workflows».«stages».«VALIDATE») then
+          let _ ← (do let __c24 ← (do let __v ← Py.deref «earlier_checks»; (Py.fromValue __v : Py.M (Py.Dict String String))); Py.«logic».«workflows».«staged».«_keep_checks» «request».«workspace» «earlier_checks» : Py.M Unit)
+          let _ ← Py.«logic».«workflows».«staged».«_remove_scratch» «request».«workspace»
+      «feedback» := ""
+      «executed» := (← (do if «executed» then pure true else Py.__eq__ «stage».«name» Py.«logic».«workflows».«stages».«EXECUTE»))
+      let _ ← Py.«logic».«workflows».«staged».«StagedWorkflow».«_check_time» «self» «clock» «bounds» «stage».«name» «loopbacks» «memory» «request»
+      if (← (do let __v25 ← Py.__eq__ «stage».«name» Py.«logic».«workflows».«stages».«PLAN»; pure ((__v25 && (!«request».«plan_review».isNone))))) then
+        «plan_passes» := («plan_passes» + 1)
+        «revision» := (← Py.«logic».«workflows».«staged».«StagedWorkflow».«_review_plan» «self» «stage» «request» «memory» «emit» «plan_passes» «executed»)
+        if (← Py.__bool__ «revision») then
+          Py.setAttr «memory» "requirements" (Py.Value.tuple (([] : (List Py.Value)).map Py.toValue))
+          «feedback» := (← Py.«logic».«workflows».«staged».«_revision_feedback» «revision» «memory» «executed»)
+          continue
+      if (← Py.__eq__ «stage».«name» Py.«logic».«workflows».«stages».«VALIDATE») then
+        «verdict» := (← Py.«logic».«workflows».«staged».«StagedWorkflow».«_judge» «self» «result».«content» «memory»)
+        «cap» := (← Py.«logic».«workflows».«staged».«WorkflowBounds».«validation_iterations» «bounds»)
+        «ends_run» := (!«verdict».«passed» && («cap».isSome && decide ((«loopbacks» + 1) > (Py.narrow «cap»))))
+        let _ ← Py.«logic».«workflows».«staged».«_Emitter».«verdict» «emit» «verdict» «memory» «ends_run»
+        if «verdict».«passed» then
+          break
+        «loopbacks» := («loopbacks» + 1)
+        «attempt» := «verdict».«feedback»
+        if («rechecked» && «verdict».«unchecked_only») then
+          «verdict» := (← Py.«logic».«workflows».«staged».«_with_unconfirmed» «verdict» «unconfirmed» «unconfirmed_ids»)
+        if («cap».isSome && (decide («loopbacks» > (Py.narrow «cap»)))) then
+          (do let __o ← Py.alloc "logic.errors.IterationBudgetExhausted"; let __a0 := ("Validation rejected the work " ++ Py.PyStr.str «loopbacks» ++ " time(s), and the cap allows " ++ Py.PyStr.str (Py.narrow «cap») ++ " send-back(s). The task is NOT complete. Last feedback: " ++ «verdict».«feedback»); let __k0 := Py.«logic».«workflows».«stages».«VALIDATE»; let __k1 := «loopbacks»; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«logic».«errors».«WorkflowBoundExhausted».«__init__» __o __a0 __k0 __k1; Py.raiseObj "IterationBudgetExhausted" ["IterationBudgetExhausted", "WorkflowBoundExhausted", "AutoSEError", "Exception", "BaseException"] __o)
+        if («verdict».«unchecked_only» && (!«rechecked»)) then
+          «attempt» := (← Py.«logic».«workflows».«staged».«_unchecked_attempt» «verdict»)
+          «_ds_3» := «verdict».«reason»
+          «_ds_4» := «verdict».«unmet»
+          «unconfirmed» := «_ds_3»
+          «unconfirmed_ids» := «_ds_4»
+          «verdict» := (← Py.«logic».«workflows».«staged».«_recheck» «verdict»)
+          «rechecked» := true
         else
-          throw __e6
-    for «watcher» in «due».«pending» do
-      try
-        let _ ← (do let __c9 ← (do let __v8 ← Py.getAttrOr «watcher» "pending_prompt" (Py.toValue ("" : String)); (Py.fromValue __v8 : Py.M String)); Py.«gui».«automation».«AutomationRunner».«_start_watcher» «self» «store» «watcher» __c9 «now» «report» : Py.M Unit)
-      catch __e7 =>
-        if __e7.isa "UnknownAutomationError" then
-          pure ()
-        else
-          throw __e7
-    for «watcher» in «due».«checks» do
-      try
-        «outcome» := (← (do let __c12 ← (do let __v11 ← Py.getAttr «watcher» "id"; (Py.fromValue __v11 : Py.M String)); let __c13 ← Py.getAttr «self» "_command_runner"; Py.«logic».«automation».«AutomationStore».«check_watcher» «store» __c12 «now» __c13 Py.«logic».«automation».«WATCH_TIMEOUT_SECONDS» : Py.M Py.«logic».«automation».«WatchOutcome»))
-        let _ ← (do let __v18 ← (do let __v17 ← (do let __v15 ← (do let __v14 ← Py.getAttr «report» "checked"; (Py.fromValue __v14 : Py.M (List (Py.Dict String Py.Value)))); let __v16 ← Py.«gui».«automation».«_check_item» «watcher» «outcome»; pure ((__v15 ++ [__v16]))); pure ((Py.toValue (__v17 : (List (Py.Dict String Py.Value)))))); Py.setAttr «report» "checked" __v18)
-        if «outcome».«triggered» then
-          let _ ← Py.«gui».«automation».«AutomationRunner».«_start_watcher» «self» «store» «watcher» «outcome».«prompt» «now» «report»
-      catch __e10 =>
-        if __e10.isa "UnknownAutomationError" then
-          pure ()
-        else
-          throw __e10
-    pure ()
-  catch __e1 =>
-    Py.markExited __tok1
-    if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
-      throw __e1
-  finally
-    if !(← Py.exitedQ __tok1) then
-      let _ ← Py.ext "_thread.LockType.__exit__" [__cm1, Py.Value.none]
-  return (← (do let __v19 ← Py.getAttr «self» "_desk"; Py.«gui».«automation».«_Report».«publish» «report» __v19))
-
-def Py.«gui».«automation».«AutomationRunner».«check_watcher_now» [Py.Funcs] («self» : Py.Value) («watcher_id» : String) : Py.M (Py.Dict String Py.Value) := do
-  let mut «store» : Py.Value := default
-  let mut «now» : Float := default
-  let mut «watcher» : Py.Value := default
-  let mut «report» : Py.Value := default
-  let mut «outcome» : Py.«logic».«automation».«WatchOutcome» := default
-  let mut «current» : Py.Value := default
-  let __cm1 ← Py.getAttr «self» "_work"
-  let _ ← Py.ext "_thread.LockType.__enter__" [__cm1]
-  let __tok1 ← Py.token
-  try
-    «store» := (← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_store"; Py.callValue __v2 []); Py.Value.asObject __v3 ["logic.automation.AutomationStore"]))
-    «now» := (← (do let __v5 ← (do let __v4 ← Py.getAttr «self» "_clock"; Py.callValue __v4 []); (Py.fromValue __v5 : Py.M Float)))
-    «watcher» := (← Py.«logic».«automation».«AutomationStore».«watcher» «store» «watcher_id»)
-    «report» := (← (do let __o ← Py.alloc "gui.automation._Report"; let _ ← Py.«gui».«automation».«_Report».«__init__» __o «now» true; pure __o))
-    «outcome» := (← (do let __c7 ← (do let __v6 ← Py.getAttr «watcher» "id"; (Py.fromValue __v6 : Py.M String)); let __c8 ← Py.getAttr «self» "_command_runner"; Py.«logic».«automation».«AutomationStore».«check_watcher» «store» __c7 «now» __c8 Py.«logic».«automation».«WATCH_TIMEOUT_SECONDS» : Py.M Py.«logic».«automation».«WatchOutcome»))
-    let _ ← (do let __v13 ← (do let __v12 ← (do let __v10 ← (do let __v9 ← Py.getAttr «report» "checked"; (Py.fromValue __v9 : Py.M (List (Py.Dict String Py.Value)))); let __v11 ← Py.«gui».«automation».«_check_item» «watcher» «outcome»; pure ((__v10 ++ [__v11]))); pure ((Py.toValue (__v12 : (List (Py.Dict String Py.Value)))))); Py.setAttr «report» "checked" __v13)
-    if «outcome».«triggered» then
-      let _ ← Py.«gui».«automation».«AutomationRunner».«_start_watcher» «self» «store» «watcher» «outcome».«prompt» «now» «report»
-    pure ()
-  catch __e1 =>
-    Py.markExited __tok1
-    if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
-      throw __e1
-  finally
-    if !(← Py.exitedQ __tok1) then
-      let _ ← Py.ext "_thread.LockType.__exit__" [__cm1, Py.Value.none]
-  let _ ← (do let __v14 ← Py.getAttr «self» "_desk"; Py.«gui».«automation».«_Report».«publish» «report» __v14)
-  «current» := (← Py.«logic».«automation».«AutomationStore».«watcher» «store» «watcher_id»)
-  return (← (do let __v30 ← (do let __v15 ← Py.«logic».«automation».«WatchOutcome».«to_dict» «outcome»; pure ((Py.toValue (__v15 : (Py.Dict String Py.Value))))); let __v31 ← (do let __v21 ← (do if (← (do let __v17 ← (do let __v16 ← Py.getAttr «report» "ran"; (Py.fromValue __v16 : Py.M (List (Py.Dict String Py.Value)))); Py.__bool__ __v17)) then (do let __v20 ← (do let __v19 ← (do let __v18 ← Py.getAttr «report» "ran"; (Py.fromValue __v18 : Py.M (List (Py.Dict String Py.Value)))); Py.List.getItem __v19 0); pure ((some __v20))) else pure none); pure ((Py.toValue (__v21 : (Option (Py.Dict String Py.Value)))))); let __v32 ← (do let __v27 ← (do if (← (do let __v23 ← (do let __v22 ← Py.getAttr «report» "skipped"; (Py.fromValue __v22 : Py.M (List (Py.Dict String Py.Value)))); Py.__bool__ __v23)) then (do let __v26 ← (do let __v25 ← (do let __v24 ← Py.getAttr «report» "skipped"; (Py.fromValue __v24 : Py.M (List (Py.Dict String Py.Value)))); Py.List.getItem __v25 0); pure ((some __v26))) else pure none); pure ((Py.toValue (__v27 : (Option (Py.Dict String Py.Value)))))); let __v33 ← (do let __v29 ← (do let __v28 ← Py.«logic».«automation».«AutomationStore».«trusted» «store» «current»; Py.«logic».«automation».«Watcher».«to_dict» «current» __v28); pure ((Py.toValue (__v29 : (Py.Dict String Py.Value))))); pure ((Py.Dict.ofList [("check", __v30), ("ran", __v31), ("skipped", __v32), ("watcher", __v33)]))))
-
-def Py.«gui».«automation».«AutomationRunner».«run_schedule_now» [Py.Funcs] («self» : Py.Value) («schedule_id» : String) : Py.M (Py.Dict String Py.Value) := do
-  let mut «store» : Py.Value := default
-  let mut «now» : Float := default
-  let mut «schedule» : Py.Value := default
-  let mut «report» : Py.Value := default
-  let __cm1 ← Py.getAttr «self» "_work"
-  let _ ← Py.ext "_thread.LockType.__enter__" [__cm1]
-  let __tok1 ← Py.token
-  try
-    «store» := (← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_store"; Py.callValue __v2 []); Py.Value.asObject __v3 ["logic.automation.AutomationStore"]))
-    «now» := (← (do let __v5 ← (do let __v4 ← Py.getAttr «self» "_clock"; Py.callValue __v4 []); (Py.fromValue __v5 : Py.M Float)))
-    «schedule» := (← Py.«logic».«automation».«AutomationStore».«schedule» «store» «schedule_id»)
-    «report» := (← (do let __o ← Py.alloc "gui.automation._Report"; let _ ← Py.«gui».«automation».«_Report».«__init__» __o «now» true; pure __o))
-    let _ ← Py.«gui».«automation».«AutomationRunner».«_start_schedule» «self» «store» «schedule» «now» «report»
-    pure ()
-  catch __e1 =>
-    Py.markExited __tok1
-    if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
-      throw __e1
-  finally
-    if !(← Py.exitedQ __tok1) then
-      let _ ← Py.ext "_thread.LockType.__exit__" [__cm1, Py.Value.none]
-  let _ ← (do let __v6 ← Py.getAttr «self» "_desk"; Py.«gui».«automation».«_Report».«publish» «report» __v6)
-  if (← (do let __v8 ← (do let __v7 ← Py.getAttr «report» "skipped"; (Py.fromValue __v7 : Py.M (List (Py.Dict String Py.Value)))); Py.__bool__ __v8)) then
-    (do let __x0 ← (do let __v11 ← (do let __v10 ← (do let __v9 ← Py.getAttr «report» "skipped"; (Py.fromValue __v9 : Py.M (List (Py.Dict String Py.Value)))); Py.List.getItem __v10 0); Py.Dict.getItem __v11 "reason" (Py.Value.pyRepr (Py.toValue ("reason" : String)))); let __m ← Py.Value.strM __x0; Py.raise "SkippedRun" ["SkippedRun", "Exception", "BaseException"] __m (some [__x0]))
-  return (← (do let __v17 ← (do let __v14 ← (do let __v13 ← (do let __v12 ← Py.getAttr «report» "ran"; (Py.fromValue __v12 : Py.M (List (Py.Dict String Py.Value)))); Py.List.getItem __v13 0); pure ((Py.toValue (__v14 : (Py.Dict String Py.Value))))); let __v18 ← (do let __v16 ← (do let __v15 ← Py.«logic».«automation».«AutomationStore».«schedule» «store» «schedule_id»; Py.«logic».«automation».«Schedule».«to_dict» __v15); pure ((Py.toValue (__v16 : (Py.Dict String Py.Value))))); pure ((Py.Dict.ofList [("ran", __v17), ("schedule", __v18)]))))
+          «rechecked» := false
+          «unconfirmed» := ""
+          «unconfirmed_ids» := []
+        let _ ← Py.«logic».«common».«memory».«RequestMemory».«record_attempt» «memory» «verdict».«target» «attempt»
+        «feedback» := «verdict».«feedback»
+        «index» := (← Py.«logic».«workflows».«staged».«StagedWorkflow».«_index_of» «self» «verdict».«target»)
+        let _ ← Py.«logic».«workflows».«staged».«_Emitter».«loopback» «emit» «verdict» «loopbacks» «cap»
+        continue
+      «index» := («index» + 1)
+    let _ ← Py.«logic».«workflows».«staged».«StagedWorkflow».«_check_cancelled» «request» «last_stage» «memory»
+    «answer» := (← Py.«logic».«workflows».«staged».«StagedWorkflow».«_final_answer» «self» «memory»)
+    let _ ← (do let __c26 ← Py.«logic».«workflows».«staged».«_Clock».«elapsed» «clock»; Py.«logic».«workflows».«staged».«_Emitter».«workflow_finished» «emit» "completed" __c26 "" : Py.M Unit)
+    match ← __k «answer» __acc with
+      | .done __r => return .stopped __r
+      | .yield __r => __acc := __r
+    return .finished __acc (← (do let __v35 ← (do let __v27 ← Py.getAttr «self» "_tier"; (Py.fromValue __v27 : Py.M String)); let __v36 ← (do let __v28 ← Py.getAttr «emit» "usage"; (Py.fromValue __v28 : Py.M Py.«logic».«inference».«types».«Usage»)); let __v37 ← Py.«logic».«common».«memory».«RequestMemory».«artifacts» «memory»; let __v38 ← Py.«logic».«common».«memory».«RequestMemory».«files_changed» «memory»; let __v39 ← (do ((← Py.«logic».«workflows».«staged».«_recorded_changes» «request»)).mapM (fun __x29 => (Py.fromValue __x29 : Py.M Py.«logic».«common».«changes».«FileChange»))); let __v40 ← (do let __v32 ← (do ((← (do let __v30 ← Py.getAttr «memory» "requirements"; (Py.fromValue __v30 : Py.M (List Py.Value))))).mapM (fun __x31 => (Py.fromValue __x31 : Py.M Py.«logic».«requirements».«Requirement»))); Py.«logic».«requirements».«as_payload» __v32); let __v41 ← (do let __v34 ← Py.getAttr «emit» "route"; (Py.fromValue __v34 : Py.M (List (Py.Dict String String)))); pure (({ «tier» := __v35, «answer» := «answer», «stop_reason» := "completed", «usage» := __v36, «artifacts» := __v37, «files_changed» := __v38, «changes» := __v39, «requirements» := __v40, «route» := __v41 } : Py.«logic».«workflows».«base».«WorkflowOutcome»))))
+  catch __e7 =>
+    if __e7.isa "RunCancelled" then
+      let «exc» := __e7
+      let _ ← (do let __c42 ← Py.«logic».«workflows».«staged».«_Clock».«elapsed» «clock»; Py.«logic».«workflows».«staged».«_Emitter».«workflow_finished» «emit» "cancelled" __c42 «exc».msg : Py.M Unit)
+      match ← __k «exc».msg __acc with
+        | .done __r => return .stopped __r
+        | .yield __r => __acc := __r
+      return .finished __acc (← (do let __v51 ← (do let __v43 ← Py.getAttr «self» "_tier"; (Py.fromValue __v43 : Py.M String)); let __v52 ← (do let __v44 ← Py.getAttr «emit» "usage"; (Py.fromValue __v44 : Py.M Py.«logic».«inference».«types».«Usage»)); let __v53 ← Py.«logic».«common».«memory».«RequestMemory».«artifacts» «memory»; let __v54 ← Py.«logic».«common».«memory».«RequestMemory».«files_changed» «memory»; let __v55 ← (do ((← Py.«logic».«workflows».«staged».«_recorded_changes» «request»)).mapM (fun __x45 => (Py.fromValue __x45 : Py.M Py.«logic».«common».«changes».«FileChange»))); let __v56 ← (do let __v48 ← (do ((← (do let __v46 ← Py.getAttr «memory» "requirements"; (Py.fromValue __v46 : Py.M (List Py.Value))))).mapM (fun __x47 => (Py.fromValue __x47 : Py.M Py.«logic».«requirements».«Requirement»))); Py.«logic».«requirements».«as_payload» __v48); let __v57 ← (do let __v50 ← Py.getAttr «emit» "route"; (Py.fromValue __v50 : Py.M (List (Py.Dict String String)))); pure (({ «tier» := __v51, «answer» := «exc».msg, «stop_reason» := "cancelled", «usage» := __v52, «artifacts» := __v53, «files_changed» := __v54, «changes» := __v55, «requirements» := __v56, «route» := __v57 } : Py.«logic».«workflows».«base».«WorkflowOutcome»))))
+    else if __e7.isa "IterationBudgetExhausted" || __e7.isa "TimeBudgetExhausted" then
+      let «exc» := __e7
+      let _ ← (do let __c58 ← Py.«logic».«workflows».«staged».«_bound_reason» «exc»; let __c59 ← Py.«logic».«workflows».«staged».«_Clock».«elapsed» «clock»; Py.«logic».«workflows».«staged».«_Emitter».«workflow_finished» «emit» __c58 __c59 «exc».msg : Py.M Unit)
+      match ← __k «exc».msg __acc with
+        | .done __r => return .stopped __r
+        | .yield __r => __acc := __r
+      return .finished __acc (← (do let __v68 ← (do let __v60 ← Py.getAttr «self» "_tier"; (Py.fromValue __v60 : Py.M String)); let __v69 ← Py.«logic».«workflows».«staged».«_bound_reason» «exc»; let __v70 ← (do let __v61 ← Py.getAttr «emit» "usage"; (Py.fromValue __v61 : Py.M Py.«logic».«inference».«types».«Usage»)); let __v71 ← Py.«logic».«common».«memory».«RequestMemory».«artifacts» «memory»; let __v72 ← Py.«logic».«common».«memory».«RequestMemory».«files_changed» «memory»; let __v73 ← (do ((← Py.«logic».«workflows».«staged».«_recorded_changes» «request»)).mapM (fun __x62 => (Py.fromValue __x62 : Py.M Py.«logic».«common».«changes».«FileChange»))); let __v74 ← (do let __v65 ← (do ((← (do let __v63 ← Py.getAttr «memory» "requirements"; (Py.fromValue __v63 : Py.M (List Py.Value))))).mapM (fun __x64 => (Py.fromValue __x64 : Py.M Py.«logic».«requirements».«Requirement»))); Py.«logic».«requirements».«as_payload» __v65); let __v75 ← (do let __v67 ← Py.getAttr «emit» "route"; (Py.fromValue __v67 : Py.M (List (Py.Dict String String)))); pure (({ «tier» := __v68, «answer» := «exc».msg, «stop_reason» := __v69, «usage» := __v70, «artifacts» := __v71, «files_changed» := __v72, «changes» := __v73, «requirements» := __v74, «route» := __v75 } : Py.«logic».«workflows».«base».«WorkflowOutcome»))))
+    else if __e7.isa "StageExecutionError" then
+      let «exc» := __e7
+      let _ ← (do let __c76 ← Py.«logic».«workflows».«staged».«_Clock».«elapsed» «clock»; Py.«logic».«workflows».«staged».«_Emitter».«workflow_finished» «emit» "stage_failed" __c76 «exc».msg : Py.M Unit)
+      match ← __k «exc».msg __acc with
+        | .done __r => return .stopped __r
+        | .yield __r => __acc := __r
+      return .finished __acc (← (do let __v85 ← (do let __v77 ← Py.getAttr «self» "_tier"; (Py.fromValue __v77 : Py.M String)); let __v86 ← (do let __v78 ← Py.getAttr «emit» "usage"; (Py.fromValue __v78 : Py.M Py.«logic».«inference».«types».«Usage»)); let __v87 ← Py.«logic».«common».«memory».«RequestMemory».«artifacts» «memory»; let __v88 ← Py.«logic».«common».«memory».«RequestMemory».«files_changed» «memory»; let __v89 ← (do ((← Py.«logic».«workflows».«staged».«_recorded_changes» «request»)).mapM (fun __x79 => (Py.fromValue __x79 : Py.M Py.«logic».«common».«changes».«FileChange»))); let __v90 ← (do let __v82 ← (do ((← (do let __v80 ← Py.getAttr «memory» "requirements"; (Py.fromValue __v80 : Py.M (List Py.Value))))).mapM (fun __x81 => (Py.fromValue __x81 : Py.M Py.«logic».«requirements».«Requirement»))); Py.«logic».«requirements».«as_payload» __v82); let __v91 ← (do let __v84 ← Py.getAttr «emit» "route"; (Py.fromValue __v84 : Py.M (List (Py.Dict String String)))); pure (({ «tier» := __v85, «answer» := «exc».msg, «stop_reason» := "stage_failed", «usage» := __v86, «artifacts» := __v87, «files_changed» := __v88, «changes» := __v89, «requirements» := __v90, «route» := __v91 } : Py.«logic».«workflows».«base».«WorkflowOutcome»))))
+    else
+      throw __e7
+  Py.builtinRaise "RuntimeError" "fell off the end"⟩

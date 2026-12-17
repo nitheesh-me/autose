@@ -8,6 +8,9 @@ namespace Py.Harness
 def part03 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : List Py.Obj)
     (globals : List (String × Py.Value)) : Option (Except String Json) :=
   match fn with
+  | "logic.common.allowances._EXPANDS_QUOTED" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«common».«allowances».«_EXPANDS_QUOTED»), ("trace", Json.arr #[])]))
+  | "logic.common.allowances._TOOL_PHRASES" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«common».«allowances».«_TOOL_PHRASES»), ("trace", Json.arr #[])]))
+  | "logic.common.allowances._WHOLE_TOOLS" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«common».«allowances».«_WHOLE_TOOLS»), ("trace", Json.arr #[])]))
   | "logic.common.allowances._WORD_BREAK" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«common».«allowances».«_WORD_BREAK»), ("trace", Json.arr #[])]))
   | "logic.common.allowances.__all__" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«common».«allowances».«__all__»), ("trace", Json.arr #[])]))
   | "logic.common.allowances._contexts" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«common».«allowances».«_contexts» a0) oracle heap globals))
@@ -155,9 +158,6 @@ def part03 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : L
   | "logic.common.events.EventSink.emit" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«common».«events».«EventSink».«emit» a0 a1) oracle heap globals))
   | "logic.common.events.NullEventSink.emit" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«common».«events».«NullEventSink».«emit» a0 a1) oracle heap globals))
   | "logic.common.events.RecordingEventSink.__init__" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«common».«events».«RecordingEventSink».«__init__» a0) oracle heap globals))
-  | "logic.common.events.RecordingEventSink.emit" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«common».«events».«RecordingEventSink».«emit» a0 a1) oracle heap globals))
-  | "logic.common.events.RecordingEventSink.of_type" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«common».«events».«RecordingEventSink».«of_type» a0 a1) oracle heap globals))
-  | "logic.common.events.RecordingEventSink.to_dicts" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«common».«events».«RecordingEventSink».«to_dicts» a0) oracle heap globals))
   | _ => none
 
 end Py.Harness

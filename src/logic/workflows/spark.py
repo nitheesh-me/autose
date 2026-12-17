@@ -48,7 +48,7 @@ SPARK_TOOL_NAMES: tuple[str, ...] = READ_ONLY_TOOL_NAMES + (
     "edit_file",
 ) + BACKGROUND_TOOL_NAMES
 
-_SYSTEM_PROMPT = """\
+SYSTEM_PROMPT = """\
 You are AutoSE running in `{tier}` mode: the fast, lightweight tier.
 
 You are working inside this workspace:
@@ -85,7 +85,7 @@ class SparkAgent(BaseAgent):
     name = SPARK
 
     def __init__(self, *, system_prompt_template: str | None = None, **kwargs) -> None:
-        self._system_prompt_template = system_prompt_template or _SYSTEM_PROMPT
+        self._system_prompt_template = system_prompt_template or SYSTEM_PROMPT
         super().__init__(**kwargs)
 
     def system_prompt(self) -> str:
@@ -208,7 +208,7 @@ class SparkWorkflow:
                 ),
             },
             system_prompt_template=resolve_prompt(
-                "spark_system", _SYSTEM_PROMPT, request.prompt_overrides
+                "spark_system", SYSTEM_PROMPT, request.prompt_overrides
             ),
         )
         # `spark` has `edit_file`, so it can change the workspace — and until

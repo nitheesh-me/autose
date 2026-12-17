@@ -8,6 +8,10 @@ namespace Py.Harness
 def part07 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : List Py.Obj)
     (globals : List (String × Py.Value)) : Option (Except String Json) :=
   match fn with
+  | "logic.common.trace.__all__" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«common».«trace».«__all__»), ("trace", Json.arr #[])]))
+  | "logic.common.trace._compact" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«common».«trace».«_compact» a0 a1) oracle heap globals))
+  | "logic.common.trace._field" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«common».«trace».«_field» a0 a1) oracle heap globals))
+  | "logic.common.trace._float" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«common».«trace».«_float» a0) oracle heap globals))
   | "logic.common.trace._int" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«common».«trace».«_int» a0) oracle heap globals))
   | "logic.common.trace._items" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«common».«trace».«_items» a0) oracle heap globals))
   | "logic.common.trace._mapping" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«common».«trace».«_mapping» a0) oracle heap globals))
@@ -38,7 +42,6 @@ def part07 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : L
   | "logic.config.AutoSEConfig.resolve_workspace_root" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«config».«AutoSEConfig».«resolve_workspace_root» a0) oracle heap globals))
   | "logic.config.AutoSEConfig.with_inference" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«config».«AutoSEConfig».«with_inference» a0 a1) oracle heap globals))
   | "logic.config.CONFIG_FILENAME" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«config».«CONFIG_FILENAME»), ("trace", Json.arr #[])]))
-  | "logic.config.EXAMPLE_CONFIG" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«config».«EXAMPLE_CONFIG»), ("trace", Json.arr #[])]))
   | "logic.config._ENV_API_KEY" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«config».«_ENV_API_KEY»), ("trace", Json.arr #[])]))
   | "logic.config._ENV_BASE_URL" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«config».«_ENV_BASE_URL»), ("trace", Json.arr #[])]))
   | "logic.config._ENV_CONFIG" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«config».«_ENV_CONFIG»), ("trace", Json.arr #[])]))
@@ -79,6 +82,7 @@ def part07 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : L
   | "logic.config.find_config_file" => some (do pure (runM (Py.«logic».«config».«find_config_file») oracle heap globals))
   | "logic.config.key_from_elsewhere" => some (do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; pure (runM (Py.«logic».«config».«key_from_elsewhere» a0 a1 a2) oracle heap globals))
   | "logic.config.load_config" => some (do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; pure (runM (Py.«logic».«config».«load_config» a0 a1 a2) oracle heap globals))
+  | "logic.config.own_config_file" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«config».«own_config_file» a0 a1) oracle heap globals))
   | "logic.config.save_workspace_context_limit" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«config».«save_workspace_context_limit» a0 a1) oracle heap globals))
   | "logic.config.write_example_config" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«config».«write_example_config» a0) oracle heap globals))
   | "logic.connections.Connection.usable" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«connections».«Connection».«usable» a0) oracle heap globals))
@@ -154,10 +158,6 @@ def part07 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : L
   | "logic.followups.suggest_follow_ups" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«followups».«suggest_follow_ups» a0) oracle heap globals))
   | "logic.inference.__all__" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«inference».«__all__»), ("trace", Json.arr #[])]))
   | "logic.inference.base.ChatModel.complete" => some (do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; let a3 ← arg args 3; let a4 ← arg args 4; pure (runM (Py.«logic».«inference».«base».«ChatModel».«complete» a0 a1 a2 a3 a4) oracle heap globals))
-  | "logic.inference.base.ChatModel.model" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«inference».«base».«ChatModel».«model» a0) oracle heap globals))
-  | "logic.inference.base.ChatModel.stream" => some (do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; let a3 ← arg args 3; let a4 ← arg args 4; pure (runM ((do let __v ← Py.«logic».«inference».«base».«ChatModel».«stream» a0 a1 a2 a3 a4; let __g := Py.Value.iterGen __v; Py.Gen.toList (Py.Gen.take 100 (Py.Gen.mapM (fun __x => (Py.fromValue __x : Py.M Py.«logic».«inference».«types».«StreamChunk»)) __g)))) oracle heap globals))
-  | "logic.inference.base.__all__" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«inference».«base».«__all__»), ("trace", Json.arr #[])]))
-  | "logic.inference.catalog.LoadedWindowReader.loaded_window" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«inference».«catalog».«LoadedWindowReader».«loaded_window» a0 a1) oracle heap globals))
   | _ => none
 
 end Py.Harness

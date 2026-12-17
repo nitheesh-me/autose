@@ -2,14 +2,32 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
+import PyExtracted.Src.Logic.Credentials
 import PyExtracted.Src.Logic.Inference.Settings
-import PyExtracted.Src.Logic.Prompt_overrides
-import PyExtracted.Src.Logic.User_config
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
--- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
+-- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.prompt_overrides, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
+def Py.«logic».«config».«_optional_int» («value» : Py.Value) («label» : String) : Py.M (Option Int) := do
+  let mut «number» : Int := default
+  if («value».isNone || («value» == (Py.toValue ("" : String)))) then
+    return none
+  try
+    «number» := (← Py.Value.toInt «value»)
+  catch __e1 =>
+    if __e1.isa "TypeError" || __e1.isa "ValueError" then
+      let «exc» := __e1
+      (do let __x0 ← (do let __v2 ← Py.__repr__ «value»; pure ((«label» ++ " must be an integer, got " ++ __v2))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+    else
+      throw __e1
+  return (if decide («number» > 0) then (some «number») else none)
+
+def Py.«logic».«config».«_check_key» («key» : String) («where» : String) : Py.M Unit := do
+  if (← Py.__bool__ «key») then
+    let _ ← Py.«logic».«credentials».«checked_key» «key» «where»
+  return ()
+
 def Py.«logic».«config».«_bool» («value» : Py.Value) («fallback» : Bool) («label» : String) : Py.M Bool := do
   let mut «text» : String := default
   if («value».isNone || («value» == (Py.toValue ("" : String)))) then
@@ -43,19 +61,12 @@ def Py.«logic».«config».«_mapping» («value» : Py.Value) («label» : Str
     (do let __x0 ← (do let __v1 ← Py.__repr__ «value»; pure ((«label» ++ " must be a mapping, got " ++ __v1))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   return (← (do let __v3 ← (do let __v2 ← (Py.fromValue «value» : Py.M (Py.Dict Py.Value Py.Value)); (Py.fromValue (Py.toValue (__v2 : (Py.Dict Py.Value Py.Value))) : Py.M (Py.Dict String Py.Value))); pure ((Py.Dict.ofList ((__v3.entries))))))
 
-def Py.«logic».«config».«_prompt_override_warnings» («overrides» : (Py.Dict String String)) : Py.M (List String) := do
-  let mut «unknown» : (List String) := default
-  «unknown» := (← (do let __v3 ← (do ((Py.setDiff (fun x y => Py.Value.pyEq x y) ((Py.dedup «overrides».keys).map (fun (x : String) => Py.toValue x)) (Py.dedup (Py.«logic».«prompt_overrides».«KNOWN_PROMPT_NAMES».map (fun (x : String) => Py.toValue x))))).mapM (fun __x2 => (Py.fromValue __x2 : Py.M String))); pure ((Py.sorted __v3))))
-  if (← (do let __v4 ← Py.__bool__ «unknown»; pure ((!__v4)))) then
-    return []
-  return («unknown».map (fun «name» => ("config key 'prompts." ++ «name» ++ "' is not a known prompt name and will be ignored — check for a typo")))
-
 def Py.«logic».«config».«_prompt_overrides» («section» : Py.Value) : Py.M (Py.Dict String String) := do
   if «section».isNone then
     return (Py.Dict.ofList [])
   if (!(Py.Value.isa «section» "dict")) then
     (do let __x0 := "config section 'prompts' must be a mapping of name to text"; let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
-  return (← (do let __v4 ← (List.flatten <$> ((← (do let __v1 ← (Py.fromValue «section» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v1.items))))).mapM (fun («name», «text») => ((fun __x => [__x]) <$> (do let __v2 ← Py.Value.strM «name»; let __v3 ← Py.Value.strM «text»; pure ((__v2, __v3)))))); pure ((Py.Dict.ofList __v4))))
+  return (← (do let __v4 ← (List.flatten <$> ((← (do let __v1 ← (Py.fromValue «section» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v1.items))))).mapM (fun («name», «text») => (do if !«text».isNone then ((fun __x => [__x]) <$> (do let __v2 ← Py.Value.strM «name»; let __v3 ← Py.Value.strM «text»; pure ((__v2, __v3)))) else pure []))); pure ((Py.Dict.ofList __v4))))
 
 def Py.«logic».«config».«_section» («document» : (Py.Dict String Py.Value)) («name» : String) : Py.M (Py.Dict String Py.Value) := do
   let mut «value» : Py.Value := default
@@ -154,17 +165,6 @@ instance : Py.FromValue Py.«tui».«commands».«Command» where
   | .record _ fs => do pure { «name» := (← Py.fieldOf "tui.commands.Command" fs "name"), «description» := (← Py.fieldOf "tui.commands.Command" fs "description"), «handler» := (← Py.fieldOf "tui.commands.Command" fs "handler") }
   | v => v.castError "expected tui.commands.Command, got"
 
-def Py.«logic».«config».«_is_workspace_file» («path» : Py.Value) («root» : Py.Value) («others» : (List Py.Value)) : Py.M Bool := do
-  let mut «target» : Py.Value := default
-  let mut «settings» : Py.Value := default
-  «target» := (← (do let __v1 ← Py.ext "pathlib.Path.expanduser" [«path»]; Py.ext "pathlib.Path.resolve" [__v1]))
-  if (← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.ext "pathlib.Path.cwd" []; Py.ext "pathlib.Path.__truediv__" [__v2, (Py.Value.handle "pathlib.Path" 325637091)]); Py.ext "pathlib.Path.resolve" [__v3]); pure ((← Py.__eq__ «target» __v4)))) then
-    return true
-  if (← (do let __v14 ← (Py.anyM ([«root»] ++ «others») (fun «base» => (do let __v12 ← (do let __v10 ← Py.ext "pathlib.Path.expanduser" [«base»]; Py.ext "pathlib.Path.resolve" [__v10]); let __v13 ← (do let __v11 ← Py.ext "pathlib.Path.parents" [«target»]; (Py.fromValue __v11 : Py.M (List Py.Value))); pure ((__v13.contains __v12))))); pure ((!__v14)))) then
-    return false
-  «settings» := (← (do let __v16 ← (do let __v15 ← Py.«logic».«user_config».«user_config_dir»; Py.ext "pathlib.Path.expanduser" [__v15]); Py.ext "pathlib.Path.resolve" [__v16]))
-  return (← (do if (← (do pure (!(← Py.__eq__ «target» «settings»)))) then (do let __v18 ← (do let __v17 ← Py.ext "pathlib.Path.parents" [«target»]; (Py.fromValue __v17 : Py.M (List Py.Value))); pure (!(__v18.contains «settings»))) else pure false))
-
 
 def Py.«logic».«config».«_deep_merge» («base» : (Py.Dict String Py.Value)) («overlay» : (Py.Dict String Py.Value)) : Py.M (Py.Dict String Py.Value) := do
   let mut «merged» : (Py.Dict String Py.Value) := default
@@ -203,9 +203,6 @@ def Py.«logic».«config».«_read_yaml» («path» : Py.Value) : Py.M (Py.Dict
   if (!(Py.Value.isa «loaded» "dict")) then
     (do let __x0 ← (do let __v11 ← (do let __v10 ← Py.ext "pathlib.Path.__str__" [«path»]; (Py.fromValue __v10 : Py.M String)); pure ((__v11 ++ " must contain a YAML mapping at the top level"))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   return (← (do let __v12 ← (Py.fromValue «loaded» : Py.M (Py.Dict Py.Value Py.Value)); (Py.fromValue (Py.toValue (__v12 : (Py.Dict Py.Value Py.Value))) : Py.M (Py.Dict String Py.Value))))
-
-def Py.«logic».«config».«CONFIG_FILENAME» : String :=
-  "config.yaml"
 
 def Py.«logic».«config».«_same_target» («inference» : Py.«logic».«inference».«settings».«InferenceSettings») («target» : (String × String)) : Py.M Bool := do
   let mut «provider» : String := default

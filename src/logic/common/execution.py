@@ -25,6 +25,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from ..inference.types import ToolCall
+from ..settings import setting
 from .approval import (
     ApprovalDecision,
     ApprovalGate,
@@ -308,6 +309,7 @@ def _binds(tool: Tool, workspace: Workspace, arguments: dict[str, Any]) -> bool:
 
 
 def _preview(content: str) -> str:
-    if len(content) <= TOOL_PREVIEW_CHARS:
+    tool_preview_chars = setting("events.tool_preview_chars", TOOL_PREVIEW_CHARS)
+    if len(content) <= tool_preview_chars:
         return content
-    return content[:TOOL_PREVIEW_CHARS].rstrip() + "\n…"
+    return content[:tool_preview_chars].rstrip() + "\n…"

@@ -370,7 +370,9 @@ class Translator:
                     if isinstance(lv, N.NameExpr) and isinstance(lv.node, N.Var):
                         self.consts[lv.node.fullname] = (d, lv.node)
                         self.func_module[lv.node.fullname] = mod
-            elif isinstance(d, N.AssignmentStmt) and cls is not None and not d.is_alias_def:
+            elif isinstance(d, N.AssignmentStmt) and cls is not None and not d.is_alias_def \
+                    and not cls.is_enum:
+                # (An enum's members are its constructors, not constants of the class.)
                 # A class attribute (`_SKIP_TAGS = frozenset(...)`): a constant of the class. In a
                 # dataclass an annotated one is a field, unless it is a ClassVar.
                 record = "dataclass" in cls.metadata or cls.is_named_tuple or cls.tuple_type is not None
@@ -1094,10 +1096,19 @@ class Translator:
         try:
             if info.is_enum:
                 members = []
+                # mypy records a member's value as `final_value` only sometimes;
+                # the literal assigned in the class body is the same value.
+                assigned = {
+                    st.lvalues[0].name: st.rvalue.value
+                    for st in info.defn.defs.body
+                    if isinstance(st, N.AssignmentStmt) and len(st.lvalues) == 1
+                    and isinstance(st.lvalues[0], N.NameExpr)
+                    and isinstance(st.rvalue, (N.StrExpr, N.IntExpr))
+                }
                 for k, sym in info.names.items():
                     v = sym.node
                     if isinstance(v, N.Var) and not k.startswith("_") and v.is_initialized_in_class:
-                        val = v.final_value
+                        val = v.final_value if v.final_value is not None else assigned.get(k)
                         members.append((k, val))
                 if not members:
                     raise Unsupported("empty-enum", fullname)
@@ -1183,8 +1194,20 @@ class Translator:
                     for k, t in fields)
                 from_fields = ", ".join(f"{ident(k)} := (← Py.fieldOf {lean_str(fullname)} fs {lean_str(k)})"
                                         for k, _ in fields)
+                # A field renamed for Lean (`default` is a keyword there) keeps its Python name
+                # in JSON, which is how the tests read a record back.
+                renamed = any(ident(k) != f"«{k}»" for k, _ in fields)
+                json_insts = ""
+                if renamed:
+                    to_json = ", ".join(f"({lean_str(k)}, Lean.toJson x.{ident(k)})" for k, _ in fields)
+                    from_json = ", ".join(f"{ident(k)} := (← j.getObjValAs? ({t.lean()}) {lean_str(k)})"
+                                          for k, t in fields)
+                    json_insts = (f"instance : Lean.ToJson {ln} := ⟨fun x => Lean.Json.mkObj [{to_json}]⟩\n\n"
+                                  f"instance : Lean.FromJson {ln} := ⟨fun j => do pure {{ {from_json} }}⟩\n\n")
+                derived = "" if renamed else ", Lean.ToJson, Lean.FromJson"
                 res.lean = (f"structure {ln} where\n{body}\n  deriving Repr, {deq}BEq, "
-                            f"Inhabited, Lean.ToJson, Lean.FromJson\n\n"
+                            f"Inhabited{derived}\n\n"
+                            f"{json_insts}"
                             f"instance : Py.Opaque {ln} := ⟨⟩\n\n"
                             f"/-- As a dynamic value: field by field. -/\n"
                             f"instance : Py.ToValue {ln} := ⟨fun x => .record {lean_str(fullname)} [{to_fields}]⟩\n\n"

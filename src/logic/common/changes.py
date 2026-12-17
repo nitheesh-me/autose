@@ -46,6 +46,7 @@ from pathlib import Path
 from typing import Any
 
 from ..errors import WorkspaceEscapeError
+from ..settings import DEFAULT, Default, setting
 from .tool import ToolHandler
 from .workspace import Workspace
 
@@ -299,9 +300,15 @@ class ChangeJournal:
         self,
         workspace: Workspace,
         *,
-        max_snapshot_bytes: int = DEFAULT_MAX_SNAPSHOT_BYTES,
-        max_tracked_files: int = DEFAULT_MAX_TRACKED_FILES,
+        max_snapshot_bytes: int | Default = DEFAULT,
+        max_tracked_files: int | Default = DEFAULT,
     ) -> None:
+        max_snapshot_bytes = setting(
+            "undo.max_snapshot_bytes", DEFAULT_MAX_SNAPSHOT_BYTES, max_snapshot_bytes
+        )
+        max_tracked_files = setting(
+            "undo.max_tracked_files", DEFAULT_MAX_TRACKED_FILES, max_tracked_files
+        )
         self._workspace = workspace
         self._max_snapshot_bytes = max_snapshot_bytes
         self._max_tracked_files = max_tracked_files

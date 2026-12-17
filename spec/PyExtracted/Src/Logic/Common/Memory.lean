@@ -3,6 +3,7 @@ import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
 import PyExtracted.Src.Logic.Limits
+import PyExtracted.Src.Logic.Settings
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -134,10 +135,12 @@ def Py.«logic».«common».«memory».«Exchange».«render» («self» : Py.«
   return ("User: " ++ «self».«prompt» ++ "\nAssistant: " ++ «self».«answer»)
 
 
-def Py.«logic».«common».«memory».«RequestMemory».«__init__» («self» : Py.Value) («prompt» : String) («max_artifact_chars» : Int) : Py.M Unit := do
+def Py.«logic».«common».«memory».«RequestMemory».«__init__» («self» : Py.Value) («prompt» : String) («max_artifact_chars» : Py.Value) : Py.M Unit := do
   let mut «self» := «self»
+  let mut «max_artifact_chars» := «max_artifact_chars»
+  «max_artifact_chars» := (← (do let __v2 ← (do let __v1 ← Py.«logic».«settings».«setting» "memory.max_artifact_chars" (Py.toValue (Py.«logic».«common».«memory».«DEFAULT_MAX_ARTIFACT_CHARS» : Int)) «max_artifact_chars»; (Py.fromValue __v1 : Py.M Int)); pure ((Py.toValue (__v2 : Int)))))
   Py.setAttr «self» "prompt" (Py.toValue («prompt» : String))
-  Py.setAttr «self» "_max_artifact_chars" (Py.toValue («max_artifact_chars» : Int))
+  let _ ← (do let __v4 ← (do let __v3 ← (Py.fromValue «max_artifact_chars» : Py.M Int); pure ((Py.toValue (__v3 : Int)))); Py.setAttr «self» "_max_artifact_chars" __v4)
   Py.setAttr «self» "_artifacts" (Py.toValue ((Py.Dict.ofList []) : (Py.Dict String String)))
   Py.setAttr «self» "_attempts" (Py.toValue ([] : (List Py.«logic».«common».«memory».«Attempt»)))
   Py.setAttr «self» "_attempt_counts" (Py.toValue ((Py.Dict.ofList []) : (Py.Dict String Int)))
@@ -173,10 +176,12 @@ def Py.«logic».«common».«memory».«_MAX_COMMAND_OUTPUT_CHARS» : Int :=
 
 def Py.«logic».«common».«memory».«RequestMemory».«note_command» («self» : Py.Value) («command» : String) («output» : String) : Py.M Unit := do
   let mut «output» := «output»
-  if (← (do let __v1 ← Py.len «output»; pure (decide (__v1 > Py.«logic».«common».«memory».«_MAX_COMMAND_OUTPUT_CHARS»)))) then
-    «output» := ("…" ++ (Py.Str.slice «output» (some (-Py.«logic».«common».«memory».«_MAX_COMMAND_OUTPUT_CHARS»)) none))
-  let _ ← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_commands"; (Py.fromValue __v2 : Py.M (List (String × String)))); pure ((__v3 ++ [(«command», «output»)]))); pure ((Py.toValue (__v4 : (List (String × String)))))); Py.setAttr «self» "_commands" __v5)
-  let _ ← (do let __v9 ← (do let __v8 ← (do let __v7 ← (do let __v6 ← Py.getAttr «self» "_commands"; (Py.fromValue __v6 : Py.M (List (String × String)))); pure ((Py.List.delSlice __v7 none (some (-Py.«logic».«common».«memory».«_MAX_COMMANDS_KEPT»))))); pure ((Py.toValue (__v8 : (List (String × String)))))); Py.setAttr «self» "_commands" __v9)
+  let mut «max_command_output_chars» : Int := default
+  «max_command_output_chars» := (← (do let __v1 ← Py.«logic».«settings».«setting» "memory.max_command_output_chars" (Py.toValue (Py.«logic».«common».«memory».«_MAX_COMMAND_OUTPUT_CHARS» : Int)) (Py.toValue (Py.«logic».«settings».«DEFAULT» : Py.«logic».«settings».«Default»)); (Py.fromValue __v1 : Py.M Int)))
+  if (← (do let __v2 ← Py.len «output»; pure (decide (__v2 > «max_command_output_chars»)))) then
+    «output» := ("…" ++ (Py.Str.slice «output» (some (-«max_command_output_chars»)) none))
+  let _ ← (do let __v6 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_commands"; (Py.fromValue __v3 : Py.M (List (String × String)))); pure ((__v4 ++ [(«command», «output»)]))); pure ((Py.toValue (__v5 : (List (String × String)))))); Py.setAttr «self» "_commands" __v6)
+  let _ ← (do let __v13 ← (do let __v12 ← (do let __v10 ← (do let __v7 ← Py.getAttr «self» "_commands"; (Py.fromValue __v7 : Py.M (List (String × String)))); let __v11 ← (do let __v9 ← (do let __v8 ← Py.«logic».«settings».«setting» "memory.max_commands_kept" (Py.toValue (Py.«logic».«common».«memory».«_MAX_COMMANDS_KEPT» : Int)) (Py.toValue (Py.«logic».«settings».«DEFAULT» : Py.«logic».«settings».«Default»)); (Py.fromValue __v8 : Py.M Int)); pure ((-__v9))); pure ((Py.List.delSlice __v10 none (some __v11)))); pure ((Py.toValue (__v12 : (List (String × String)))))); Py.setAttr «self» "_commands" __v13)
   return ()
 
 def Py.«logic».«common».«memory».«RequestMemory».«note_write» («self» : Py.Value) : Py.M Unit := do
@@ -205,8 +210,8 @@ def Py.«logic».«common».«memory».«RequestMemory».«record_attempt» («s
   let mut «number» : Int := default
   «number» := (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_attempt_counts"; (Py.fromValue __v1 : Py.M (Py.Dict String Int))); pure ((__v2.getD «stage» 0))); pure ((__v3 + 1))))
   let _ ← (do let __v7 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← Py.getAttr «self» "_attempt_counts"; (Py.fromValue __v4 : Py.M (Py.Dict String Int))); pure ((__v5.set «stage» «number»))); pure ((Py.toValue (__v6 : (Py.Dict String Int))))); Py.setAttr «self» "_attempt_counts" __v7)
-  let _ ← (do let __v17 ← (do let __v16 ← (do let __v14 ← (do let __v8 ← Py.getAttr «self» "_attempts"; (Py.fromValue __v8 : Py.M (List Py.«logic».«common».«memory».«Attempt»))); let __v15 ← (do let __v13 ← (do let __v12 ← (do let __v11 ← (do let __v10 ← (do if (← Py.__bool__ «feedback») then pure «feedback» else pure ""); pure ((Py.Str.splitWs __v10))); pure ((Py.Str.join " " __v11))); pure ((Py.Str.slice __v12 none (some Py.«logic».«common».«memory».«_MAX_RETRY_FEEDBACK_CHARS»)))); pure (({ «stage» := «stage», «number» := «number», «feedback» := __v13 } : Py.«logic».«common».«memory».«Attempt»))); pure ((__v14 ++ [__v15]))); pure ((Py.toValue (__v16 : (List Py.«logic».«common».«memory».«Attempt»))))); Py.setAttr «self» "_attempts" __v17)
-  let _ ← (do let __v21 ← (do let __v20 ← (do let __v19 ← (do let __v18 ← Py.getAttr «self» "_attempts"; (Py.fromValue __v18 : Py.M (List Py.«logic».«common».«memory».«Attempt»))); pure ((Py.List.delSlice __v19 none (some (-Py.«logic».«common».«memory».«_MAX_RETRY_DIGEST»))))); pure ((Py.toValue (__v20 : (List Py.«logic».«common».«memory».«Attempt»))))); Py.setAttr «self» "_attempts" __v21)
+  let _ ← (do let __v20 ← (do let __v19 ← (do let __v17 ← (do let __v8 ← Py.getAttr «self» "_attempts"; (Py.fromValue __v8 : Py.M (List Py.«logic».«common».«memory».«Attempt»))); let __v18 ← (do let __v16 ← (do let __v14 ← (do let __v11 ← (do let __v10 ← (do if (← Py.__bool__ «feedback») then pure «feedback» else pure ""); pure ((Py.Str.splitWs __v10))); pure ((Py.Str.join " " __v11))); let __v15 ← (do let __v13 ← (do let __v12 ← Py.«logic».«settings».«setting» "memory.max_retry_feedback_chars" (Py.toValue (Py.«logic».«common».«memory».«_MAX_RETRY_FEEDBACK_CHARS» : Int)) (Py.toValue (Py.«logic».«settings».«DEFAULT» : Py.«logic».«settings».«Default»)); (Py.fromValue __v12 : Py.M Int)); pure ((some __v13))); pure ((Py.Str.slice __v14 none __v15))); pure (({ «stage» := «stage», «number» := «number», «feedback» := __v16 } : Py.«logic».«common».«memory».«Attempt»))); pure ((__v17 ++ [__v18]))); pure ((Py.toValue (__v19 : (List Py.«logic».«common».«memory».«Attempt»))))); Py.setAttr «self» "_attempts" __v20)
+  let _ ← (do let __v27 ← (do let __v26 ← (do let __v24 ← (do let __v21 ← Py.getAttr «self» "_attempts"; (Py.fromValue __v21 : Py.M (List Py.«logic».«common».«memory».«Attempt»))); let __v25 ← (do let __v23 ← (do let __v22 ← Py.«logic».«settings».«setting» "memory.max_retry_digest" (Py.toValue (Py.«logic».«common».«memory».«_MAX_RETRY_DIGEST» : Int)) (Py.toValue (Py.«logic».«settings».«DEFAULT» : Py.«logic».«settings».«Default»)); (Py.fromValue __v22 : Py.M Int)); pure ((-__v23))); pure ((Py.List.delSlice __v24 none (some __v25)))); pure ((Py.toValue (__v26 : (List Py.«logic».«common».«memory».«Attempt»))))); Py.setAttr «self» "_attempts" __v27)
   return ()
 
 def Py.«logic».«common».«memory».«RequestMemory».«retry_digest» («self» : Py.Value) («stage» : String) : Py.M String := do

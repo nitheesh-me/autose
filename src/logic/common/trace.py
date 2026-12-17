@@ -34,6 +34,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from typing import Any, cast
 
+from ..settings import DEFAULT, Default, setting
 from .events import Event
 
 __all__ = [
@@ -174,6 +175,9 @@ class RunTrace:
     @classmethod
     def from_dict(cls, document: Mapping[str, Any]) -> RunTrace:
         """Read a stored trace, keeping only known fields, within the caps."""
+        max_steps = setting("trace.max_steps", MAX_TRACE_STEPS)
+        max_rounds = setting("trace.max_rounds", MAX_TRACE_ROUNDS)
+        max_stages = setting("trace.max_stages", MAX_TRACE_STAGES)
         steps = [
             step
             for step in (_step_from(item) for item in _items(document.get("steps")))
@@ -183,19 +187,22 @@ class RunTrace:
         dropped_steps = _int(document.get("dropped_steps"))
         dropped_after = min(_int(document.get("dropped_after")), len(steps))
         dropped_rounds = _int(document.get("dropped_rounds"))
-        if len(steps) > MAX_TRACE_STEPS:
-            dropped_steps += len(steps) - MAX_TRACE_STEPS
-            dropped_after = MAX_TRACE_STEPS
-            steps = steps[:MAX_TRACE_STEPS]
-        if len(rounds) > MAX_TRACE_ROUNDS:
-            dropped_rounds += len(rounds) - MAX_TRACE_ROUNDS
-            rounds = rounds[:MAX_TRACE_ROUNDS]
+        if len(steps) > max_steps:
+            dropped_steps += len(steps) - max_steps
+            dropped_after = max_steps
+            steps = steps[:max_steps]
+        if len(rounds) > max_rounds:
+            dropped_rounds += len(rounds) - max_rounds
+            rounds = rounds[:max_rounds]
         return cls(
             started_at=_float(document.get("started_at")),
             finished_at=_float(document.get("finished_at")),
             stages=tuple(
-                {"stage": _text(item.get("stage"), 80), "title": _text(item.get("title"), 80)}
-                for item in _items(document.get("stages"))[:MAX_TRACE_STAGES]
+                {
+                    "stage": _text(item.get("stage"), 80),
+                    "title": _text(item.get("title"), 80),
+                }
+                for item in _items(document.get("stages"))[:max_stages]
             ),
             stage_times=tuple(
                 {
@@ -203,7 +210,7 @@ class RunTrace:
                     "start": _float(item.get("start")),
                     "end": _float(item.get("end")),
                 }
-                for item in _items(document.get("stage_times"))[:MAX_TRACE_STAGES]
+                for item in _items(document.get("stage_times"))[:max_stages]
             ),
             steps=tuple(steps),
             rounds=tuple(rounds),
@@ -212,10 +219,12 @@ class RunTrace:
                     "title": _text(item.get("title"), 80),
                     "statuses": {
                         _text(key, 40): _text(value, 40)
-                        for key, value in list(_mapping(item.get("statuses")).items())[:100]
+                        for key, value in list(_mapping(item.get("statuses")).items())[
+                            :100
+                        ]
                     },
                 }
-                for item in _items(document.get("ledger"))[:MAX_TRACE_STAGES]
+                for item in _items(document.get("ledger"))[:max_stages]
             ),
             dropped_steps=dropped_steps,
             dropped_after=dropped_after,
@@ -287,10 +296,12 @@ class TraceRecorder:
     def __init__(
         self,
         *,
-        max_steps: int = MAX_TRACE_STEPS,
-        max_rounds: int = MAX_TRACE_ROUNDS,
+        max_steps: int | Default = DEFAULT,
+        max_rounds: int | Default = DEFAULT,
         clock: Callable[[], float] = time.time,
     ) -> None:
+        max_steps = setting("trace.max_steps", MAX_TRACE_STEPS, max_steps)
+        max_rounds = setting("trace.max_rounds", MAX_TRACE_ROUNDS, max_rounds)
         self._max_steps = max_steps
         self._max_rounds = max_rounds
         self._clock = clock
@@ -450,19 +461,22 @@ class TraceRecorder:
     def _workflow_started(self, event: Event) -> None:
         self._stages = [
             {"stage": str(name), "title": ""}
-            for name in list(event.data.get("stages") or ())[:MAX_TRACE_STAGES]
+            for name in list(event.data.get("stages") or ())[
+                : setting("trace.max_stages", MAX_TRACE_STAGES)
+            ]
         ]
 
     def _stage_started(self, event: Event) -> None:
+        max_stages = setting("trace.max_stages", MAX_TRACE_STAGES)
         data = event.data
         self._stage = str(data.get("stage") or "")
         title = _text(data.get("title"), 80)
         known = next((item for item in self._stages if item["stage"] == self._stage), None)
-        if known is None and len(self._stages) < MAX_TRACE_STAGES:
+        if known is None and len(self._stages) < max_stages:
             self._stages.append({"stage": self._stage, "title": title})
         elif known is not None and title:
             known["title"] = title
-        if len(self._stage_times) < MAX_TRACE_STAGES:
+        if len(self._stage_times) < max_stages:
             self._stage_times.append(
                 {"stage": self._stage, "start": event.timestamp, "end": 0.0}
             )
@@ -479,7 +493,9 @@ class TraceRecorder:
                 break
         requirements = event.data.get("requirements") or ()
         title = _text(event.data.get("title") or event.message, 80)
-        if requirements and len(self._ledger) < MAX_TRACE_STAGES:
+        if requirements and len(self._ledger) < setting(
+            "trace.max_stages", MAX_TRACE_STAGES
+        ):
             self._ledger.append(
                 {
                     "title": title,

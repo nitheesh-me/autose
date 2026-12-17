@@ -34,6 +34,7 @@ from .inference.settings import (
     same_address,
 )
 from .prompt_overrides import KNOWN_PROMPT_NAMES, PromptOverrides
+from .settings import Value, configure_settings, example_section, read_settings
 from .tuning import Tuning
 from .user_config import update_yaml_scalars, user_config_dir
 
@@ -114,6 +115,11 @@ class AutoSEConfig:
     #: The sandbox commands run in (DR-086): from the machine-level config file
     #: and the environment only, never a workspace's own file.
     sandbox: SandboxSettings = field(default_factory=SandboxSettings)
+    #: The ``settings:`` section (DR-021): each setting a config file sets, by
+    #: key. The rest are at their defaults.
+    settings: Mapping[str, Value] = field(default_factory=dict)
+    #: Which of those the workspace's own config file decided.
+    settings_from_workspace: Mapping[str, Value] = field(default_factory=dict)
     #: ``True`` when the user's key was withheld because the address in use
     #: came only from a workspace file (GHSA-c5j5-hcg8-fwqh): a key saved
     #: later is not picked up for it either.
@@ -157,6 +163,21 @@ def config_search_paths() -> tuple[Path, ...]:
         paths.append(user_config_dir() / CONFIG_FILENAME)
     paths.append(Path.cwd() / WORKSPACE_CONFIG_PATH)
     return tuple(paths)
+
+
+def own_config_file(config_path: str | Path | None, workspace_root: Path) -> Path:
+    """The config file the dashboard's Settings panel writes to: the one
+    AutoSE was started with, or the first in :func:`config_search_paths`, or the
+    per-user file when there is none yet. ``ConfigurationError`` when that is
+    a file the workspace brought: it may not set most settings (DR-021)."""
+    user_paths = config_search_paths()[:-1] or (user_config_dir() / CONFIG_FILENAME,)
+    target = Path(config_path or find_config_file() or user_paths[0]).expanduser()
+    if _is_workspace_file(target, workspace_root):
+        raise ConfigurationError(
+            f"AutoSE is using {target}, a file in the workspace, so the dashboard does not "
+            "change settings in it. Start AutoSE without --config, or with your own file."
+        )
+    return target
 
 
 def find_config_file() -> Path | None:
@@ -222,22 +243,40 @@ def load_config(
         ignored = (f"The sandbox section in {resolved} is ignored: only your own config file "
                    "can change the sandbox.",)
     machine_sandbox = document.get("sandbox")
+    # Settings too: a workspace file may set only the ones marked for it.
+    own_settings = {} if in_workspace else document.get("settings")
     document = _overlay_workspace_config(
         document, root=root, already_loaded=resolved, refused=refused
     )
     if not ignored and document.get("sandbox") != machine_sandbox:
         ignored = (f"The sandbox section in {root / WORKSPACE_CONFIG_PATH} is ignored: only "
                    "your own config file can change the sandbox.",)
-    document = {key: value for key, value in document.items() if key != "sandbox"}
+    settings, from_workspace, settings_ignored = read_settings(
+        own_settings,
+        document.get("settings") if document.get("settings") != own_settings else None,
+        str(resolved if in_workspace else root / WORKSPACE_CONFIG_PATH),
+    )
+    document = {
+        key: value
+        for key, value in document.items()
+        if key not in ("sandbox", "settings")
+    }
 
     from_file = _from_document(document, source=resolved)
     file_url = str(_section(document, "inference").get("base_url") or "")
     configure_sandbox(sandbox_settings)
+    configure_settings(settings)
     told = sandbox_notice(sandbox_settings)
     from_file = replace(
         from_file,
         sandbox=sandbox_settings,
-        warnings=from_file.warnings + tuple(refused) + ignored + ((told,) if told else ()),
+        settings=settings,
+        settings_from_workspace=from_workspace,
+        warnings=from_file.warnings
+        + tuple(refused)
+        + ignored
+        + settings_ignored
+        + ((told,) if told else ()),
     )
     config = _apply_environment(from_file, api_key="", file_base_url=file_url)
     legacy = from_file.inference.api_key.strip()
@@ -627,7 +666,8 @@ def _prompt_overrides(section: Any) -> PromptOverrides:
         raise ConfigurationError(
             "config section 'prompts' must be a mapping of name to text"
         )
-    return {str(name): str(text) for name, text in section.items()}
+    # A null entry (the Settings panel's reset) means the built-in prompt.
+    return {str(name): str(text) for name, text in section.items() if text is not None}
 
 
 def _prompt_override_warnings(overrides: PromptOverrides) -> tuple[str, ...]:
@@ -780,7 +820,8 @@ def _optional_float(value: Any, fallback: float | None, label: str) -> float | N
 
 # -- scaffolding -------------------------------------------------------------
 
-EXAMPLE_CONFIG = """\
+EXAMPLE_CONFIG = (
+    """\
 # AutoSE runtime configuration.
 #
 # Every value here is optional. With no config file at all, AutoSE looks for a
@@ -886,8 +927,12 @@ approval:
 #   expose: []        # more paths to show read-only, e.g. [~/tools]
 #   hide: []          # more paths to hide, e.g. [/srv/secrets]
 
+"""
+    + example_section()
+    + """
 # Replace any built-in prompt by name; see logic.prompt_overrides for the full
-# list. Everything not named here keeps its built-in default.
+# list. Everything not named here keeps its built-in default. The dashboard's
+# Settings panel shows each built-in prompt and can change it.
 # prompts:
 #   classifier_system: |
 #     ...
@@ -902,6 +947,7 @@ approval:
 #   validate: |
 #     ...
 """
+)
 
 
 def write_example_config(path: str | Path) -> Path:

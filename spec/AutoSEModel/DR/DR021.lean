@@ -13,6 +13,7 @@ import AutoSEModel.Approval.Config
 import AutoSEModel.Tools.Output
 import AutoSEModel.Session.Limits
 import AutoSEModel.DR.DR021Py
+import AutoSEModel.Providers.Settings
 
 namespace AutoSE.DR.DR_021
 
@@ -76,17 +77,31 @@ theorem user_address_keeps_key (key wsUrl url usual wsKey : String) :
 
 def c11 : Prop := type_of% @user_address_keeps_key
 
+/-- "Each keeps its default, so a config file that does not name one behaves as before." (DR-021.c12) -/
+def c12 : Prop := type_of% @AutoSE.Providers.Settings.unset_setting_is_its_default
+
+/-- "a number below its minimum, a fraction above 1, a value of the wrong type, a key that is no setting, or a string with a control character is refused when the file is loaded." (DR-021.c13) -/
+def c13 : Prop := type_of% @AutoSE.Providers.Settings.bad_values_refused
+
+/-- "Settings for time, processes, disk, memory, the network or the shell check are read only from the user's own config file; in a workspace's file they are ignored, with a warning" (DR-021.c14) -/
+def c14 : Prop := type_of% @AutoSE.Providers.Settings.workspace_cannot_set_the_rest
+
 /-- DR-021 decides: every tuning knob and prompt lives in one repo-local `.autose/config.yaml`
 layered over the user's config, each prompt named and replaceable, each default the value that
 was hardcoded, a badly typed override an error naming its key, craft and forge in separate
 sections, and network-tool bounds deliberately not exposed; a workspace's own config cannot send
-a stored key to an address only it names. -/
-def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8 ∧ c9 ∧ c10 ∧ c11
+a stored key to an address only it names. The limits left in code are settings, each at its
+default unless a file names it, each value checked, and a workspace's file may set only those
+that shape the output. -/
+def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8 ∧ c9 ∧ c10 ∧ c11 ∧ c12 ∧ c13 ∧ c14
 
 /-- **DR-021**, the headline. -/
 @[dr_claim "DR-021"]
 theorem holds : spec :=
-  ⟨@AutoSE.Providers.Config.every_prompt_has_a_name, @AutoSE.Providers.Config.absent_or_partial_changes_nothing, @AutoSE.Providers.Config.workspace_value_wins, @AutoSE.Providers.Config.network_bounds_not_tunable, @AutoSE.Providers.Config.craft_and_forge_separate, @AutoSE.Providers.Config.badly_typed_override_refused, @AutoSE.Providers.Config.session_section_has_exchange_cap, @AutoSE.Tools.Output.limit_at_least_floor, @AutoSE.Providers.Config.workspace_address_gets_no_user_key, @AutoSE.Approval.Config.workspace_grant_ignored, user_address_keeps_key⟩
+  ⟨@AutoSE.Providers.Config.every_prompt_has_a_name, @AutoSE.Providers.Config.absent_or_partial_changes_nothing, @AutoSE.Providers.Config.workspace_value_wins, @AutoSE.Providers.Config.network_bounds_not_tunable, @AutoSE.Providers.Config.craft_and_forge_separate, @AutoSE.Providers.Config.badly_typed_override_refused, @AutoSE.Providers.Config.session_section_has_exchange_cap, @AutoSE.Tools.Output.limit_at_least_floor, @AutoSE.Providers.Config.workspace_address_gets_no_user_key, @AutoSE.Approval.Config.workspace_grant_ignored, user_address_keeps_key,
+   @AutoSE.Providers.Settings.unset_setting_is_its_default,
+   @AutoSE.Providers.Settings.bad_values_refused,
+   @AutoSE.Providers.Settings.workspace_cannot_set_the_rest⟩
 
 end AutoSE.DR.DR_021
 

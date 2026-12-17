@@ -50,6 +50,7 @@ from typing import Any, Protocol, runtime_checkable
 
 from .common.changes import FileChange
 from .common.trace import RunTrace
+from .settings import DEFAULT, Default, setting
 
 __all__ = [
     "SESSION_FORMAT_VERSION",
@@ -373,9 +374,9 @@ class SessionRecord:
     def bounded(
         self,
         *,
-        max_change_bytes: int = DEFAULT_MAX_STORED_CHANGE_BYTES,
-        max_session_bytes: int = DEFAULT_MAX_STORED_SESSION_BYTES,
-        max_trace_bytes: int = DEFAULT_MAX_STORED_TRACE_BYTES,
+        max_change_bytes: int | Default = DEFAULT,
+        max_session_bytes: int | Default = DEFAULT,
+        max_trace_bytes: int | Default = DEFAULT,
     ) -> SessionRecord:
         """Return a copy whose stored change content and traces fit the caps.
 
@@ -391,6 +392,17 @@ class SessionRecord:
         content kept for the record never costs a change that can still be
         undone its content.
         """
+        max_change_bytes = setting(
+            "storage.max_change_bytes", DEFAULT_MAX_STORED_CHANGE_BYTES, max_change_bytes
+        )
+        max_session_bytes = setting(
+            "storage.max_session_bytes",
+            DEFAULT_MAX_STORED_SESSION_BYTES,
+            max_session_bytes,
+        )
+        max_trace_bytes = setting(
+            "storage.max_trace_bytes", DEFAULT_MAX_STORED_TRACE_BYTES, max_trace_bytes
+        )
         budget = max_session_bytes
         trace_budget = max_trace_bytes
         turns: list[TurnRecord] = []
@@ -462,10 +474,19 @@ class FileSessionStore:
         self,
         root: str | Path,
         *,
-        max_sessions: int = DEFAULT_MAX_SESSIONS,
-        max_change_bytes: int = DEFAULT_MAX_STORED_CHANGE_BYTES,
-        max_session_bytes: int = DEFAULT_MAX_STORED_SESSION_BYTES,
+        max_sessions: int | Default = DEFAULT,
+        max_change_bytes: int | Default = DEFAULT,
+        max_session_bytes: int | Default = DEFAULT,
     ) -> None:
+        max_sessions = setting("storage.max_sessions", DEFAULT_MAX_SESSIONS, max_sessions)
+        max_change_bytes = setting(
+            "storage.max_change_bytes", DEFAULT_MAX_STORED_CHANGE_BYTES, max_change_bytes
+        )
+        max_session_bytes = setting(
+            "storage.max_session_bytes",
+            DEFAULT_MAX_STORED_SESSION_BYTES,
+            max_session_bytes,
+        )
         self._root = Path(root)
         self._max_sessions = max(1, max_sessions)
         self._max_change_bytes = max_change_bytes

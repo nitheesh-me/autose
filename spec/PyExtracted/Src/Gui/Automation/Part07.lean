@@ -3,15 +3,15 @@ import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
 import PyExtracted.Src.Logic.Common.Memory
-import PyExtracted.Src.Logic.Credentials
 import PyExtracted.Src.Logic.Inference.Registry
 import PyExtracted.Src.Logic.Requirements
+import PyExtracted.Src.Logic.User_config
 import PyExtracted.Src.Logic.Workflows.Verdict
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
--- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
+-- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.prompt_overrides, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
 def Py.«logic».«workflows».«named_files».«_HEADING» : String :=
   "# Current contents of the files the plan names"
 
@@ -173,10 +173,10 @@ def Py.«logic».«classifier».«TaskClassifier».«_scan» («text» : String)
       return (some «tier»)
   return none
 
-def Py.«logic».«classifier».«_SYSTEM_PROMPT» : String :=
+def Py.«logic».«classifier».«SYSTEM_PROMPT» : String :=
   "You classify a software engineering request by how much work it needs.\n\nAnswer with JSON and nothing else: {{\"tier\": \"<name>\"}}\n\nTiers, from least to most effort:\n{tiers}\n\nGuidance:\n- Judge the work the request implies, not how politely or briefly it is worded.\n{guidance}\n- A short follow-up inside an ongoing task (\"yes, do that\", \"use the other\n  approach\") is part of that task. Judge it by the work it continues.\n\nAnswer with the JSON object only.\n"
 
-def Py.«logic».«classifier».«_USER_PROMPT» : String :=
+def Py.«logic».«classifier».«USER_PROMPT» : String :=
   "Classify this request:\n\n<request>\n{prompt}\n</request>\n\nReply with {{\"tier\": \"...\"}} and nothing else.\n"
 
 structure Py.«logic».«common».«processes».«OutputSlice» where
@@ -204,6 +204,29 @@ def Py.«logic».«common».«processes».«_as_shown» («line» : String) : Py
   «parts» := (← (List.flatten <$> ((← Py.Str.split «line» "\r")).mapM (fun «part» => (do if (← Py.__bool__ «part») then pure [«part»] else pure []))))
   return (← (do if (← Py.__bool__ «parts») then Py.List.getItem «parts» (-1) else pure ""))
 
+def Py.«logic».«config».«CONFIG_FILENAME» : String :=
+  "config.yaml"
+
+def Py.«logic».«config».«_is_workspace_file» («path» : Py.Value) («root» : Py.Value) («others» : (List Py.Value)) : Py.M Bool := do
+  let mut «target» : Py.Value := default
+  let mut «settings» : Py.Value := default
+  «target» := (← (do let __v1 ← Py.ext "pathlib.Path.expanduser" [«path»]; Py.ext "pathlib.Path.resolve" [__v1]))
+  if (← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.ext "pathlib.Path.cwd" []; Py.ext "pathlib.Path.__truediv__" [__v2, (Py.Value.handle "pathlib.Path" 325637091)]); Py.ext "pathlib.Path.resolve" [__v3]); pure ((← Py.__eq__ «target» __v4)))) then
+    return true
+  if (← (do let __v14 ← (Py.anyM ([«root»] ++ «others») (fun «base» => (do let __v12 ← (do let __v10 ← Py.ext "pathlib.Path.expanduser" [«base»]; Py.ext "pathlib.Path.resolve" [__v10]); let __v13 ← (do let __v11 ← Py.ext "pathlib.Path.parents" [«target»]; (Py.fromValue __v11 : Py.M (List Py.Value))); pure ((__v13.contains __v12))))); pure ((!__v14)))) then
+    return false
+  «settings» := (← (do let __v16 ← (do let __v15 ← Py.«logic».«user_config».«user_config_dir»; Py.ext "pathlib.Path.expanduser" [__v15]); Py.ext "pathlib.Path.resolve" [__v16]))
+  return (← (do if (← (do pure (!(← Py.__eq__ «target» «settings»)))) then (do let __v18 ← (do let __v17 ← Py.ext "pathlib.Path.parents" [«target»]; (Py.fromValue __v17 : Py.M (List Py.Value))); pure (!(__v18.contains «settings»))) else pure false))
+
+def Py.«logic».«config».«_ENV_CONFIG» : String :=
+  "AUTOSE_CONFIG"
+
+def Py.«logic».«prompt_overrides».«KNOWN_PROMPT_NAMES» : (List String) :=
+  ["classifier_system", "classifier_user", "spark_system", "design", "plan", "execute", "validate", "session_summary"]
+
+def Py.«logic».«session».«SUMMARY_PROMPT» : String :=
+  "Condense this conversation history into at most 8 short bullet points capturing\nwhat was asked, what was decided, and what changed. Keep file paths and names\nexact. Write only the bullets.\n\n{history}\n"
+
 def Py.«logic».«config».«_ENV_BASE_URL» : String :=
   "AUTOSE_BASE_URL"
 
@@ -223,22 +246,3 @@ def Py.«logic».«config».«_conventional_base_url» («provider» : String) :
   let mut «registered» : (Option Py.«logic».«inference».«registry».«Provider») := default
   «registered» := (← (do let __v1 ← Py.«logic».«inference».«registry».«available_providers»; pure ((__v1.get? (Py.Str.lower (Py.Str.strip «provider»))))))
   return (if «registered».isSome then (Py.narrow «registered»).«default_base_url» else "")
-
-def Py.«logic».«config».«_optional_int» («value» : Py.Value) («label» : String) : Py.M (Option Int) := do
-  let mut «number» : Int := default
-  if («value».isNone || («value» == (Py.toValue ("" : String)))) then
-    return none
-  try
-    «number» := (← Py.Value.toInt «value»)
-  catch __e1 =>
-    if __e1.isa "TypeError" || __e1.isa "ValueError" then
-      let «exc» := __e1
-      (do let __x0 ← (do let __v2 ← Py.__repr__ «value»; pure ((«label» ++ " must be an integer, got " ++ __v2))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
-    else
-      throw __e1
-  return (if decide («number» > 0) then (some «number») else none)
-
-def Py.«logic».«config».«_check_key» («key» : String) («where» : String) : Py.M Unit := do
-  if (← Py.__bool__ «key») then
-    let _ ← Py.«logic».«credentials».«checked_key» «key» «where»
-  return ()

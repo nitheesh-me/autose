@@ -14,6 +14,7 @@ import PyExtracted.Harness.Dispatch10
 import PyExtracted.Harness.Dispatch11
 import PyExtracted.Harness.Dispatch12
 import PyExtracted.Harness.Dispatch13
+import PyExtracted.Harness.Dispatch14
 
 open Lean
 
@@ -94,6 +95,16 @@ def dispatchObj1 (fn : String) (args : Array Json) (oracle : List Py.Answer) (he
   | "obj.bool.logic.session.Turn" => do let a0 ← arg (α := Py.«logic».«session».«Turn») args 0; pure (runM (Py.__bool__ a0) oracle heap globals)
   | "obj.len.logic.session.Turn" => do let a0 ← arg (α := Py.«logic».«session».«Turn») args 0; pure (runM (Py.len a0) oracle heap globals)
   | "obj.eq.logic.session.Turn" => do let a0 ← arg (α := Py.«logic».«session».«Turn») args 0; let a1 ← arg (α := Py.«logic».«session».«Turn») args 1; pure (runM (Py.__eq__ a0 a1) oracle heap globals)
+  | "obj.repr.logic.settings.Default" => do let a0 ← arg (α := Py.«logic».«settings».«Default») args 0; pure (runM (Py.__repr__ a0) oracle heap globals)
+  | "obj.str.logic.settings.Default" => do let a0 ← arg (α := Py.«logic».«settings».«Default») args 0; pure (runM (Py.__str__ a0) oracle heap globals)
+  | "obj.bool.logic.settings.Default" => do let a0 ← arg (α := Py.«logic».«settings».«Default») args 0; pure (runM (Py.__bool__ a0) oracle heap globals)
+  | "obj.len.logic.settings.Default" => do let a0 ← arg (α := Py.«logic».«settings».«Default») args 0; pure (runM (Py.len a0) oracle heap globals)
+  | "obj.eq.logic.settings.Default" => do let a0 ← arg (α := Py.«logic».«settings».«Default») args 0; let a1 ← arg (α := Py.«logic».«settings».«Default») args 1; pure (runM (Py.__eq__ a0 a1) oracle heap globals)
+  | "obj.repr.logic.settings.Setting" => do let a0 ← arg (α := Py.«logic».«settings».«Setting») args 0; pure (runM (Py.__repr__ a0) oracle heap globals)
+  | "obj.str.logic.settings.Setting" => do let a0 ← arg (α := Py.«logic».«settings».«Setting») args 0; pure (runM (Py.__str__ a0) oracle heap globals)
+  | "obj.bool.logic.settings.Setting" => do let a0 ← arg (α := Py.«logic».«settings».«Setting») args 0; pure (runM (Py.__bool__ a0) oracle heap globals)
+  | "obj.len.logic.settings.Setting" => do let a0 ← arg (α := Py.«logic».«settings».«Setting») args 0; pure (runM (Py.len a0) oracle heap globals)
+  | "obj.eq.logic.settings.Setting" => do let a0 ← arg (α := Py.«logic».«settings».«Setting») args 0; let a1 ← arg (α := Py.«logic».«settings».«Setting») args 1; pure (runM (Py.__eq__ a0 a1) oracle heap globals)
   | "obj.repr.logic.tiers.TierSpec" => do let a0 ← arg (α := Py.«logic».«tiers».«TierSpec») args 0; pure (runM (Py.__repr__ a0) oracle heap globals)
   | "obj.str.logic.tiers.TierSpec" => do let a0 ← arg (α := Py.«logic».«tiers».«TierSpec») args 0; pure (runM (Py.__str__ a0) oracle heap globals)
   | "obj.bool.logic.tiers.TierSpec" => do let a0 ← arg (α := Py.«logic».«tiers».«TierSpec») args 0; pure (runM (Py.__bool__ a0) oracle heap globals)
@@ -444,7 +455,7 @@ def dispatchObj0 (fn : String) (args : Array Json) (oracle : List Py.Answer) (he
 
 def dispatch0 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : List Py.Obj)
     (globals : List (String × Py.Value)) : Except String Json :=
-  match [part00, part01, part02, part03, part04, part05, part06, part07, part08, part09, part10, part11, part12, part13].findSome? (fun p => p fn args oracle heap globals) with
+  match [part00, part01, part02, part03, part04, part05, part06, part07, part08, part09, part10, part11, part12, part13, part14].findSome? (fun p => p fn args oracle heap globals) with
   | some r => r
   | none => dispatchObj0 fn args oracle heap globals
 

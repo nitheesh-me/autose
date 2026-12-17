@@ -28,6 +28,7 @@ from ..errors import (
     ProviderContextLengthError,
     ProviderRateLimitError,
 )
+from ..settings import setting
 from .settings import InferenceSettings
 from .types import CompletionResult, StreamChunk, ToolCall, Usage
 
@@ -665,13 +666,16 @@ class _Tail:
         self.state = _Tail.NEW
 
     def add(self, piece: str) -> None:
+        repeat_window_chars = setting("inference.repeat_window_chars", _REPEAT_WINDOW)
         self.length += len(piece)
         text = self.text + piece
-        self.text = text[-_REPEAT_WINDOW:] if len(text) > 2 * _REPEAT_WINDOW else text
+        self.text = (
+            text[-repeat_window_chars:] if len(text) > 2 * repeat_window_chars else text
+        )
 
     def held(self) -> int:
         """How much of the window this part can give: at most a whole window."""
-        return min(self.length, _REPEAT_WINDOW)
+        return min(self.length, setting("inference.repeat_window_chars", _REPEAT_WINDOW))
 
 
 def _last_chars(tails: list[_Tail], count: int) -> str:
@@ -716,6 +720,7 @@ class _RepetitionCheck:
 
     def _wrote(self, tail: _Tail, piece: str) -> None:
         """Add *piece* to the part *tail* ends, and to the running count."""
+        repeat_window_chars = setting("inference.repeat_window_chars", _REPEAT_WINDOW)
         if not piece:
             return
         held = tail.held()
@@ -728,7 +733,7 @@ class _RepetitionCheck:
             if (
                 recent
                 and tail.order < recent[0].order
-                and self._recent_held >= _REPEAT_WINDOW
+                and self._recent_held >= repeat_window_chars
             ):
                 tail.state = _Tail.PAST
                 return
@@ -739,7 +744,10 @@ class _RepetitionCheck:
         else:
             return
         recent = self._recent
-        while len(recent) > 1 and self._recent_held - recent[0].held() >= _REPEAT_WINDOW:
+        while (
+            len(recent) > 1
+            and self._recent_held - recent[0].held() >= repeat_window_chars
+        ):
             past = recent.pop(0)
             past.state = _Tail.PAST
             self._recent_held -= past.held()
@@ -750,12 +758,17 @@ class _RepetitionCheck:
         Returns "" when it has not, or when it is too soon to tell. Reasoning
         is left out: it is not run, and the cap still bounds it.
         """
+        repeat_window_chars = setting("inference.repeat_window_chars", _REPEAT_WINDOW)
         written = self._written
-        if written < _REPEAT_WINDOW or written - self._checked_at < _REPEAT_CHECK_EVERY:
+        if written < repeat_window_chars or written - self._checked_at < setting(
+            "inference.repeat_check_every_chars", _REPEAT_CHECK_EVERY
+        ):
             return ""
         self._checked_at = written
-        recent = _last_chars(self._recent, _REPEAT_WINDOW).encode("utf-8", "replace")
-        if len(zlib.compress(recent, 6)) >= _REPEAT_RATIO * len(recent):
+        recent = _last_chars(self._recent, repeat_window_chars).encode("utf-8", "replace")
+        if len(zlib.compress(recent, 6)) >= setting(
+            "inference.repeat_ratio", _REPEAT_RATIO
+        ) * len(recent):
             return ""
         return " ".join(recent[-120:].decode("utf-8", "replace").split())
 

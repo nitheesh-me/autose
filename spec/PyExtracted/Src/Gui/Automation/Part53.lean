@@ -2,241 +2,138 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
-import PyExtracted.Src.Logic.Common.Allowances
+import PyExtracted.Src.Logic.Common.Approval
 import PyExtracted.Src.Logic.Common.Workspace
-import PyExtracted.Src.Logic.Inference.Settings
-import PyExtracted.Src.Logic.Inference.Types
-import PyExtracted.Src.Tui.Keys
+import PyExtracted.Src.Logic.Inference.Discovery
+import PyExtracted.Src.Logic.Tiers
 import PyExtracted.Src.Tui.Theme
 import PyExtracted.Src.Gui.Automation.Part00
-import PyExtracted.Src.Gui.Automation.Part01
-import PyExtracted.Src.Gui.Automation.Part02
 import PyExtracted.Src.Gui.Automation.Part05
-import PyExtracted.Src.Gui.Automation.Part08
-import PyExtracted.Src.Gui.Automation.Part10
-import PyExtracted.Src.Gui.Automation.Part12
+import PyExtracted.Src.Gui.Automation.Part07
+import PyExtracted.Src.Gui.Automation.Part11
 import PyExtracted.Src.Gui.Automation.Part13
 import PyExtracted.Src.Gui.Automation.Part15
-import PyExtracted.Src.Gui.Automation.Part16
-import PyExtracted.Src.Gui.Automation.Part21
-import PyExtracted.Src.Gui.Automation.Part22
+import PyExtracted.Src.Gui.Automation.Part18
 import PyExtracted.Src.Gui.Automation.Part25
-import PyExtracted.Src.Gui.Automation.Part28
-import PyExtracted.Src.Gui.Automation.Part29
-import PyExtracted.Src.Gui.Automation.Part34
+import PyExtracted.Src.Gui.Automation.Part35
 import PyExtracted.Src.Gui.Automation.Part36
-import PyExtracted.Src.Gui.Automation.Part37
+import PyExtracted.Src.Gui.Automation.Part43
+import PyExtracted.Src.Gui.Automation.Part44
 import PyExtracted.Src.Gui.Automation.Part45
-import PyExtracted.Src.Gui.Automation.Part46
+import PyExtracted.Src.Gui.Automation.Part47
 import PyExtracted.Src.Gui.Automation.Part48
-import PyExtracted.Src.Gui.Automation.Part49
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
--- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
-def Py.«logic».«common».«processes».«BackgroundProcess».«describe» («self» : Py.Value) : Py.M String := do
-  let mut «status» : String := default
-  let mut «left» : String := default
-  «status» := (← Py.«logic».«common».«processes».«BackgroundProcess».«status» «self»)
-  if (← Py.__eq__ «status» Py.«logic».«common».«processes».«EXITED») then
-    «left» := (← (do let __v1 ← Py.«logic».«common».«processes».«BackgroundProcess».«alive» «self»; pure ((if __v1 then ", what it started still runs" else ""))))
-    return (← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "exit_code"; (Py.fromValue __v2 : Py.M (Option Int))); pure (Py.PyStr.str __v3)); pure (("exited " ++ __v4 ++ «left»))))
-  return «status»
-
-def Py.«logic».«common».«tools».«background».«_said» («process» : Py.Value) : Py.M String := do
-  let mut «status» : String := default
-  let mut «left» : String := default
-  «status» := (← Py.«logic».«common».«processes».«BackgroundProcess».«status» «process»)
-  if (← Py.__eq__ «status» "exited") then
-    «left» := (← (do let __v1 ← Py.«logic».«common».«processes».«BackgroundProcess».«alive» «process»; pure ((if __v1 then ", but what it started is still running" else ""))))
-    return (← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.getAttr «process» "exit_code"; (Py.fromValue __v2 : Py.M (Option Int))); pure (Py.PyStr.str __v3)); pure (("exited with code " ++ __v4 ++ «left»))))
-  return «status»
-
-def Py.«tui».«activity».«ActivityIndicator».«_on_agent_reasoning» («self» : Py.Value) («event» : Py.«logic».«common».«events».«Event») : Py.M Unit := do
-  let _ ← Py.«tui».«activity».«ActivityIndicator».«_append_thought» «self» «event».«message» "thinking"
-  return ()
-
-def Py.«tui».«activity».«ActivityIndicator».«_on_agent_reasoning_delta» («self» : Py.Value) («event» : Py.«logic».«common».«events».«Event») : Py.M Unit := do
-  let mut «self» := «self»
-  Py.setAttr «self» "_state" (Py.toValue ("thinking" : String))
-  let _ ← Py.«tui».«activity».«ActivityIndicator».«_append_thought» «self» «event».«message» "thinking"
-  return ()
-
-def Py.«tui».«activity».«ActivityIndicator».«_on_approval_resolved» [Py.Funcs] («self» : Py.Value) («event» : Py.«logic».«common».«events».«Event») : Py.M Unit := do
-  if (← (do let __v1 ← Py.__bool__ («event».«data».getD "approved" Py.Value.none); pure ((!__v1)))) then
-    let _ ← (do let __v5 ← (do let __v3 ← Py.getAttr «self» "_console"; let __v4 ← (do let __v2 ← Py.Value.strM («event».«data».getD "reason" (Py.toValue ("" : String))); Py.«tui».«render».«denied_line» __v2); Py.ext "rich.console.Console.print" [__v3, __v4]); (Py.fromValue __v5 : Py.M Unit))
-  let _ ← Py.«tui».«activity».«ActivityIndicator».«_resume» «self» "working"
-  return ()
-
-def Py.«tui».«activity».«ActivityIndicator».«_on_stage_output_delta» («self» : Py.Value) («event» : Py.«logic».«common».«events».«Event») : Py.M Unit := do
-  let mut «label» : String := default
-  «label» := (← (do let __b3 ← (do let __v1 ← Py.getAttr «self» "_stage_label"; (Py.fromValue __v1 : Py.M String)); (do if (← Py.__bool__ __b3) then pure __b3 else (do let __v2 ← Py.getAttr «self» "_state"; (Py.fromValue __v2 : Py.M String)))))
-  let _ ← Py.«tui».«activity».«ActivityIndicator».«_append_thought» «self» «event».«message» («label» ++ " — draft")
-  return ()
-
-def Py.«tui».«activity».«ActivityIndicator».«pump_keys» [Py.Funcs] («self» : Py.Value) : Py.M Unit := do
-  let mut «self» := «self»
-  let mut «keys» : String := default
-  «keys» := (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_keys"; Py.Value.asObject __v1 ["tui.keys.KeyReader"]); Py.«tui».«keys».«KeyReader».«read» __v2))
-  if (← (do let __v3 ← Py.__bool__ «keys»; pure ((!__v3)))) then
-    return ()
-  for «char» in (← (do let __v4 ← Py.«tui».«keys».«strip_escapes» «keys»; pure ((__v4.toList.map String.singleton)))) do
-    if (← Py.__eq__ «char» Py.«tui».«keys».«CTRL_O») then
-      let _ ← Py.«tui».«activity».«ActivityIndicator».«cycle_thinking» «self»
-    else
-      if ([("\x7f", "\x08").1, ("\x7f", "\x08").2].contains «char») then
-        let _ ← (do let __v8 ← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "_typed"; (Py.fromValue __v5 : Py.M String)); pure ((Py.Str.slice __v6 none (some (-1))))); pure ((Py.toValue (__v7 : String)))); Py.setAttr «self» "_typed" __v8)
-      else
-        if ([("\r", "\n").1, ("\r", "\n").2].contains «char») then
-          continue
-        else
-          if (← (do if (Py.Str.isprintable «char») then (do let __v11 ← (do let __v10 ← (do let __v9 ← Py.getAttr «self» "_typed"; (Py.fromValue __v9 : Py.M String)); Py.len __v10); pure (decide (__v11 < Py.«tui».«activity».«_MAX_TYPED»))) else pure false)) then
-            let _ ← (do let __v15 ← (do let __v14 ← (do let __v13 ← (do let __v12 ← Py.getAttr «self» "_typed"; (Py.fromValue __v12 : Py.M String)); pure ((__v13 ++ «char»))); pure ((Py.toValue (__v14 : String)))); Py.setAttr «self» "_typed" __v15)
-  return ()
-
-def Py.«tui».«activity».«ActivityIndicator».«streamed» [Py.Funcs] («self» : Py.Value) («text» : String) : Py.M Unit := do
-  let mut «self» := «self»
-  let _ ← Py.«tui».«activity».«ActivityIndicator».«begin_answer» «self»
-  if (← Py.__bool__ «text») then
-    let _ ← (do let __v3 ← (do let __v2 ← (do if (← (do let __v1 ← Py.getAttr «self» "_round_text"; (Py.fromValue __v1 : Py.M Bool))) then pure true else Py.__bool__ (Py.Str.strip «text»)); pure ((Py.toValue (__v2 : Bool)))); Py.setAttr «self» "_round_text" __v3)
-    if (← Py.__bool__ (Py.Str.strip «text»)) then
-      Py.setAttr «self» "_discarded_last" (Py.toValue (false : Bool))
-    Py.setAttr «self» "_line_open" (Py.toValue (!(Py.Str.endswith «text» "\n") : Bool))
-  return ()
-
-def Py.«tui».«app».«App».«__init__» («self» : Py.Value) («session» : Py.Value) («console» : Py.Value) («approval_gate» : Py.Value) («activity» : Py.Value) : Py.M Unit := do
-  let mut «self» := «self»
-  Py.setAttr «self» "session" «session»
-  Py.setAttr «self» "console" «console»
-  Py.setAttr «self» "approval_gate" «approval_gate»
-  Py.setAttr «self» "activity" «activity»
-  Py.setAttr «self» "_carried" (Py.toValue ("" : String))
-  Py.setAttr «self» "_suggesting" (Py.toValue (true : Bool))
-  return ()
-
-def Py.«tui».«app».«App».«_announce_stop» («self» : Py.Value) («first» : Bool) : Py.M Unit := do
-  if (!«first») then
-    return ()
-  let _ ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "activity"; Py.Value.asObject __v1 ["tui.activity.ActivityIndicator"]); Py.«tui».«activity».«ActivityIndicator».«note» __v2 "stopping after the current step — ctrl-c again to abort now" none)
-  return ()
-
-def Py.«tui».«app».«App».«_end_activity» [Py.Funcs] («self» : Py.Value) : Py.M Unit := do
-  let mut «self» := «self»
-  let _ ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "activity"; Py.Value.asObject __v1 ["tui.activity.ActivityIndicator"]); Py.«tui».«activity».«ActivityIndicator».«finish_turn» __v2)
-  let _ ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "activity"; Py.Value.asObject __v3 ["tui.activity.ActivityIndicator"]); Py.«tui».«activity».«ActivityIndicator».«stop» __v4)
-  let _ ← (do let __v8 ← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "activity"; Py.Value.asObject __v5 ["tui.activity.ActivityIndicator"]); Py.«tui».«activity».«ActivityIndicator».«take_typed» __v6); pure ((Py.toValue (__v7 : String)))); Py.setAttr «self» "_carried" __v8)
-  return ()
-
-def Py.«tui».«app».«App».«_input».«<lambda>0» [Py.Funcs] («prefill» : String) : Py.M Unit := do
-  return (← (do let __v6 ← Py.ext "readline.insert_text" [(Py.toValue («prefill» : String))]; (Py.fromValue __v6 : Py.M Unit)))
-
-def Py.«tui».«app».«App».«_input» («self» : Py.Value) («prompt» : String) («prefill» : String) : Py.M String := do
-  if (← (do if (← (do let __v1 ← Py.__bool__ «prefill»; pure ((!__v1)))) then pure true else (do let __v3 ← (do let __v2 ← (Py.readGlobal "tui.app.readline"); Py.Value.asOutside __v2); pure (__v3.isNone)))) then
-    if (← Py.__bool__ «prefill») then
-      return (← Py.Value.castError "code the type checker finds unreachable" Py.Value.none)
-    return (← (do let __v5 ← (do let __v4 ← Py.getAttr «self» "console"; Py.ext "rich.console.Console.input" [__v4, (Py.toValue («prompt» : String))]); (Py.fromValue __v5 : Py.M String)))
-  let _ ← (do let __v7 ← Py.ext "readline.set_startup_hook" [(Py.Value.record "builtins.function" [("__qualname__", Py.Value.str "tui.app.App._input.<locals>.<lambda>"), ("__lean__", Py.Value.str "Py.«tui».«app».«App».«_input».«<lambda>0»"), ("__captured__", Py.Value.list [(Py.toValue («prefill» : String))]), ("__kwdefaults__", Py.Value.dict [])])]; (Py.fromValue __v7 : Py.M Unit))
-  try
-    return (← (do let __v9 ← (do let __v8 ← Py.getAttr «self» "console"; Py.ext "rich.console.Console.input" [__v8, (Py.toValue («prompt» : String))]); (Py.fromValue __v9 : Py.M String)))
-    pure ()
-  finally
-    let _ ← (do let __v10 ← Py.ext "readline.set_startup_hook" []; (Py.fromValue __v10 : Py.M Unit))
-  Py.builtinRaise "RuntimeError" "fell off the end"
-
-def Py.«tui».«app».«App».«_take_carried» («self» : Py.Value) : Py.M String := do
-  let mut «self» := «self»
-  let mut «_ds_1» : String := default
-  let mut «_ds_2» : String := default
-  let mut «carried» : String := default
-  «_ds_1» := (← (do let __v1 ← Py.getAttr «self» "_carried"; (Py.fromValue __v1 : Py.M String)))
-  «_ds_2» := ""
-  «carried» := «_ds_1»
-  Py.setAttr «self» "_carried" (Py.toValue («_ds_2» : String))
-  return «carried»
-
-def Py.«tui».«app».«App».«_render_answer» («self» : Py.Value) («turn» : Py.Value) («collected» : (List String)) : Py.M Unit := do
-  if «turn».isNone then
-    return ()
-  if (← (do if (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "activity"; Py.Value.asObject __v1 ["tui.activity.ActivityIndicator"]); Py.getAttr __v2 "staged"); (Py.fromValue __v3 : Py.M Bool))) then pure true else (do let __v4 ← Py.__bool__ «collected»; pure ((!__v4))))) then
-    if (← (do if (← (do let __v8 ← (do let __o := «turn»; match __o with | .record "logic.persistence.TurnRecord" _ => (do let __v5 ← (do let __u ← (Py.fromValue __o : Py.M Py.«logic».«persistence».«TurnRecord»); Py.«logic».«persistence».«TurnRecord».«succeeded» __u); pure ((Py.toValue (__v5 : Bool)))) | .record "logic.session.Turn" _ => (do let __v6 ← (do let __u ← (Py.fromValue __o : Py.M Py.«logic».«session».«Turn»); Py.«logic».«session».«Turn».«succeeded» __u); pure ((Py.toValue (__v6 : Bool)))) | .record "logic.workflows.base.WorkflowOutcome" _ => (do let __v7 ← (do let __u ← (Py.fromValue __o : Py.M Py.«logic».«workflows».«base».«WorkflowOutcome»); Py.«logic».«workflows».«base».«WorkflowOutcome».«succeeded» __u); pure ((Py.toValue (__v7 : Bool)))) | __r@(.record _ __fs) => (match __fs.lookup "succeeded" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'succeeded'")) | __v@(.handle __c _) => Py.ext (__c ++ ".succeeded") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'succeeded'")); Py.__bool__ __v8)) then (do let __v9 ← (do let __o := «turn»; match __o with | .ref "gui.bridge._Live" _ => Py.getAttr __o "answer" | .record "logic.common.memory.Exchange" __fs => (match __fs.lookup "answer" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "answer") | .record "logic.persistence.TurnRecord" __fs => (match __fs.lookup "answer" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "answer") | .record "logic.session.Turn" __fs => (match __fs.lookup "answer" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "answer") | .record "logic.workflows.base.WorkflowOutcome" __fs => (match __fs.lookup "answer" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "answer") | __r@(.record _ __fs) => (match __fs.lookup "answer" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'answer'")) | __v@(.handle __c _) => Py.ext (__c ++ ".answer") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'answer'")); Py.__bool__ __v9) else pure false)) then
-      let _ ← (do let __v11 ← (do let __v10 ← Py.getAttr «self» "console"; Py.ext "rich.console.Console.print" [__v10]); (Py.fromValue __v11 : Py.M Unit))
-      let _ ← (do let __v16 ← (do let __v14 ← Py.getAttr «self» "console"; let __v15 ← (do let __v13 ← (do let __v12 ← (do let __o := «turn»; match __o with | .ref "gui.bridge._Live" _ => Py.getAttr __o "answer" | .record "logic.common.memory.Exchange" __fs => (match __fs.lookup "answer" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "answer") | .record "logic.persistence.TurnRecord" __fs => (match __fs.lookup "answer" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "answer") | .record "logic.session.Turn" __fs => (match __fs.lookup "answer" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "answer") | .record "logic.workflows.base.WorkflowOutcome" __fs => (match __fs.lookup "answer" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "answer") | __r@(.record _ __fs) => (match __fs.lookup "answer" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'answer'")) | __v@(.handle __c _) => Py.ext (__c ++ ".answer") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'answer'")); (Py.fromValue __v12 : Py.M String)); Py.«tui».«render».«answer_markdown» __v13); Py.ext "rich.console.Console.print" [__v14, __v15]); (Py.fromValue __v16 : Py.M Unit))
-  else
-    let _ ← (do let __v18 ← (do let __v17 ← Py.getAttr «self» "activity"; Py.Value.asObject __v17 ["tui.activity.ActivityIndicator"]); Py.«tui».«activity».«ActivityIndicator».«end_row» __v18)
-    if (← (do if (← (do let __v22 ← (do let __o := «turn»; match __o with | .record "logic.persistence.TurnRecord" _ => (do let __v19 ← (do let __u ← (Py.fromValue __o : Py.M Py.«logic».«persistence».«TurnRecord»); Py.«logic».«persistence».«TurnRecord».«succeeded» __u); pure ((Py.toValue (__v19 : Bool)))) | .record "logic.session.Turn" _ => (do let __v20 ← (do let __u ← (Py.fromValue __o : Py.M Py.«logic».«session».«Turn»); Py.«logic».«session».«Turn».«succeeded» __u); pure ((Py.toValue (__v20 : Bool)))) | .record "logic.workflows.base.WorkflowOutcome" _ => (do let __v21 ← (do let __u ← (Py.fromValue __o : Py.M Py.«logic».«workflows».«base».«WorkflowOutcome»); Py.«logic».«workflows».«base».«WorkflowOutcome».«succeeded» __u); pure ((Py.toValue (__v21 : Bool)))) | __r@(.record _ __fs) => (match __fs.lookup "succeeded" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'succeeded'")) | __v@(.handle __c _) => Py.ext (__c ++ ".succeeded") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'succeeded'")); Py.__bool__ __v22)) then (do if (← (do let __v23 ← (do let __o := «turn»; match __o with | .ref "gui.bridge._Live" _ => Py.getAttr __o "answer" | .record "logic.common.memory.Exchange" __fs => (match __fs.lookup "answer" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "answer") | .record "logic.persistence.TurnRecord" __fs => (match __fs.lookup "answer" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "answer") | .record "logic.session.Turn" __fs => (match __fs.lookup "answer" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "answer") | .record "logic.workflows.base.WorkflowOutcome" __fs => (match __fs.lookup "answer" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "answer") | __r@(.record _ __fs) => (match __fs.lookup "answer" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'answer'")) | __v@(.handle __c _) => Py.ext (__c ++ ".answer") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'answer'")); Py.__bool__ __v23)) then (do let __v25 ← (do let __v24 ← Py.getAttr «self» "activity"; Py.Value.asObject __v24 ["tui.activity.ActivityIndicator"]); Py.«tui».«activity».«ActivityIndicator».«ends_on_discarded» __v25) else pure false) else pure false)) then
-      let _ ← (do let __v28 ← (do let __v26 ← Py.getAttr «self» "console"; let __v27 ← Py.ext "rich.text.Text" [(Py.toValue ("  the replies marked as discarded above are not part of the answer; the answer is:" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]; Py.ext "rich.console.Console.print" [__v26, __v27]); (Py.fromValue __v28 : Py.M Unit))
-      let _ ← (do let __v33 ← (do let __v31 ← Py.getAttr «self» "console"; let __v32 ← (do let __v30 ← (do let __v29 ← (do let __o := «turn»; match __o with | .ref "gui.bridge._Live" _ => Py.getAttr __o "answer" | .record "logic.common.memory.Exchange" __fs => (match __fs.lookup "answer" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "answer") | .record "logic.persistence.TurnRecord" __fs => (match __fs.lookup "answer" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "answer") | .record "logic.session.Turn" __fs => (match __fs.lookup "answer" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "answer") | .record "logic.workflows.base.WorkflowOutcome" __fs => (match __fs.lookup "answer" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "answer") | __r@(.record _ __fs) => (match __fs.lookup "answer" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'answer'")) | __v@(.handle __c _) => Py.ext (__c ++ ".answer") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'answer'")); (Py.fromValue __v29 : Py.M String)); Py.«tui».«render».«answer_markdown» __v30); Py.ext "rich.console.Console.print" [__v31, __v32]); (Py.fromValue __v33 : Py.M Unit))
-  return ()
-
-def Py.«tui».«app».«App».«follow_ups» [Py.Funcs] («self» : Py.Value) : Py.M (List Py.«logic».«followups».«FollowUp») := do
-  let mut «history» : (List Py.«logic».«session».«Turn») := default
-  «history» := (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "session"; Py.Value.asObject __v1 ["logic.session.Session"]); Py.«logic».«session».«Session».«history» __v2))
-  if (← (do if (← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_suggesting"; (Py.fromValue __v3 : Py.M Bool)); pure ((!__v4)))) then pure true else (do let __v5 ← Py.__bool__ «history»; pure ((!__v5))))) then
-    return []
-  return (← (do let __v6 ← Py.List.getItem «history» (-1); Py.«logic».«followups».«suggest_follow_ups» __v6))
-
-def Py.«tui».«app».«App».«offer» («self» : Py.Value) («text» : String) : Py.M Unit := do
-  let mut «self» := «self»
-  let _ ← (do let __v3 ← (do let __v2 ← (do let __v1 ← (List.flatten <$> ((Py.Str.splitlines «text»)).mapM (fun «part» => (do if (← Py.__bool__ (Py.Str.strip «part»)) then pure [(Py.Str.strip «part»)] else pure []))); pure ((Py.Str.join " " __v1))); pure ((Py.toValue (__v2 : String)))); Py.setAttr «self» "_carried" __v3)
-  return ()
-
-def Py.«tui».«render».«status_line» («session» : Py.Value) : Py.M Py.Value := do
-  let mut «line» : Py.Value := default
-  let mut «limit» : (Option Int) := default
-  let mut «total» : Int := default
-  «line» := (← Py.ext "rich.text.Text" [])
-  let _ ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.«logic».«session».«Session».«inference» «session»; pure (__v1.«model»)); pure ((" " ++ __v2 ++ " "))); pure ((Py.toValue (__v3 : String)))); Py.ext "rich.text.Text.append" [«line», __v4, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (("bold " ++ Py.«tui».«theme».«THEME».«accent») : String)))])])
-  let _ ← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.«logic».«session».«Session».«tier» «session»; pure ((Py.«tui».«theme».«THEME».«bullet» ++ " " ++ __v5 ++ " "))); pure ((Py.toValue (__v6 : String)))); Py.ext "rich.text.Text.append" [«line», __v7, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«accent_dim» : String)))])])
-  let _ ← (do let __v14 ← (do let __v13 ← (do let __v12 ← (do let __v11 ← (do let __v10 ← (do let __v9 ← (do let __v8 ← Py.«logic».«session».«Session».«workspace» «session»; pure (__v8.«root»)); Py.ext "pathlib.Path.__str__" [__v9]); (Py.fromValue __v10 : Py.M String)); Py.«tui».«render».«_short_path» __v11 40); pure ((Py.«tui».«theme».«THEME».«bullet» ++ " " ++ __v12 ++ " "))); pure ((Py.toValue (__v13 : String)))); Py.ext "rich.text.Text.append" [«line», __v14, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])])
-  «limit» := (← Py.«logic».«session».«Session».«context_limit» «session»)
-  if (← Py.__bool__ «limit») then
-    let _ ← (do let __v17 ← (do let __v16 ← (do let __v15 ← Py.«tui».«render».«_context» (some (Py.narrow «limit»)); pure ((Py.«tui».«theme».«THEME».«bullet» ++ " " ++ __v15 ++ " ctx "))); pure ((Py.toValue (__v16 : String)))); Py.ext "rich.text.Text.append" [«line», __v17, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])])
-  «total» := (← (do let __v18 ← Py.«logic».«session».«Session».«usage» «session»; Py.«logic».«inference».«types».«Usage».«total_tokens» __v18))
-  if (← Py.__bool__ «total») then
-    let _ ← (do let __v21 ← (do let __v20 ← (do let __v19 ← Py.«tui».«render».«format_tokens» «total»; pure ((Py.«tui».«theme».«THEME».«bullet» ++ " " ++ __v19 ++ " tokens"))); pure ((Py.toValue (__v20 : String)))); Py.ext "rich.text.Text.append" [«line», __v21, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])])
-  return «line»
-
-def Py.«tui».«commands».«dispatch» [Py.Funcs] («app» : Py.Value) («line» : String) : Py.M Bool := do
-  let mut «name» : String := default
-  let mut «_» : Py.Value := default
-  let mut «argument» : String := default
-  let mut «typed» : String := default
-  let mut «command» : (Option Py.«tui».«commands».«Command») := default
-  let __t1 ← Py.Str.partitionM (Py.Str.slice «line» (some 1) none) " "
-  «name» := __t1.1
-  «argument» := __t1.2.2
-  «typed» := (Py.Str.lower (Py.Str.strip «name»))
-  «command» := (Py.«tui».«commands».«COMMANDS».get? «typed»)
-  if «command».isNone then
-    let _ ← (do let __v4 ← (do let __v2 ← Py.getAttr «app» "console"; let __v3 ← Py.«tui».«render».«warning_text» ("unknown command '/" ++ «name» ++ "'. Try /help."); Py.ext "rich.console.Console.print" [__v2, __v3]); (Py.fromValue __v4 : Py.M Unit))
-    for «suggestion» in (← (do let __v5 ← Py.ext "difflib.get_close_matches" [(Py.toValue («typed» : String)), (Py.toValue (Py.«tui».«commands».«COMMANDS» : (Py.Dict String Py.«tui».«commands».«Command»))), (Py.Value.dict [(Py.Value.str "n", (Py.toValue (2 : Int))), (Py.Value.str "cutoff", (Py.toValue ((Float.ofScientific 5 true 1) : Float)))])]; (Py.fromValue __v5 : Py.M (List String)))) do
-      let _ ← (do let __v8 ← (do let __v6 ← Py.getAttr «app» "console"; let __v7 ← Py.ext "rich.text.Text" [(Py.toValue (("  did you mean /" ++ «suggestion» ++ "?") : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]; Py.ext "rich.console.Console.print" [__v6, __v7]); (Py.fromValue __v8 : Py.M Unit))
+-- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.prompt_overrides, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
+def Py.«tui».«commands».«_config» («app» : Py.Value) («argument» : String) : Py.M Bool := do
+  let mut «target» : Py.Value := default
+  let mut «written» : Py.Value := default
+  pure ()
+  «target» := (← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «app» "session"; Py.Value.asObject __v1 ["logic.session.Session"]); Py.«logic».«session».«Session».«workspace» __v2); pure (__v3.«root»)); Py.ext "pathlib.Path.__truediv__" [__v4, (Py.toValue (".autose" : String))]); Py.ext "pathlib.Path.__truediv__" [__v5, (Py.toValue (Py.«logic».«config».«CONFIG_FILENAME» : String))]))
+  if (← (do let __v6 ← Py.ext "pathlib.Path.exists" [«target»]; (Py.fromValue __v6 : Py.M Bool))) then
+    let _ ← (do let __v13 ← (do let __v11 ← Py.getAttr «app» "console"; let __v12 ← (do let __v10 ← (do let __v9 ← (do let __v8 ← (do let __v7 ← Py.ext "pathlib.Path.__str__" [«target»]; (Py.fromValue __v7 : Py.M String)); pure (("  config already exists: " ++ __v8))); pure ((Py.toValue (__v9 : String)))); Py.ext "rich.text.Text" [__v10, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]); Py.ext "rich.console.Console.print" [__v11, __v12]); (Py.fromValue __v13 : Py.M Unit))
     return true
   try
-    return (← (do let __v10 ← Py.callValue (Py.narrow «command»).«handler» [«app», (Py.toValue ((Py.Str.strip «argument») : String))]; (Py.fromValue __v10 : Py.M Bool)))
-  catch __e9 =>
-    if __e9.isa "AutoSEError" then
-      let «exc» := __e9
-      let _ ← (do let __v13 ← (do let __v11 ← Py.getAttr «app» "console"; let __v12 ← Py.«tui».«render».«error_panel» «exc».msg "Error"; Py.ext "rich.console.Console.print" [__v11, __v12]); (Py.fromValue __v13 : Py.M Unit))
+    «written» := (← Py.«logic».«config».«write_example_config» «target»)
+  catch __e14 =>
+    if __e14.isa "AutoSEError" then
+      let «exc» := __e14
+      let _ ← (do let __v17 ← (do let __v15 ← Py.getAttr «app» "console"; let __v16 ← Py.«tui».«render».«error_panel» «exc».msg "Error"; Py.ext "rich.console.Console.print" [__v15, __v16]); (Py.fromValue __v17 : Py.M Unit))
       return true
     else
-      throw __e9
-  Py.builtinRaise "RuntimeError" "fell off the end"
+      throw __e14
+  let _ ← (do let __v24 ← (do let __v22 ← Py.getAttr «app» "console"; let __v23 ← (do let __v21 ← (do let __v20 ← (do let __v19 ← (do let __v18 ← Py.ext "pathlib.Path.__str__" [«written»]; (Py.fromValue __v18 : Py.M String)); pure (("  wrote " ++ __v19))); pure ((Py.toValue (__v20 : String)))); Py.ext "rich.text.Text" [__v21, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«success» : String)))])]); Py.ext "rich.console.Console.print" [__v22, __v23]); (Py.fromValue __v24 : Py.M Unit))
+  let _ ← (do let __v27 ← (do let __v25 ← Py.getAttr «app» "console"; let __v26 ← Py.ext "rich.text.Text" [(Py.toValue ("  every setting is at its current default — edit what you need, delete a key to restore it" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]; Py.ext "rich.console.Console.print" [__v25, __v26]); (Py.fromValue __v27 : Py.M Unit))
+  return true
 
-def Py.«tui».«app».«_report_restored_rules» («console» : Py.Value) («session» : Py.Value) : Py.M Unit := do
-  let mut «labels» : String := default
-  if (← (do let __v1 ← Py.«logic».«session».«Session».«allowances» «session»; Py.__bool__ __v1)) then
-    «labels» := (← (do let __v2 ← (List.flatten <$> ((← Py.«logic».«session».«Session».«allowances» «session»)).mapM (fun «item» => ((fun __x => [__x]) <$> Py.«logic».«common».«allowances».«Allowance».«label» «item»))); pure ((Py.Str.join ", " __v2))))
-    let _ ← (do let __v4 ← (do let __v3 ← Py.ext "rich.text.Text" [(Py.toValue (("  " ++ Py.«tui».«theme».«THEME».«ok_glyph» ++ " still allowed: " ++ «labels») : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]; Py.ext "rich.console.Console.print" [«console», __v3]); (Py.fromValue __v4 : Py.M Unit))
-  for «note» in (← Py.«logic».«session».«Session».«dropped_allowances» «session») do
-    let _ ← (do let __v6 ← (do let __v5 ← Py.«tui».«render».«warning_text» ("will ask again: " ++ «note»); Py.ext "rich.console.Console.print" [«console», __v5]); (Py.fromValue __v6 : Py.M Unit))
-  return ()
+def Py.«tui».«render».«diff_panel» [Py.Funcs] («changes» : (List Py.«logic».«common».«changes».«FileChange»)) («context» : Int) : Py.M Py.Value := do
+  let mut «blocks» : (List Py.Value) := default
+  let mut «note» : Py.Value := default
+  if (← (do let __v1 ← Py.__bool__ «changes»; pure ((!__v1)))) then
+    return (← Py.ext "rich.text.Text" [(Py.toValue ("  nothing has been changed in this session" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])])
+  «blocks» := []
+  for «change» in «changes» do
+    if (← Py.__bool__ «blocks») then
+      «blocks» := (← (do let __v2 ← Py.ext "rich.text.Text" [(Py.toValue ("" : String))]; pure («blocks» ++ [__v2])))
+    «blocks» := (← (do let __v3 ← Py.«tui».«render».«_diff_text» «change» «context»; pure («blocks» ++ [__v3])))
+  «note» := (← Py.ext "rich.text.Text" [(Py.toValue ("  only write_file and edit_file — a shell command's files are not here and are not restored" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])])
+  return (← (do let __v8 ← (do let __v6 ← (do let __v4 ← Py.ext "rich.console.Group" ((«blocks».map Py.toValue)); Py.Value.asOutside __v4); let __v7 ← (do let __v5 ← Py.«tui».«render».«_diff_title» «changes»; pure ((Py.toValue (__v5 : String)))); Py.ext "rich.panel.Panel" [__v6, (Py.Value.dict [(Py.Value.str "title", __v7), (Py.Value.str "border_style", (Py.toValue (Py.«tui».«theme».«THEME».«rule» : String))), (Py.Value.str "padding", (Py.toValue ((0, 2) : (Int × Int))))])]); Py.ext "rich.console.Group" [__v8, «note»]))
 
-def Py.«tui».«commands».«_session_changes» («app» : Py.Value) : Py.M (List Py.Value) := do
-  let mut «seen» : Py.Value := default
-  «seen» := (← Py.box "builtins.dict" (Py.toValue ((Py.Dict.ofList []) : (Py.Dict String Py.Value))))
-  for «turn» in (← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.getAttr «app» "session"; Py.Value.asObject __v3 ["logic.session.Session"]); Py.«logic».«session».«Session».«history» __v4); pure ((__v5.reverse)))) do
-    for «change» in «turn».«changes» do
-      let _ ← (do let __v6 ← Py.cSetDefault «seen» (Py.toValue («change».«path» : String)) (Py.toValue («change» : Py.«logic».«common».«changes».«FileChange»)); Py.deref __v6)
-  return (← (do let __v8 ← (do let __v ← Py.deref «seen»; (Py.fromValue __v : Py.M (Py.Dict String Py.Value))); pure ((__v8.values))))
+def Py.«tui».«commands».«_help» («app» : Py.Value) («argument» : String) : Py.M Bool := do
+  let _ ← (do let __v4 ← (do let __v2 ← Py.getAttr «app» "console"; let __v3 ← (do let __v1 ← Py.«tui».«commands».«command_help»; Py.«tui».«render».«help_table» __v1); Py.ext "rich.console.Console.print" [__v2, __v3]); (Py.fromValue __v4 : Py.M Unit))
+  for «tip» in Py.«tui».«commands».«_TIPS» do
+    let _ ← (do let __v7 ← (do let __v5 ← Py.getAttr «app» "console"; let __v6 ← Py.ext "rich.text.Text" [(Py.toValue (("  " ++ Py.«tui».«theme».«THEME».«bullet» ++ " " ++ «tip») : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]; Py.ext "rich.console.Console.print" [__v5, __v6]); (Py.fromValue __v7 : Py.M Unit))
+  return true
+
+def Py.«tui».«commands».«_quit» («app» : Py.Value) («argument» : String) : Py.M Bool := do
+  return false
+
+def Py.«tui».«commands».«_runtimes» [Py.Funcs] («app» : Py.Value) («argument» : String) : Py.M Bool := do
+  pure ()
+  let _ ← (do let __v4 ← (do let __v2 ← Py.getAttr «app» "console"; let __v3 ← (do let __v1 ← Py.«logic».«inference».«discovery».«discover_local_runtimes» (Float.ofScientific 15 true 1) true; Py.«tui».«render».«runtime_table» __v1); Py.ext "rich.console.Console.print" [__v2, __v3]); (Py.fromValue __v4 : Py.M Unit))
+  return true
+
+def Py.«tui».«commands».«_thinking» («app» : Py.Value) («argument» : String) : Py.M Bool := do
+  let mut «activity» : Py.Value := default
+  let mut «option» : String := default
+  «activity» := (← (do let __r := «app»; let __d := (Py.toValue (() : Unit)); try pure (← (Py.getAttr __r "activity")) catch __e => if __e.isa "AttributeError" then pure __d else throw __e))
+  if «activity».isNone then
+    let _ ← (do let __v3 ← (do let __v1 ← Py.getAttr «app» "console"; let __v2 ← Py.«tui».«render».«warning_text» "no activity indicator is attached"; Py.ext "rich.console.Console.print" [__v1, __v2]); (Py.fromValue __v3 : Py.M Unit))
+    return true
+  «option» := (Py.Str.lower (Py.Str.strip «argument»))
+  if (← (do let __v4 ← Py.__bool__ «option»; pure ((!__v4)))) then
+    let _ ← (do let __v10 ← (do let __v8 ← Py.getAttr «app» "console"; let __v9 ← (do let __v7 ← (do let __v6 ← (do let __o := «activity»; match __o with | .ref "tui.activity.ActivityIndicator" _ => (do let __v5 ← Py.«tui».«activity».«ActivityIndicator».«thoughts» __o; pure ((Py.Value.tuple ((__v5 : (List (String × String))).map Py.toValue)))) | __r@(.record _ __fs) => (match __fs.lookup "thoughts" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'thoughts'")) | __v@(.handle __c _) => Py.ext (__c ++ ".thoughts") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'thoughts'")); (Py.fromValue __v6 : Py.M (List (String × String)))); Py.«tui».«render».«reasoning_transcript» __v7); Py.ext "rich.console.Console.print" [__v8, __v9]); (Py.fromValue __v10 : Py.M Unit))
+    return true
+  if ([("on", "show").1, ("on", "show").2].contains «option») then
+    let _ ← (do let __v := (Py.toValue (true : Bool)); let __o := «activity»; match __o with | .ref "logic.common.cancel.CancelToken" _ => Py.builtinRaise "AttributeError" "'CancelToken' object has no attribute 'show_thinking'" | .ref "logic.common.execution.ToolResult" _ => Py.builtinRaise "AttributeError" "'ToolResult' object has no attribute 'show_thinking'" | .ref "logic.common.memory.AgentMemory" _ => Py.builtinRaise "AttributeError" "'AgentMemory' object has no attribute 'show_thinking'" | .ref "logic.inference.openai_compatible._CallSlot" _ => Py.builtinRaise "AttributeError" "'_CallSlot' object has no attribute 'show_thinking'" | .ref "logic.inference.openai_compatible._Tail" _ => Py.builtinRaise "AttributeError" "'_Tail' object has no attribute 'show_thinking'" | .ref "logic.workflows.staged._StageStop" _ => Py.builtinRaise "AttributeError" "'_StageStop' object has no attribute 'show_thinking'" | .ref "logic.yaml_edit._Line" _ => Py.builtinRaise "AttributeError" "'_Line' object has no attribute 'show_thinking'" | .ref _ _ => Py.setAttr __o "show_thinking" __v | .handle __c _ => do let _ ← Py.ext (__c ++ ".__setattr__") [__o, Py.Value.str "show_thinking", __v]; pure () | .record _ _ => Py.Value.castError "setting an attribute of an immutable object" __o | _ => Py.builtinRaise "AttributeError" ("'" ++ __o.typeName ++ "' object has no attribute 'show_thinking'"))
+    let _ ← (do let __v13 ← (do let __v11 ← Py.getAttr «app» "console"; let __v12 ← Py.ext "rich.text.Text" [(Py.toValue ("  thinking is shown while it streams" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]; Py.ext "rich.console.Console.print" [__v11, __v12]); (Py.fromValue __v13 : Py.M Unit))
+  else
+    if ([("off", "hide").1, ("off", "hide").2].contains «option») then
+      let _ ← (do let __v := (Py.toValue (false : Bool)); let __o := «activity»; match __o with | .ref "logic.common.cancel.CancelToken" _ => Py.builtinRaise "AttributeError" "'CancelToken' object has no attribute 'show_thinking'" | .ref "logic.common.execution.ToolResult" _ => Py.builtinRaise "AttributeError" "'ToolResult' object has no attribute 'show_thinking'" | .ref "logic.common.memory.AgentMemory" _ => Py.builtinRaise "AttributeError" "'AgentMemory' object has no attribute 'show_thinking'" | .ref "logic.inference.openai_compatible._CallSlot" _ => Py.builtinRaise "AttributeError" "'_CallSlot' object has no attribute 'show_thinking'" | .ref "logic.inference.openai_compatible._Tail" _ => Py.builtinRaise "AttributeError" "'_Tail' object has no attribute 'show_thinking'" | .ref "logic.workflows.staged._StageStop" _ => Py.builtinRaise "AttributeError" "'_StageStop' object has no attribute 'show_thinking'" | .ref "logic.yaml_edit._Line" _ => Py.builtinRaise "AttributeError" "'_Line' object has no attribute 'show_thinking'" | .ref _ _ => Py.setAttr __o "show_thinking" __v | .handle __c _ => do let _ ← Py.ext (__c ++ ".__setattr__") [__o, Py.Value.str "show_thinking", __v]; pure () | .record _ _ => Py.Value.castError "setting an attribute of an immutable object" __o | _ => Py.builtinRaise "AttributeError" ("'" ++ __o.typeName ++ "' object has no attribute 'show_thinking'"))
+      let _ ← (do let __v16 ← (do let __v14 ← Py.getAttr «app» "console"; let __v15 ← Py.ext "rich.text.Text" [(Py.toValue ("  thinking is hidden — /thinking still prints it afterwards" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]; Py.ext "rich.console.Console.print" [__v14, __v15]); (Py.fromValue __v16 : Py.M Unit))
+    else
+      if ([("expand", "full", "more").1, ("expand", "full", "more").2.1, ("expand", "full", "more").2.2].contains «option») then
+        let _ ← (do let __v := (Py.toValue (true : Bool)); let __o := «activity»; match __o with | .ref "logic.common.cancel.CancelToken" _ => Py.builtinRaise "AttributeError" "'CancelToken' object has no attribute 'show_thinking'" | .ref "logic.common.execution.ToolResult" _ => Py.builtinRaise "AttributeError" "'ToolResult' object has no attribute 'show_thinking'" | .ref "logic.common.memory.AgentMemory" _ => Py.builtinRaise "AttributeError" "'AgentMemory' object has no attribute 'show_thinking'" | .ref "logic.inference.openai_compatible._CallSlot" _ => Py.builtinRaise "AttributeError" "'_CallSlot' object has no attribute 'show_thinking'" | .ref "logic.inference.openai_compatible._Tail" _ => Py.builtinRaise "AttributeError" "'_Tail' object has no attribute 'show_thinking'" | .ref "logic.workflows.staged._StageStop" _ => Py.builtinRaise "AttributeError" "'_StageStop' object has no attribute 'show_thinking'" | .ref "logic.yaml_edit._Line" _ => Py.builtinRaise "AttributeError" "'_Line' object has no attribute 'show_thinking'" | .ref _ _ => Py.setAttr __o "show_thinking" __v | .handle __c _ => do let _ ← Py.ext (__c ++ ".__setattr__") [__o, Py.Value.str "show_thinking", __v]; pure () | .record _ _ => Py.Value.castError "setting an attribute of an immutable object" __o | _ => Py.builtinRaise "AttributeError" ("'" ++ __o.typeName ++ "' object has no attribute 'show_thinking'"))
+        let _ ← (do let __v := (Py.toValue (true : Bool)); let __o := «activity»; match __o with | .ref "logic.common.cancel.CancelToken" _ => Py.builtinRaise "AttributeError" "'CancelToken' object has no attribute 'expanded'" | .ref "logic.common.execution.ToolResult" _ => Py.builtinRaise "AttributeError" "'ToolResult' object has no attribute 'expanded'" | .ref "logic.common.memory.AgentMemory" _ => Py.builtinRaise "AttributeError" "'AgentMemory' object has no attribute 'expanded'" | .ref "logic.inference.openai_compatible._CallSlot" _ => Py.builtinRaise "AttributeError" "'_CallSlot' object has no attribute 'expanded'" | .ref "logic.inference.openai_compatible._Tail" _ => Py.builtinRaise "AttributeError" "'_Tail' object has no attribute 'expanded'" | .ref "logic.workflows.staged._StageStop" _ => Py.builtinRaise "AttributeError" "'_StageStop' object has no attribute 'expanded'" | .ref "logic.yaml_edit._Line" _ => Py.builtinRaise "AttributeError" "'_Line' object has no attribute 'expanded'" | .ref _ _ => Py.setAttr __o "expanded" __v | .handle __c _ => do let _ ← Py.ext (__c ++ ".__setattr__") [__o, Py.Value.str "expanded", __v]; pure () | .record _ _ => Py.Value.castError "setting an attribute of an immutable object" __o | _ => Py.builtinRaise "AttributeError" ("'" ++ __o.typeName ++ "' object has no attribute 'expanded'"))
+        let _ ← (do let __v19 ← (do let __v17 ← Py.getAttr «app» "console"; let __v18 ← Py.ext "rich.text.Text" [(Py.toValue ("  the live thinking block is expanded" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]; Py.ext "rich.console.Console.print" [__v17, __v18]); (Py.fromValue __v19 : Py.M Unit))
+      else
+        if ([("collapse", "less").1, ("collapse", "less").2].contains «option») then
+          let _ ← (do let __v := (Py.toValue (false : Bool)); let __o := «activity»; match __o with | .ref "logic.common.cancel.CancelToken" _ => Py.builtinRaise "AttributeError" "'CancelToken' object has no attribute 'expanded'" | .ref "logic.common.execution.ToolResult" _ => Py.builtinRaise "AttributeError" "'ToolResult' object has no attribute 'expanded'" | .ref "logic.common.memory.AgentMemory" _ => Py.builtinRaise "AttributeError" "'AgentMemory' object has no attribute 'expanded'" | .ref "logic.inference.openai_compatible._CallSlot" _ => Py.builtinRaise "AttributeError" "'_CallSlot' object has no attribute 'expanded'" | .ref "logic.inference.openai_compatible._Tail" _ => Py.builtinRaise "AttributeError" "'_Tail' object has no attribute 'expanded'" | .ref "logic.workflows.staged._StageStop" _ => Py.builtinRaise "AttributeError" "'_StageStop' object has no attribute 'expanded'" | .ref "logic.yaml_edit._Line" _ => Py.builtinRaise "AttributeError" "'_Line' object has no attribute 'expanded'" | .ref _ _ => Py.setAttr __o "expanded" __v | .handle __c _ => do let _ ← Py.ext (__c ++ ".__setattr__") [__o, Py.Value.str "expanded", __v]; pure () | .record _ _ => Py.Value.castError "setting an attribute of an immutable object" __o | _ => Py.builtinRaise "AttributeError" ("'" ++ __o.typeName ++ "' object has no attribute 'expanded'"))
+          let _ ← (do let __v22 ← (do let __v20 ← Py.getAttr «app» "console"; let __v21 ← Py.ext "rich.text.Text" [(Py.toValue ("  the live thinking block is collapsed" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]; Py.ext "rich.console.Console.print" [__v20, __v21]); (Py.fromValue __v22 : Py.M Unit))
+        else
+          let _ ← (do let __v25 ← (do let __v23 ← Py.getAttr «app» "console"; let __v24 ← Py.«tui».«render».«warning_text» ("'" ++ «option» ++ "' is not an option. Use /thinking, or /thinking on|off|expand|collapse"); Py.ext "rich.console.Console.print" [__v23, __v24]); (Py.fromValue __v25 : Py.M Unit))
+  return true
+
+def Py.«tui».«render».«tier_table» («session» : Py.Value) : Py.M Py.Value := do
+  let mut «table» : Py.Value := default
+  let mut «implemented» : (List String) := default
+  let mut «spec» : Py.«logic».«tiers».«TierSpec» := default
+  let mut «ready» : Bool := default
+  «table» := (← Py.ext "rich.table.Table" [(Py.Value.dict [(Py.Value.str "border_style", (Py.toValue (Py.«tui».«theme».«THEME».«rule» : String)))])])
+  let _ ← (do let __v1 ← Py.ext "rich.table.Table.add_column" [«table», (Py.toValue ("" : String)), (Py.Value.dict [(Py.Value.str "width", (Py.toValue (1 : Int)))])]; (Py.fromValue __v1 : Py.M Unit))
+  let _ ← (do let __v2 ← Py.ext "rich.table.Table.add_column" [«table», (Py.toValue ("Tier" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«accent_dim» : String)))])]; (Py.fromValue __v2 : Py.M Unit))
+  let _ ← (do let __v3 ← Py.ext "rich.table.Table.add_column" [«table», (Py.toValue ("Workflow" : String))]; (Py.fromValue __v3 : Py.M Unit))
+  let _ ← (do let __v4 ← Py.ext "rich.table.Table.add_column" [«table», (Py.toValue ("Status" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]; (Py.fromValue __v4 : Py.M Unit))
+  «implemented» := (← (do let __v5 ← Py.«logic».«session».«Session».«implemented_tiers» «session»; pure ((Py.dedup __v5))))
+  for «tier» in Py.«logic».«tiers».«TIERS» do
+    «spec» := (← Py.Dict.getItem Py.«logic».«tiers».«TIER_SPECS» «tier» (Py.Value.pyRepr (Py.toValue («tier» : String))))
+    «ready» := («implemented».contains «tier»)
+    let _ ← (do let __v12 ← (do let __v10 ← (do let __v9 ← (do let __v8 ← (do let __v7 ← (do let __v6 ← Py.«logic».«session».«Session».«tier» «session»; pure ((← Py.__eq__ «tier» __v6))); pure ((if __v7 then Py.«tui».«theme».«THEME».«bullet» else ""))); pure ((Py.toValue (__v8 : String)))); Py.ext "rich.text.Text" [__v9, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«accent» : String)))])]); let __v11 ← (do if «ready» then Py.ext "rich.text.Text" [(Py.toValue ("ready" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«success» : String)))])] else Py.ext "rich.text.Text" [(Py.toValue ("not implemented yet" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«warning» : String)))])]); Py.ext "rich.table.Table.add_row" [«table», __v10, (Py.toValue («tier» : String)), (Py.toValue («spec».«summary» : String)), __v11]); (Py.fromValue __v12 : Py.M Unit))
+  return «table»
+
+def Py.«tui».«commands».«_tools» («app» : Py.Value) («argument» : String) : Py.M Bool := do
+  let mut «allowed» : (List String) := default
+  let mut «everywhere» : (List String) := default
+  pure ()
+  let _ ← (do let __v3 ← (do let __v1 ← Py.getAttr «app» "console"; let __v2 ← Py.«tui».«render».«tool_table» Py.«logic».«workflows».«spark».«SPARK_TOOL_NAMES» Py.«logic».«common».«approval».«APPROVAL_REQUIRED_TOOLS»; Py.ext "rich.console.Console.print" [__v1, __v2]); (Py.fromValue __v3 : Py.M Unit))
+  «allowed» := (← (do let __v5 ← (do let __v4 ← Py.getAttr «app» "approval_gate"; Py.Value.asObject __v4 ["tui.approval.TerminalApprovalGate"]); Py.«tui».«approval».«TerminalApprovalGate».«always_allowed» __v5))
+  if (← Py.__bool__ «allowed») then
+    let _ ← (do let __v8 ← (do let __v6 ← Py.getAttr «app» "console"; let __v7 ← Py.ext "rich.text.Text" [(Py.toValue (("  allowed for this session: " ++ (Py.Str.join ", " (Py.sorted «allowed»))) : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]; Py.ext "rich.console.Console.print" [__v6, __v7]); (Py.fromValue __v8 : Py.M Unit))
+  «everywhere» := (← (do let __v10 ← (do let __v9 ← Py.getAttr «app» "approval_gate"; Py.Value.asObject __v9 ["tui.approval.TerminalApprovalGate"]); Py.«tui».«approval».«TerminalApprovalGate».«workspace_allowed» __v10))
+  if (← Py.__bool__ «everywhere») then
+    let _ ← (do let __v13 ← (do let __v11 ← Py.getAttr «app» "console"; let __v12 ← Py.ext "rich.text.Text" [(Py.toValue (("  allowed in every session in this workspace: " ++ (Py.Str.join ", " (Py.sorted «everywhere»))) : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]; Py.ext "rich.console.Console.print" [__v11, __v12]); (Py.fromValue __v13 : Py.M Unit))
+  for «note» in (← (do let __v15 ← (do let __v14 ← Py.getAttr «app» "approval_gate"; Py.Value.asObject __v14 ["tui.approval.TerminalApprovalGate"]); Py.«tui».«approval».«TerminalApprovalGate».«workspace_dropped» __v15)) do
+    let _ ← (do let __v18 ← (do let __v16 ← Py.getAttr «app» "console"; let __v17 ← Py.«tui».«render».«warning_text» ("will ask again: " ++ «note»); Py.ext "rich.console.Console.print" [__v16, __v17]); (Py.fromValue __v18 : Py.M Unit))
+  return true

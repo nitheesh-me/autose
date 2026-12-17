@@ -41,6 +41,10 @@ from hypothesis import HealthCheck, Phase, assume, given, reject, settings  # no
 from hypothesis import strategies as st  # noqa: E402
 from hypothesis.errors import Frozen, Unsatisfiable  # noqa: E402
 
+#: The harness's own JSON writer: a test may stand an outside object in for
+#: ``json.dumps`` itself, which must not change how the harness encodes or sorts.
+_dumps = json.dumps
+
 ROOT = Path(__file__).resolve().parents[2]
 # Held apart: a function's local `from importlib import import_module` has its stand-in installed
 # on the importlib module itself while the stand-ins are put in place.
@@ -78,7 +82,7 @@ class Lean:
     def __call__(self, fn: str, args: list[Any], oracle: list[dict] | None = None,
                  heap: list[list] | None = None, globals_: list[list] | None = None) -> dict:
         assert self.proc.stdin and self.proc.stdout
-        self.proc.stdin.write(json.dumps({"fn": fn, "args": args, "oracle": oracle or [], "heap": heap or [],
+        self.proc.stdin.write(_dumps({"fn": fn, "args": args, "oracle": oracle or [], "heap": heap or [],
                                           "globals": globals_ or []}) + "\n")
         self.proc.stdin.flush()
         ready, _, _ = select.select([self.proc.stdout], [], [], self.DEADLINE)
@@ -399,6 +403,36 @@ class _Shown:
             return f"<{type(self.value).__qualname__} built field by field>"
 
 
+def _globals_used(f: str) -> list[str]:
+    """The module globals *f* reads or writes: one it only writes (a setter) still holds a value
+    before the call, which the Lean side must be given to report it unchanged if the call stops
+    before writing."""
+    entry = FUNCS[f]
+    return entry.get("globals", []) + entry.get("globals_written", [])
+
+
+def param_strategy(full: str, name: str, ty: dict, module: str) -> st.SearchStrategy:
+    """What to draw for parameter *name* of *full*. A parameter typed ``X | Default``
+    (``logic.settings``: "the configured setting") is translated as a dynamic value; it gets
+    ``DEFAULT`` or a value of type ``X``, as its callers pass, not any value at all."""
+    if ty["kind"] == "any":
+        try:
+            annotation = inspect.signature(resolve(full)).parameters[name].annotation
+        except (KeyError, TypeError, ValueError):
+            annotation = None
+        if isinstance(annotation, str) and "Default" in annotation.split(" | "):
+            from logic.settings import DEFAULT
+
+            rest = [part for part in annotation.split(" | ") if part != "Default"]
+            options = [st.just(DEFAULT)]
+            options += [strategy({"kind": part}, module) for part in rest
+                        if part in ("int", "float", "str")]
+            if "None" in rest:
+                options.append(st.none())
+            return st.one_of(options)
+    return strategy(ty, module)
+
+
 def drawn(data: Any, strategy: st.SearchStrategy, label: str) -> Any:
     """`data.draw(strategy)`, reported through `_Shown`."""
     return data.draw(strategy.map(_Shown), label=label).value
@@ -437,7 +471,7 @@ def encode(ty: dict, v: Any) -> Any:
     if k == "list":
         return [encode(ty["args"][0], x) for x in v]
     if k == "set":
-        return sorted((encode(ty["args"][0], x) for x in v), key=json.dumps)
+        return sorted((encode(ty["args"][0], x) for x in v), key=_dumps)
     if k == "tuple":
         items = [encode(a, x) for a, x in zip(ty["args"], v, strict=False)]
         if len(items) <= 1:
@@ -502,7 +536,7 @@ def encode_any(v: Any) -> Any:
     if isinstance(v, tuple):
         return {"tuple": [encode_any(x) for x in v]}
     if isinstance(v, (set, frozenset)):
-        return {"list": sorted((encode_any(x) for x in v), key=json.dumps)}
+        return {"list": sorted((encode_any(x) for x in v), key=_dumps)}
     if isinstance(v, (dict, types.MappingProxyType)):
         # (a read-only view, `Mapping`-typed, is the dict it shows: nothing writes through it)
         return {"dict": [[encode_any(a), encode_any(b)] for a, b in v.items()]}
@@ -718,7 +752,7 @@ def canonical(roots: list[Any], heap: list[list]) -> tuple[list[Any], list[list]
 def first_difference(a: Any, b: Any, path: str = "") -> str:
     """Where two JSON values first differ, for a readable failure."""
     if type(a) is not type(b):
-        return f"{path}: Lean {json.dumps(a)[:120]} / Python {json.dumps(b)[:120]}"
+        return f"{path}: Lean {_dumps(a)[:120]} / Python {_dumps(b)[:120]}"
     if isinstance(a, dict):
         for k in sorted(set(a) | set(b)):
             if a.get(k) != b.get(k):
@@ -729,7 +763,7 @@ def first_difference(a: Any, b: Any, path: str = "") -> str:
         for i, (x, y) in enumerate(zip(a, b, strict=True)):
             if x != y:
                 return first_difference(x, y, f"{path}[{i}]")
-    return f"{path}: Lean {json.dumps(a)[:120]} / Python {json.dumps(b)[:120]}"
+    return f"{path}: Lean {_dumps(a)[:120]} / Python {_dumps(b)[:120]}"
 
 
 #: Examples compared, by function: a test with none says so (skips).
@@ -1210,7 +1244,7 @@ def normalise(ty: dict | None, j: Any) -> Any:
     and ``null`` object members (Lean omits ``none`` fields)."""
     k = (ty or {}).get("kind")
     if k == "set" and isinstance(j, list):
-        return sorted((normalise(ty["args"][0], x) for x in j), key=json.dumps)
+        return sorted((normalise(ty["args"][0], x) for x in j), key=_dumps)
     if k in ("list", "opt") and isinstance(j, list):
         return [normalise(ty["args"][0], x) for x in j]
     if k == "opt":
@@ -1295,7 +1329,7 @@ def normalise_fields(cls: str, fields: list) -> list:
     for name, val in fields:
         val = normalise_value(val)
         if (declared.get(name) or {}).get("kind") == "set" and isinstance(val, dict) and "list" in val:
-            val = {"list": sorted(val["list"], key=json.dumps)}
+            val = {"list": sorted(val["list"], key=_dumps)}
         out.append([name, val])
     return out
 
@@ -1303,7 +1337,7 @@ def normalise_fields(cls: str, fields: list) -> list:
 def normalise_heap(heap: list) -> list:
     def one(cls: str, attrs: list) -> list:
         if cls == "builtins.set":  # a set's items have no order
-            return [[k, {"list": sorted(v["list"], key=json.dumps)} if isinstance(v, dict) and "list" in v else v]
+            return [[k, {"list": sorted(v["list"], key=_dumps)} if isinstance(v, dict) and "list" in v else v]
                     for k, v in attrs]
         return normalise_fields(cls, attrs)
     return [[cls, one(cls, attrs)] for cls, attrs in heap]
@@ -1403,11 +1437,11 @@ def test_extracted_agrees_with_python(full: str, lean: Lean) -> None:
         world = World(data, module, entry.get("ext"))
         World.current = world
         try:
-            args = [drawn(data, strategy(t, module), n) for n, t in params]
+            args = [drawn(data, param_strategy(full, n, t, module), n) for n, t in params]
             # Module state the code reads (a registry filled at import) is an input like the
             # arguments: drawn, installed in its module for Python, given to Lean.
             state = {g: drawn(data, strategy(FUNCS[g]["ret"], FUNCS[g]["module"]), g)
-                     for f in closure(full) for g in FUNCS[f].get("globals", []) if FUNCS.get(g, {}).get("state")}
+                     for f in closure(full) for g in _globals_used(f) if FUNCS.get(g, {}).get("state")}
             # Encode the arguments before the call mutates them.
             Heap.current = Heap()
             inout = set(entry.get("inout", []))
@@ -1464,7 +1498,7 @@ def test_extracted_agrees_with_python(full: str, lean: Lean) -> None:
         finally:
             World.current = None
         globs = [[g, state_enc[g] if g in state_enc else encode_any(got)]
-                 for f in closure(full) for g in FUNCS[f].get("globals", [])
+                 for f in closure(full) for g in _globals_used(f)
                  if g in state_enc or (got := _resolve_or(g, _ABSENT)) is not _ABSENT]  # absent: none given
         if world.unmodelled:
             SET_ASIDE[full]["a generator object in the result (the harness cannot compare it yet)"] += 1
@@ -1479,7 +1513,7 @@ def test_extracted_agrees_with_python(full: str, lean: Lean) -> None:
 
             def unordered(j: Any, gty: dict = gty) -> Any:
                 if gty.get("kind") == "set" and isinstance(j, dict) and set(j) == {"list"}:
-                    return {"list": sorted(j["list"], key=json.dumps)}
+                    return {"list": sorted(j["list"], key=_dumps)}
                 return j
             assert unordered(renumber_new(reply.get("globals", {}).get(g), len(before_heap))) == \
                 unordered(renumber_new(want_g, len(before_heap))), ("module state differs after the call", full, g)
@@ -1491,7 +1525,7 @@ def test_extracted_agrees_with_python(full: str, lean: Lean) -> None:
         if want[0] == "ok" and got[0] == "ok":
             # A result holding heap objects is compared below, through the canonical heap: the two
             # sides number their objects independently.
-            if '"ref"' not in json.dumps(entry["ret"]):
+            if '"ref"' not in _dumps(entry["ret"]):
                 # (a function object by which function it is: renumber_new, as in the trace)
                 n0 = len(before_heap)
                 # (and a heap object inside it, an exception's own object, by its class: compared

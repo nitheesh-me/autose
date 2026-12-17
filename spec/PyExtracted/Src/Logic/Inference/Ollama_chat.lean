@@ -6,6 +6,7 @@ import PyExtracted.Src.Logic.Errors
 import PyExtracted.Src.Logic.Inference.Ollama
 import PyExtracted.Src.Logic.Inference.Settings
 import PyExtracted.Src.Logic.Inference.Types
+import PyExtracted.Src.Logic.Settings
 import PyExtracted.Src.Tui.Keys
 
 set_option linter.unusedVariables false
@@ -187,45 +188,49 @@ def Py.«logic».«inference».«openai_compatible».«_Tail».«RECENT» : Int 
 
 def Py.«logic».«inference».«openai_compatible».«_Tail».«add» («self» : Py.Value) («piece» : String) : Py.M Unit := do
   let mut «self» := «self»
+  let mut «repeat_window_chars» : Int := default
   let mut «text» : String := default
-  let _ ← (do let __v5 ← (do let __v4 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "length"; (Py.fromValue __v1 : Py.M Int)); let __v3 ← Py.len «piece»; pure ((__v2 + __v3))); pure ((Py.toValue (__v4 : Int)))); Py.setAttr «self» "length" __v5)
-  «text» := (← (do let __v7 ← (do let __v6 ← Py.getAttr «self» "text"; (Py.fromValue __v6 : Py.M String)); pure ((__v7 ++ «piece»))))
-  let _ ← (do let __v11 ← (do let __v10 ← (do let __v9 ← (do let __v8 ← Py.len «text»; pure (decide (__v8 > (2 * Py.«logic».«inference».«openai_compatible».«_REPEAT_WINDOW»)))); pure ((if __v9 then (Py.Str.slice «text» (some (-Py.«logic».«inference».«openai_compatible».«_REPEAT_WINDOW»)) none) else «text»))); pure ((Py.toValue (__v10 : String)))); Py.setAttr «self» "text" __v11)
+  «repeat_window_chars» := (← (do let __v1 ← Py.«logic».«settings».«setting» "inference.repeat_window_chars" (Py.toValue (Py.«logic».«inference».«openai_compatible».«_REPEAT_WINDOW» : Int)) (Py.toValue (Py.«logic».«settings».«DEFAULT» : Py.«logic».«settings».«Default»)); (Py.fromValue __v1 : Py.M Int)))
+  let _ ← (do let __v6 ← (do let __v5 ← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "length"; (Py.fromValue __v2 : Py.M Int)); let __v4 ← Py.len «piece»; pure ((__v3 + __v4))); pure ((Py.toValue (__v5 : Int)))); Py.setAttr «self» "length" __v6)
+  «text» := (← (do let __v8 ← (do let __v7 ← Py.getAttr «self» "text"; (Py.fromValue __v7 : Py.M String)); pure ((__v8 ++ «piece»))))
+  let _ ← (do let __v12 ← (do let __v11 ← (do let __v10 ← (do let __v9 ← Py.len «text»; pure (decide (__v9 > (2 * «repeat_window_chars»)))); pure ((if __v10 then (Py.Str.slice «text» (some (-«repeat_window_chars»)) none) else «text»))); pure ((Py.toValue (__v11 : String)))); Py.setAttr «self» "text" __v12)
   return ()
 
 def Py.«logic».«inference».«openai_compatible».«_Tail».«held» («self» : Py.Value) : Py.M Int := do
-  return (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "length"; (Py.fromValue __v1 : Py.M Int)); pure ((min __v2 Py.«logic».«inference».«openai_compatible».«_REPEAT_WINDOW»))))
+  return (← (do let __v3 ← (do let __v1 ← Py.getAttr «self» "length"; (Py.fromValue __v1 : Py.M Int)); let __v4 ← (do let __v2 ← Py.«logic».«settings».«setting» "inference.repeat_window_chars" (Py.toValue (Py.«logic».«inference».«openai_compatible».«_REPEAT_WINDOW» : Int)) (Py.toValue (Py.«logic».«settings».«DEFAULT» : Py.«logic».«settings».«Default»)); (Py.fromValue __v2 : Py.M Int)); pure ((min __v3 __v4))))
 
 def Py.«logic».«inference».«openai_compatible».«_RepetitionCheck».«_wrote» («self» : Py.Value) («tail» : Py.Value) («piece» : String) : Py.M Unit := do
   let mut «self» := «self»
   let mut «tail» := «tail»
+  let mut «repeat_window_chars» : Int := default
   let mut «held» : Int := default
   let mut «recent» : Py.Value := default
   let mut «past» : Py.Value := default
-  if (← (do let __v1 ← Py.__bool__ «piece»; pure ((!__v1)))) then
+  «repeat_window_chars» := (← (do let __v1 ← Py.«logic».«settings».«setting» "inference.repeat_window_chars" (Py.toValue (Py.«logic».«inference».«openai_compatible».«_REPEAT_WINDOW» : Int)) (Py.toValue (Py.«logic».«settings».«DEFAULT» : Py.«logic».«settings».«Default»)); (Py.fromValue __v1 : Py.M Int)))
+  if (← (do let __v2 ← Py.__bool__ «piece»; pure ((!__v2)))) then
     return ()
   «held» := (← Py.«logic».«inference».«openai_compatible».«_Tail».«held» «tail»)
   let _ ← Py.«logic».«inference».«openai_compatible».«_Tail».«add» «tail» «piece»
-  let _ ← (do let __v6 ← (do let __v5 ← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_written"; (Py.fromValue __v2 : Py.M Int)); let __v4 ← Py.len «piece»; pure ((__v3 + __v4))); pure ((Py.toValue (__v5 : Int)))); Py.setAttr «self» "_written" __v6)
-  if (← (do let __v8 ← (do let __v7 ← Py.getAttr «tail» "state"; (Py.fromValue __v7 : Py.M Int)); pure ((← Py.__eq__ __v8 Py.«logic».«inference».«openai_compatible».«_Tail».«RECENT»)))) then
-    let _ ← (do let __v14 ← (do let __v13 ← (do let __v11 ← (do let __v9 ← Py.getAttr «self» "_recent_held"; (Py.fromValue __v9 : Py.M Int)); let __v12 ← (do let __v10 ← Py.«logic».«inference».«openai_compatible».«_Tail».«held» «tail»; pure ((__v10 - «held»))); pure ((__v11 + __v12))); pure ((Py.toValue (__v13 : Int)))); Py.setAttr «self» "_recent_held" __v14)
+  let _ ← (do let __v7 ← (do let __v6 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_written"; (Py.fromValue __v3 : Py.M Int)); let __v5 ← Py.len «piece»; pure ((__v4 + __v5))); pure ((Py.toValue (__v6 : Int)))); Py.setAttr «self» "_written" __v7)
+  if (← (do let __v9 ← (do let __v8 ← Py.getAttr «tail» "state"; (Py.fromValue __v8 : Py.M Int)); pure ((← Py.__eq__ __v9 Py.«logic».«inference».«openai_compatible».«_Tail».«RECENT»)))) then
+    let _ ← (do let __v15 ← (do let __v14 ← (do let __v12 ← (do let __v10 ← Py.getAttr «self» "_recent_held"; (Py.fromValue __v10 : Py.M Int)); let __v13 ← (do let __v11 ← Py.«logic».«inference».«openai_compatible».«_Tail».«held» «tail»; pure ((__v11 - «held»))); pure ((__v12 + __v13))); pure ((Py.toValue (__v14 : Int)))); Py.setAttr «self» "_recent_held" __v15)
   else
-    if (← (do let __v16 ← (do let __v15 ← Py.getAttr «tail» "state"; (Py.fromValue __v15 : Py.M Int)); pure ((← Py.__eq__ __v16 Py.«logic».«inference».«openai_compatible».«_Tail».«NEW»)))) then
+    if (← (do let __v17 ← (do let __v16 ← Py.getAttr «tail» "state"; (Py.fromValue __v16 : Py.M Int)); pure ((← Py.__eq__ __v17 Py.«logic».«inference».«openai_compatible».«_Tail».«NEW»)))) then
       «recent» := (← Py.fieldRef «self» "_recent" (.list .leaf))
-      if (← (do if (← (do let __v17 ← (do let __v ← Py.deref «recent»; (Py.fromValue __v : Py.M (List Py.Value))); Py.__bool__ __v17)) then (do if (← (do let __v22 ← (do let __v18 ← Py.getAttr «tail» "order"; (Py.fromValue __v18 : Py.M Int)); let __v23 ← (do let __v21 ← (do let __v20 ← (do let __v19 ← (do let __v ← Py.deref «recent»; (Py.fromValue __v : Py.M (List Py.Value))); Py.List.getItem __v19 0); Py.getAttr __v20 "order"); (Py.fromValue __v21 : Py.M Int)); pure (decide (__v22 < __v23)))) then (do let __v25 ← (do let __v24 ← Py.getAttr «self» "_recent_held"; (Py.fromValue __v24 : Py.M Int)); pure (decide (__v25 ≥ Py.«logic».«inference».«openai_compatible».«_REPEAT_WINDOW»))) else pure false) else pure false)) then
+      if (← (do if (← (do let __v18 ← (do let __v ← Py.deref «recent»; (Py.fromValue __v : Py.M (List Py.Value))); Py.__bool__ __v18)) then (do if (← (do let __v23 ← (do let __v19 ← Py.getAttr «tail» "order"; (Py.fromValue __v19 : Py.M Int)); let __v24 ← (do let __v22 ← (do let __v21 ← (do let __v20 ← (do let __v ← Py.deref «recent»; (Py.fromValue __v : Py.M (List Py.Value))); Py.List.getItem __v20 0); Py.getAttr __v21 "order"); (Py.fromValue __v22 : Py.M Int)); pure (decide (__v23 < __v24)))) then (do let __v26 ← (do let __v25 ← Py.getAttr «self» "_recent_held"; (Py.fromValue __v25 : Py.M Int)); pure (decide (__v26 ≥ «repeat_window_chars»))) else pure false) else pure false)) then
         Py.setAttr «tail» "state" (Py.toValue (Py.«logic».«inference».«openai_compatible».«_Tail».«PAST» : Int))
         return ()
-      let _ ← (do let __a := «recent»; Py.bisectInsort __a «tail» (some (fun («t» : Py.Value) => ((do let __v29 ← (do let __v28 ← (do let __v27 ← Py.Value.asObject «t» ["logic.inference.openai_compatible._Tail"]; Py.getAttr __v27 "order"); (Py.fromValue __v28 : Py.M Int)); pure ((Py.toValue (__v29 : Int)))) : Py.M Py.Value))))
+      let _ ← (do let __a := «recent»; Py.bisectInsort __a «tail» (some (fun («t» : Py.Value) => ((do let __v30 ← (do let __v29 ← (do let __v28 ← Py.Value.asObject «t» ["logic.inference.openai_compatible._Tail"]; Py.getAttr __v28 "order"); (Py.fromValue __v29 : Py.M Int)); pure ((Py.toValue (__v30 : Int)))) : Py.M Py.Value))))
       Py.setAttr «tail» "state" (Py.toValue (Py.«logic».«inference».«openai_compatible».«_Tail».«RECENT» : Int))
-      let _ ← (do let __v34 ← (do let __v33 ← (do let __v31 ← (do let __v30 ← Py.getAttr «self» "_recent_held"; (Py.fromValue __v30 : Py.M Int)); let __v32 ← Py.«logic».«inference».«openai_compatible».«_Tail».«held» «tail»; pure ((__v31 + __v32))); pure ((Py.toValue (__v33 : Int)))); Py.setAttr «self» "_recent_held" __v34)
+      let _ ← (do let __v35 ← (do let __v34 ← (do let __v32 ← (do let __v31 ← Py.getAttr «self» "_recent_held"; (Py.fromValue __v31 : Py.M Int)); let __v33 ← Py.«logic».«inference».«openai_compatible».«_Tail».«held» «tail»; pure ((__v32 + __v33))); pure ((Py.toValue (__v34 : Int)))); Py.setAttr «self» "_recent_held" __v35)
     else
       return ()
   «recent» := (← Py.fieldRef «self» "_recent" (.list .leaf))
   for _ in Py.forever do
-    if !(← (do if (← (do let __v36 ← (do let __v35 ← (do let __v ← Py.deref «recent»; (Py.fromValue __v : Py.M (List Py.Value))); Py.len __v35); pure (decide (__v36 > 1)))) then (do let __v42 ← (do let __v40 ← (do let __v37 ← Py.getAttr «self» "_recent_held"; (Py.fromValue __v37 : Py.M Int)); let __v41 ← (do let __v39 ← (do let __v38 ← (do let __v ← Py.deref «recent»; (Py.fromValue __v : Py.M (List Py.Value))); Py.List.getItem __v38 0); Py.«logic».«inference».«openai_compatible».«_Tail».«held» __v39); pure ((__v40 - __v41))); pure (decide (__v42 ≥ Py.«logic».«inference».«openai_compatible».«_REPEAT_WINDOW»))) else pure false)) then break
-    «past» := (← (do let __v44 ← (do let __v43 ← Py.cPop «recent» (some (Py.Value.int 0)); Py.deref __v43); Py.Value.asObject __v44 ["logic.inference.openai_compatible._Tail"]))
+    if !(← (do if (← (do let __v37 ← (do let __v36 ← (do let __v ← Py.deref «recent»; (Py.fromValue __v : Py.M (List Py.Value))); Py.len __v36); pure (decide (__v37 > 1)))) then (do let __v43 ← (do let __v41 ← (do let __v38 ← Py.getAttr «self» "_recent_held"; (Py.fromValue __v38 : Py.M Int)); let __v42 ← (do let __v40 ← (do let __v39 ← (do let __v ← Py.deref «recent»; (Py.fromValue __v : Py.M (List Py.Value))); Py.List.getItem __v39 0); Py.«logic».«inference».«openai_compatible».«_Tail».«held» __v40); pure ((__v41 - __v42))); pure (decide (__v43 ≥ «repeat_window_chars»))) else pure false)) then break
+    «past» := (← (do let __v45 ← (do let __v44 ← Py.cPop «recent» (some (Py.Value.int 0)); Py.deref __v44); Py.Value.asObject __v45 ["logic.inference.openai_compatible._Tail"]))
     Py.setAttr «past» "state" (Py.toValue (Py.«logic».«inference».«openai_compatible».«_Tail».«PAST» : Int))
-    let _ ← (do let __v49 ← (do let __v48 ← (do let __v46 ← (do let __v45 ← Py.getAttr «self» "_recent_held"; (Py.fromValue __v45 : Py.M Int)); let __v47 ← Py.«logic».«inference».«openai_compatible».«_Tail».«held» «past»; pure ((__v46 - __v47))); pure ((Py.toValue (__v48 : Int)))); Py.setAttr «self» "_recent_held" __v49)
+    let _ ← (do let __v50 ← (do let __v49 ← (do let __v47 ← (do let __v46 ← Py.getAttr «self» "_recent_held"; (Py.fromValue __v46 : Py.M Int)); let __v48 ← Py.«logic».«inference».«openai_compatible».«_Tail».«held» «past»; pure ((__v47 - __v48))); pure ((Py.toValue (__v49 : Int)))); Py.setAttr «self» "_recent_held" __v50)
   return ()
 
 def Py.«logic».«inference».«ollama_chat».«_NativeAccumulator».«absorb» («self» : Py.Value) («payload» : (Py.Dict Py.Value Py.Value)) : Py.M (String × String) := do
@@ -733,16 +738,18 @@ def Py.«logic».«inference».«openai_compatible».«_last_chars» («tails» 
 
 def Py.«logic».«inference».«openai_compatible».«_RepetitionCheck».«repeating» («self» : Py.Value) : Py.M String := do
   let mut «self» := «self»
+  let mut «repeat_window_chars» : Int := default
   let mut «written» : Int := default
   let mut «recent» : Py.Bytes := default
-  «written» := (← (do let __v1 ← Py.getAttr «self» "_written"; (Py.fromValue __v1 : Py.M Int)))
-  if (← (do if (decide («written» < Py.«logic».«inference».«openai_compatible».«_REPEAT_WINDOW»)) then pure true else (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_checked_at"; (Py.fromValue __v2 : Py.M Int)); pure ((«written» - __v3))); pure (decide (__v4 < Py.«logic».«inference».«openai_compatible».«_REPEAT_CHECK_EVERY»))))) then
+  «repeat_window_chars» := (← (do let __v1 ← Py.«logic».«settings».«setting» "inference.repeat_window_chars" (Py.toValue (Py.«logic».«inference».«openai_compatible».«_REPEAT_WINDOW» : Int)) (Py.toValue (Py.«logic».«settings».«DEFAULT» : Py.«logic».«settings».«Default»)); (Py.fromValue __v1 : Py.M Int)))
+  «written» := (← (do let __v2 ← Py.getAttr «self» "_written"; (Py.fromValue __v2 : Py.M Int)))
+  if (← (do if (decide («written» < «repeat_window_chars»)) then pure true else (do let __v6 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_checked_at"; (Py.fromValue __v3 : Py.M Int)); pure ((«written» - __v4))); let __v7 ← (do let __v5 ← Py.«logic».«settings».«setting» "inference.repeat_check_every_chars" (Py.toValue (Py.«logic».«inference».«openai_compatible».«_REPEAT_CHECK_EVERY» : Int)) (Py.toValue (Py.«logic».«settings».«DEFAULT» : Py.«logic».«settings».«Default»)); (Py.fromValue __v5 : Py.M Int)); pure (decide (__v6 < __v7))))) then
     return ""
   Py.setAttr «self» "_checked_at" (Py.toValue («written» : Int))
-  «recent» := (← (do let __v8 ← (do let __c7 ← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "_recent"; Py.deref __v5); (Py.fromValue __v6 : Py.M (List Py.Value))); Py.«logic».«inference».«openai_compatible».«_last_chars» __c7 Py.«logic».«inference».«openai_compatible».«_REPEAT_WINDOW» : Py.M String); Py.Str.encode __v8 "utf-8" "replace"))
-  if (← (do let __v13 ← (do let __v10 ← (do let __v9 ← Py.ext "zlib.compress" [(Py.toValue («recent» : Py.Bytes)), (Py.toValue (6 : Int))]; (Py.fromValue __v9 : Py.M Py.Bytes)); Py.len __v10); let __v14 ← (do let __v12 ← (do let __v11 ← Py.len «recent»; pure ((Float.ofInt __v11))); pure ((Py.«logic».«inference».«openai_compatible».«_REPEAT_RATIO» * __v12))); pure (decide ((Float.ofInt __v13) ≥ __v14)))) then
+  «recent» := (← (do let __v11 ← (do let __c10 ← (do let __v9 ← (do let __v8 ← Py.getAttr «self» "_recent"; Py.deref __v8); (Py.fromValue __v9 : Py.M (List Py.Value))); Py.«logic».«inference».«openai_compatible».«_last_chars» __c10 «repeat_window_chars» : Py.M String); Py.Str.encode __v11 "utf-8" "replace"))
+  if (← (do let __v18 ← (do let __v13 ← (do let __v12 ← Py.ext "zlib.compress" [(Py.toValue («recent» : Py.Bytes)), (Py.toValue (6 : Int))]; (Py.fromValue __v12 : Py.M Py.Bytes)); Py.len __v13); let __v19 ← (do let __v16 ← (do let __v14 ← Py.«logic».«settings».«setting» "inference.repeat_ratio" (Py.toValue (Py.«logic».«inference».«openai_compatible».«_REPEAT_RATIO» : Float)) (Py.toValue (Py.«logic».«settings».«DEFAULT» : Py.«logic».«settings».«Default»)); (Py.fromValue __v14 : Py.M Float)); let __v17 ← (do let __v15 ← Py.len «recent»; pure ((Float.ofInt __v15))); pure ((__v16 * __v17))); pure (decide ((Float.ofInt __v18) ≥ __v19)))) then
     return ""
-  return (← (do let __v17 ← (do let __v16 ← Py.Bytes.decode (⟨Py.List.slice («recent»).data (some (-120)) none⟩ : Py.Bytes) "utf-8" "replace"; pure ((Py.Str.splitWs __v16))); pure ((Py.Str.join " " __v17))))
+  return (← (do let __v22 ← (do let __v21 ← Py.Bytes.decode (⟨Py.List.slice («recent»).data (some (-120)) none⟩ : Py.Bytes) "utf-8" "replace"; pure ((Py.Str.splitWs __v21))); pure ((Py.Str.join " " __v22))))
 
 def Py.«logic».«inference».«openai_compatible».«_stop_if_repeating» («accumulator» : Py.Value) : Py.M Unit := do
   let mut «loop» : String := default

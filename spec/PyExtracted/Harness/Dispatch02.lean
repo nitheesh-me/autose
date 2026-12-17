@@ -8,6 +8,9 @@ namespace Py.Harness
 def part02 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : List Py.Obj)
     (globals : List (String × Py.Value)) : Option (Except String Json) :=
   match fn with
+  | "logic.automation.IntervalCadence.spec" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«automation».«IntervalCadence».«spec» a0) oracle heap globals))
+  | "logic.automation.OUTPUT_LIMIT" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«automation».«OUTPUT_LIMIT»), ("trace", Json.arr #[])]))
+  | "logic.automation.OnChange.fires" => some (do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; pure (runM (Py.«logic».«automation».«OnChange».«fires» a0 a1 a2) oracle heap globals))
   | "logic.automation.OnFailure.fires" => some (do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; pure (runM (Py.«logic».«automation».«OnFailure».«fires» a0 a1 a2) oracle heap globals))
   | "logic.automation.RememberedTrust.__init__" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«automation».«RememberedTrust».«__init__» a0) oracle heap globals))
   | "logic.automation.RememberedTrust.allows" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«automation».«RememberedTrust».«allows» a0 a1) oracle heap globals))
@@ -60,6 +63,7 @@ def part02 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : L
   | "logic.automation.render_prompt" => some (do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; pure (runM (Py.«logic».«automation».«render_prompt» a0 a1 a2) oracle heap globals))
   | "logic.automation.run_watch_command" => some (do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; pure (runM (Py.«logic».«automation».«run_watch_command» a0 a1 a2) oracle heap globals))
   | "logic.classifier.Classification.is_confident" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«classifier».«Classification».«is_confident» a0) oracle heap globals))
+  | "logic.classifier.SYSTEM_PROMPT" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«classifier».«SYSTEM_PROMPT»), ("trace", Json.arr #[])]))
   | "logic.classifier.TaskClassifier.__init__" => some (do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; let a3 ← arg args 3; let a4 ← arg args 4; pure (runM (Py.«logic».«classifier».«TaskClassifier».«__init__» a0 a1 a2 a3 a4) oracle heap globals))
   | "logic.classifier.TaskClassifier._read" => some (do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; pure (runM (Py.«logic».«classifier».«TaskClassifier».«_read» a0 a1 a2) oracle heap globals))
   | "logic.classifier.TaskClassifier._read_json" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«classifier».«TaskClassifier».«_read_json» a0) oracle heap globals))
@@ -67,8 +71,7 @@ def part02 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : L
   | "logic.classifier.TaskClassifier._system_prompt" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«classifier».«TaskClassifier».«_system_prompt» a0) oracle heap globals))
   | "logic.classifier.TaskClassifier._user_prompt" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«classifier».«TaskClassifier».«_user_prompt» a0) oracle heap globals))
   | "logic.classifier.TaskClassifier.classify" => some (do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; pure (runM (Py.«logic».«classifier».«TaskClassifier».«classify» a0 a1 a2) oracle heap globals))
-  | "logic.classifier._SYSTEM_PROMPT" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«classifier».«_SYSTEM_PROMPT»), ("trace", Json.arr #[])]))
-  | "logic.classifier._USER_PROMPT" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«classifier».«_USER_PROMPT»), ("trace", Json.arr #[])]))
+  | "logic.classifier.USER_PROMPT" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«classifier».«USER_PROMPT»), ("trace", Json.arr #[])]))
   | "logic.classifier.__all__" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«classifier».«__all__»), ("trace", Json.arr #[])]))
   | "logic.classifier._fenced" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«classifier».«_fenced» a0) oracle heap globals))
   | "logic.classifier._json_candidates" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«classifier».«_json_candidates» a0) oracle heap globals))
@@ -155,9 +158,6 @@ def part02 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : L
   | "logic.common.allowances._DOUBLED" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«common».«allowances».«_DOUBLED»), ("trace", Json.arr #[])]))
   | "logic.common.allowances._ENDS" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«common».«allowances».«_ENDS»), ("trace", Json.arr #[])]))
   | "logic.common.allowances._EXPANDS" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«common».«allowances».«_EXPANDS»), ("trace", Json.arr #[])]))
-  | "logic.common.allowances._EXPANDS_QUOTED" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«common».«allowances».«_EXPANDS_QUOTED»), ("trace", Json.arr #[])]))
-  | "logic.common.allowances._TOOL_PHRASES" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«common».«allowances».«_TOOL_PHRASES»), ("trace", Json.arr #[])]))
-  | "logic.common.allowances._WHOLE_TOOLS" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«common».«allowances».«_WHOLE_TOOLS»), ("trace", Json.arr #[])]))
   | _ => none
 
 end Py.Harness

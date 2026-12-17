@@ -9,21 +9,7 @@ import PyExtracted.Src.Logic.Tiers
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
--- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
-structure Py.«logic».«automation».«UnknownAutomationError» where
-
-  deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
-
-instance : Py.Opaque Py.«logic».«automation».«UnknownAutomationError» := ⟨⟩
-
-/-- As a dynamic value: field by field. -/
-instance : Py.ToValue Py.«logic».«automation».«UnknownAutomationError» := ⟨fun x => .record "logic.automation.UnknownAutomationError" []⟩
-
-instance : Py.FromValue Py.«logic».«automation».«UnknownAutomationError» where
-  fromValue
-  | .record _ fs => do pure {  }
-  | v => v.castError "expected logic.automation.UnknownAutomationError, got"
-
+-- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.prompt_overrides, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
 def Py.«logic».«automation».«_COMMAND_LIMIT» : Int :=
   2000
 
@@ -281,3 +267,21 @@ def Py.«logic».«common».«tools».«GIT_TOOL_NAMES» : (List String) :=
 
 def Py.«logic».«common».«tools».«MUTATING_TOOL_NAMES» : (List String) :=
   ["write_file", "edit_file"]
+
+def Py.«logic».«common».«tools».«NETWORK_TOOL_NAMES» : (List String) :=
+  ["web_search", "fetch_url"]
+
+def Py.«logic».«common».«tools».«__all__» : (List String) :=
+  ["BUILTIN_TOOLS", "READ_ONLY_TOOL_NAMES", "MUTATING_TOOL_NAMES", "NETWORK_TOOL_NAMES", "GIT_TOOL_NAMES", "KNOWLEDGE_TOOL_NAMES", "BACKGROUND_TOOL_NAMES", "catalog_subset"]
+
+def Py.«logic».«common».«tools».«background».«FIRST_LOOK_SECONDS» : Float :=
+  (2.0 : Float)
+
+def Py.«logic».«common».«tools».«background».«WAIT_DEFAULT_SECONDS» : Float :=
+  (120.0 : Float)
+
+def Py.«logic».«common».«tools».«background».«WAIT_MAX_SECONDS» : Float :=
+  (600.0 : Float)
+
+def Py.«logic».«common».«tools».«background».«_FIRST_LOOK_LINES» : Int :=
+  40

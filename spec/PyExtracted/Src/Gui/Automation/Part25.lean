@@ -3,190 +3,20 @@ import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
 import PyExtracted.Src.Logic.Common.Allowances
-import PyExtracted.Src.Logic.Common.Cancel
-import PyExtracted.Src.Logic.Common.Workspace
-import PyExtracted.Src.Logic.Limits
+import PyExtracted.Src.Logic.Inference.Catalog
 import PyExtracted.Src.Logic.Saved_allowances
-import PyExtracted.Src.Logic.Tiers
-import PyExtracted.Src.Tui.Keys
 import PyExtracted.Src.Tui.Theme
-import PyExtracted.Src.Gui.Automation.Part00
 import PyExtracted.Src.Gui.Automation.Part01
-import PyExtracted.Src.Gui.Automation.Part04
+import PyExtracted.Src.Gui.Automation.Part03
 import PyExtracted.Src.Gui.Automation.Part05
-import PyExtracted.Src.Gui.Automation.Part06
-import PyExtracted.Src.Gui.Automation.Part07
 import PyExtracted.Src.Gui.Automation.Part08
-import PyExtracted.Src.Gui.Automation.Part12
+import PyExtracted.Src.Gui.Automation.Part09
 import PyExtracted.Src.Gui.Automation.Part13
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
--- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
-instance : Py.PyObject Py.«logic».«tuning».«WorkflowTuning» where
-  typeName := "WorkflowTuning"
-  mro := ["WorkflowTuning", "object"]
-  __repr__ x := do return "WorkflowTuning(" ++ "max_validation_iterations=" ++ (← Py.__repr__ x.«max_validation_iterations») ++ ", " ++ "time_budget_seconds=" ++ (← Py.__repr__ x.«time_budget_seconds») ++ ", " ++ "max_format_retries=" ++ (← Py.__repr__ x.«max_format_retries») ++ ")"
-  __eq__ a b := do
-    if !(← Py.__eq__ a.«max_validation_iterations» b.«max_validation_iterations») then return false
-    if !(← Py.__eq__ a.«time_budget_seconds» b.«time_budget_seconds») then return false
-    if !(← Py.__eq__ a.«max_format_retries» b.«max_format_retries») then return false
-    return true
-
-def Py.«logic».«workflows».«base».«Workflow».«tier» («self» : Py.Value) : Py.M String := do
-  pure ()
-  Py.Value.castError "a Protocol method body returns None" Py.Value.none
-
-
-def Py.«logic».«workflows».«base».«register_workflow» («tier» : String) («factory» : Py.Value) («replace» : Bool) : Py.M Unit := do
-  pure ()
-  if (← (do let __v1 ← Py.«logic».«tiers».«is_tier» «tier»; pure ((!__v1)))) then
-    (do let __x0 := ("'" ++ «tier» ++ "' is not a known tier; add it to logic.tiers first"); let __m := __x0; Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
-  if (← (do let __v4 ← (do let __v3 ← (do let __v2 ← (Py.readGlobal "logic.workflows.base._WORKFLOWS"); (Py.fromValue __v2 : Py.M (Py.Dict String Py.Value))); pure ((__v3.contains «tier»))); pure ((__v4 && (!«replace»))))) then
-    (do let __x0 := ("a workflow is already registered for tier '" ++ «tier» ++ "'"); let __m := __x0; Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
-  let _ ← (do let __v6 ← (do let __v5 ← (Py.readGlobal "logic.workflows.base._WORKFLOWS"); (Py.fromValue __v5 : Py.M (Py.Dict String Py.Value))); Py.writeGlobal "logic.workflows.base._WORKFLOWS" (Py.toValue ((__v6.set «tier» «factory») : (Py.Dict String Py.Value))))
-  return ()
-
-instance : Py.PyObject Py.«logic».«workflows».«run_changes».«RunChanges» where
-  typeName := "RunChanges"
-  mro := ["RunChanges", "object"]
-  __repr__ x := do return "RunChanges(" ++ "section=" ++ (← Py.__repr__ x.«section») ++ ")"
-  __eq__ a b := do
-    if !(← Py.__eq__ a.«section» b.«section») then return false
-    return true
-
-def Py.«logic».«workflows».«spark».«OneFileEdits».«precheck» («self» : Py.Value) («path» : Py.Value) («edits» : Py.Value) («workspace» : Py.«logic».«common».«workspace».«Workspace») («kwargs» : (Py.Dict String Py.Value)) : Py.M Py.Value := do
-  let mut «key» : String := default
-  «key» := (← Py.«logic».«workflows».«spark».«_file_key» «path» «workspace»)
-  if (← (do if (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "changed"; (Py.fromValue __v1 : Py.M (List String))); Py.len __v2); pure (decide (__v3 ≥ Py.«logic».«workflows».«spark».«SPARK_MAX_FILES»)))) then (do let __v5 ← (do let __v4 ← Py.getAttr «self» "changed"; (Py.fromValue __v4 : Py.M (List String))); pure (!(__v5.contains «key»))) else pure false)) then
-    return (← (do let __v9 ← (do let __v8 ← (do let __v7 ← (do let __v6 ← Py.getAttr «self» "changed"; (Py.fromValue __v6 : Py.M (List String))); Py.List.getItem __v7 0); pure (("Error: " ++ Py.«logic».«workflows».«spark».«MORE_THAN_ONE_FILE» ++ ". This spark turn has already changed " ++ __v8 ++ ", and a spark turn changes one file. Say in your answer that the request needs the " ++ Py.«logic».«tiers».«CRAFT» ++ " tier, and stop."))); pure ((Py.Value.record "logic.common.tool.NothingStarted" [("__str__", Py.Value.str __v9)]))))
-  return (Py.toValue (() : Unit))
-
-def Py.«logic».«workflows».«spark».«SparkWorkflow».«tier» («self» : Py.Value) : Py.M String := do
-  return Py.«logic».«tiers».«SPARK»
-
-
-
-def Py.«logic».«workflows».«staged».«_StageStop».«wait» («self» : Py.Value) («timeout» : (Option Float)) : Py.M Bool := do
-  return (← (do let __o := (← (do let __v1 ← Py.getAttr «self» "_parent"; Py.Value.asObject __v1 ["logic.common.cancel.CancelToken", "logic.workflows.staged._StageStop"])); match Py.Value.typeName __o with | "logic.common.cancel.CancelToken" => Py.«logic».«common».«cancel».«CancelToken».«wait» __o «timeout» | "logic.workflows.staged._StageStop" => Py.«logic».«workflows».«staged».«_StageStop».«wait» __o «timeout» | _ => Py.builtinRaise "TypeError" "no class of logic.common.cancel.CancelToken"))
-partial_fixpoint
-
-def Py.«logic».«workflows».«staged».«_wait» («cancel» : Py.Value) («seconds» : Float) : Py.M Unit := do
-  let mut «deadline» : Float := default
-  let mut «left» : Float := default
-  «deadline» := (← (do let __v2 ← (do let __v1 ← Py.ext "time.monotonic" []; (Py.fromValue __v1 : Py.M Float)); pure ((__v2 + «seconds»))))
-  for _ in Py.forever do
-    if !(← (do let __v3 ← Py.«logic».«common».«cancel».«CancelToken».«requested» «cancel»; pure ((!__v3)))) then break
-    «left» := (← (do let __v5 ← (do let __v4 ← Py.ext "time.monotonic" []; (Py.fromValue __v4 : Py.M Float)); pure ((«deadline» - __v5))))
-    if decide («left» ≤ (Float.ofInt 0)) then
-      return ()
-    let _ ← (do let __v6 ← Py.ext "time.sleep" [(Py.toValue ((Py.fmin Py.«logic».«workflows».«staged».«_WAIT_SLICE_SECONDS» «left») : Float))]; (Py.fromValue __v6 : Py.M Unit))
-  return ()
-
-def Py.«logic».«workflows».«stages».«_read_only»  : Py.M (List String) := do
-  return Py.«logic».«common».«tools».«READ_ONLY_TOOL_NAMES»
-
-def Py.«logic».«workflows».«stages».«_shell»  : Py.M (List String) := do
-  return (["run_command"] ++ Py.«logic».«common».«tools».«BACKGROUND_TOOL_NAMES»)
-
-def Py.«tui».«activity».«ActivityIndicator».«__init__» [Py.Funcs] («self» : Py.Value) («console» : Py.Value) («keys» : Py.Value) : Py.M Unit := do
-  let mut «self» := «self»
-  Py.setAttr «self» "_console" «console»
-  let _ ← (do let __v1 ← (do if !«keys».isNone then pure «keys» else (do let __o ← Py.alloc "tui.keys.KeyReader"; let _ ← Py.«tui».«keys».«KeyReader».«__init__» __o (Py.toValue (() : Unit)); pure __o)); Py.setAttr «self» "_keys" __v1)
-  Py.setAttr «self» "_typed" (Py.toValue ("" : String))
-  Py.setAttr «self» "_live" Py.Value.none
-  let _ ← (do let __v2 ← Py.ext "rich.spinner.Spinner" [(Py.toValue ("dots" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«accent» : String)))])]; Py.setAttr «self» "_spinner" __v2)
-  Py.setAttr «self» "_turn_started" (Py.toValue ((0.0 : Float) : Float))
-  Py.setAttr «self» "_state" (Py.toValue ("thinking" : String))
-  Py.setAttr «self» "_stage_label" (Py.toValue ("" : String))
-  Py.setAttr «self» "_detail" (Py.toValue ("" : String))
-  Py.setAttr «self» "_thought" (Py.toValue ("" : String))
-  Py.setAttr «self» "_thought_label" (Py.toValue ("thinking" : String))
-  Py.setAttr «self» "_thought_started" (Py.toValue ((0.0 : Float) : Float))
-  Py.setAttr «self» "_segments" (Py.toValue ([] : (List (String × String))))
-  Py.setAttr «self» "_answering" (Py.toValue (false : Bool))
-  Py.setAttr «self» "_held" (Py.toValue ([] : (List Py.Value)))
-  Py.setAttr «self» "_round_text" (Py.toValue (false : Bool))
-  Py.setAttr «self» "_line_open" (Py.toValue (false : Bool))
-  Py.setAttr «self» "_discarded_last" (Py.toValue (false : Bool))
-  let _ ← (do let __v5 ← (do let __v4 ← (do if (← (do let __v3 ← Py.ext "rich.console.Console.is_terminal" [«console»]; (Py.fromValue __v3 : Py.M Bool))) then Py.«tui».«activity».«_is_tty» «console» else pure false); pure ((Py.toValue (__v4 : Bool)))); Py.setAttr «self» "_animate" __v5)
-  Py.setAttr «self» "_stages" (Py.Value.tuple (([] : (List String)).map Py.toValue))
-  Py.setAttr «self» "staged" (Py.toValue (false : Bool))
-  Py.setAttr «self» "show_thinking" (Py.toValue (true : Bool))
-  Py.setAttr «self» "expanded" (Py.toValue (false : Bool))
-  return ()
-
-def Py.«tui».«activity».«ActivityIndicator».«_print_above» («self» : Py.Value) («renderable» : Py.Value) : Py.M Unit := do
-  let mut «self» := «self»
-  let mut «console» : Py.Value := default
-  «console» := (← (do if (← (do let __v1 ← Py.getAttr «self» "_live"; pure (!__v1.isNone))) then (do let __v2 ← Py.getAttr «self» "_live"; Py.ext "rich.live.Live.console" [__v2]) else Py.getAttr «self» "_console"))
-  if (← (do let __v3 ← Py.getAttr «self» "_line_open"; (Py.fromValue __v3 : Py.M Bool))) then
-    let _ ← (do let __v4 ← Py.ext "rich.console.Console.print" [«console»]; (Py.fromValue __v4 : Py.M Unit))
-  let _ ← (do let __v5 ← Py.ext "rich.console.Console.print" [«console», «renderable»]; (Py.fromValue __v5 : Py.M Unit))
-  Py.setAttr «self» "_line_open" (Py.toValue (false : Bool))
-  return ()
-
-def Py.«tui».«render».«_abbreviate» («count» : Int) : Py.M String := do
-  return (← Py.«tui».«render».«format_tokens» «count»)
-
-def Py.«tui».«activity».«ActivityIndicator».«elapsed» («self» : Py.Value) : Py.M Float := do
-  return (← (do if (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_turn_started"; (Py.fromValue __v1 : Py.M Float)); Py.__bool__ __v2)) then (do let __v5 ← (do let __v3 ← Py.ext "time.monotonic" []; (Py.fromValue __v3 : Py.M Float)); let __v6 ← (do let __v4 ← Py.getAttr «self» "_turn_started"; (Py.fromValue __v4 : Py.M Float)); pure ((__v5 - __v6))) else pure (0.0 : Float)))
-
-def Py.«tui».«activity».«ActivityIndicator».«keys_captured» («self» : Py.Value) : Py.M Bool := do
-  return (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_keys"; Py.Value.asObject __v1 ["tui.keys.KeyReader"]); Py.«tui».«keys».«KeyReader».«active» __v2))
-
-def Py.«tui».«activity».«ActivityIndicator».«end_row» («self» : Py.Value) : Py.M Unit := do
-  let mut «self» := «self»
-  let _ ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_console"; Py.ext "rich.console.Console.print" [__v1]); (Py.fromValue __v2 : Py.M Unit))
-  Py.setAttr «self» "_line_open" (Py.toValue (false : Bool))
-  return ()
-
-
-def Py.«tui».«render».«denied_line» («reason» : String) : Py.M Py.Value := do
-  let mut «line» : Py.Value := default
-  «line» := (← Py.ext "rich.text.Text" [])
-  let _ ← Py.ext "rich.text.Text.append" [«line», (Py.toValue (("  " ++ Py.«tui».«theme».«THEME».«fail_glyph» ++ " denied") : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«danger» : String)))])]
-  if (← Py.__bool__ «reason») then
-    let _ ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.«tui».«render».«_truncate» «reason» 96; pure (("  " ++ __v1))); pure ((Py.toValue (__v2 : String)))); Py.ext "rich.text.Text.append" [«line», __v3, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])])
-  return «line»
-
-def Py.«tui».«activity».«ActivityIndicator».«_on_history_dropped» («self» : Py.Value) («event» : Py.«logic».«common».«events».«Event») : Py.M Unit := do
-  let _ ← (do let __v5 ← (do let __v4 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_held"; (Py.fromValue __v1 : Py.M (List Py.Value))); let __v3 ← Py.ext "rich.text.Text" [(Py.toValue (("  " ++ Py.«tui».«theme».«THEME».«warn_glyph» ++ " " ++ «event».«message») : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«warning» : String)))])]; pure ((__v2 ++ [__v3]))); pure ((Py.toValue (__v4 : (List Py.Value))))); Py.setAttr «self» "_held" __v5)
-  return ()
-
-def Py.«tui».«activity».«ActivityIndicator».«_on_round_usage» («self» : Py.Value) («event» : Py.«logic».«common».«events».«Event») : Py.M Unit := do
-  let mut «self» := «self»
-  Py.setAttr «self» "_round_text" (Py.toValue (false : Bool))
-  return ()
-
-def Py.«tui».«render».«requirements_table» («requirements» : (List (Py.Dict Py.Value Py.Value))) : Py.M Py.Value := do
-  let mut «table» : Py.Value := default
-  «table» := (← Py.ext "rich.table.Table" [(Py.Value.dict [(Py.Value.str "border_style", (Py.toValue (Py.«tui».«theme».«THEME».«rule» : String))), (Py.Value.str "show_header", (Py.toValue (true : Bool))), (Py.Value.str "box", (Py.toValue (() : Unit))), (Py.Value.str "padding", (Py.toValue ((0, 1) : (Int × Int))))])])
-  let _ ← (do let __v1 ← Py.ext "rich.table.Table.add_column" [«table», (Py.toValue ("" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String))), (Py.Value.str "width", (Py.toValue (4 : Int)))])]; (Py.fromValue __v1 : Py.M Unit))
-  let _ ← (do let __v2 ← Py.ext "rich.table.Table.add_column" [«table», (Py.toValue ("Requirement" : String))]; (Py.fromValue __v2 : Py.M Unit))
-  let _ ← (do let __v3 ← Py.ext "rich.table.Table.add_column" [«table», (Py.toValue ("Status" : String)), (Py.Value.dict [(Py.Value.str "width", (Py.toValue (12 : Int)))])]; (Py.fromValue __v3 : Py.M Unit))
-  let _ ← (do let __v4 ← Py.ext "rich.table.Table.add_column" [«table», (Py.toValue ("Evidence" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String))), (Py.Value.str "overflow", (Py.toValue ("ellipsis" : String))), (Py.Value.str "max_width", (Py.toValue (34 : Int)))])]; (Py.fromValue __v4 : Py.M Unit))
-  for «item» in «requirements» do
-    let _ ← (do let __v7 ← (do let __v6 ← (do let __v5 ← (Py.fromValue («item».getD (Py.toValue ("status" : String)) (Py.toValue ("" : String))) : Py.M String); Py.«tui».«render».«_status_text» __v5); Py.ext "rich.table.Table.add_row" [«table», («item».getD (Py.toValue ("id" : String)) (Py.toValue ("" : String))), («item».getD (Py.toValue ("description" : String)) (Py.toValue ("" : String))), __v6, («item».getD (Py.toValue ("evidence" : String)) (Py.toValue ("" : String)))]); (Py.fromValue __v7 : Py.M Unit))
-  return «table»
-
-def Py.«tui».«activity».«_describe_arguments» («arguments» : Py.Value) : Py.M String := do
-  let mut «value» : Py.Value := default
-  if (!(Py.Value.isa «arguments» "dict")) then
-    return ""
-  for «key» in [("path", "command", "url", "query", "text", "name_pattern", "directory").1, ("path", "command", "url", "query", "text", "name_pattern", "directory").2.1, ("path", "command", "url", "query", "text", "name_pattern", "directory").2.2.1, ("path", "command", "url", "query", "text", "name_pattern", "directory").2.2.2.1, ("path", "command", "url", "query", "text", "name_pattern", "directory").2.2.2.2.1, ("path", "command", "url", "query", "text", "name_pattern", "directory").2.2.2.2.2.1, ("path", "command", "url", "query", "text", "name_pattern", "directory").2.2.2.2.2.2] do
-    «value» := (← (do let __v1 ← (Py.fromValue «arguments» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v1.getD (Py.toValue («key» : String)) Py.Value.none))))
-    if (← Py.__bool__ «value») then
-      return (← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.Value.strM «value»; pure ((Py.Str.splitWs __v3))); pure ((Py.Str.join " " __v4))); pure ((Py.Str.slice __v5 none (some Py.«tui».«activity».«_DETAIL_TAIL»)))))
-  return ""
-
-def Py.«tui».«activity».«ActivityIndicator».«_queued_input» («self» : Py.Value) : Py.M Py.Value := do
-  return (← (do if (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_typed"; (Py.fromValue __v1 : Py.M String)); Py.__bool__ __v2)) then (do let __c4 ← (do let __v3 ← Py.getAttr «self» "_typed"; (Py.fromValue __v3 : Py.M String)); Py.«tui».«render».«queued_input_line» __c4 Py.«tui».«theme».«THEME».«continuation» : Py.M Py.Value) else pure (Py.toValue (() : Unit))))
-
-def Py.«tui».«activity».«ActivityIndicator».«ends_on_discarded» («self» : Py.Value) : Py.M Bool := do
-  return (← (do let __v1 ← Py.getAttr «self» "_discarded_last"; (Py.fromValue __v1 : Py.M Bool)))
-
+-- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.prompt_overrides, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
 def Py.«tui».«activity».«ActivityIndicator».«take_typed» («self» : Py.Value) : Py.M String := do
   let mut «self» := «self»
   let mut «_ds_7» : String := default
@@ -253,3 +83,74 @@ def Py.«tui».«approval».«TerminalApprovalGate».«workspace_dropped» («se
     return []
   let _ ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_workspace_rules"; Py.Value.asObject __v3 ["logic.saved_allowances.AllowanceFile"]); Py.«logic».«saved_allowances».«AllowanceFile».«rules» __v4)
   return (← (do let __v10 ← (do let __v9 ← (do let __v8 ← Py.getAttr «self» "_workspace_rules"; Py.Value.asObject __v8 ["logic.saved_allowances.AllowanceFile"]); Py.getAttr __v9 "problems"); (Py.fromValue __v10 : Py.M (List String))))
+
+instance : Py.PyObject Py.«tui».«commands».«Command» where
+  typeName := "Command"
+  mro := ["Command", "object"]
+  __repr__ x := do return "Command(" ++ "name=" ++ (← Py.__repr__ x.«name») ++ ", " ++ "description=" ++ (← Py.__repr__ x.«description») ++ ", " ++ "handler=" ++ (← Py.__repr__ x.«handler») ++ ")"
+  __eq__ a b := do
+    if !(← Py.__eq__ a.«name» b.«name») then return false
+    if !(← Py.__eq__ a.«description» b.«description») then return false
+    if !(← Py.__eq__ a.«handler» b.«handler») then return false
+    return true
+
+def Py.«tui».«commands».«_EDITED_SINCE» : (String × String × String × String) :=
+  (Py.«logic».«common».«changes».«CHANGED_SINCE», Py.«logic».«common».«changes».«CHANGED_DURING_RUN», Py.«logic».«common».«changes».«NO_LONGER_INSIDE», Py.«logic».«common».«changes».«NO_LONGER_READABLE»)
+
+def Py.«tui».«render».«model_table» («models» : (List Py.«logic».«inference».«catalog».«ModelInfo»)) («current» : String) : Py.M Py.Value := do
+  let mut «table» : Py.Value := default
+  let mut «tools» : Py.Value := default
+  «table» := (← Py.ext "rich.table.Table" [(Py.Value.dict [(Py.Value.str "border_style", (Py.toValue (Py.«tui».«theme».«THEME».«rule» : String)))])])
+  let _ ← (do let __v1 ← Py.ext "rich.table.Table.add_column" [«table», (Py.toValue ("" : String)), (Py.Value.dict [(Py.Value.str "width", (Py.toValue (1 : Int)))])]; (Py.fromValue __v1 : Py.M Unit))
+  let _ ← (do let __v2 ← Py.ext "rich.table.Table.add_column" [«table», (Py.toValue ("#" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String))), (Py.Value.str "justify", (Py.toValue ("right" : String)))])]; (Py.fromValue __v2 : Py.M Unit))
+  let _ ← (do let __v3 ← Py.ext "rich.table.Table.add_column" [«table», (Py.toValue ("Model" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«accent_dim» : String)))])]; (Py.fromValue __v3 : Py.M Unit))
+  let _ ← (do let __v4 ← Py.ext "rich.table.Table.add_column" [«table», (Py.toValue ("Size" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]; (Py.fromValue __v4 : Py.M Unit))
+  let _ ← (do let __v5 ← Py.ext "rich.table.Table.add_column" [«table», (Py.toValue ("Context" : String)), (Py.Value.dict [(Py.Value.str "justify", (Py.toValue ("right" : String))), (Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]; (Py.fromValue __v5 : Py.M Unit))
+  let _ ← (do let __v6 ← Py.ext "rich.table.Table.add_column" [«table», (Py.toValue ("Tools" : String)), (Py.Value.dict [(Py.Value.str "justify", (Py.toValue ("center" : String)))])]; (Py.fromValue __v6 : Py.M Unit))
+  for («index», «model») in (Py.List.enumerate «models» 1) do
+    if («model».«supports_tools» == some true) then
+      «tools» := (← Py.ext "rich.text.Text" [(Py.toValue (Py.«tui».«theme».«THEME».«ok_glyph» : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«success» : String)))])])
+    else
+      if («model».«supports_tools» == some false) then
+        «tools» := (← Py.ext "rich.text.Text" [(Py.toValue (Py.«tui».«theme».«THEME».«fail_glyph» : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«danger» : String)))])])
+      else
+        «tools» := (← Py.ext "rich.text.Text" [(Py.toValue ("?" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])])
+    let _ ← (do let __v17 ← (do let __v13 ← (do let __v9 ← (do let __v8 ← (do let __v7 ← Py.__eq__ «model».«name» «current»; pure ((if __v7 then Py.«tui».«theme».«THEME».«bullet» else ""))); pure ((Py.toValue (__v8 : String)))); Py.ext "rich.text.Text" [__v9, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«accent» : String)))])]); let __v14 ← (do let __v10 ← Py.__str__ «index»; pure ((Py.toValue (__v10 : String)))); let __v15 ← (do let __v11 ← (do if (← Py.__bool__ «model».«parameter_size») then pure «model».«parameter_size» else pure "—"); pure ((Py.toValue (__v11 : String)))); let __v16 ← (do let __v12 ← Py.«tui».«render».«_context» «model».«context_length»; pure ((Py.toValue (__v12 : String)))); Py.ext "rich.table.Table.add_row" [«table», __v13, __v14, (Py.toValue («model».«name» : String)), __v15, __v16, «tools»]); (Py.fromValue __v17 : Py.M Unit))
+  return «table»
+
+def Py.«tui».«render».«revert_report» («report» : Py.«logic».«common».«changes».«RevertReport») : Py.M Py.Value := do
+  let mut «lines» : (List Py.Value) := default
+  let mut «line» : Py.Value := default
+  «lines» := []
+  for («path», «reason») in «report».«passed_over» do
+    «line» := (← Py.ext "rich.text.Text" [])
+    let _ ← Py.ext "rich.text.Text.append" [«line», (Py.toValue (("  " ++ Py.«tui».«theme».«THEME».«fail_glyph» ++ " ") : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«warning» : String)))])]
+    let _ ← Py.ext "rich.text.Text.append" [«line», (Py.toValue («path» : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«accent_dim» : String)))])]
+    let _ ← Py.ext "rich.text.Text.append" [«line», (Py.toValue (("  passed over — " ++ «reason») : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«warning» : String)))])]
+    «lines» := «lines» ++ [«line»]
+  if (← (do let __v1 ← Py.__bool__ «report».«passed_over»; pure ((__v1 && «report».«turn».isSome)))) then
+    «lines» := (← (do let __v2 ← Py.ext "rich.text.Text" [(Py.toValue (("  so /undo went back to run " ++ Py.PyStr.str ((Py.narrow «report».«turn») + 1) ++ ":") : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]; pure («lines» ++ [__v2])))
+  for «path» in «report».«restored» do
+    «line» := (← Py.ext "rich.text.Text" [])
+    let _ ← Py.ext "rich.text.Text.append" [«line», (Py.toValue (("  " ++ Py.«tui».«theme».«THEME».«ok_glyph» ++ " ") : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«success» : String)))])]
+    let _ ← Py.ext "rich.text.Text.append" [«line», (Py.toValue («path» : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«accent_dim» : String)))])]
+    let _ ← Py.ext "rich.text.Text.append" [«line», (Py.toValue ("  restored" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]
+    «lines» := «lines» ++ [«line»]
+  for («path», «reason») in «report».«skipped» do
+    «line» := (← Py.ext "rich.text.Text" [])
+    let _ ← Py.ext "rich.text.Text.append" [«line», (Py.toValue (("  " ++ Py.«tui».«theme».«THEME».«fail_glyph» ++ " ") : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«warning» : String)))])]
+    let _ ← Py.ext "rich.text.Text.append" [«line», (Py.toValue («path» : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«accent_dim» : String)))])]
+    let _ ← Py.ext "rich.text.Text.append" [«line», (Py.toValue (("  left alone — " ++ «reason») : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«warning» : String)))])]
+    «lines» := «lines» ++ [«line»]
+  if (← (do let __v3 ← Py.__bool__ «lines»; pure ((!__v3)))) then
+    return (← Py.ext "rich.text.Text" [(Py.toValue ("  there was nothing to undo" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])])
+  return (← (do let __v4 ← Py.ext "rich.console.Group" ((«lines».map Py.toValue)); Py.Value.asOutside __v4))
+
+def Py.«tui».«render».«tool_line» («name» : String) («detail» : String) : Py.M Py.Value := do
+  let mut «line» : Py.Value := default
+  «line» := (← Py.ext "rich.text.Text" [])
+  let _ ← Py.ext "rich.text.Text.append" [«line», (Py.toValue ((Py.«tui».«theme».«THEME».«tool_glyph» ++ " ") : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«tool» : String)))])]
+  let _ ← Py.ext "rich.text.Text.append" [«line», (Py.toValue («name» : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«tool» : String)))])]
+  if (← Py.__bool__ «detail») then
+    let _ ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.«tui».«render».«_truncate» «detail» 100; pure (("  " ++ __v1))); pure ((Py.toValue (__v2 : String)))); Py.ext "rich.text.Text.append" [«line», __v3, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])])
+  return «line»

@@ -25,6 +25,7 @@ from ..common.changes import (
 )
 from ..common.workspace import Workspace
 from ..errors import WorkspaceEscapeError
+from ..settings import setting
 
 __all__ = ["RunChanges", "commands_section", "run_changes"]
 
@@ -80,7 +81,9 @@ def run_changes(journal: ChangeJournal | None, workspace: Workspace) -> RunChang
         # So does a fence longer than the usual three, which a run of
         # backticks in a block makes `_fenced` choose: twice, open and close.
         run = max(longest, _longest_backtick_run(block))
-        if used + cost + 2 * max(0, run - 2) > MAX_CHARS:
+        if used + cost + 2 * max(0, run - 2) > setting(
+            "workflow.run_changes_chars", MAX_CHARS
+        ):
             left_out.append(change.path)
             continue
         blocks.append(block)

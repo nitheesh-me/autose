@@ -23,6 +23,7 @@ from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
 from .requirements import VALIDATE_STATUSES
+from .settings import setting
 
 if TYPE_CHECKING:  # the session imports half of logic; this needs only its shape
     from .session import Turn
@@ -292,7 +293,7 @@ def _pick(candidates: Iterable[FollowUp]) -> tuple[FollowUp, ...]:
             continue
         seen |= keys
         chosen.append(FollowUp(label, prompt))
-        if len(chosen) == MAX_FOLLOW_UPS:
+        if len(chosen) == setting("followups.max_follow_ups", MAX_FOLLOW_UPS):
             break
     return tuple(chosen)
 

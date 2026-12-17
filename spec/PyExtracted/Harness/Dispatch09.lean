@@ -8,6 +8,10 @@ namespace Py.Harness
 def part09 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : List Py.Obj)
     (globals : List (String × Py.Value)) : Option (Except String Json) :=
   match fn with
+  | "logic.inference.settings.DEFAULT_PROVIDER" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«inference».«settings».«DEFAULT_PROVIDER»), ("trace", Json.arr #[])]))
+  | "logic.inference.settings.DEFAULT_REQUEST_TIMEOUT" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«inference».«settings».«DEFAULT_REQUEST_TIMEOUT»), ("trace", Json.arr #[])]))
+  | "logic.inference.settings.InferenceSettings.__post_init__" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«inference».«settings».«InferenceSettings».«__post_init__» a0) oracle heap globals))
+  | "logic.inference.settings.InferenceSettings.is_ready" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«inference».«settings».«InferenceSettings».«is_ready» a0) oracle heap globals))
   | "logic.inference.settings.InferenceSettings.require_model" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«inference».«settings».«InferenceSettings».«require_model» a0) oracle heap globals))
   | "logic.inference.settings.InferenceSettings.with_context_limit" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«inference».«settings».«InferenceSettings».«with_context_limit» a0 a1) oracle heap globals))
   | "logic.inference.settings.InferenceSettings.with_model" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«inference».«settings».«InferenceSettings».«with_model» a0 a1) oracle heap globals))
@@ -94,6 +98,7 @@ def part09 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : L
   | "logic.prompt_overrides.KNOWN_PROMPT_NAMES" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«prompt_overrides».«KNOWN_PROMPT_NAMES»), ("trace", Json.arr #[])]))
   | "logic.prompt_overrides.__all__" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«prompt_overrides».«__all__»), ("trace", Json.arr #[])]))
   | "logic.prompt_overrides._known" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«prompt_overrides».«_known» a0) oracle heap globals))
+  | "logic.prompt_overrides.built_in_prompts" => some (do pure (runM (Py.«logic».«prompt_overrides».«built_in_prompts») oracle heap globals))
   | "logic.prompt_overrides.format_prompt" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«prompt_overrides».«format_prompt» a0 a1) oracle heap globals))
   | "logic.prompt_overrides.resolve_prompt" => some (do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; pure (runM (Py.«logic».«prompt_overrides».«resolve_prompt» a0 a1 a2) oracle heap globals))
   | "logic.requirements.EXECUTE_LEDGER_INSTRUCTION" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«requirements».«EXECUTE_LEDGER_INSTRUCTION»), ("trace", Json.arr #[])]))
@@ -135,6 +140,7 @@ def part09 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : L
   | "logic.saved_allowances._mac" => some (do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; let a3 ← arg args 3; pure (runM (Py.«logic».«saved_allowances».«_mac» a0 a1 a2 a3) oracle heap globals))
   | "logic.saved_allowances._recheck_all" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«saved_allowances».«_recheck_all» a0) oracle heap globals))
   | "logic.saved_allowances.recheck_rule" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«saved_allowances».«recheck_rule» a0 a1) oracle heap globals))
+  | "logic.session.SUMMARY_PROMPT" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«session».«SUMMARY_PROMPT»), ("trace", Json.arr #[])]))
   | "logic.session.Session.__init__" => some (do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; let a3 ← arg args 3; let a4 ← arg args 4; let a5 ← arg args 5; let a6 ← arg args 6; let a7 ← arg args 7; let a8 ← arg args 8; let a9 ← arg args 9; let a10 ← arg args 10; let a11 ← arg args 11; let a12 ← arg args 12; let a13 ← arg args 13; let a14 ← arg args 14; let a15 ← arg args 15; let a16 ← arg args 16; let a17 ← arg args 17; pure (runM (Py.«logic».«session».«Session».«__init__» a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17) oracle heap globals))
   | "logic.session.Session._allowances_file" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«session».«Session».«_allowances_file» a0) oracle heap globals))
   | "logic.session.Session._blocker" => some (do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; pure (runM (Py.«logic».«session».«Session».«_blocker» a0 a1 a2) oracle heap globals))
@@ -152,12 +158,6 @@ def part09 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : L
   | "logic.session.Session._set_tier" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«session».«Session».«_set_tier» a0 a1) oracle heap globals))
   | "logic.session.Session._stay" => some (do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; let a3 ← arg args 3; pure (runM (Py.«logic».«session».«Session».«_stay» a0 a1 a2 a3) oracle heap globals))
   | "logic.session.Session._turn_to_undo" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«session».«Session».«_turn_to_undo» a0) oracle heap globals))
-  | "logic.session.Session.allowances" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«session».«Session».«allowances» a0) oracle heap globals))
-  | "logic.session.Session.approval_policy" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«session».«Session».«approval_policy» a0) oracle heap globals))
-  | "logic.session.Session.available_models" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«session».«Session».«available_models» a0) oracle heap globals))
-  | "logic.session.Session.cancel_token" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«session».«Session».«cancel_token» a0) oracle heap globals))
-  | "logic.session.Session.choose_tier" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«session».«Session».«choose_tier» a0 a1) oracle heap globals))
-  | "logic.session.Session.classify" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«session».«Session».«classify» a0 a1) oracle heap globals))
   | _ => none
 
 end Py.Harness

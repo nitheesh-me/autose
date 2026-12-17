@@ -5,6 +5,7 @@ import PyExtracted.Builtins
 import PyExtracted.Src.Logic.Common.Environment
 import PyExtracted.Src.Logic.Common.Sandbox
 import PyExtracted.Src.Logic.Common.Workspace
+import PyExtracted.Src.Logic.Settings
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -64,18 +65,18 @@ def Py.«logic».«common».«repository».«_read_carried» («git» : String) 
     for «source» in «sources» do
       for «name» in Py.«logic».«common».«repository».«_CARRIED» do
         try
-          «completed» := (← (do let __v8 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (Py.readGlobal "os.sep"); (Py.fromValue __v2 : Py.M String)); pure ((Py.toValue (__v3 : String)))); Py.ext "os.path.abspath" [__v4]); (Py.fromValue __v5 : Py.M String)); pure ((Py.toValue (__v6 : String)))); let __v9 ← (do let __v7 ← Py.«logic».«common».«repository».«_reading_environment»; pure ((Py.toValue (__v7 : (Py.Dict String String))))); Py.ext "subprocess.run" [(Py.toValue ((([«git», "config", "--no-includes", "--show-origin", "-z"] ++ «source») ++ ["--get-all", «name»]) : (List String))), (Py.Value.dict [(Py.Value.str "cwd", __v8), (Py.Value.str "capture_output", (Py.toValue (true : Bool))), (Py.Value.str "text", (Py.toValue (true : Bool))), (Py.Value.str "timeout", (Py.toValue (Py.«logic».«common».«repository».«GIT_TIMEOUT_SECONDS» : Float))), (Py.Value.str "env", __v9), (Py.Value.str "check", (Py.toValue (false : Bool)))])]))
+          «completed» := (← (do let __v10 ← (do let __v7 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (Py.readGlobal "os.sep"); (Py.fromValue __v2 : Py.M String)); pure ((Py.toValue (__v3 : String)))); Py.ext "os.path.abspath" [__v4]); (Py.fromValue __v5 : Py.M String)); pure ((Py.toValue (__v7 : String)))); let __v11 ← (do let __v8 ← (do let __v6 ← Py.«logic».«settings».«setting» "git.timeout_seconds" (Py.toValue (Py.«logic».«common».«repository».«GIT_TIMEOUT_SECONDS» : Float)) (Py.toValue (Py.«logic».«settings».«DEFAULT» : Py.«logic».«settings».«Default»)); (Py.fromValue __v6 : Py.M Float)); pure ((Py.toValue (__v8 : Float)))); let __v12 ← (do let __v9 ← Py.«logic».«common».«repository».«_reading_environment»; pure ((Py.toValue (__v9 : (Py.Dict String String))))); Py.ext "subprocess.run" [(Py.toValue ((([«git», "config", "--no-includes", "--show-origin", "-z"] ++ «source») ++ ["--get-all", «name»]) : (List String))), (Py.Value.dict [(Py.Value.str "cwd", __v10), (Py.Value.str "capture_output", (Py.toValue (true : Bool))), (Py.Value.str "text", (Py.toValue (true : Bool))), (Py.Value.str "timeout", __v11), (Py.Value.str "env", __v12), (Py.Value.str "check", (Py.toValue (false : Bool)))])]))
         catch __e1 =>
           if __e1.isa "OSError" || __e1.isa "TimeoutExpired" then
             continue
           else
             throw __e1
-        if (← (do let __v11 ← (do let __v10 ← Py.ext "subprocess.CompletedProcess.returncode" [«completed»]; (Py.fromValue __v10 : Py.M Int)); pure (!(← Py.__eq__ __v11 0)))) then
+        if (← (do let __v14 ← (do let __v13 ← Py.ext "subprocess.CompletedProcess.returncode" [«completed»]; (Py.fromValue __v13 : Py.M Int)); pure (!(← Py.__eq__ __v14 0)))) then
           continue
-        «fields» := (← (do let __v13 ← (do let __v12 ← Py.ext "subprocess.CompletedProcess.stdout" [«completed»]; (Py.fromValue __v12 : Py.M String)); Py.Str.split __v13 "\x00"))
-        for («origin», «value») in (← (do let __v14 ← Py.List.sliceStep «fields» (some 0) none 2; let __v15 ← Py.List.sliceStep «fields» (some 1) none 2; pure ((List.zip __v14 __v15)))) do
+        «fields» := (← (do let __v16 ← (do let __v15 ← Py.ext "subprocess.CompletedProcess.stdout" [«completed»]; (Py.fromValue __v15 : Py.M String)); Py.Str.split __v16 "\x00"))
+        for («origin», «value») in (← (do let __v17 ← Py.List.sliceStep «fields» (some 0) none 2; let __v18 ← Py.List.sliceStep «fields» (some 1) none 2; pure ((List.zip __v17 __v18)))) do
           if (Py.Str.startswith «origin» "file:") then
-            «found» := (← (do let __v19 ← (do let __v18 ← (do let __v17 ← (do let __v16 ← Py.len "file:"; pure ((some __v16))); pure ((Py.Str.slice «origin» __v17 none))); pure ((__v18, («name» ++ "=" ++ «value»)))); pure («found» ++ [__v19])))
+            «found» := (← (do let __v22 ← (do let __v21 ← (do let __v20 ← (do let __v19 ← Py.len "file:"; pure ((some __v19))); pure ((Py.Str.slice «origin» __v20 none))); pure ((__v21, («name» ++ "=" ++ «value»)))); pure («found» ++ [__v22])))
     return «found»)
 
 def Py.«logic».«common».«repository».«_carried» («root» : Py.Value) («git» : String) : Py.M (List String) := do
@@ -205,26 +206,30 @@ def Py.«logic».«common».«repository».«_harden» («arguments» : Py.Value
   return ([Py.«logic».«common».«repository».«_NO_PROGRAMS».1, Py.«logic».«common».«repository».«_NO_PROGRAMS».2.1, Py.«logic».«common».«repository».«_NO_PROGRAMS».2.2.1, Py.«logic».«common».«repository».«_NO_PROGRAMS».2.2.2.1, Py.«logic».«common».«repository».«_NO_PROGRAMS».2.2.2.2.1, Py.«logic».«common».«repository».«_NO_PROGRAMS».2.2.2.2.2.1, Py.«logic».«common».«repository».«_NO_PROGRAMS».2.2.2.2.2.2.1, Py.«logic».«common».«repository».«_NO_PROGRAMS».2.2.2.2.2.2.2.1, Py.«logic».«common».«repository».«_NO_PROGRAMS».2.2.2.2.2.2.2.2.1, Py.«logic».«common».«repository».«_NO_PROGRAMS».2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«repository».«_NO_PROGRAMS».2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«repository».«_NO_PROGRAMS».2.2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«repository».«_NO_PROGRAMS».2.2.2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«repository».«_NO_PROGRAMS».2.2.2.2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«repository».«_NO_PROGRAMS».2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«repository».«_NO_PROGRAMS».2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«repository».«_NO_PROGRAMS».2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«repository».«_NO_PROGRAMS».2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«repository».«_NO_PROGRAMS».2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Py.«logic».«common».«repository».«_NO_PROGRAMS».2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2] ++ «args»)
 
 def Py.«logic».«common».«repository».«_invoke» [Py.Funcs] («root» : Py.Value) («argv» : (List String)) («environment» : (Py.Dict String String)) : Py.M (Bool × String) := do
+  let mut «timeout_seconds» : Float := default
   let mut «boxed» : (Option (List String)) := default
   let mut «completed» : Py.Value := default
+  let mut «waited» : Float := default
   let mut «stderr» : String := default
-  «boxed» := (← (do let __c1 ← Py.ext "pathlib.Path" [«root»]; Py.«logic».«common».«sandbox».«wrap» «argv» __c1 Py.Value.none true : Py.M (Option (List String))))
+  «timeout_seconds» := (← (do let __v1 ← Py.«logic».«settings».«setting» "git.timeout_seconds" (Py.toValue (Py.«logic».«common».«repository».«GIT_TIMEOUT_SECONDS» : Float)) (Py.toValue (Py.«logic».«settings».«DEFAULT» : Py.«logic».«settings».«Default»)); (Py.fromValue __v1 : Py.M Float)))
+  «boxed» := (← (do let __c2 ← Py.ext "pathlib.Path" [«root»]; Py.«logic».«common».«sandbox».«wrap» «argv» __c2 Py.Value.none true : Py.M (Option (List String))))
   try
-    «completed» := (← (do let __v5 ← (do let __v3 ← (do if (← Py.__bool__ «boxed») then pure (Py.narrow «boxed») else pure «argv»); pure ((Py.toValue (__v3 : (List String))))); let __v6 ← (do let __v4 ← Py.Value.strM «root»; pure ((Py.toValue (__v4 : String)))); Py.ext "subprocess.run" [__v5, (Py.Value.dict [(Py.Value.str "cwd", __v6), (Py.Value.str "capture_output", (Py.toValue (true : Bool))), (Py.Value.str "text", (Py.toValue (true : Bool))), (Py.Value.str "timeout", (Py.toValue (Py.«logic».«common».«repository».«GIT_TIMEOUT_SECONDS» : Float))), (Py.Value.str "env", (Py.toValue («environment» : (Py.Dict String String)))), (Py.Value.str "check", (Py.toValue (false : Bool))), (Py.Value.str "start_new_session", (Py.toValue («boxed».isSome : Bool)))])]))
-  catch __e2 =>
-    if __e2.isa "FileNotFoundError" then
+    «completed» := (← (do let __v6 ← (do let __v4 ← (do if (← Py.__bool__ «boxed») then pure (Py.narrow «boxed») else pure «argv»); pure ((Py.toValue (__v4 : (List String))))); let __v7 ← (do let __v5 ← Py.Value.strM «root»; pure ((Py.toValue (__v5 : String)))); Py.ext "subprocess.run" [__v6, (Py.Value.dict [(Py.Value.str "cwd", __v7), (Py.Value.str "capture_output", (Py.toValue (true : Bool))), (Py.Value.str "text", (Py.toValue (true : Bool))), (Py.Value.str "timeout", (Py.toValue («timeout_seconds» : Float))), (Py.Value.str "env", (Py.toValue («environment» : (Py.Dict String String)))), (Py.Value.str "check", (Py.toValue (false : Bool))), (Py.Value.str "start_new_session", (Py.toValue («boxed».isSome : Bool)))])]))
+  catch __e3 =>
+    if __e3.isa "FileNotFoundError" then
       return (false, "Error: git is not installed or not on PATH.")
-    else if __e2.isa "TimeoutExpired" then
-      return (← (do let __v8 ← (do let __v7 ← Py.formatFloat Py.«logic».«common».«repository».«GIT_TIMEOUT_SECONDS» ".0f"; pure (("Error: git timed out after " ++ __v7 ++ " seconds."))); pure ((false, __v8))))
-    else if __e2.isa "OSError" then
-      let «exc» := __e2
+    else if __e3.isa "TimeoutExpired" then
+      «waited» := «timeout_seconds»
+      return (← (do let __v9 ← (do let __v8 ← Py.formatFloat «waited» ".0f"; pure (("Error: git timed out after " ++ __v8 ++ " seconds."))); pure ((false, __v9))))
+    else if __e3.isa "OSError" then
+      let «exc» := __e3
       return (false, ("Error: could not run git: " ++ «exc».msg))
     else
-      throw __e2
-  if (← (do let __v10 ← (do let __v9 ← Py.ext "subprocess.CompletedProcess.returncode" [«completed»]; (Py.fromValue __v9 : Py.M Int)); pure (!(← Py.__eq__ __v10 0)))) then
-    «stderr» := (← (do let __v13 ← (do let __b12 ← (do let __v11 ← Py.ext "subprocess.CompletedProcess.stderr" [«completed»]; (Py.fromValue __v11 : Py.M String)); (do if (← Py.__bool__ __b12) then pure __b12 else pure "")); pure ((Py.Str.strip __v13))))
-    return (← (do let __v17 ← (do if (← Py.__bool__ «stderr») then pure «stderr» else (do let __v16 ← (do let __v15 ← (do let __v14 ← Py.ext "subprocess.CompletedProcess.returncode" [«completed»]; (Py.fromValue __v14 : Py.M Int)); pure (Py.PyStr.str __v15)); pure (("git exited " ++ __v16)))); pure ((false, __v17))))
-  return (← (do let __v19 ← (do let __v18 ← Py.ext "subprocess.CompletedProcess.stdout" [«completed»]; (Py.fromValue __v18 : Py.M String)); pure ((true, __v19))))
+      throw __e3
+  if (← (do let __v11 ← (do let __v10 ← Py.ext "subprocess.CompletedProcess.returncode" [«completed»]; (Py.fromValue __v10 : Py.M Int)); pure (!(← Py.__eq__ __v11 0)))) then
+    «stderr» := (← (do let __v14 ← (do let __b13 ← (do let __v12 ← Py.ext "subprocess.CompletedProcess.stderr" [«completed»]; (Py.fromValue __v12 : Py.M String)); (do if (← Py.__bool__ __b13) then pure __b13 else pure "")); pure ((Py.Str.strip __v14))))
+    return (← (do let __v18 ← (do if (← Py.__bool__ «stderr») then pure «stderr» else (do let __v17 ← (do let __v16 ← (do let __v15 ← Py.ext "subprocess.CompletedProcess.returncode" [«completed»]; (Py.fromValue __v15 : Py.M Int)); pure (Py.PyStr.str __v16)); pure (("git exited " ++ __v17)))); pure ((false, __v18))))
+  return (← (do let __v20 ← (do let __v19 ← Py.ext "subprocess.CompletedProcess.stdout" [«completed»]; (Py.fromValue __v19 : Py.M String)); pure ((true, __v20))))
 
 def Py.«logic».«common».«repository».«_workspace_config» («root» : Py.Value) («files» : (List String)) : Py.M (Option String) := do
   let mut «real_root» : Py.Value := default

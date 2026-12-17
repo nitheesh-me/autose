@@ -39,6 +39,7 @@ from ..requirements import (
     PLAN_STATUSES,
     VALIDATE_STATUSES,
 )
+from ..settings import setting
 from .prompts import (
     DESIGN_PROMPT,
     EXECUTE_PROMPT,
@@ -212,7 +213,9 @@ def validate_scratch_guard(
             before = ""
         result = _write(path, content, append, workspace=workspace)
         repeated = len(_common_prefix(before, content))
-        if repeated >= _RESENT_SCRIPT_CHARS and not result.startswith("Error"):
+        if repeated >= setting(
+            "workflow.resent_script_chars", _RESENT_SCRIPT_CHARS
+        ) and not result.startswith("Error"):
             result += _RESENT_SCRIPT_NOTICE.format(chars=repeated, path=path)
         return result
 

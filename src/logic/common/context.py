@@ -26,6 +26,7 @@ from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 from ..errors import ContextBudgetError
 from ..limits import count_limit
+from ..settings import setting
 
 if TYPE_CHECKING:
     from ..tuning import ContextTuning
@@ -323,6 +324,9 @@ class ContextBudget:
         message budget does not bound the context, it guarantees the budget
         evicts the result on the very next round.
         """
+        min_tool_result_chars = setting(
+            "context.min_tool_result_chars", MIN_TOOL_RESULT_CHARS
+        )
         if self.context_limit is None:
             return configured
         try:
@@ -330,13 +334,13 @@ class ContextBudget:
         except ContextBudgetError:
             # A window too small to hold the tool schemas at all. Nothing this
             # returns can rescue it; the caller's own guard reports it.
-            return MIN_TOOL_RESULT_CHARS
+            return min_tool_result_chars
         chars = int(
             budget
-            * TOOL_RESULT_BUDGET_FRACTION
+            * setting("context.tool_result_budget_fraction", TOOL_RESULT_BUDGET_FRACTION)
             * self.estimator_chars_per_token
         )
-        allowance = max(MIN_TOOL_RESULT_CHARS, chars)
+        allowance = max(min_tool_result_chars, chars)
         if configured is None:
             return allowance
         return min(configured, allowance)
@@ -501,7 +505,13 @@ class ContextBudget:
                     return with_notice
                 break
 
-        target = max(1, math.floor(message_budget * EVICTION_REFILL_FRACTION))
+        target = max(
+            1,
+            math.floor(
+                message_budget
+                * setting("context.eviction_refill_fraction", EVICTION_REFILL_FRACTION)
+            ),
+        )
         if self.estimate(system + [request] + latest) > target:
             target = message_budget
         kept: list[tuple[int, list[dict]]] = []

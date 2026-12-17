@@ -83,6 +83,7 @@ def part00 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : L
   | "gui.bridge.SessionBridge.ask_for_process" => some (do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; pure (runM (Py.«gui».«bridge».«SessionBridge».«ask_for_process» a0 a1 a2) oracle heap globals))
   | "gui.bridge.SessionBridge.automation" => some (do let a0 ← arg args 0; pure (runM (Py.«gui».«bridge».«SessionBridge».«automation» a0) oracle heap globals))
   | "gui.bridge.SessionBridge.automation_action" => some (do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; pure (runM (Py.«gui».«bridge».«SessionBridge».«automation_action» a0 a1 a2) oracle heap globals))
+  | "gui.bridge.SessionBridge.change_setting" => some (do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; let a3 ← arg args 3; pure (runM (Py.«gui».«bridge».«SessionBridge».«change_setting» a0 a1 a2 a3) oracle heap globals))
   | "gui.bridge.SessionBridge.changes" => some (do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; pure (runM (Py.«gui».«bridge».«SessionBridge».«changes» a0 a1 a2) oracle heap globals))
   | "gui.bridge.SessionBridge.clear_history" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«gui».«bridge».«SessionBridge».«clear_history» a0 a1) oracle heap globals))
   | "gui.bridge.SessionBridge.close_session" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«gui».«bridge».«SessionBridge».«close_session» a0 a1) oracle heap globals))
@@ -116,6 +117,7 @@ def part00 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : L
   | "gui.bridge.SessionBridge.set_default" => some (do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; let a3 ← arg args 3; pure (runM (Py.«gui».«bridge».«SessionBridge».«set_default» a0 a1 a2 a3) oracle heap globals))
   | "gui.bridge.SessionBridge.set_plan_review" => some (do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; pure (runM (Py.«gui».«bridge».«SessionBridge».«set_plan_review» a0 a1 a2) oracle heap globals))
   | "gui.bridge.SessionBridge.set_yolo" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«gui».«bridge».«SessionBridge».«set_yolo» a0 a1) oracle heap globals))
+  | "gui.bridge.SessionBridge.settings_view" => some (do let a0 ← arg args 0; pure (runM (Py.«gui».«bridge».«SessionBridge».«settings_view» a0) oracle heap globals))
   | "gui.bridge.SessionBridge.shutdown" => some (do let a0 ← arg args 0; pure (runM (Py.«gui».«bridge».«SessionBridge».«shutdown» a0) oracle heap globals))
   | "gui.bridge.SessionBridge.snapshot" => some (do let a0 ← arg args 0; pure (runM (Py.«gui».«bridge».«SessionBridge».«snapshot» a0) oracle heap globals))
   | "gui.bridge.SessionBridge.start_automation" => some (do let a0 ← arg args 0; pure (runM (Py.«gui».«bridge».«SessionBridge».«start_automation» a0) oracle heap globals))
@@ -156,8 +158,6 @@ def part00 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : L
   | "gui.bridge._STREAM_TAIL" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«gui».«bridge».«_STREAM_TAIL»), ("trace", Json.arr #[])]))
   | "gui.bridge._Subscriber.__init__" => some (do let a0 ← arg args 0; pure (runM (Py.«gui».«bridge».«_Subscriber».«__init__» a0) oracle heap globals))
   | "gui.bridge._TIMELINE_LIMIT" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«gui».«bridge».«_TIMELINE_LIMIT»), ("trace", Json.arr #[])]))
-  | "gui.bridge.__all__" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«gui».«bridge».«__all__»), ("trace", Json.arr #[])]))
-  | "gui.bridge._allowances_payload" => some (do let a0 ← arg args 0; pure (runM (Py.«gui».«bridge».«_allowances_payload» a0) oracle heap globals))
   | _ => none
 
 end Py.Harness

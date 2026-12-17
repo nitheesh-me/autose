@@ -4,12 +4,52 @@ DR-021 rules tied to the extracted Python (`spec/PyExtracted`, `scripts/pyextrac
 -/
 import AutoSEModel.Trace
 import AutoSEModel.Py.Effects
+import AutoSEModel.Py.TraceLogic
 import AutoSEModel.Py.ValueLemmas
 import PyExtracted.Src.Logic.Config
+import PyExtracted.Src.Logic.Settings
 
 namespace AutoSE.DR.DR_021
 
 open Py Py.Effects
+
+/-- Reading a module global calls nothing, whatever the constants hold. -/
+theorem triple_readGlobal_any {G : List (String × Value) → Prop} {P : Call → Prop} (name : String) :
+    Triple G (Py.readGlobal name) (fun _ => True) P := by
+  unfold Py.readGlobal
+  refine triple_bind triple_get fun w _ => ?_
+  split
+  · exact triple_pure _ trivial
+  · exact triple_throw _
+
+/-- Reading a setting (DR-021, as amended 2026-12-17) calls nothing: it is the caller's value, or a
+lookup in the settings the config file set. Code that reads one keeps whatever it promised about
+its outside calls. -/
+theorem still_readGlobal (name : String) : Py.Trace.Still (Py.readGlobal name) := by
+  unfold Py.readGlobal
+  refine Py.Trace.still_bind (fun w r w' h => ?_) fun w => ?_
+  · rw [run_get] at h; cases h; exact ⟨rfl, rfl, rfl⟩
+  · split
+    · exact Py.Trace.still_pure _
+    · exact Py.Trace.still_throw _
+
+/-- Reading a setting changes nothing and asks the outside world nothing. -/
+theorem still_setting (key : String) (d g : Value) :
+    Py.Trace.Still (Py.«logic».«settings».«setting» key d g) := by
+  unfold Py.«logic».«settings».«setting»
+  split
+  · exact Py.Trace.still_pure _
+  · exact Py.Trace.still_bind (Py.Trace.still_bind (still_readGlobal _) fun v =>
+      Py.Trace.quietS_dict Py.Trace.quietS_string Py.Trace.quietS_value v) fun _ =>
+      Py.Trace.still_pure _
+
+theorem triple_setting {G : List (String × Value) → Prop} {P : Call → Prop} (key : String)
+    (d g : Value) : Triple G (Py.«logic».«settings».«setting» key d g) (fun _ => True) P := by
+  unfold Py.«logic».«settings».«setting»
+  split
+  · exact triple_pure _ trivial
+  · exact triple_bind (triple_bind (triple_readGlobal_any _) fun v _ =>
+      quiet_dict quiet_string quiet_value v G P) fun _ _ => triple_pure _ trivial
 
 /-- `_deep_merge` makes no outside call, by fixpoint induction (`triple_admissible`): its recursive
 call, on nested tables, makes none either. -/

@@ -2,228 +2,54 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
-import PyExtracted.Src.Logic.Common.Environment
-import PyExtracted.Src.Gui.Automation.Part11
-import PyExtracted.Src.Gui.Automation.Part55
+import PyExtracted.Src.Logic.Inference.Types
+import PyExtracted.Src.Tui.Theme
+import PyExtracted.Src.Gui.Automation.Part00
+import PyExtracted.Src.Gui.Automation.Part01
+import PyExtracted.Src.Gui.Automation.Part02
+import PyExtracted.Src.Gui.Automation.Part12
+import PyExtracted.Src.Gui.Automation.Part13
+import PyExtracted.Src.Gui.Automation.Part14
+import PyExtracted.Src.Gui.Automation.Part24
+import PyExtracted.Src.Gui.Automation.Part25
+import PyExtracted.Src.Gui.Automation.Part27
+import PyExtracted.Src.Gui.Automation.Part28
+import PyExtracted.Src.Gui.Automation.Part33
+import PyExtracted.Src.Gui.Automation.Part34
+import PyExtracted.Src.Gui.Automation.Part35
+import PyExtracted.Src.Gui.Automation.Part40
+import PyExtracted.Src.Gui.Automation.Part43
+import PyExtracted.Src.Gui.Automation.Part44
+import PyExtracted.Src.Gui.Automation.Part48
+import PyExtracted.Src.Gui.Automation.Part56
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
--- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
-def Py.«logic».«common».«tools».«filesystem».«_match_in_child».«pump0» [Py.Funcs] («child» : Py.Value) («deadline» : Float) («overran» : Py.Value) («received» : Py.Value) : Py.M Unit := do
-  let mut «_ds_1» : (List Py.Bytes) := default
-  let mut «data» : Py.Bytes := default
-  let mut «lines» : (List Py.Bytes) := default
-  let mut «pending» : (List Py.Bytes) := default
-  let mut «rest» : Py.Bytes := default
-  let mut «source» : Int := default
-  if !(← (do let __v74 ← Py.ext "subprocess.Popen.stdout" [«child»]; pure (!__v74.isNone))) then
-    Py.builtinRaise "AssertionError" ""
-  «source» := (← (do let __v76 ← (do let __v75 ← Py.ext "subprocess.Popen.stdout" [«child»]; Py.ext "typing.IO.fileno" [__v75]); (Py.fromValue __v76 : Py.M Int)))
-  «pending» := []
-  for _ in Py.forever do
-    if !true then break
-    «data» := (← (do let __v77 ← Py.ext "os.read" [(Py.toValue («source» : Int)), (Py.toValue (65536 : Int))]; (Py.fromValue __v77 : Py.M Py.Bytes)))
-    if (← (do let __v78 ← Py.__bool__ «data»; pure ((!__v78)))) then
-      break
-    if !(Py.Bytes.contains «data» (⟨[10]⟩ : Py.Bytes)) then
-      «pending» := «pending» ++ [«data»]
-    else
-      «_ds_1» := (← Py.Bytes.split (Py.Bytes.join (⟨[]⟩ : Py.Bytes) («pending» ++ [«data»])) (⟨[10]⟩ : Py.Bytes))
-      if (← (do let __v79 ← Py.len «_ds_1»; pure (decide (__v79 < 1)))) then
-        (do let __x0 ← (do let __v81 ← (do let __v80 ← Py.len «_ds_1»; pure (Py.PyStr.str __v80)); pure (("not enough values to unpack (expected at least 1, got " ++ __v81 ++ ")"))); let __m := __x0; Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
-      «lines» := (← (do let __v84 ← (do let __v83 ← (do let __v82 ← Py.len «_ds_1»; pure ((__v82 - 1))); pure ((some __v83))); pure ((Py.List.slice «_ds_1» (some 0) __v84))))
-      «rest» := (← (do let __v86 ← (do let __v85 ← Py.len «_ds_1»; pure ((__v85 - 1))); Py.List.getItem «_ds_1» __v86))
-      «pending» := (← (do let __v87 ← Py.__bool__ «rest»; pure ((if __v87 then [«rest»] else []))))
-      let _ ← (do let __v88 ← Py.ext "_queue.SimpleQueue.put" [«received», (Py.toValue («lines» : (List Py.Bytes)))]; (Py.fromValue __v88 : Py.M Unit))
-    if (← (do let __v90 ← (do let __v89 ← Py.ext "time.monotonic" []; (Py.fromValue __v89 : Py.M Float)); pure (decide (__v90 ≥ «deadline»)))) then
-      let _ ← (do let __v91 ← Py.ext "threading.Event.set" [«overran»]; (Py.fromValue __v91 : Py.M Unit))
-      let _ ← (do let __v92 ← Py.ext "subprocess.Popen.kill" [«child»]; (Py.fromValue __v92 : Py.M Unit))
-      break
-  let _ ← (do let __v93 ← Py.ext "_queue.SimpleQueue.put" [«received», (Py.toValue (() : Unit))]; (Py.fromValue __v93 : Py.M Unit))
+-- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.prompt_overrides, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
+def Py.«tui».«app».«App».«_render_outcome» [Py.Funcs] («self» : Py.Value) («turn» : Py.Value) («streamed» : Bool) : Py.M Unit := do
+  let mut «self» := «self»
+  let mut «hint» : Py.Value := default
+  if «turn».isNone then
+    return ()
+  if (← (do let __v2 ← (do let __o := «turn»; match __o with | .ref "gui.bridge.SessionBridge" _ => pure (Py.methodValue __o "gui.bridge.SessionBridge.changes") | .ref "logic.common.changes.ChangeJournal" _ => (do let __v1 ← Py.«logic».«common».«changes».«ChangeJournal».«changes» __o; pure ((Py.Value.tuple ((__v1 : (List Py.«logic».«common».«changes».«FileChange»)).map Py.toValue)))) | .record "logic.persistence.TurnRecord" __fs => (match __fs.lookup "changes" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "changes") | .record "logic.session.Turn" __fs => (match __fs.lookup "changes" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "changes") | .record "logic.workflows.base.WorkflowOutcome" __fs => (match __fs.lookup "changes" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "changes") | .record "builtins.type" [("__qualname__", .str "gui.bridge.SessionBridge")] => pure (Py.Value.record "builtins.function" [("__qualname__", Py.Value.str "gui.bridge.SessionBridge.changes")]) | __r@(.record _ __fs) => (match __fs.lookup "changes" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'changes'")) | __v@(.handle __c _) => Py.ext (__c ++ ".changes") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'changes'")); Py.__bool__ __v2)) then
+    let _ ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "console"; Py.ext "rich.console.Console.print" [__v3]); (Py.fromValue __v4 : Py.M Unit))
+    let _ ← (do let __v12 ← (do let __v10 ← Py.getAttr «self» "console"; let __v11 ← (do let __c6 ← (do let __o := «turn»; match __o with | .ref "gui.bridge.SessionBridge" _ => pure (Py.methodValue __o "gui.bridge.SessionBridge.changes") | .ref "logic.common.changes.ChangeJournal" _ => (do let __v5 ← Py.«logic».«common».«changes».«ChangeJournal».«changes» __o; pure ((Py.Value.tuple ((__v5 : (List Py.«logic».«common».«changes».«FileChange»)).map Py.toValue)))) | .record "logic.persistence.TurnRecord" __fs => (match __fs.lookup "changes" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "changes") | .record "logic.session.Turn" __fs => (match __fs.lookup "changes" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "changes") | .record "logic.workflows.base.WorkflowOutcome" __fs => (match __fs.lookup "changes" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "changes") | .record "builtins.type" [("__qualname__", .str "gui.bridge.SessionBridge")] => pure (Py.Value.record "builtins.function" [("__qualname__", Py.Value.str "gui.bridge.SessionBridge.changes")]) | __r@(.record _ __fs) => (match __fs.lookup "changes" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'changes'")) | __v@(.handle __c _) => Py.ext (__c ++ ".changes") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'changes'")); let __c8 ← (do let __v7 ← (Py.fromValue «turn» : Py.M Py.«logic».«session».«Turn»); Py.«tui».«app».«App».«_undo_note» «self» __v7); (do let __v9 ← (Py.fromValue __c6 : Py.M (List Py.«logic».«common».«changes».«FileChange»)); Py.«tui».«render».«changes_summary» __v9 __c8) : Py.M Py.Value); Py.ext "rich.console.Console.print" [__v10, __v11]); (Py.fromValue __v12 : Py.M Unit))
+  if (← (do let __v17 ← (do let __v16 ← (do let __o := «turn»; match __o with | .record "logic.persistence.TurnRecord" _ => (do let __v13 ← (do let __u ← (Py.fromValue __o : Py.M Py.«logic».«persistence».«TurnRecord»); Py.«logic».«persistence».«TurnRecord».«succeeded» __u); pure ((Py.toValue (__v13 : Bool)))) | .record "logic.session.Turn" _ => (do let __v14 ← (do let __u ← (Py.fromValue __o : Py.M Py.«logic».«session».«Turn»); Py.«logic».«session».«Turn».«succeeded» __u); pure ((Py.toValue (__v14 : Bool)))) | .record "logic.workflows.base.WorkflowOutcome" _ => (do let __v15 ← (do let __u ← (Py.fromValue __o : Py.M Py.«logic».«workflows».«base».«WorkflowOutcome»); Py.«logic».«workflows».«base».«WorkflowOutcome».«succeeded» __u); pure ((Py.toValue (__v15 : Bool)))) | __r@(.record _ __fs) => (match __fs.lookup "succeeded" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'succeeded'")) | __v@(.handle __c _) => Py.ext (__c ++ ".succeeded") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'succeeded'")); Py.__bool__ __v16); pure ((!__v17)))) then
+    let _ ← (do let __v19 ← (do let __v18 ← Py.getAttr «self» "console"; Py.ext "rich.console.Console.print" [__v18]); (Py.fromValue __v19 : Py.M Unit))
+    let _ ← (do let __v30 ← (do let __v28 ← Py.getAttr «self» "console"; let __v29 ← (do let __c20 ← (do let __o := «turn»; match __o with | .record "logic.common.agent.AgentResult" __fs => (match __fs.lookup "stop_reason" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "stop_reason") | .record "logic.persistence.TurnRecord" __fs => (match __fs.lookup "stop_reason" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "stop_reason") | .record "logic.session.Turn" __fs => (match __fs.lookup "stop_reason" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "stop_reason") | .record "logic.workflows.base.WorkflowOutcome" __fs => (match __fs.lookup "stop_reason" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "stop_reason") | __r@(.record _ __fs) => (match __fs.lookup "stop_reason" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'stop_reason'")) | __v@(.handle __c _) => Py.ext (__c ++ ".stop_reason") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'stop_reason'")); let __c22 ← (do let __b21 ← (do let __o := «turn»; match __o with | .ref "gui.bridge._Live" _ => Py.getAttr __o "answer" | .record "logic.common.memory.Exchange" __fs => (match __fs.lookup "answer" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "answer") | .record "logic.persistence.TurnRecord" __fs => (match __fs.lookup "answer" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "answer") | .record "logic.session.Turn" __fs => (match __fs.lookup "answer" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "answer") | .record "logic.workflows.base.WorkflowOutcome" __fs => (match __fs.lookup "answer" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "answer") | __r@(.record _ __fs) => (match __fs.lookup "answer" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'answer'")) | __v@(.handle __c _) => Py.ext (__c ++ ".answer") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'answer'")); (do if (← Py.__bool__ __b21) then pure __b21 else pure (Py.toValue ("" : String)))); let __c25 ← (do if «streamed» then (do let __v24 ← (do let __v23 ← Py.getAttr «self» "activity"; Py.Value.asObject __v23 ["tui.activity.ActivityIndicator"]); Py.«tui».«activity».«ActivityIndicator».«ends_on_discarded» __v24) else pure false); (do let __v26 ← (Py.fromValue __c20 : Py.M String); let __v27 ← (Py.fromValue __c22 : Py.M String); Py.«tui».«render».«outcome_panel» __v26 __v27 «streamed» __c25) : Py.M Py.Value); Py.ext "rich.console.Console.print" [__v28, __v29]); (Py.fromValue __v30 : Py.M Unit))
+    if (← (do let __v31 ← (do let __o := «turn»; match __o with | .record "logic.common.agent.AgentResult" __fs => (match __fs.lookup "stop_reason" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "stop_reason") | .record "logic.persistence.TurnRecord" __fs => (match __fs.lookup "stop_reason" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "stop_reason") | .record "logic.session.Turn" __fs => (match __fs.lookup "stop_reason" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "stop_reason") | .record "logic.workflows.base.WorkflowOutcome" __fs => (match __fs.lookup "stop_reason" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "stop_reason") | __r@(.record _ __fs) => (match __fs.lookup "stop_reason" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'stop_reason'")) | __v@(.handle __c _) => Py.ext (__c ++ ".stop_reason") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'stop_reason'")); pure ((__v31 == (Py.toValue ("empty_answer" : String)))))) then
+      let _ ← (do let __v34 ← (do let __v32 ← Py.getAttr «self» "console"; let __v33 ← Py.«tui».«render».«warning_text» "the model spent its whole output budget reasoning. Try a narrower request, or a model with more room to answer."; Py.ext "rich.console.Console.print" [__v32, __v33]); (Py.fromValue __v34 : Py.M Unit))
+    if (← (do let __v35 ← (do let __o := «turn»; match __o with | .record "logic.common.agent.AgentResult" __fs => (match __fs.lookup "stop_reason" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "stop_reason") | .record "logic.persistence.TurnRecord" __fs => (match __fs.lookup "stop_reason" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "stop_reason") | .record "logic.session.Turn" __fs => (match __fs.lookup "stop_reason" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "stop_reason") | .record "logic.workflows.base.WorkflowOutcome" __fs => (match __fs.lookup "stop_reason" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "stop_reason") | __r@(.record _ __fs) => (match __fs.lookup "stop_reason" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'stop_reason'")) | __v@(.handle __c _) => Py.ext (__c ++ ".stop_reason") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'stop_reason'")); pure ((__v35 == (Py.toValue ("cancelled" : String)))))) then
+      let _ ← (do let __v38 ← (do let __v36 ← Py.getAttr «self» "console"; let __v37 ← Py.«tui».«render».«warning_text» "you stopped this run. What it had already produced is above, but the model will not remember it — /next 1 puts the request back to carry on from here."; Py.ext "rich.console.Console.print" [__v36, __v37]); (Py.fromValue __v38 : Py.M Unit))
+  if (← (do let __v42 ← (do let __o := (← (do let __o := «turn»; match __o with | .record "logic.common.agent.AgentResult" __fs => (match __fs.lookup "usage" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "usage") | .record "logic.inference.types.CompletionResult" __fs => (match __fs.lookup "usage" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "usage") | .ref "logic.session.Session" _ => (do let __v39 ← Py.«logic».«session».«Session».«usage» __o; pure ((Py.toValue (__v39 : Py.«logic».«inference».«types».«Usage»)))) | .record "logic.session.Turn" __fs => (match __fs.lookup "usage" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "usage") | .record "logic.workflows.base.WorkflowOutcome" __fs => (match __fs.lookup "usage" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "usage") | .ref "logic.workflows.staged._Emitter" _ => Py.getAttr __o "usage" | __r@(.record _ __fs) => (match __fs.lookup "usage" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'usage'")) | __v@(.handle __c _) => Py.ext (__c ++ ".usage") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'usage'"))); match __o with | .record "logic.inference.types.Usage" _ => (do let __v40 ← (do let __u ← (Py.fromValue __o : Py.M Py.«logic».«inference».«types».«Usage»); Py.«logic».«inference».«types».«Usage».«total_tokens» __u); pure ((Py.toValue (__v40 : Int)))) | .record "logic.persistence.SessionRecord" _ => (do let __v41 ← (do let __u ← (Py.fromValue __o : Py.M Py.«logic».«persistence».«SessionRecord»); Py.«logic».«persistence».«SessionRecord».«total_tokens» __u); pure ((Py.toValue (__v41 : Int)))) | __r@(.record _ __fs) => (match __fs.lookup "total_tokens" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'total_tokens'")) | __v@(.handle __c _) => Py.ext (__c ++ ".total_tokens") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'total_tokens'")); Py.__bool__ __v42)) then
+    let _ ← (do let __v64 ← (do let __v62 ← Py.getAttr «self» "console"; let __v63 ← (do let __v61 ← (do let __v60 ← (do let __v57 ← (do let __v47 ← (do let __v46 ← (do let __o := (← (do let __o := «turn»; match __o with | .record "logic.common.agent.AgentResult" __fs => (match __fs.lookup "usage" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "usage") | .record "logic.inference.types.CompletionResult" __fs => (match __fs.lookup "usage" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "usage") | .ref "logic.session.Session" _ => (do let __v43 ← Py.«logic».«session».«Session».«usage» __o; pure ((Py.toValue (__v43 : Py.«logic».«inference».«types».«Usage»)))) | .record "logic.session.Turn" __fs => (match __fs.lookup "usage" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "usage") | .record "logic.workflows.base.WorkflowOutcome" __fs => (match __fs.lookup "usage" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "usage") | .ref "logic.workflows.staged._Emitter" _ => Py.getAttr __o "usage" | __r@(.record _ __fs) => (match __fs.lookup "usage" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'usage'")) | __v@(.handle __c _) => Py.ext (__c ++ ".usage") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'usage'"))); match __o with | .record "logic.inference.types.Usage" _ => (do let __v44 ← (do let __u ← (Py.fromValue __o : Py.M Py.«logic».«inference».«types».«Usage»); Py.«logic».«inference».«types».«Usage».«total_tokens» __u); pure ((Py.toValue (__v44 : Int)))) | .record "logic.persistence.SessionRecord" _ => (do let __v45 ← (do let __u ← (Py.fromValue __o : Py.M Py.«logic».«persistence».«SessionRecord»); Py.«logic».«persistence».«SessionRecord».«total_tokens» __u); pure ((Py.toValue (__v45 : Int)))) | __r@(.record _ __fs) => (match __fs.lookup "total_tokens" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'total_tokens'")) | __v@(.handle __c _) => Py.ext (__c ++ ".total_tokens") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'total_tokens'")); (Py.fromValue __v46 : Py.M Int)); Py.«tui».«render».«format_tokens» __v47); let __v58 ← (do let __v50 ← (do let __v49 ← (do let __v48 ← Py.getAttr «self» "activity"; Py.Value.asObject __v48 ["tui.activity.ActivityIndicator"]); Py.«tui».«activity».«ActivityIndicator».«elapsed» __v49); Py.formatFloat __v50 ".0f"); let __v59 ← (do let __v56 ← (do let __o := «turn»; match __o with | .ref "logic.automation.Schedule" _ => Py.getAttr __o "tier" | .ref "logic.automation.Watcher" _ => Py.getAttr __o "tier" | .record "logic.classifier.Classification" __fs => (match __fs.lookup "tier" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "tier") | .record "logic.persistence.QueuedRequest" __fs => (match __fs.lookup "tier" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "tier") | .record "logic.persistence.SessionRecord" __fs => (match __fs.lookup "tier" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "tier") | .record "logic.persistence.TurnRecord" __fs => (match __fs.lookup "tier" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "tier") | .ref "logic.session.Session" _ => (do let __v51 ← Py.«logic».«session».«Session».«tier» __o; pure ((Py.toValue (__v51 : String)))) | .record "logic.session.Turn" __fs => (match __fs.lookup "tier" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "tier") | .record "logic.workflows.base.WorkflowOutcome" __fs => (match __fs.lookup "tier" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "tier") | .ref "logic.workflows.craft.CraftWorkflow" _ => (do let __v52 ← Py.«logic».«workflows».«staged».«StagedWorkflow».«tier» __o; pure ((Py.toValue (__v52 : String)))) | .ref "logic.workflows.forge.ForgeWorkflow" _ => (do let __v53 ← Py.«logic».«workflows».«staged».«StagedWorkflow».«tier» __o; pure ((Py.toValue (__v53 : String)))) | .ref "logic.workflows.spark.SparkWorkflow" _ => (do let __v54 ← Py.«logic».«workflows».«spark».«SparkWorkflow».«tier» __o; pure ((Py.toValue (__v54 : String)))) | .ref "logic.workflows.staged.StagedWorkflow" _ => (do let __v55 ← Py.«logic».«workflows».«staged».«StagedWorkflow».«tier» __o; pure ((Py.toValue (__v55 : String)))) | __r@(.record _ __fs) => (match __fs.lookup "tier" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'tier'")) | __v@(.handle __c _) => Py.ext (__c ++ ".tier") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'tier'")); Py.Value.strM __v56); pure (("  " ++ __v57 ++ " tokens " ++ Py.«tui».«theme».«THEME».«bullet» ++ " " ++ __v58 ++ "s " ++ Py.«tui».«theme».«THEME».«bullet» ++ " " ++ __v59))); pure ((Py.toValue (__v60 : String)))); Py.ext "rich.text.Text" [__v61, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]); Py.ext "rich.console.Console.print" [__v62, __v63]); (Py.fromValue __v64 : Py.M Unit))
+  Py.setAttr «self» "_suggesting" (Py.toValue (true : Bool))
+  «hint» := (← (do let __v66 ← (do let __v65 ← (Py.fromValue «turn» : Py.M Py.«logic».«session».«Turn»); Py.«logic».«followups».«suggest_follow_ups» __v65); Py.«tui».«render».«follow_ups_line» __v66))
+  if !«hint».isNone then
+    let _ ← (do let __v68 ← (do let __v67 ← Py.getAttr «self» "console"; Py.ext "rich.console.Console.print" [__v67, «hint»]); (Py.fromValue __v68 : Py.M Unit))
   return ()
 
-def Py.«logic».«common».«tools».«filesystem».«_match_in_child».«feed1» [Py.Funcs] («child» : Py.Value) («job» : String) («overran» : Py.Value) («paths» : (List Py.Value)) («read» : Py.Value) : Py.M Unit := do
-  let mut «content» : (Option String) := default
-  if !(← (do let __v94 ← Py.ext "subprocess.Popen.stdin" [«child»]; pure (!__v94.isNone))) then
-    Py.builtinRaise "AssertionError" ""
-  try
-    let _ ← (do let __v100 ← (do let __v98 ← Py.ext "subprocess.Popen.stdin" [«child»]; let __v99 ← (do let __v97 ← (do let __v96 ← Py.Str.encode «job» "utf-8" "strict"; pure ((__v96 ++ (⟨[10]⟩ : Py.Bytes)))); pure ((Py.toValue (__v97 : Py.Bytes)))); Py.ext "typing.IO.write" [__v98, __v99]); (Py.fromValue __v100 : Py.M Int))
-    for («index», «path») in (Py.List.enumerate «paths») do
-      if (← (do if (← (do let __v101 ← Py.ext "threading.Event.is_set" [«overran»]; (Py.fromValue __v101 : Py.M Bool))) then pure true else (do let __v103 ← (do let __v102 ← Py.ext "subprocess.Popen.poll" [«child»]; (Py.fromValue __v102 : Py.M (Option Int))); pure (__v103.isSome)))) then
-        break
-      «content» := (← (do let __v104 ← Py.callValue «read» [«path»]; (Py.fromValue __v104 : Py.M (Option String))))
-      if «content».isNone then
-        continue
-      let _ ← (do let __v111 ← (do let __v109 ← Py.ext "subprocess.Popen.stdin" [«child»]; let __v110 ← (do let __v108 ← (do let __v107 ← (do let __v106 ← (do let __v105 ← Py.ext "json.dumps" [(Py.toValue ([(Py.toValue («index» : Int)), (Py.toValue ((Py.narrow «content») : String))] : (List Py.Value)))]; (Py.fromValue __v105 : Py.M String)); Py.Str.encode __v106 "utf-8" "strict"); pure ((__v107 ++ (⟨[10]⟩ : Py.Bytes)))); pure ((Py.toValue (__v108 : Py.Bytes)))); Py.ext "typing.IO.write" [__v109, __v110]); (Py.fromValue __v111 : Py.M Int))
-  catch __e95 =>
-    if __e95.isa "OSError" || __e95.isa "ValueError" then
-      pure ()
-    else
-      throw __e95
-  try
-    let _ ← (do let __v114 ← (do let __v113 ← Py.ext "subprocess.Popen.stdin" [«child»]; Py.ext "typing.IO.close" [__v113]); (Py.fromValue __v114 : Py.M Unit))
-  catch __e112 =>
-    if __e112.isa "OSError" then
-      pure ()
-    else
-      throw __e112
-  return ()
-
-def Py.«logic».«common».«tools».«filesystem».«_match_in_child» [Py.Funcs] («pattern» : String) («paths» : (List Py.Value)) («cap» : Int) («read» : Py.Value) : Py.M ((List (Int × Int × String)) × String) := do
-  let mut «job» : String := default
-  let mut «utf8» : (List String) := default
-  let mut «flags» : Int := default
-  let mut «child» : Py.Value := default
-  let mut «held» : Py.Value := default
-  let mut «deadline» : Float := default
-  let mut «received» : Py.Value := default
-  let mut «overran» : Py.Value := default
-  let mut «reader» : Py.Value := default
-  let mut «writer» : Py.Value := default
-  let mut «hits» : (List (Int × Int × String)) := default
-  let mut «outcome» : String := default
-  let mut «started» : Bool := default
-  let mut «silence» : Float := default
-  let mut «left» : Float := default
-  let mut «batch» : (Option (List Py.Bytes)) := default
-  let mut «index» : Py.Value := default
-  let mut «number» : Py.Value := default
-  let mut «line» : Py.Value := default
-  «job» := (← (do let __v6 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← (Py.readGlobal "logic.common.tools.filesystem._CHILD_CPU_SECONDS"); (Py.fromValue __v1 : Py.M Int)); pure ((Py.toValue (__v2 : Int)))); pure ((Py.Dict.ofList [((Py.toValue ("pattern" : String)), (Py.toValue («pattern» : String))), ((Py.toValue ("cap" : String)), (Py.toValue («cap» : Int))), ((Py.toValue ("every" : String)), (Py.toValue (Py.«logic».«common».«tools».«filesystem».«_PROGRESS_LINES» : Int))), ((Py.toValue ("cpu" : String)), __v3)]))); pure ((Py.toValue (__v4 : (Py.Dict Py.Value Py.Value))))); Py.ext "json.dumps" [__v5]); (Py.fromValue __v6 : Py.M String)))
-  try
-    «utf8» := (← (do let __v10 ← (do let __v9 ← (do let __v8 ← Py.ext "sys._flags.utf8_mode" [(Py.Value.handle "sys._flags" 3593442079)]; (Py.fromValue __v8 : Py.M Int)); Py.__bool__ __v9); pure ((if __v10 then ["-X", "utf8"] else []))))
-    «flags» := 0
-    if (← (do let __v12 ← (do let __v11 ← (Py.readGlobal "sys.platform"); (Py.fromValue __v11 : Py.M String)); pure ((← Py.__eq__ __v12 "win32")))) then
-      Py.Value.platformDead
-    «child» := (← (do let __v24 ← (do let __v19 ← (do let __v15 ← (do let __v14 ← (do let __v13 ← Py.«logic».«common».«tools».«filesystem».«_interpreter»; pure ([__v13, "-I"])); pure ((__v14 ++ «utf8»))); pure ((__v15 ++ ["-c", Py.«logic».«common».«tools».«filesystem».«_MATCHER»]))); pure ((Py.toValue (__v19 : (List String))))); let __v25 ← (do let __v20 ← (do let __v16 ← (Py.readGlobal "subprocess.PIPE"); (Py.fromValue __v16 : Py.M Int)); pure ((Py.toValue (__v20 : Int)))); let __v26 ← (do let __v21 ← (do let __v17 ← (Py.readGlobal "subprocess.PIPE"); (Py.fromValue __v17 : Py.M Int)); pure ((Py.toValue (__v21 : Int)))); let __v27 ← (do let __v22 ← (do let __v18 ← (Py.readGlobal "subprocess.DEVNULL"); (Py.fromValue __v18 : Py.M Int)); pure ((Py.toValue (__v22 : Int)))); let __v28 ← (do let __v23 ← Py.«logic».«common».«environment».«child_environment» false; pure ((Py.toValue (__v23 : (Py.Dict String String))))); Py.ext "subprocess.Popen" [__v24, (Py.Value.dict [(Py.Value.str "stdin", __v25), (Py.Value.str "stdout", __v26), (Py.Value.str "stderr", __v27), (Py.Value.str "env", __v28), (Py.Value.str "creationflags", (Py.toValue («flags» : Int)))])]))
-    «held» := (Py.toValue (() : Unit))
-    if (← (do let __v30 ← (do let __v29 ← (Py.readGlobal "sys.platform"); (Py.fromValue __v29 : Py.M String)); pure ((← Py.__eq__ __v30 "win32")))) then
-      Py.Value.platformDead
-  catch __e7 =>
-    if __e7.isa "OSError" then
-      return ([], "failed")
-    else
-      throw __e7
-  «deadline» := (← (do let __v32 ← (do let __v31 ← Py.ext "time.monotonic" []; (Py.fromValue __v31 : Py.M Float)); pure ((__v32 + Py.«logic».«common».«tools».«filesystem».«SEARCH_TIMEOUT_SECONDS»))))
-  «received» := (← Py.ext "queue.SimpleQueue" [])
-  «overran» := (← Py.ext "threading.Event" [])
-  let «pump» : (Py.M Unit) := do
-    let mut «source» : Int := default
-    let mut «pending» : (List Py.Bytes) := default
-    let mut «data» : Py.Bytes := default
-    let mut «_ds_1» : (List Py.Bytes) := default
-    let mut «lines» : (List Py.Bytes) := default
-    let mut «rest» : Py.Bytes := default
-    if !(← (do let __v33 ← Py.ext "subprocess.Popen.stdout" [«child»]; pure (!__v33.isNone))) then
-      Py.builtinRaise "AssertionError" ""
-    «source» := (← (do let __v35 ← (do let __v34 ← Py.ext "subprocess.Popen.stdout" [«child»]; Py.ext "typing.IO.fileno" [__v34]); (Py.fromValue __v35 : Py.M Int)))
-    «pending» := []
-    for _ in Py.forever do
-      if !true then break
-      «data» := (← (do let __v36 ← Py.ext "os.read" [(Py.toValue («source» : Int)), (Py.toValue (65536 : Int))]; (Py.fromValue __v36 : Py.M Py.Bytes)))
-      if (← (do let __v37 ← Py.__bool__ «data»; pure ((!__v37)))) then
-        break
-      if !(Py.Bytes.contains «data» (⟨[10]⟩ : Py.Bytes)) then
-        «pending» := «pending» ++ [«data»]
-      else
-        «_ds_1» := (← Py.Bytes.split (Py.Bytes.join (⟨[]⟩ : Py.Bytes) («pending» ++ [«data»])) (⟨[10]⟩ : Py.Bytes))
-        if (← (do let __v38 ← Py.len «_ds_1»; pure (decide (__v38 < 1)))) then
-          (do let __x0 ← (do let __v40 ← (do let __v39 ← Py.len «_ds_1»; pure (Py.PyStr.str __v39)); pure (("not enough values to unpack (expected at least 1, got " ++ __v40 ++ ")"))); let __m := __x0; Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
-        «lines» := (← (do let __v43 ← (do let __v42 ← (do let __v41 ← Py.len «_ds_1»; pure ((__v41 - 1))); pure ((some __v42))); pure ((Py.List.slice «_ds_1» (some 0) __v43))))
-        «rest» := (← (do let __v45 ← (do let __v44 ← Py.len «_ds_1»; pure ((__v44 - 1))); Py.List.getItem «_ds_1» __v45))
-        «pending» := (← (do let __v46 ← Py.__bool__ «rest»; pure ((if __v46 then [«rest»] else []))))
-        let _ ← (do let __v47 ← Py.ext "_queue.SimpleQueue.put" [«received», (Py.toValue («lines» : (List Py.Bytes)))]; (Py.fromValue __v47 : Py.M Unit))
-      if (← (do let __v49 ← (do let __v48 ← Py.ext "time.monotonic" []; (Py.fromValue __v48 : Py.M Float)); pure (decide (__v49 ≥ «deadline»)))) then
-        let _ ← (do let __v50 ← Py.ext "threading.Event.set" [«overran»]; (Py.fromValue __v50 : Py.M Unit))
-        let _ ← (do let __v51 ← Py.ext "subprocess.Popen.kill" [«child»]; (Py.fromValue __v51 : Py.M Unit))
-        break
-    let _ ← (do let __v52 ← Py.ext "_queue.SimpleQueue.put" [«received», (Py.toValue (() : Unit))]; (Py.fromValue __v52 : Py.M Unit))
-    return ()
-  let «feed» : (Py.M Unit) := do
-    let mut «content» : (Option String) := default
-    if !(← (do let __v53 ← Py.ext "subprocess.Popen.stdin" [«child»]; pure (!__v53.isNone))) then
-      Py.builtinRaise "AssertionError" ""
-    try
-      let _ ← (do let __v59 ← (do let __v57 ← Py.ext "subprocess.Popen.stdin" [«child»]; let __v58 ← (do let __v56 ← (do let __v55 ← Py.Str.encode «job» "utf-8" "strict"; pure ((__v55 ++ (⟨[10]⟩ : Py.Bytes)))); pure ((Py.toValue (__v56 : Py.Bytes)))); Py.ext "typing.IO.write" [__v57, __v58]); (Py.fromValue __v59 : Py.M Int))
-      for («index», «path») in (Py.List.enumerate «paths») do
-        if (← (do if (← (do let __v60 ← Py.ext "threading.Event.is_set" [«overran»]; (Py.fromValue __v60 : Py.M Bool))) then pure true else (do let __v62 ← (do let __v61 ← Py.ext "subprocess.Popen.poll" [«child»]; (Py.fromValue __v61 : Py.M (Option Int))); pure (__v62.isSome)))) then
-          break
-        «content» := (← (do let __v63 ← Py.callValue «read» [«path»]; (Py.fromValue __v63 : Py.M (Option String))))
-        if «content».isNone then
-          continue
-        let _ ← (do let __v70 ← (do let __v68 ← Py.ext "subprocess.Popen.stdin" [«child»]; let __v69 ← (do let __v67 ← (do let __v66 ← (do let __v65 ← (do let __v64 ← Py.ext "json.dumps" [(Py.toValue ([(Py.toValue («index» : Int)), (Py.toValue ((Py.narrow «content») : String))] : (List Py.Value)))]; (Py.fromValue __v64 : Py.M String)); Py.Str.encode __v65 "utf-8" "strict"); pure ((__v66 ++ (⟨[10]⟩ : Py.Bytes)))); pure ((Py.toValue (__v67 : Py.Bytes)))); Py.ext "typing.IO.write" [__v68, __v69]); (Py.fromValue __v70 : Py.M Int))
-    catch __e54 =>
-      if __e54.isa "OSError" || __e54.isa "ValueError" then
-        pure ()
-      else
-        throw __e54
-    try
-      let _ ← (do let __v73 ← (do let __v72 ← Py.ext "subprocess.Popen.stdin" [«child»]; Py.ext "typing.IO.close" [__v72]); (Py.fromValue __v73 : Py.M Unit))
-    catch __e71 =>
-      if __e71.isa "OSError" then
-        pure ()
-      else
-        throw __e71
-    return ()
-  «reader» := (← Py.ext "threading.Thread" [(Py.Value.dict [(Py.Value.str "target", (Py.Value.record "builtins.function" [("__qualname__", Py.Value.str "logic.common.tools.filesystem._match_in_child.<locals>.pump"), ("__lean__", Py.Value.str "Py.«logic».«common».«tools».«filesystem».«_match_in_child».«pump0»"), ("__captured__", Py.Value.list [«child», (Py.toValue («deadline» : Float)), «overran», «received»]), ("__kwdefaults__", Py.Value.dict [])])), (Py.Value.str "name", (Py.toValue ("search_files" : String))), (Py.Value.str "daemon", (Py.toValue (true : Bool)))])])
-  «writer» := (← Py.ext "threading.Thread" [(Py.Value.dict [(Py.Value.str "target", (Py.Value.record "builtins.function" [("__qualname__", Py.Value.str "logic.common.tools.filesystem._match_in_child.<locals>.feed"), ("__lean__", Py.Value.str "Py.«logic».«common».«tools».«filesystem».«_match_in_child».«feed1»"), ("__captured__", Py.Value.list [«child», (Py.toValue («job» : String)), «overran», (Py.toValue («paths» : (List Py.Value))), «read»]), ("__kwdefaults__", Py.Value.dict [])])), (Py.Value.str "name", (Py.toValue ("search_files_job" : String))), (Py.Value.str "daemon", (Py.toValue (true : Bool)))])])
-  «hits» := []
-  «outcome» := "done"
-  try
-    let _ ← (do let __v115 ← Py.ext "threading.Thread.start" [«reader»]; (Py.fromValue __v115 : Py.M Unit))
-    let _ ← (do let __v116 ← Py.ext "threading.Thread.start" [«writer»]; (Py.fromValue __v116 : Py.M Unit))
-    «started» := false
-    for _ in Py.forever do
-      if !(← Py.__eq__ «outcome» "done") then break
-      «silence» := (if «started» then Py.«logic».«common».«tools».«filesystem».«SEARCH_STALL_SECONDS» else Py.«logic».«common».«tools».«filesystem».«SEARCH_START_SECONDS»)
-      «left» := (← (do let __v118 ← (do let __v117 ← Py.ext "time.monotonic" []; (Py.fromValue __v117 : Py.M Float)); pure ((«deadline» - __v118))))
-      if decide («left» ≤ (Float.ofInt 0)) then
-        «outcome» := "timeout"
-        break
-      try
-        «batch» := (← (do let __v120 ← Py.ext "_queue.SimpleQueue.get" [«received», (Py.Value.dict [(Py.Value.str "timeout", (Py.toValue ((Py.fmin «silence» «left») : Float)))])]; (Py.fromValue __v120 : Py.M (Option (List Py.Bytes)))))
-      catch __e119 =>
-        if __e119.isa "Empty" then
-          «outcome» := "timeout"
-          break
-        else
-          throw __e119
-      if «batch».isNone then
-        if (← (do let __v121 ← Py.ext "threading.Event.is_set" [«overran»]; (Py.fromValue __v121 : Py.M Bool))) then
-          «outcome» := "timeout"
-        break
-      «started» := true
-      for «raw» in (Py.narrow «batch») do
-        if (← Py.__eq__ (Py.Bytes.strip «raw») (⟨[46]⟩ : Py.Bytes)) then
-          continue
-        try
-          let __t123 ← Py.Value.unpack (← Py.ext "json.loads" [(Py.toValue («raw» : Py.Bytes))]) 3
-          «index» := (__t123.getD 0 Py.Value.none)
-          «number» := (__t123.getD 1 Py.Value.none)
-          «line» := (__t123.getD 2 Py.Value.none)
-        catch __e122 =>
-          if __e122.isa "ValueError" then
-            continue
-          else
-            throw __e122
-        «hits» := (← (do let __v131 ← (do let __t127 := («index», «number», «line»); (do let __v128 ← (Py.fromValue __t127.1 : Py.M Int); let __v129 ← (Py.fromValue __t127.2.1 : Py.M Int); let __v130 ← (Py.fromValue __t127.2.2 : Py.M String); pure ((__v128, __v129, __v130)))); pure («hits» ++ [__v131])))
-        if (← (do let __v133 ← (do let __v132 ← Py.ext "time.monotonic" []; (Py.fromValue __v132 : Py.M Float)); pure (decide (__v133 ≥ «deadline»)))) then
-          «outcome» := "timeout"
-          break
-    pure ()
-  finally
-    if (← (do let __v135 ← (do let __v134 ← Py.ext "subprocess.Popen.poll" [«child»]; (Py.fromValue __v134 : Py.M (Option Int))); pure (__v135.isNone))) then
-      let _ ← (do let __v136 ← Py.ext "subprocess.Popen.kill" [«child»]; (Py.fromValue __v136 : Py.M Unit))
-    let _ ← (do let __v137 ← Py.ext "subprocess.Popen.wait" [«child»]; (Py.fromValue __v137 : Py.M Int))
-    if !«held».isNone then
-      let _ ← (do let __o := «held»; match __o with | .ref "logic.session.Session" _ => (do (do let __v138 ← Py.«logic».«session».«Session».«close» __o true; pure ((Py.toValue (__v138 : Unit))))) | .handle __c _ => (do let __f ← Py.ext (__c ++ ".close") [__o]; Py.callValueKw __f [] []) | .none => Py.builtinRaise "AttributeError" "'NoneType' object has no attribute 'close'" | __v => Py.Value.castError "the method close of a value, dynamically" __v)
-    if (← (do let __v140 ← (do let __v139 ← Py.ext "threading.Thread.ident" [«reader»]; (Py.fromValue __v139 : Py.M (Option Int))); pure (__v140.isSome))) then
-      let _ ← (do let __v141 ← Py.ext "threading.Thread.join" [«reader», (Py.Value.dict [(Py.Value.str "timeout", (Py.toValue (5 : Int)))])]; (Py.fromValue __v141 : Py.M Unit))
-    if (← (do let __v143 ← (do let __v142 ← Py.ext "threading.Thread.ident" [«writer»]; (Py.fromValue __v142 : Py.M (Option Int))); pure (__v143.isSome))) then
-      let _ ← (do let __v144 ← Py.ext "threading.Thread.join" [«writer», (Py.Value.dict [(Py.Value.str "timeout", (Py.toValue (5 : Int)))])]; (Py.fromValue __v144 : Py.M Unit))
-    if (← (do if (← (do let __v145 ← Py.ext "subprocess.Popen.stdout" [«child»]; pure (!__v145.isNone))) then (do let __v147 ← (do let __v146 ← Py.ext "threading.Thread.is_alive" [«reader»]; (Py.fromValue __v146 : Py.M Bool)); pure ((!__v147))) else pure false)) then
-      let _ ← (do let __v149 ← (do let __v148 ← Py.ext "subprocess.Popen.stdout" [«child»]; Py.ext "typing.IO.close" [__v148]); (Py.fromValue __v149 : Py.M Unit))
-  if (← (do if (← Py.__eq__ «outcome» "done") then (do let __v150 ← Py.ext "subprocess.Popen.returncode" [«child»]; pure ((__v150 != (Py.toValue (0 : Int))))) else pure false)) then
-    «outcome» := "failed"
-  return ((Py.List.slice «hits» none (some «cap»)), «outcome»)
+def Py.«tui».«commands».«_status» («app» : Py.Value) («argument» : String) : Py.M Bool := do
+  let _ ← Py.«tui».«app».«App».«print_status» «app»
+  return true

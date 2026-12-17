@@ -4,19 +4,22 @@ import PyExtracted.Object
 import PyExtracted.Builtins
 import PyExtracted.Src.Logic.Common.Allowances
 import PyExtracted.Src.Logic.Common.Approval
+import PyExtracted.Src.Logic.Common.Cancel
 import PyExtracted.Src.Logic.Common.Memory
 import PyExtracted.Src.Logic.Common.Sandbox
 import PyExtracted.Src.Logic.Common.Workspace
 import PyExtracted.Src.Logic.Connections
 import PyExtracted.Src.Logic.Credentials
+import PyExtracted.Src.Logic.Inference.Base
 import PyExtracted.Src.Logic.Inference.Catalog
 import PyExtracted.Src.Logic.Inference.Context_advice
 import PyExtracted.Src.Logic.Inference.Discovery
-import PyExtracted.Src.Logic.Inference.Ollama
+import PyExtracted.Src.Logic.Inference.Ollama_chat
 import PyExtracted.Src.Logic.Inference.Registry
 import PyExtracted.Src.Logic.Inference.Settings
 import PyExtracted.Src.Logic.Inference.Types
 import PyExtracted.Src.Logic.Requirements
+import PyExtracted.Src.Logic.Settings
 import PyExtracted.Src.Logic.Tiers
 import PyExtracted.Src.Logic.Workflows.Review
 import PyExtracted.Src.Logic.Workflows.Verdict
@@ -30,182 +33,29 @@ import PyExtracted.Src.Gui.Automation.Part05
 import PyExtracted.Src.Gui.Automation.Part06
 import PyExtracted.Src.Gui.Automation.Part07
 import PyExtracted.Src.Gui.Automation.Part08
+import PyExtracted.Src.Gui.Automation.Part10
+import PyExtracted.Src.Gui.Automation.Part12
+import PyExtracted.Src.Gui.Automation.Part14
 import PyExtracted.Src.Gui.Automation.Part15
 import PyExtracted.Src.Gui.Automation.Part16
 import PyExtracted.Src.Gui.Automation.Part17
 import PyExtracted.Src.Gui.Automation.Part18
+import PyExtracted.Src.Gui.Automation.Part23
+import PyExtracted.Src.Gui.Automation.Part26
 import PyExtracted.Src.Gui.Automation.Part27
 import PyExtracted.Src.Gui.Automation.Part28
 import PyExtracted.Src.Gui.Automation.Part29
+import PyExtracted.Src.Gui.Automation.Part36
 import PyExtracted.Src.Gui.Automation.Part37
-import PyExtracted.Src.Gui.Automation.Part39
+import PyExtracted.Src.Gui.Automation.Part38
 import PyExtracted.Src.Gui.Automation.Part40
 import PyExtracted.Src.Gui.Automation.Part41
+import PyExtracted.Src.Gui.Automation.Part42
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
--- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
-def Py.«logic».«workflows».«staged».«_object_ends» («words» : (List String)) («i» : Int) : Py.M Bool := do
-  let mut «i» := «i»
-  «i» := (← Py.«logic».«workflows».«staged».«_skip» «words» «i»)
-  if (← (do if (← (do let __v1 ← Py.len «words»; pure (decide («i» < __v1)))) then (do let __v2 ← Py.List.getItem «words» «i»; pure (([Py.«logic».«workflows».«staged».«_DETERMINERS».1, Py.«logic».«workflows».«staged».«_DETERMINERS».2.1, Py.«logic».«workflows».«staged».«_DETERMINERS».2.2.1, Py.«logic».«workflows».«staged».«_DETERMINERS».2.2.2].contains __v2))) else pure false)) then
-    «i» := (← Py.«logic».«workflows».«staged».«_skip» «words» («i» + 1))
-  if (← (do if (← (do let __v3 ← Py.len «words»; pure (decide («i» < __v3)))) then (do let __v4 ← Py.List.getItem «words» «i»; pure ((← Py.__eq__ __v4 "source"))) else pure false)) then
-    «i» := (← Py.«logic».«workflows».«staged».«_skip» «words» («i» + 1))
-  return (← (do if (← (do let __v5 ← Py.len «words»; pure (decide («i» < __v5)))) then (do if (← (do let __v6 ← Py.List.getItem «words» «i»; pure (([Py.«logic».«workflows».«staged».«_OBJECTS».1, Py.«logic».«workflows».«staged».«_OBJECTS».2.1, Py.«logic».«workflows».«staged».«_OBJECTS».2.2.1, Py.«logic».«workflows».«staged».«_OBJECTS».2.2.2.1, Py.«logic».«workflows».«staged».«_OBJECTS».2.2.2.2.1, Py.«logic».«workflows».«staged».«_OBJECTS».2.2.2.2.2.1, Py.«logic».«workflows».«staged».«_OBJECTS».2.2.2.2.2.2.1, Py.«logic».«workflows».«staged».«_OBJECTS».2.2.2.2.2.2.2].contains __v6)))) then Py.«logic».«workflows».«staged».«_ends» «words» («i» + 1) else pure false) else pure false))
-
-def Py.«logic».«common».«tools».«shell».«_split_heredocs» («command» : String) : Py.M (String × (List (String × String))) := do
-  let mut «kept» : (List String) := default
-  let mut «found» : (List (Int × String)) := default
-  let mut «pending» : (List (String × Bool × Int)) := default
-  let mut «_ds_13» : Int := default
-  let mut «_ds_14» : Int := default
-  let mut «index» : Int := default
-  let mut «length» : Int := default
-  let mut «quote» : String := default
-  let mut «word_start» : Bool := default
-  let mut «char» : String := default
-  let mut «ansi» : Bool := default
-  let mut «end» : Int := default
-  let mut «start» : Int := default
-  let mut «strip_tabs» : Bool := default
-  let mut «delimiter» : (Option String) := default
-  let mut «lines» : (List String) := default
-  let mut «line» : String := default
-  let mut «text» : String := default
-  if (([Py.«logic».«common».«tools».«shell».«_NESTED_SYNTAX».1, Py.«logic».«common».«tools».«shell».«_NESTED_SYNTAX».2.1, Py.«logic».«common».«tools».«shell».«_NESTED_SYNTAX».2.2.1, Py.«logic».«common».«tools».«shell».«_NESTED_SYNTAX».2.2.2.1, Py.«logic».«common».«tools».«shell».«_NESTED_SYNTAX».2.2.2.2.1, Py.«logic».«common».«tools».«shell».«_NESTED_SYNTAX».2.2.2.2.2].map (fun «mark» => (Py.toValue ((Py.Str.contains «command» «mark») : Bool)))).any Py.truthy) then
-    return («command», [])
-  «kept» := []
-  «found» := []
-  «pending» := []
-  «_ds_13» := 0
-  «_ds_14» := (← Py.len «command»)
-  «index» := «_ds_13»
-  «length» := «_ds_14»
-  «quote» := ""
-  «word_start» := true
-  for _ in Py.forever do
-    if !(decide («index» < «length»)) then break
-    «char» := (← Py.Str.getItem «command» «index»)
-    if (← Py.__bool__ «quote») then
-      «kept» := «kept» ++ [«char»]
-      «index» := («index» + 1)
-      if (← (do if (← (do pure (!(← Py.__eq__ «quote» "'")))) then (do let __v1 ← Py.__eq__ «char» "\\"; pure ((__v1 && (decide («index» < «length»))))) else pure false)) then
-        «kept» := (← (do let __v2 ← Py.Str.getItem «command» «index»; pure («kept» ++ [__v2])))
-        «index» := («index» + 1)
-      else
-        if (← (do let __v3 ← Py.Str.getItem «quote» (-1); pure ((← Py.__eq__ «char» __v3)))) then
-          «quote» := ""
-      continue
-    if (← (do let __v4 ← Py.__eq__ «char» "\\"; pure ((__v4 && (decide ((«index» + 1) < «length»)))))) then
-      if (← (do let __v5 ← Py.Str.getItem «command» («index» + 1); pure (!(← Py.__eq__ __v5 "\n")))) then
-        «word_start» := false
-      «kept» := «kept» ++ [(Py.Str.slice «command» (some «index») (some («index» + 2)))]
-      «index» := («index» + 2)
-      continue
-    if (Py.Str.contains "'\"" «char») then
-      «ansi» := (← (do if (← Py.__eq__ «char» "'") then (do if decide («index» > 0) then (do let __v6 ← Py.Str.getItem «command» («index» - 1); pure ((← Py.__eq__ __v6 "$"))) else pure false) else pure false))
-      «quote» := (if «ansi» then "$'" else «char»)
-      «kept» := «kept» ++ [«char»]
-      «index» := («index» + 1)
-      «word_start» := false
-      continue
-    if (← (do let __v7 ← Py.__eq__ «char» "#"; pure ((__v7 && «word_start»)))) then
-      «end» := (Py.Str.findIn «command» "\n" (some «index») none)
-      «end» := (if decide («end» < 0) then «length» else «end»)
-      «kept» := «kept» ++ [(Py.Str.slice «command» (some «index») (some «end»))]
-      «index» := «end»
-      continue
-    if (Py.Str.startswithFrom «command» "<<<" «index») then
-      «kept» := «kept» ++ ["<<<"]
-      «index» := («index» + 3)
-      «word_start» := true
-      continue
-    if (Py.Str.startswithFrom «command» "<<" «index») then
-      «start» := («index» + 2)
-      «strip_tabs» := (Py.Str.startswithFrom «command» "-" «start»)
-      if «strip_tabs» then
-        «start» := («start» + 1)
-      for _ in Py.forever do
-        if !(← (do if (decide («start» < «length»)) then (do let __v8 ← Py.Str.getItem «command» «start»; pure ((Py.Str.contains " \t" __v8))) else pure false)) then break
-        «start» := («start» + 1)
-      let __t9 ← Py.«logic».«common».«tools».«shell».«_delimiter» «command» «start»
-      «delimiter» := __t9.1
-      «end» := __t9.2
-      if «delimiter».isNone then
-        «kept» := «kept» ++ ["<<"]
-        «index» := («index» + 2)
-        «word_start» := true
-        continue
-      if (← (do let __v11 ← (do let __v10 ← Py.len «found»; pure ((__v10 + («pending».length : Int)))); pure (decide (__v11 ≥ Py.«logic».«common».«tools».«shell».«_MAX_HEREDOCS»)))) then
-        return («command», [])
-      «pending» := (← (do let __v20 ← (do let __v19 ← (do let __v18 ← (do ((← «kept».mapM (fun (__k15 : String) => ((do let __v16 ← Py.len __k15; pure ((Py.toValue (__v16 : Int)))) : Py.M Py.Value)))).mapM (fun __x17 => (Py.fromValue __x17 : Py.M Int))); pure ((Py.sum __v18))); pure (((Py.narrow «delimiter»), «strip_tabs», __v19))); pure («pending» ++ [__v20])))
-      «kept» := «kept» ++ [(Py.Str.slice «command» (some «index») (some «end»))]
-      «index» := «end»
-      «word_start» := false
-      continue
-    if (← Py.__eq__ «char» "\n") then
-      «kept» := «kept» ++ [«char»]
-      «index» := («index» + 1)
-      «word_start» := true
-      for __it in «pending» do
-        «delimiter» := (some (__it : (String × Bool × Int)).1)
-        «strip_tabs» := ((__it : (String × Bool × Int)).2.1)
-        let «offset» := (__it : (String × Bool × Int)).2.2
-        «lines» := []
-        for _ in Py.forever do
-          if !(decide («index» < «length»)) then break
-          «end» := (Py.Str.findIn «command» "\n" (some «index») none)
-          «line» := (Py.Str.slice «command» (some «index») (some (if decide («end» < 0) then «length» else «end»)))
-          «index» := (if decide («end» < 0) then «length» else («end» + 1))
-          if (← Py.__eq__ (if «strip_tabs» then (Py.Str.lstripChars «line» "\t") else «line») (Py.narrow «delimiter»)) then
-            break
-          «lines» := «lines» ++ [«line»]
-        «found» := «found» ++ [(«offset», (Py.Str.join "\n" «lines»))]
-      «pending» := []
-      continue
-    «word_start» := (Py.Str.contains " \t;&|()<>" «char»)
-    «kept» := «kept» ++ [«char»]
-    «index» := («index» + 1)
-  «text» := (Py.Str.join "" «kept»)
-  return (← (do let __v22 ← (List.flatten <$> («found»).mapM (fun («offset», «body») => ((fun __x => [__x]) <$> (do let __v21 ← Py.«logic».«common».«tools».«shell».«_heredoc_program» «text» «offset»; pure ((__v21, «body»)))))); pure ((«text», __v22))))
-
-def Py.«logic».«workflows».«run_changes».«_differs» («change» : Py.«logic».«common».«changes».«FileChange») : Py.M Bool := do
-  if «change».«restorable» then
-    return (← (do pure (!(← Py.__eq__ «change».«before» «change».«after»))))
-  return (← (do if (← (do let __v2 ← (do let __v1 ← Py.«logic».«common».«changes».«FileChange».«original» «change»; pure (Py.truthy __v1)); pure (!__v2))) then pure true else (do let __v3 ← Py.«logic».«common».«changes».«FileChange».«original» «change»; pure (!(← Py.__eq__ __v3 «change».«after_print»)))))
-
-def Py.«logic».«session».«Session».«_loaded_window» [Py.Funcs] («self» : Py.Value) : Py.M (Option Py.«logic».«inference».«catalog».«LoadedWindow») := do
-  let mut «catalog» : Py.Value := default
-  try
-    «catalog» := (← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_inference"; (Py.fromValue __v2 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); Py.«logic».«inference».«registry».«create_model_catalog» __v3))
-    if (← (do let __v4 ← (do let __v := «catalog»; match __v with | .handle _ _ => Py.Value.castError "a runtime Protocol check of an outside object" __v | _ => pure (Py.Value.isa __v "logic.inference.ollama.OllamaCatalog")); pure ((!__v4)))) then
-      return none
-    return (← (do let __v12 ← (do let __o := «catalog»; match __o with | .ref "logic.inference.ollama.OllamaCatalog" _ => (do (do let __v11 ← (do let __v10 ← (do let __v9 ← (do let __v8 ← Py.getAttr «self» "_inference"; (Py.fromValue __v8 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v9.«model»)); Py.«logic».«inference».«ollama».«OllamaCatalog».«loaded_window» __o __v10); pure ((Py.toValue (__v11 : (Option Py.«logic».«inference».«catalog».«LoadedWindow»)))))) | .handle __c _ => (do let __f ← Py.ext (__c ++ ".loaded_window") [__o]; let __a0 ← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "_inference"; (Py.fromValue __v5 : Py.M Py.«logic».«inference».«settings».«InferenceSettings»)); pure (__v6.«model»)); pure ((Py.toValue (__v7 : String)))); Py.callValueKw __f [__a0] []) | .none => Py.builtinRaise "AttributeError" "'NoneType' object has no attribute 'loaded_window'" | __v => Py.Value.castError "the method loaded_window of a value, dynamically" __v); (Py.fromValue __v12 : Py.M (Option Py.«logic».«inference».«catalog».«LoadedWindow»))))
-  catch __e1 =>
-    if __e1.isa "Exception" then
-      return none
-    else
-      throw __e1
-  return none
-
-def Py.«logic».«common».«processes».«BackgroundProcess».«to_dict» («self» : Py.Value) : Py.M (Py.Dict String Py.Value) := do
-  let __cm1 ← Py.getAttr «self» "_lock"
-  let _ ← Py.ext "_thread.LockType.__enter__" [__cm1]
-  let __tok1 ← Py.token
-  try
-    return (← (do let __v30 ← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "id"; (Py.fromValue __v2 : Py.M String)); pure ((Py.toValue (__v3 : String)))); let __v31 ← (do let __v5 ← (do let __v4 ← Py.getAttr «self» "command"; (Py.fromValue __v4 : Py.M String)); pure ((Py.toValue (__v5 : String)))); let __v32 ← (do let __v7 ← (do let __v6 ← Py.getAttr «self» "shown_cwd"; (Py.fromValue __v6 : Py.M String)); pure ((Py.toValue (__v7 : String)))); let __v33 ← (do let __v8 ← Py.«logic».«common».«processes».«BackgroundProcess».«pid» «self»; pure ((Py.toValue (__v8 : (Option Int))))); let __v34 ← (do let __v10 ← (do let __v9 ← Py.getAttr «self» "_status"; (Py.fromValue __v9 : Py.M String)); pure ((Py.toValue (__v10 : String)))); let __v35 ← (do let __v12 ← (do let __v11 ← Py.getAttr «self» "exit_code"; (Py.fromValue __v11 : Py.M (Option Int))); pure ((Py.toValue (__v12 : (Option Int))))); let __v36 ← (do let __v14 ← (do let __v13 ← Py.getAttr «self» "started_at"; (Py.fromValue __v13 : Py.M Float)); pure ((Py.toValue (__v14 : Float)))); let __v37 ← (do let __v16 ← (do let __v15 ← Py.getAttr «self» "ended_at"; (Py.fromValue __v15 : Py.M (Option Float))); pure ((Py.toValue (__v16 : (Option Float))))); let __v38 ← (do let __v18 ← (do let __v17 ← Py.getAttr «self» "_total"; (Py.fromValue __v17 : Py.M Int)); pure ((Py.toValue (__v18 : Int)))); let __v39 ← (do let __v19 ← Py.«logic».«common».«processes».«BackgroundProcess».«_alive» «self»; pure ((Py.toValue (__v19 : Bool)))); let __v40 ← (do let __v25 ← (do let __v24 ← (do let __v23 ← (do let __v22 ← Py.getAttr «self» "origin"; (Py.fromValue __v22 : Py.M (Py.Dict String Py.Value))); (Py.fromValue (Py.toValue (__v23 : (Py.Dict String Py.Value))) : Py.M (Py.Dict Py.Value Py.Value))); pure ((Py.Dict.ofList ((__v24.entries))))); pure ((Py.toValue (__v25 : (Py.Dict Py.Value Py.Value))))); let __v41 ← (do let __v29 ← (do pure ((← (do let __v27 ← Py.getAttr «self» "_links"; (Py.fromValue __v27 : Py.M (List String)))).map (fun __x28 => (Py.toValue (__x28 : String))))); pure ((Py.toValue (__v29 : (List Py.Value))))); pure ((Py.Dict.ofList [("id", __v30), ("command", __v31), ("cwd", __v32), ("pid", __v33), ("status", __v34), ("exit_code", __v35), ("started_at", __v36), ("ended_at", __v37), ("lines", __v38), ("alive", __v39), ("origin", __v40), ("links", __v41)]))))
-    pure ()
-  catch __e1 =>
-    Py.markExited __tok1
-    if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
-      throw __e1
-  finally
-    if !(← Py.exitedQ __tok1) then
-      let _ ← Py.ext "_thread.LockType.__exit__" [__cm1, Py.Value.none]
-  Py.builtinRaise "RuntimeError" "fell off the end"
-
+-- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.prompt_overrides, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
 def Py.«logic».«tuning».«_merged» («defaults» : Py.Value) («overrides» : Py.Value) («label» : String) : Py.M Py.Value := do
   let mut «valid» : (List String) := default
   let mut «unknown» : (List Py.Value) := default
@@ -230,7 +80,7 @@ def Py.«logic».«tuning».«_merged» («defaults» : Py.Value) («overrides»
         (do let __x0 ← (do let __v15 ← Py.Value.strM «key»; let __v16 ← Py.__repr__ «value»; pure (("'" ++ «label» ++ "." ++ __v15 ++ "' must be a " ++ (Py.Value.className «current») ++ ", got " ++ __v16))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
       else
         throw __e11
-  return (← (do let __o := «defaults»; let __kws := («coerced».entries.map fun (k, v) => (k, Py.toValue v)); match __o with | .record "logic.automation.CommandResult" __fs => (do let __fs2 ← Py.Value.replaceFields "CommandResult" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.automation.CommandResult" __fs2) : Py.M Py.«logic».«automation».«CommandResult»); pure (Py.toValue __u)) | .record "logic.automation.CronCadence" __fs => (do let __fs2 ← Py.Value.replaceFields "CronCadence" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.automation.CronCadence" __fs2) : Py.M Py.«logic».«automation».«CronCadence»); pure (Py.toValue __u)) | .record "logic.automation.Due" __fs => (do let __fs2 ← Py.Value.replaceFields "Due" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.automation.Due" __fs2) : Py.M Py.«logic».«automation».«Due»); pure (Py.toValue __u)) | .record "logic.automation.IntervalCadence" __fs => (do let __fs2 ← Py.Value.replaceFields "IntervalCadence" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.automation.IntervalCadence" __fs2) : Py.M Py.«logic».«automation».«IntervalCadence»); pure (Py.toValue __u)) | .record "logic.automation.Observation" __fs => (do let __fs2 ← Py.Value.replaceFields "Observation" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.automation.Observation" __fs2) : Py.M Py.«logic».«automation».«Observation»); pure (Py.toValue __u)) | .record "logic.automation.WatchOutcome" __fs => (do let __fs2 ← Py.Value.replaceFields "WatchOutcome" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.automation.WatchOutcome" __fs2) : Py.M Py.«logic».«automation».«WatchOutcome»); pure (Py.toValue __u)) | .record "logic.classifier.Classification" __fs => (do let __fs2 ← Py.Value.replaceFields "Classification" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.classifier.Classification" __fs2) : Py.M Py.«logic».«classifier».«Classification»); pure (Py.toValue __u)) | .record "logic.common.agent.AgentResult" __fs => (do let __fs2 ← Py.Value.replaceFields "AgentResult" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.agent.AgentResult" __fs2) : Py.M Py.«logic».«common».«agent».«AgentResult»); pure (Py.toValue __u)) | .record "logic.common.allowances.Allowance" __fs => (do let __fs2 ← Py.Value.replaceFields "Allowance" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.allowances.Allowance" __fs2) : Py.M Py.«logic».«common».«allowances».«Allowance»); pure (Py.toValue __u)) | .record "logic.common.allowances.AllowanceOffer" __fs => (do let __fs2 ← Py.Value.replaceFields "AllowanceOffer" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.allowances.AllowanceOffer" __fs2) : Py.M Py.«logic».«common».«allowances».«AllowanceOffer»); pure (Py.toValue __u)) | .record "logic.common.approval.ApprovalDecision" __fs => (do let __fs2 ← Py.Value.replaceFields "ApprovalDecision" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.approval.ApprovalDecision" __fs2) : Py.M Py.«logic».«common».«approval».«ApprovalDecision»); pure (Py.toValue __u)) | .record "logic.common.approval.ApprovalPolicy" __fs => (do let __fs2 ← Py.Value.replaceFields "ApprovalPolicy" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.approval.ApprovalPolicy" __fs2) : Py.M Py.«logic».«common».«approval».«ApprovalPolicy»); pure (Py.toValue __u)) | .record "logic.common.approval.ApprovalRequest" __fs => (do let __fs2 ← Py.Value.replaceFields "ApprovalRequest" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.approval.ApprovalRequest" __fs2) : Py.M Py.«logic».«common».«approval».«ApprovalRequest»); pure (Py.toValue __u)) | .record "logic.common.browse.FileText" __fs => (do let __fs2 ← Py.Value.replaceFields "FileText" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.browse.FileText" __fs2) : Py.M Py.«logic».«common».«browse».«FileText»); pure (Py.toValue __u)) | .record "logic.common.changes.FileChange" __fs => (do let __fs2 ← Py.Value.replaceFields "FileChange" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.changes.FileChange" __fs2) : Py.M Py.«logic».«common».«changes».«FileChange»); pure (Py.toValue __u)) | .record "logic.common.changes.RevertReport" __fs => (do let __fs2 ← Py.Value.replaceFields "RevertReport" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.changes.RevertReport" __fs2) : Py.M Py.«logic».«common».«changes».«RevertReport»); pure (Py.toValue __u)) | .record "logic.common.context.ContextMetrics" __fs => (do let __fs2 ← Py.Value.replaceFields "ContextMetrics" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.context.ContextMetrics" __fs2) : Py.M Py.«logic».«common».«context».«ContextMetrics»); pure (Py.toValue __u)) | .record "logic.common.context.PreparedRequest" __fs => (do let __fs2 ← Py.Value.replaceFields "PreparedRequest" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.context.PreparedRequest" __fs2) : Py.M Py.«logic».«common».«context».«PreparedRequest»); pure (Py.toValue __u)) | .record "logic.common.events.Event" __fs => (do let __fs2 ← Py.Value.replaceFields "Event" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.events.Event" __fs2) : Py.M Py.«logic».«common».«events».«Event»); pure (Py.toValue __u)) | .record "logic.common.memory.Attempt" __fs => (do let __fs2 ← Py.Value.replaceFields "Attempt" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.memory.Attempt" __fs2) : Py.M Py.«logic».«common».«memory».«Attempt»); pure (Py.toValue __u)) | .record "logic.common.memory.Exchange" __fs => (do let __fs2 ← Py.Value.replaceFields "Exchange" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.memory.Exchange" __fs2) : Py.M Py.«logic».«common».«memory».«Exchange»); pure (Py.toValue __u)) | .record "logic.common.processes.OutputSlice" __fs => (do let __fs2 ← Py.Value.replaceFields "OutputSlice" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.processes.OutputSlice" __fs2) : Py.M Py.«logic».«common».«processes».«OutputSlice»); pure (Py.toValue __u)) | .record "logic.common.sandbox.Mount" __fs => (do let __fs2 ← Py.Value.replaceFields "Mount" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.sandbox.Mount" __fs2) : Py.M Py.«logic».«common».«sandbox».«Mount»); pure (Py.toValue __u)) | .record "logic.common.sandbox.SandboxSettings" __fs => (do let __fs2 ← Py.Value.replaceFields "SandboxSettings" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.sandbox.SandboxSettings" __fs2) : Py.M Py.«logic».«common».«sandbox».«SandboxSettings»); let _ ← Py.«logic».«common».«sandbox».«SandboxSettings».«__post_init__» __u; pure (Py.toValue __u)) | .record "logic.common.sandbox.SandboxStatus" __fs => (do let __fs2 ← Py.Value.replaceFields "SandboxStatus" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.sandbox.SandboxStatus" __fs2) : Py.M Py.«logic».«common».«sandbox».«SandboxStatus»); pure (Py.toValue __u)) | .record "logic.common.sandbox._Inputs" __fs => (do let __fs2 ← Py.Value.replaceFields "_Inputs" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.sandbox._Inputs" __fs2) : Py.M Py.«logic».«common».«sandbox».«_Inputs»); pure (Py.toValue __u)) | .record "logic.common.tools.editing._Replacement" __fs => (do let __fs2 ← Py.Value.replaceFields "_Replacement" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.tools.editing._Replacement" __fs2) : Py.M Py.«logic».«common».«tools».«editing».«_Replacement»); pure (Py.toValue __u)) | .record "logic.common.trace.RunTrace" __fs => (do let __fs2 ← Py.Value.replaceFields "RunTrace" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.trace.RunTrace" __fs2) : Py.M Py.«logic».«common».«trace».«RunTrace»); pure (Py.toValue __u)) | .record "logic.common.workspace.SettingsFolder" __fs => (do let __fs2 ← Py.Value.replaceFields "SettingsFolder" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.workspace.SettingsFolder" __fs2) : Py.M Py.«logic».«common».«workspace».«SettingsFolder»); pure (Py.toValue __u)) | .record "logic.common.workspace.Workspace" __fs => (do let __fs2 ← Py.Value.replaceFields "Workspace" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.workspace.Workspace" __fs2) : Py.M Py.«logic».«common».«workspace».«Workspace»); pure (Py.toValue __u)) | .record "logic.config.AutoSEConfig" __fs => (do let __fs2 ← Py.Value.replaceFields "AutoSEConfig" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.config.AutoSEConfig" __fs2) : Py.M Py.«logic».«config».«AutoSEConfig»); pure (Py.toValue __u)) | .record "logic.connections.Connection" __fs => (do let __fs2 ← Py.Value.replaceFields "Connection" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.connections.Connection" __fs2) : Py.M Py.«logic».«connections».«Connection»); pure (Py.toValue __u)) | .record "logic.credentials.KeyView" __fs => (do let __fs2 ← Py.Value.replaceFields "KeyView" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.credentials.KeyView" __fs2) : Py.M Py.«logic».«credentials».«KeyView»); pure (Py.toValue __u)) | .record "logic.diagnostics.Diagnosis" __fs => (do let __fs2 ← Py.Value.replaceFields "Diagnosis" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.diagnostics.Diagnosis" __fs2) : Py.M Py.«logic».«diagnostics».«Diagnosis»); pure (Py.toValue __u)) | .record "logic.followups.FollowUp" __fs => (do let __fs2 ← Py.Value.replaceFields "FollowUp" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.followups.FollowUp" __fs2) : Py.M Py.«logic».«followups».«FollowUp»); pure (Py.toValue __u)) | .record "logic.inference.catalog.LoadedWindow" __fs => (do let __fs2 ← Py.Value.replaceFields "LoadedWindow" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.inference.catalog.LoadedWindow" __fs2) : Py.M Py.«logic».«inference».«catalog».«LoadedWindow»); pure (Py.toValue __u)) | .record "logic.inference.catalog.ModelInfo" __fs => (do let __fs2 ← Py.Value.replaceFields "ModelInfo" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.inference.catalog.ModelInfo" __fs2) : Py.M Py.«logic».«inference».«catalog».«ModelInfo»); pure (Py.toValue __u)) | .record "logic.inference.context_advice.ContextAdvice" __fs => (do let __fs2 ← Py.Value.replaceFields "ContextAdvice" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.inference.context_advice.ContextAdvice" __fs2) : Py.M Py.«logic».«inference».«context_advice».«ContextAdvice»); pure (Py.toValue __u)) | .record "logic.inference.context_advice.WindowChoice" __fs => (do let __fs2 ← Py.Value.replaceFields "WindowChoice" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.inference.context_advice.WindowChoice" __fs2) : Py.M Py.«logic».«inference».«context_advice».«WindowChoice»); pure (Py.toValue __u)) | .record "logic.inference.discovery.DetectedRuntime" __fs => (do let __fs2 ← Py.Value.replaceFields "DetectedRuntime" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.inference.discovery.DetectedRuntime" __fs2) : Py.M Py.«logic».«inference».«discovery».«DetectedRuntime»); pure (Py.toValue __u)) | .record "logic.inference.registry.Provider" __fs => (do let __fs2 ← Py.Value.replaceFields "Provider" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.inference.registry.Provider" __fs2) : Py.M Py.«logic».«inference».«registry».«Provider»); pure (Py.toValue __u)) | .record "logic.inference.settings.InferenceSettings" __fs => (do let __fs2 ← Py.Value.replaceFields "InferenceSettings" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.inference.settings.InferenceSettings" __fs2) : Py.M Py.«logic».«inference».«settings».«InferenceSettings»); let __u ← Py.«logic».«inference».«settings».«InferenceSettings».«__post_init__» __u; pure (Py.toValue __u)) | .record "logic.inference.types.CompletionResult" __fs => (do let __fs2 ← Py.Value.replaceFields "CompletionResult" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.inference.types.CompletionResult" __fs2) : Py.M Py.«logic».«inference».«types».«CompletionResult»); pure (Py.toValue __u)) | .record "logic.inference.types.StreamChunk" __fs => (do let __fs2 ← Py.Value.replaceFields "StreamChunk" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.inference.types.StreamChunk" __fs2) : Py.M Py.«logic».«inference».«types».«StreamChunk»); pure (Py.toValue __u)) | .record "logic.inference.types.ToolCall" __fs => (do let __fs2 ← Py.Value.replaceFields "ToolCall" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.inference.types.ToolCall" __fs2) : Py.M Py.«logic».«inference».«types».«ToolCall»); pure (Py.toValue __u)) | .record "logic.inference.types.Usage" __fs => (do let __fs2 ← Py.Value.replaceFields "Usage" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.inference.types.Usage" __fs2) : Py.M Py.«logic».«inference».«types».«Usage»); pure (Py.toValue __u)) | .record "logic.persistence.QueuedRequest" __fs => (do let __fs2 ← Py.Value.replaceFields "QueuedRequest" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.persistence.QueuedRequest" __fs2) : Py.M Py.«logic».«persistence».«QueuedRequest»); pure (Py.toValue __u)) | .record "logic.persistence.SessionRecord" __fs => (do let __fs2 ← Py.Value.replaceFields "SessionRecord" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.persistence.SessionRecord" __fs2) : Py.M Py.«logic».«persistence».«SessionRecord»); pure (Py.toValue __u)) | .record "logic.persistence.TurnRecord" __fs => (do let __fs2 ← Py.Value.replaceFields "TurnRecord" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.persistence.TurnRecord" __fs2) : Py.M Py.«logic».«persistence».«TurnRecord»); pure (Py.toValue __u)) | .record "logic.requirements.Requirement" __fs => (do let __fs2 ← Py.Value.replaceFields "Requirement" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.requirements.Requirement" __fs2) : Py.M Py.«logic».«requirements».«Requirement»); pure (Py.toValue __u)) | .record "logic.session.RecordedModel" __fs => (do let __fs2 ← Py.Value.replaceFields "RecordedModel" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.session.RecordedModel" __fs2) : Py.M Py.«logic».«session».«RecordedModel»); pure (Py.toValue __u)) | .record "logic.session.SessionSetup" __fs => (do let __fs2 ← Py.Value.replaceFields "SessionSetup" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.session.SessionSetup" __fs2) : Py.M Py.«logic».«session».«SessionSetup»); pure (Py.toValue __u)) | .record "logic.session.Turn" __fs => (do let __fs2 ← Py.Value.replaceFields "Turn" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.session.Turn" __fs2) : Py.M Py.«logic».«session».«Turn»); pure (Py.toValue __u)) | .record "logic.tiers.TierSpec" __fs => (do let __fs2 ← Py.Value.replaceFields "TierSpec" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.tiers.TierSpec" __fs2) : Py.M Py.«logic».«tiers».«TierSpec»); pure (Py.toValue __u)) | .record "logic.tuning.ClassifierTuning" __fs => (do let __fs2 ← Py.Value.replaceFields "ClassifierTuning" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.tuning.ClassifierTuning" __fs2) : Py.M Py.«logic».«tuning».«ClassifierTuning»); pure (Py.toValue __u)) | .record "logic.tuning.ContextTuning" __fs => (do let __fs2 ← Py.Value.replaceFields "ContextTuning" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.tuning.ContextTuning" __fs2) : Py.M Py.«logic».«tuning».«ContextTuning»); pure (Py.toValue __u)) | .record "logic.tuning.EditingTuning" __fs => (do let __fs2 ← Py.Value.replaceFields "EditingTuning" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.tuning.EditingTuning" __fs2) : Py.M Py.«logic».«tuning».«EditingTuning»); pure (Py.toValue __u)) | .record "logic.tuning.SessionTuning" __fs => (do let __fs2 ← Py.Value.replaceFields "SessionTuning" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.tuning.SessionTuning" __fs2) : Py.M Py.«logic».«tuning».«SessionTuning»); pure (Py.toValue __u)) | .record "logic.tuning.ShellTuning" __fs => (do let __fs2 ← Py.Value.replaceFields "ShellTuning" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.tuning.ShellTuning" __fs2) : Py.M Py.«logic».«tuning».«ShellTuning»); pure (Py.toValue __u)) | .record "logic.tuning.TierBounds" __fs => (do let __fs2 ← Py.Value.replaceFields "TierBounds" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.tuning.TierBounds" __fs2) : Py.M Py.«logic».«tuning».«TierBounds»); pure (Py.toValue __u)) | .record "logic.tuning.ToolOutputTuning" __fs => (do let __fs2 ← Py.Value.replaceFields "ToolOutputTuning" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.tuning.ToolOutputTuning" __fs2) : Py.M Py.«logic».«tuning».«ToolOutputTuning»); pure (Py.toValue __u)) | .record "logic.tuning.Tuning" __fs => (do let __fs2 ← Py.Value.replaceFields "Tuning" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.tuning.Tuning" __fs2) : Py.M Py.«logic».«tuning».«Tuning»); let __u ← Py.«logic».«tuning».«Tuning».«__post_init__» __u; pure (Py.toValue __u)) | .record "logic.tuning.WorkflowTuning" __fs => (do let __fs2 ← Py.Value.replaceFields "WorkflowTuning" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.tuning.WorkflowTuning" __fs2) : Py.M Py.«logic».«tuning».«WorkflowTuning»); pure (Py.toValue __u)) | .record "logic.workflows.base.WorkflowOutcome" __fs => (do let __fs2 ← Py.Value.replaceFields "WorkflowOutcome" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.workflows.base.WorkflowOutcome" __fs2) : Py.M Py.«logic».«workflows».«base».«WorkflowOutcome»); pure (Py.toValue __u)) | .record "logic.workflows.base.WorkflowRequest" __fs => (do let __fs2 ← Py.Value.replaceFields "WorkflowRequest" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.workflows.base.WorkflowRequest" __fs2) : Py.M Py.«logic».«workflows».«base».«WorkflowRequest»); pure (Py.toValue __u)) | .record "logic.workflows.review.PlanDecision" __fs => (do let __fs2 ← Py.Value.replaceFields "PlanDecision" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.workflows.review.PlanDecision" __fs2) : Py.M Py.«logic».«workflows».«review».«PlanDecision»); pure (Py.toValue __u)) | .record "logic.workflows.review.PlanReview" __fs => (do let __fs2 ← Py.Value.replaceFields "PlanReview" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.workflows.review.PlanReview" __fs2) : Py.M Py.«logic».«workflows».«review».«PlanReview»); pure (Py.toValue __u)) | .record "logic.workflows.run_changes.RunChanges" __fs => (do let __fs2 ← Py.Value.replaceFields "RunChanges" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.workflows.run_changes.RunChanges" __fs2) : Py.M Py.«logic».«workflows».«run_changes».«RunChanges»); pure (Py.toValue __u)) | .record "logic.workflows.staged.WorkflowBounds" __fs => (do let __fs2 ← Py.Value.replaceFields "WorkflowBounds" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.workflows.staged.WorkflowBounds" __fs2) : Py.M Py.«logic».«workflows».«staged».«WorkflowBounds»); pure (Py.toValue __u)) | .record "logic.workflows.stages.StageSpec" __fs => (do let __fs2 ← Py.Value.replaceFields "StageSpec" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.workflows.stages.StageSpec" __fs2) : Py.M Py.«logic».«workflows».«stages».«StageSpec»); pure (Py.toValue __u)) | .record "logic.workflows.verdict.Verdict" __fs => (do let __fs2 ← Py.Value.replaceFields "Verdict" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.workflows.verdict.Verdict" __fs2) : Py.M Py.«logic».«workflows».«verdict».«Verdict»); pure (Py.toValue __u)) | .record "tui.commands.Command" __fs => (do let __fs2 ← Py.Value.replaceFields "Command" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "tui.commands.Command" __fs2) : Py.M Py.«tui».«commands».«Command»); pure (Py.toValue __u)) | .record "tui.theme.Theme" __fs => (do let __fs2 ← Py.Value.replaceFields "Theme" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "tui.theme.Theme" __fs2) : Py.M Py.«tui».«theme».«Theme»); pure (Py.toValue __u)) | __v => Py.builtinRaise "TypeError" "replace() should be called on dataclass instances"))
+  return (← (do let __o := «defaults»; let __kws := («coerced».entries.map fun (k, v) => (k, Py.toValue v)); match __o with | .record "logic.automation.CommandResult" __fs => (do let __fs2 ← Py.Value.replaceFields "CommandResult" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.automation.CommandResult" __fs2) : Py.M Py.«logic».«automation».«CommandResult»); pure (Py.toValue __u)) | .record "logic.automation.CronCadence" __fs => (do let __fs2 ← Py.Value.replaceFields "CronCadence" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.automation.CronCadence" __fs2) : Py.M Py.«logic».«automation».«CronCadence»); pure (Py.toValue __u)) | .record "logic.automation.Due" __fs => (do let __fs2 ← Py.Value.replaceFields "Due" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.automation.Due" __fs2) : Py.M Py.«logic».«automation».«Due»); pure (Py.toValue __u)) | .record "logic.automation.IntervalCadence" __fs => (do let __fs2 ← Py.Value.replaceFields "IntervalCadence" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.automation.IntervalCadence" __fs2) : Py.M Py.«logic».«automation».«IntervalCadence»); pure (Py.toValue __u)) | .record "logic.automation.Observation" __fs => (do let __fs2 ← Py.Value.replaceFields "Observation" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.automation.Observation" __fs2) : Py.M Py.«logic».«automation».«Observation»); pure (Py.toValue __u)) | .record "logic.automation.WatchOutcome" __fs => (do let __fs2 ← Py.Value.replaceFields "WatchOutcome" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.automation.WatchOutcome" __fs2) : Py.M Py.«logic».«automation».«WatchOutcome»); pure (Py.toValue __u)) | .record "logic.classifier.Classification" __fs => (do let __fs2 ← Py.Value.replaceFields "Classification" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.classifier.Classification" __fs2) : Py.M Py.«logic».«classifier».«Classification»); pure (Py.toValue __u)) | .record "logic.common.agent.AgentResult" __fs => (do let __fs2 ← Py.Value.replaceFields "AgentResult" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.agent.AgentResult" __fs2) : Py.M Py.«logic».«common».«agent».«AgentResult»); pure (Py.toValue __u)) | .record "logic.common.allowances.Allowance" __fs => (do let __fs2 ← Py.Value.replaceFields "Allowance" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.allowances.Allowance" __fs2) : Py.M Py.«logic».«common».«allowances».«Allowance»); pure (Py.toValue __u)) | .record "logic.common.allowances.AllowanceOffer" __fs => (do let __fs2 ← Py.Value.replaceFields "AllowanceOffer" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.allowances.AllowanceOffer" __fs2) : Py.M Py.«logic».«common».«allowances».«AllowanceOffer»); pure (Py.toValue __u)) | .record "logic.common.approval.ApprovalDecision" __fs => (do let __fs2 ← Py.Value.replaceFields "ApprovalDecision" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.approval.ApprovalDecision" __fs2) : Py.M Py.«logic».«common».«approval».«ApprovalDecision»); pure (Py.toValue __u)) | .record "logic.common.approval.ApprovalPolicy" __fs => (do let __fs2 ← Py.Value.replaceFields "ApprovalPolicy" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.approval.ApprovalPolicy" __fs2) : Py.M Py.«logic».«common».«approval».«ApprovalPolicy»); pure (Py.toValue __u)) | .record "logic.common.approval.ApprovalRequest" __fs => (do let __fs2 ← Py.Value.replaceFields "ApprovalRequest" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.approval.ApprovalRequest" __fs2) : Py.M Py.«logic».«common».«approval».«ApprovalRequest»); pure (Py.toValue __u)) | .record "logic.common.browse.FileText" __fs => (do let __fs2 ← Py.Value.replaceFields "FileText" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.browse.FileText" __fs2) : Py.M Py.«logic».«common».«browse».«FileText»); pure (Py.toValue __u)) | .record "logic.common.changes.FileChange" __fs => (do let __fs2 ← Py.Value.replaceFields "FileChange" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.changes.FileChange" __fs2) : Py.M Py.«logic».«common».«changes».«FileChange»); pure (Py.toValue __u)) | .record "logic.common.changes.RevertReport" __fs => (do let __fs2 ← Py.Value.replaceFields "RevertReport" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.changes.RevertReport" __fs2) : Py.M Py.«logic».«common».«changes».«RevertReport»); pure (Py.toValue __u)) | .record "logic.common.context.ContextMetrics" __fs => (do let __fs2 ← Py.Value.replaceFields "ContextMetrics" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.context.ContextMetrics" __fs2) : Py.M Py.«logic».«common».«context».«ContextMetrics»); pure (Py.toValue __u)) | .record "logic.common.context.PreparedRequest" __fs => (do let __fs2 ← Py.Value.replaceFields "PreparedRequest" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.context.PreparedRequest" __fs2) : Py.M Py.«logic».«common».«context».«PreparedRequest»); pure (Py.toValue __u)) | .record "logic.common.events.Event" __fs => (do let __fs2 ← Py.Value.replaceFields "Event" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.events.Event" __fs2) : Py.M Py.«logic».«common».«events».«Event»); pure (Py.toValue __u)) | .record "logic.common.memory.Attempt" __fs => (do let __fs2 ← Py.Value.replaceFields "Attempt" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.memory.Attempt" __fs2) : Py.M Py.«logic».«common».«memory».«Attempt»); pure (Py.toValue __u)) | .record "logic.common.memory.Exchange" __fs => (do let __fs2 ← Py.Value.replaceFields "Exchange" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.memory.Exchange" __fs2) : Py.M Py.«logic».«common».«memory».«Exchange»); pure (Py.toValue __u)) | .record "logic.common.processes.OutputSlice" __fs => (do let __fs2 ← Py.Value.replaceFields "OutputSlice" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.processes.OutputSlice" __fs2) : Py.M Py.«logic».«common».«processes».«OutputSlice»); pure (Py.toValue __u)) | .record "logic.common.sandbox.Mount" __fs => (do let __fs2 ← Py.Value.replaceFields "Mount" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.sandbox.Mount" __fs2) : Py.M Py.«logic».«common».«sandbox».«Mount»); pure (Py.toValue __u)) | .record "logic.common.sandbox.SandboxSettings" __fs => (do let __fs2 ← Py.Value.replaceFields "SandboxSettings" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.sandbox.SandboxSettings" __fs2) : Py.M Py.«logic».«common».«sandbox».«SandboxSettings»); let _ ← Py.«logic».«common».«sandbox».«SandboxSettings».«__post_init__» __u; pure (Py.toValue __u)) | .record "logic.common.sandbox.SandboxStatus" __fs => (do let __fs2 ← Py.Value.replaceFields "SandboxStatus" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.sandbox.SandboxStatus" __fs2) : Py.M Py.«logic».«common».«sandbox».«SandboxStatus»); pure (Py.toValue __u)) | .record "logic.common.sandbox._Inputs" __fs => (do let __fs2 ← Py.Value.replaceFields "_Inputs" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.sandbox._Inputs" __fs2) : Py.M Py.«logic».«common».«sandbox».«_Inputs»); pure (Py.toValue __u)) | .record "logic.common.tools.editing._Replacement" __fs => (do let __fs2 ← Py.Value.replaceFields "_Replacement" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.tools.editing._Replacement" __fs2) : Py.M Py.«logic».«common».«tools».«editing».«_Replacement»); pure (Py.toValue __u)) | .record "logic.common.trace.RunTrace" __fs => (do let __fs2 ← Py.Value.replaceFields "RunTrace" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.trace.RunTrace" __fs2) : Py.M Py.«logic».«common».«trace».«RunTrace»); pure (Py.toValue __u)) | .record "logic.common.workspace.SettingsFolder" __fs => (do let __fs2 ← Py.Value.replaceFields "SettingsFolder" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.workspace.SettingsFolder" __fs2) : Py.M Py.«logic».«common».«workspace».«SettingsFolder»); pure (Py.toValue __u)) | .record "logic.common.workspace.Workspace" __fs => (do let __fs2 ← Py.Value.replaceFields "Workspace" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.common.workspace.Workspace" __fs2) : Py.M Py.«logic».«common».«workspace».«Workspace»); pure (Py.toValue __u)) | .record "logic.config.AutoSEConfig" __fs => (do let __fs2 ← Py.Value.replaceFields "AutoSEConfig" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.config.AutoSEConfig" __fs2) : Py.M Py.«logic».«config».«AutoSEConfig»); pure (Py.toValue __u)) | .record "logic.connections.Connection" __fs => (do let __fs2 ← Py.Value.replaceFields "Connection" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.connections.Connection" __fs2) : Py.M Py.«logic».«connections».«Connection»); pure (Py.toValue __u)) | .record "logic.credentials.KeyView" __fs => (do let __fs2 ← Py.Value.replaceFields "KeyView" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.credentials.KeyView" __fs2) : Py.M Py.«logic».«credentials».«KeyView»); pure (Py.toValue __u)) | .record "logic.diagnostics.Diagnosis" __fs => (do let __fs2 ← Py.Value.replaceFields "Diagnosis" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.diagnostics.Diagnosis" __fs2) : Py.M Py.«logic».«diagnostics».«Diagnosis»); pure (Py.toValue __u)) | .record "logic.followups.FollowUp" __fs => (do let __fs2 ← Py.Value.replaceFields "FollowUp" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.followups.FollowUp" __fs2) : Py.M Py.«logic».«followups».«FollowUp»); pure (Py.toValue __u)) | .record "logic.inference.catalog.LoadedWindow" __fs => (do let __fs2 ← Py.Value.replaceFields "LoadedWindow" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.inference.catalog.LoadedWindow" __fs2) : Py.M Py.«logic».«inference».«catalog».«LoadedWindow»); pure (Py.toValue __u)) | .record "logic.inference.catalog.ModelInfo" __fs => (do let __fs2 ← Py.Value.replaceFields "ModelInfo" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.inference.catalog.ModelInfo" __fs2) : Py.M Py.«logic».«inference».«catalog».«ModelInfo»); pure (Py.toValue __u)) | .record "logic.inference.context_advice.ContextAdvice" __fs => (do let __fs2 ← Py.Value.replaceFields "ContextAdvice" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.inference.context_advice.ContextAdvice" __fs2) : Py.M Py.«logic».«inference».«context_advice».«ContextAdvice»); pure (Py.toValue __u)) | .record "logic.inference.context_advice.WindowChoice" __fs => (do let __fs2 ← Py.Value.replaceFields "WindowChoice" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.inference.context_advice.WindowChoice" __fs2) : Py.M Py.«logic».«inference».«context_advice».«WindowChoice»); pure (Py.toValue __u)) | .record "logic.inference.discovery.DetectedRuntime" __fs => (do let __fs2 ← Py.Value.replaceFields "DetectedRuntime" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.inference.discovery.DetectedRuntime" __fs2) : Py.M Py.«logic».«inference».«discovery».«DetectedRuntime»); pure (Py.toValue __u)) | .record "logic.inference.registry.Provider" __fs => (do let __fs2 ← Py.Value.replaceFields "Provider" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.inference.registry.Provider" __fs2) : Py.M Py.«logic».«inference».«registry».«Provider»); pure (Py.toValue __u)) | .record "logic.inference.settings.InferenceSettings" __fs => (do let __fs2 ← Py.Value.replaceFields "InferenceSettings" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.inference.settings.InferenceSettings" __fs2) : Py.M Py.«logic».«inference».«settings».«InferenceSettings»); let __u ← Py.«logic».«inference».«settings».«InferenceSettings».«__post_init__» __u; pure (Py.toValue __u)) | .record "logic.inference.types.CompletionResult" __fs => (do let __fs2 ← Py.Value.replaceFields "CompletionResult" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.inference.types.CompletionResult" __fs2) : Py.M Py.«logic».«inference».«types».«CompletionResult»); pure (Py.toValue __u)) | .record "logic.inference.types.StreamChunk" __fs => (do let __fs2 ← Py.Value.replaceFields "StreamChunk" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.inference.types.StreamChunk" __fs2) : Py.M Py.«logic».«inference».«types».«StreamChunk»); pure (Py.toValue __u)) | .record "logic.inference.types.ToolCall" __fs => (do let __fs2 ← Py.Value.replaceFields "ToolCall" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.inference.types.ToolCall" __fs2) : Py.M Py.«logic».«inference».«types».«ToolCall»); pure (Py.toValue __u)) | .record "logic.inference.types.Usage" __fs => (do let __fs2 ← Py.Value.replaceFields "Usage" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.inference.types.Usage" __fs2) : Py.M Py.«logic».«inference».«types».«Usage»); pure (Py.toValue __u)) | .record "logic.persistence.QueuedRequest" __fs => (do let __fs2 ← Py.Value.replaceFields "QueuedRequest" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.persistence.QueuedRequest" __fs2) : Py.M Py.«logic».«persistence».«QueuedRequest»); pure (Py.toValue __u)) | .record "logic.persistence.SessionRecord" __fs => (do let __fs2 ← Py.Value.replaceFields "SessionRecord" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.persistence.SessionRecord" __fs2) : Py.M Py.«logic».«persistence».«SessionRecord»); pure (Py.toValue __u)) | .record "logic.persistence.TurnRecord" __fs => (do let __fs2 ← Py.Value.replaceFields "TurnRecord" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.persistence.TurnRecord" __fs2) : Py.M Py.«logic».«persistence».«TurnRecord»); pure (Py.toValue __u)) | .record "logic.requirements.Requirement" __fs => (do let __fs2 ← Py.Value.replaceFields "Requirement" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.requirements.Requirement" __fs2) : Py.M Py.«logic».«requirements».«Requirement»); pure (Py.toValue __u)) | .record "logic.session.RecordedModel" __fs => (do let __fs2 ← Py.Value.replaceFields "RecordedModel" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.session.RecordedModel" __fs2) : Py.M Py.«logic».«session».«RecordedModel»); pure (Py.toValue __u)) | .record "logic.session.SessionSetup" __fs => (do let __fs2 ← Py.Value.replaceFields "SessionSetup" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.session.SessionSetup" __fs2) : Py.M Py.«logic».«session».«SessionSetup»); pure (Py.toValue __u)) | .record "logic.session.Turn" __fs => (do let __fs2 ← Py.Value.replaceFields "Turn" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.session.Turn" __fs2) : Py.M Py.«logic».«session».«Turn»); pure (Py.toValue __u)) | .record "logic.settings.Setting" __fs => (do let __fs2 ← Py.Value.replaceFields "Setting" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.settings.Setting" __fs2) : Py.M Py.«logic».«settings».«Setting»); pure (Py.toValue __u)) | .record "logic.tiers.TierSpec" __fs => (do let __fs2 ← Py.Value.replaceFields "TierSpec" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.tiers.TierSpec" __fs2) : Py.M Py.«logic».«tiers».«TierSpec»); pure (Py.toValue __u)) | .record "logic.tuning.ClassifierTuning" __fs => (do let __fs2 ← Py.Value.replaceFields "ClassifierTuning" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.tuning.ClassifierTuning" __fs2) : Py.M Py.«logic».«tuning».«ClassifierTuning»); pure (Py.toValue __u)) | .record "logic.tuning.ContextTuning" __fs => (do let __fs2 ← Py.Value.replaceFields "ContextTuning" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.tuning.ContextTuning" __fs2) : Py.M Py.«logic».«tuning».«ContextTuning»); pure (Py.toValue __u)) | .record "logic.tuning.EditingTuning" __fs => (do let __fs2 ← Py.Value.replaceFields "EditingTuning" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.tuning.EditingTuning" __fs2) : Py.M Py.«logic».«tuning».«EditingTuning»); pure (Py.toValue __u)) | .record "logic.tuning.SessionTuning" __fs => (do let __fs2 ← Py.Value.replaceFields "SessionTuning" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.tuning.SessionTuning" __fs2) : Py.M Py.«logic».«tuning».«SessionTuning»); pure (Py.toValue __u)) | .record "logic.tuning.ShellTuning" __fs => (do let __fs2 ← Py.Value.replaceFields "ShellTuning" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.tuning.ShellTuning" __fs2) : Py.M Py.«logic».«tuning».«ShellTuning»); pure (Py.toValue __u)) | .record "logic.tuning.TierBounds" __fs => (do let __fs2 ← Py.Value.replaceFields "TierBounds" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.tuning.TierBounds" __fs2) : Py.M Py.«logic».«tuning».«TierBounds»); pure (Py.toValue __u)) | .record "logic.tuning.ToolOutputTuning" __fs => (do let __fs2 ← Py.Value.replaceFields "ToolOutputTuning" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.tuning.ToolOutputTuning" __fs2) : Py.M Py.«logic».«tuning».«ToolOutputTuning»); pure (Py.toValue __u)) | .record "logic.tuning.Tuning" __fs => (do let __fs2 ← Py.Value.replaceFields "Tuning" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.tuning.Tuning" __fs2) : Py.M Py.«logic».«tuning».«Tuning»); let __u ← Py.«logic».«tuning».«Tuning».«__post_init__» __u; pure (Py.toValue __u)) | .record "logic.tuning.WorkflowTuning" __fs => (do let __fs2 ← Py.Value.replaceFields "WorkflowTuning" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.tuning.WorkflowTuning" __fs2) : Py.M Py.«logic».«tuning».«WorkflowTuning»); pure (Py.toValue __u)) | .record "logic.workflows.base.WorkflowOutcome" __fs => (do let __fs2 ← Py.Value.replaceFields "WorkflowOutcome" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.workflows.base.WorkflowOutcome" __fs2) : Py.M Py.«logic».«workflows».«base».«WorkflowOutcome»); pure (Py.toValue __u)) | .record "logic.workflows.base.WorkflowRequest" __fs => (do let __fs2 ← Py.Value.replaceFields "WorkflowRequest" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.workflows.base.WorkflowRequest" __fs2) : Py.M Py.«logic».«workflows».«base».«WorkflowRequest»); pure (Py.toValue __u)) | .record "logic.workflows.review.PlanDecision" __fs => (do let __fs2 ← Py.Value.replaceFields "PlanDecision" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.workflows.review.PlanDecision" __fs2) : Py.M Py.«logic».«workflows».«review».«PlanDecision»); pure (Py.toValue __u)) | .record "logic.workflows.review.PlanReview" __fs => (do let __fs2 ← Py.Value.replaceFields "PlanReview" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.workflows.review.PlanReview" __fs2) : Py.M Py.«logic».«workflows».«review».«PlanReview»); pure (Py.toValue __u)) | .record "logic.workflows.run_changes.RunChanges" __fs => (do let __fs2 ← Py.Value.replaceFields "RunChanges" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.workflows.run_changes.RunChanges" __fs2) : Py.M Py.«logic».«workflows».«run_changes».«RunChanges»); pure (Py.toValue __u)) | .record "logic.workflows.staged.WorkflowBounds" __fs => (do let __fs2 ← Py.Value.replaceFields "WorkflowBounds" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.workflows.staged.WorkflowBounds" __fs2) : Py.M Py.«logic».«workflows».«staged».«WorkflowBounds»); pure (Py.toValue __u)) | .record "logic.workflows.stages.StageSpec" __fs => (do let __fs2 ← Py.Value.replaceFields "StageSpec" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.workflows.stages.StageSpec" __fs2) : Py.M Py.«logic».«workflows».«stages».«StageSpec»); pure (Py.toValue __u)) | .record "logic.workflows.verdict.Verdict" __fs => (do let __fs2 ← Py.Value.replaceFields "Verdict" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "logic.workflows.verdict.Verdict" __fs2) : Py.M Py.«logic».«workflows».«verdict».«Verdict»); pure (Py.toValue __u)) | .record "tui.commands.Command" __fs => (do let __fs2 ← Py.Value.replaceFields "Command" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "tui.commands.Command" __fs2) : Py.M Py.«tui».«commands».«Command»); pure (Py.toValue __u)) | .record "tui.theme.Theme" __fs => (do let __fs2 ← Py.Value.replaceFields "Theme" __fs __kws; let __u ← (Py.fromValue (Py.Value.record "tui.theme.Theme" __fs2) : Py.M Py.«tui».«theme».«Theme»); pure (Py.toValue __u)) | __v => Py.builtinRaise "TypeError" "replace() should be called on dataclass instances"))
 
 def Py.«logic».«config».«_with_stored_key» («config» : Py.«logic».«config».«AutoSEConfig») («override» : (Option String)) : Py.M Py.«logic».«config».«AutoSEConfig» := do
   let mut «key» : String := default
@@ -251,3 +101,169 @@ def Py.«gui».«payloads».«record_payload» («record» : Py.«logic».«pers
 
 def Py.«logic».«diagnostics».«Diagnosis».«usable_runtimes» («self» : Py.«logic».«diagnostics».«Diagnosis») : Py.M (List Py.«logic».«inference».«discovery».«DetectedRuntime») := do
   return (← (List.flatten <$> («self».«runtimes»).mapM (fun «runtime» => (do if (← Py.«logic».«inference».«discovery».«DetectedRuntime».«usable» «runtime») then pure [«runtime»] else pure []))))
+
+def Py.«gui».«bridge».«_setup_with_window» («setup» : (Option Py.«logic».«session».«SessionSetup»)) («config» : Py.«logic».«config».«AutoSEConfig») («tokens» : Int) : Py.M (Option Py.«logic».«session».«SessionSetup») := do
+  let mut «inference» : (Option Py.«logic».«inference».«settings».«InferenceSettings») := default
+  let mut «info» : (Option Py.«logic».«inference».«catalog».«ModelInfo») := default
+  if «setup».isNone then
+    return none
+  «inference» := (Py.narrow «setup»).«inference»
+  if (← (do if «inference».isNone then pure true else (do if (← (do pure (!(← Py.__eq__ ((Py.narrow «inference»).«provider») «config».«inference».«provider»)))) then pure true else (do let __v1 ← Py.«logic».«session».«serves_requested_window» ((Py.narrow «inference»).«provider»); pure ((!__v1)))))) then
+    return (some { (Py.narrow «setup») with «config» := «config» })
+  let __t2 ← Py.«logic».«session».«adopt_context_window» (Py.narrow «inference») ((Py.narrow «setup»).«model_info») (some «tokens»)
+  «inference» := (some __t2.1)
+  «info» := __t2.2
+  return (some { (Py.narrow «setup») with «config» := «config», «inference» := (some (Py.narrow «inference»)), «model_info» := «info» })
+
+def Py.«logic».«session».«setup_for_provider» [Py.Funcs] («config» : Py.«logic».«config».«AutoSEConfig») («provider» : String) («model» : String) («base_url» : (Option String)) («credentials» : Py.Value) : Py.M Py.«logic».«session».«SessionSetup» := do
+  let mut «inference» : Py.«logic».«inference».«settings».«InferenceSettings» := default
+  let mut «runtime» : (Option Py.«logic».«inference».«discovery».«DetectedRuntime») := default
+  let mut «info» : (Option Py.«logic».«inference».«catalog».«ModelInfo») := default
+  «inference» := (← (do let __c1 ← Py.«logic».«config».«AutoSEConfig».«keyless_addresses» «config»; Py.«logic».«connections».«provider_settings» «config».«inference» «provider» «model» «base_url» «credentials» (some __c1) : Py.M Py.«logic».«inference».«settings».«InferenceSettings»))
+  «runtime» := (← Py.«logic».«session».«_enumerate» «inference»)
+  «info» := (← (do if (← Py.__bool__ «runtime») then Py.«logic».«inference».«discovery».«DetectedRuntime».«model» (Py.narrow «runtime») «model» else pure none))
+  let __t4 ← (do let __c3 ← (do let __v2 ← Py.__eq__ «inference».«provider» «config».«inference».«provider»; pure ((if __v2 then «config».«inference».«context_limit» else none))); Py.«logic».«session».«adopt_context_window» «inference» «info» __c3 : Py.M (Py.«logic».«inference».«settings».«InferenceSettings» × (Option Py.«logic».«inference».«catalog».«ModelInfo»)))
+  «inference» := __t4.1
+  «info» := __t4.2
+  return (← (do let __v8 ← (do let __v6 ← (do let __v5 ← Py.__bool__ «runtime»; pure ((if __v5 then (Py.Value.tuple (([(Py.narrow «runtime»)] : (List Py.«logic».«inference».«discovery».«DetectedRuntime»)).map Py.toValue)) else (Py.Value.tuple (([] : (List Unit)).map Py.toValue))))); (Py.fromValue __v6 : Py.M (List Py.«logic».«inference».«discovery».«DetectedRuntime»))); let __v9 ← (do let __c7 ← Py.«logic».«tuning».«ContextTuning».«usable_floor» «config».«tuning».«context»; Py.«logic».«session».«_capability_warnings» «info» «inference».«provider» __c7 : Py.M (List String)); pure (({ «config» := «config», «runtimes» := __v8, «inference» := (some «inference»), «model_info» := «info», «warnings» := __v9 } : Py.«logic».«session».«SessionSetup»))))
+
+def Py.«logic».«session».«Session».«review_plans_with» («self» : Py.Value) («gate» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  Py.setAttr «self» "_plan_review" «gate»
+  return ()
+
+def Py.«logic».«common».«changes».«ChangeJournal».«revert» («self» : Py.Value) : Py.M Py.«logic».«common».«changes».«RevertReport» := do
+  let mut «self» := «self»
+  let mut «restored» : (List String) := default
+  let mut «skipped» : (List (String × String)) := default
+  let mut «outcome» : (Option String) := default
+  «restored» := []
+  «skipped» := []
+  for «change» in (← (do let __v9 ← (do let __v8 ← (do let __v7 ← Py.getAttr «self» "_changes"; (Py.fromValue __v7 : Py.M (Py.Dict String Py.«logic».«common».«changes».«FileChange»))); pure ((__v8.values))); pure ((__v9.reverse)))) do
+    «outcome» := (← Py.«logic».«common».«changes».«ChangeJournal».«_revert_one» «self» «change»)
+    if «outcome».isNone then
+      «restored» := «restored» ++ [«change».«path»]
+    else
+      «skipped» := «skipped» ++ [(«change».«path», (Py.narrow «outcome»))]
+  if (← Py.__bool__ «restored») then
+    let _ ← (do let __v14 ← (do let __v13 ← (do let __v12 ← (List.flatten <$> ((← (do let __v11 ← (do let __v10 ← Py.getAttr «self» "_changes"; (Py.fromValue __v10 : Py.M (Py.Dict String Py.«logic».«common».«changes».«FileChange»))); pure ((__v11.items))))).mapM (fun («path», «change») => (do if !((Py.dedup «restored»).contains «path») then pure [(«path», «change»)] else pure []))); pure ((Py.Dict.ofList __v12))); pure ((Py.toValue (__v13 : (Py.Dict String Py.«logic».«common».«changes».«FileChange»))))); Py.setAttr «self» "_changes" __v14)
+  return ({ «restored» := «restored», «skipped» := «skipped», «passed_over» := [], «turn» := none } : Py.«logic».«common».«changes».«RevertReport»)
+
+def Py.«logic».«session».«Session».«_blocker» («self» : Py.Value) («turn» : Int) («path» : String) : Py.M (Option (Int × String)) := do
+  let mut «_ds_20» : (Option Py.«logic».«common».«changes».«FileChange») := default
+  let mut «change» : (Option Py.«logic».«common».«changes».«FileChange») := default
+  let mut «why» : (Option String) := default
+  for «index» in (← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_turns"; Py.deref __v1); (Py.fromValue __v2 : Py.M (List Py.«logic».«session».«Turn»))); Py.len __v3); pure ((__v4 - 1))); Py.rangeOf __v5 «turn» (-1))) do
+    «_ds_20» := none
+    for «_ds_19» in (← (do let __v9 ← (do let __v8 ← (do let __v7 ← (do let __v6 ← Py.getAttr «self» "_turns"; Py.deref __v6); (Py.fromValue __v7 : Py.M (List Py.«logic».«session».«Turn»))); Py.List.getItem __v8 «index»); pure (__v9.«changes»))) do
+      if (← Py.__eq__ «_ds_19».«path» «path») then
+        «_ds_20» := (some «_ds_19»)
+        break
+    «change» := «_ds_20»
+    if «change».isSome then
+      «why» := (← Py.«logic».«common».«changes».«never_restorable» (Py.narrow «change»))
+      if «why».isSome then
+        return (some («index», (Py.narrow «why»)))
+  return none
+
+def Py.«logic».«session».«Session».«_later_change» («self» : Py.Value) («turn» : Int) («path» : String) : Py.M (Option Int) := do
+  let mut «_ds_18» : (Option Int) := default
+  «_ds_18» := none
+  for «_ds_17» in (← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_turns"; Py.deref __v1); (Py.fromValue __v2 : Py.M (List Py.«logic».«session».«Turn»))); Py.len __v3); pure ((__v4 - 1))); Py.rangeOf __v5 «turn» (-1))) do
+    if (← (do Py.anyM (← (do let __v14 ← (do let __v13 ← (do let __v12 ← (do let __v11 ← Py.getAttr «self» "_turns"; Py.deref __v11); (Py.fromValue __v12 : Py.M (List Py.«logic».«session».«Turn»))); Py.List.getItem __v13 «_ds_17»); pure (__v14.«changes»))) (fun «item» => Py.__eq__ «item».«path» «path»))) then
+      «_ds_18» := (some «_ds_17»)
+      break
+  return «_ds_18»
+
+def Py.«logic».«common».«changes».«ChangeJournal».«diff» [Py.Funcs] («self» : Py.Value) («context» : Int) : Py.M String := do
+  let mut «blocks» : (List String) := default
+  «blocks» := (← (List.flatten <$> ((← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_changes"; (Py.fromValue __v1 : Py.M (Py.Dict String Py.«logic».«common».«changes».«FileChange»))); pure ((__v2.values))))).mapM (fun «change» => ((fun __x => [__x]) <$> Py.«logic».«common».«changes».«FileChange».«diff» «change» «context»))))
+  return (← (do let __v3 ← (List.flatten <$> («blocks»).mapM (fun «block» => (do if (← Py.__bool__ «block») then pure [«block»] else pure []))); pure ((Py.Str.join "\n" __v3))))
+
+def Py.«logic».«common».«processes».«BackgroundProcess».«_wait» [Py.Funcs] («self» : Py.Value) («on_exit» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  let mut «popen» : Py.Value := default
+  let mut «code» : Int := default
+  «popen» := (← Py.getAttr «self» "_popen")
+  if !(!«popen».isNone) then
+    Py.builtinRaise "AssertionError" ""
+  «code» := (← (do let __v1 ← Py.ext "subprocess.Popen.wait" [«popen»]; (Py.fromValue __v1 : Py.M Int)))
+  let _ ← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_drained"; Py.ext "threading.Event.wait" [__v2, (Py.toValue (Py.«logic».«common».«processes».«_DRAIN_SECONDS» : Float))]); (Py.fromValue __v3 : Py.M Bool))
+  let __cm4 ← Py.getAttr «self» "_lock"
+  let _ ← Py.ext "_thread.LockType.__enter__" [__cm4]
+  let __tok4 ← Py.token
+  try
+    Py.setAttr «self» "exit_code" (Py.toValue ((some «code») : (Option Int)))
+    let _ ← (do let __v8 ← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.ext "time.time" []; (Py.fromValue __v5 : Py.M Float)); pure ((some __v6))); pure ((Py.toValue (__v7 : (Option Float))))); Py.setAttr «self» "ended_at" __v8)
+    let _ ← (do let __v12 ← (do let __v11 ← (do let __v10 ← (do let __v9 ← Py.getAttr «self» "_stop_requested"; (Py.fromValue __v9 : Py.M Bool)); pure ((if __v10 then Py.«logic».«common».«processes».«STOPPED» else Py.«logic».«common».«processes».«EXITED»))); pure ((Py.toValue (__v11 : String)))); Py.setAttr «self» "_status" __v12)
+    let _ ← (do let __v14 ← (do let __v13 ← Py.«logic».«common».«processes».«BackgroundProcess».«_alive» «self»; pure ((Py.toValue (__v13 : Bool)))); Py.setAttr «self» "_left_running" __v14)
+    pure ()
+  catch __e4 =>
+    Py.markExited __tok4
+    if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm4, (Py.Value.str __e4.cls)])) then
+      throw __e4
+  finally
+    if !(← Py.exitedQ __tok4) then
+      let _ ← Py.ext "_thread.LockType.__exit__" [__cm4, Py.Value.none]
+  try
+    let _ ← Py.callValue «on_exit» [«self»]
+    pure ()
+  finally
+    let _ ← (do let __v16 ← (do let __v15 ← Py.getAttr «self» "_exited"; Py.ext "threading.Event.set" [__v15]); (Py.fromValue __v16 : Py.M Unit))
+    let _ ← Py.«logic».«common».«processes».«BackgroundProcess».«_tell_end_if_owed» «self»
+  return ()
+
+instance : Py.PyObject Py.«logic».«diagnostics».«Diagnosis» where
+  typeName := "Diagnosis"
+  mro := ["Diagnosis", "object"]
+  __repr__ x := do return "Diagnosis(" ++ "config=" ++ (← Py.__repr__ x.«config») ++ ", " ++ "runtimes=" ++ (← Py.tupleRepr x.«runtimes») ++ ", " ++ "implemented_tiers=" ++ (← Py.tupleRepr x.«implemented_tiers») ++ ", " ++ "problems=" ++ (← Py.tupleRepr x.«problems») ++ ", " ++ "advisories=" ++ (← Py.tupleRepr x.«advisories») ++ ", " ++ "configured_url=" ++ (← Py.__repr__ x.«configured_url») ++ ")"
+  __eq__ a b := do
+    if !(← Py.__eq__ a.«config» b.«config») then return false
+    if !(← Py.__eq__ a.«runtimes» b.«runtimes») then return false
+    if !(← Py.__eq__ a.«implemented_tiers» b.«implemented_tiers») then return false
+    if !(← Py.__eq__ a.«problems» b.«problems») then return false
+    if !(← Py.__eq__ a.«advisories» b.«advisories») then return false
+    if !(← Py.__eq__ a.«configured_url» b.«configured_url») then return false
+    return true
+
+def Py.«logic».«session».«Session».«_compress_history» [Py.Funcs] («self» : Py.Value) («existing_summary» : String) («exchange» : String) : Py.M String := do
+  let mut «history» : String := default
+  let mut «template» : String := default
+  let mut «result» : Py.«logic».«inference».«types».«CompletionResult» := default
+  «history» := (← (do let __v1 ← (List.flatten <$> ([(«existing_summary», «exchange»).1, («existing_summary», «exchange»).2]).mapM (fun «part» => (do if (← Py.__bool__ «part») then pure [«part»] else pure []))); pure ((Py.Str.join "\n\n" __v1))))
+  «template» := (← (do let __c3 ← (do let __v2 ← Py.getAttr «self» "_prompt_overrides"; (Py.fromValue __v2 : Py.M (Option (Py.Dict String String)))); Py.«logic».«prompt_overrides».«resolve_prompt» "session_summary" Py.«logic».«session».«SUMMARY_PROMPT» __c3 : Py.M String))
+  «result» := (← (do let __o := (← Py.getAttr «self» "_model"); match Py.Value.typeName __o with | "logic.inference.ollama_chat.OllamaChatModel" | "logic.inference.openai_compatible.OpenAICompatibleChatModel" => (do let __c7 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← Py.«logic».«prompt_overrides».«format_prompt» «template» (Py.Dict.ofList [("history", (Py.toValue («history» : String)))]); pure ((Py.toValue (__v4 : String)))); pure ((Py.Dict.ofList [((Py.toValue ("role" : String)), (Py.toValue ("user" : String))), ((Py.toValue ("content" : String)), __v5)]))); pure ([__v6])); let __c9 ← (do let __v8 ← Py.«logic».«settings».«setting» "session.summary_max_tokens" (Py.toValue (Py.«logic».«session».«_SUMMARY_MAX_TOKENS» : Int)) (Py.toValue (Py.«logic».«settings».«DEFAULT» : Py.«logic».«settings».«Default»)); (Py.fromValue __v8 : Py.M Int)); Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«complete» __o __c7 none (some __c9) none : Py.M Py.«logic».«inference».«types».«CompletionResult») | _ => (do let __v18 ← (do let __v16 ← (do let __v14 ← (do let __v12 ← (do let __v11 ← (do let __v10 ← Py.«logic».«prompt_overrides».«format_prompt» «template» (Py.Dict.ofList [("history", (Py.toValue («history» : String)))]); pure ((Py.toValue (__v10 : String)))); pure ((Py.Dict.ofList [((Py.toValue ("role" : String)), (Py.toValue ("user" : String))), ((Py.toValue ("content" : String)), __v11)]))); pure ([__v12])); pure ((Py.toValue (__v14 : (List (Py.Dict Py.Value Py.Value)))))); let __v17 ← (do let __v15 ← (do let __v13 ← Py.«logic».«settings».«setting» "session.summary_max_tokens" (Py.toValue (Py.«logic».«session».«_SUMMARY_MAX_TOKENS» : Int)) (Py.toValue (Py.«logic».«settings».«DEFAULT» : Py.«logic».«settings».«Default»)); (Py.fromValue __v13 : Py.M Int)); pure ((Py.toValue (__v15 : Int)))); Py.ext "logic.inference.base.ChatModel.complete" [__o, __v16, (Py.Value.dict [(Py.Value.str "max_output_tokens", __v17)])]); (Py.fromValue __v18 : Py.M Py.«logic».«inference».«types».«CompletionResult»))))
+  if (← (do let __v21 ← (do let __v20 ← (do let __v19 ← (do if (← Py.__bool__ «result».«content») then pure «result».«content» else pure ""); pure ((Py.Str.strip __v19))); Py.__bool__ __v20); pure ((!__v21)))) then
+    (do let __x0 := "the model returned an empty summary"; let __m := __x0; Py.raise "InferenceError" ["InferenceError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+  return «result».«content»
+
+def Py.«logic».«session».«Session».«approval_policy» («self» : Py.Value) : Py.M Py.«logic».«common».«approval».«ApprovalPolicy» := do
+  return (← (do let __v1 ← Py.getAttr «self» "_approval_policy"; (Py.fromValue __v1 : Py.M Py.«logic».«common».«approval».«ApprovalPolicy»)))
+
+def Py.«logic».«session».«Session».«cancel_token» («self» : Py.Value) : Py.M Py.Value := do
+  return (← (do let __v1 ← Py.getAttr «self» "_cancel"; Py.Value.asObject __v1 ["logic.common.cancel.CancelToken", "logic.workflows.staged._StageStop"]))
+
+def Py.«logic».«session».«Session».«implemented_tiers» («self» : Py.Value) : Py.M (List String) := do
+  return (← Py.«logic».«workflows».«base».«available_tiers»)
+
+def Py.«logic».«session».«Session».«memory» («self» : Py.Value) : Py.M Py.Value := do
+  return (← (do let __v1 ← Py.getAttr «self» "_memory"; Py.Value.asObject __v1 ["logic.common.memory.SessionMemory"]))
+
+def Py.«logic».«session».«Session».«reviews_plans» («self» : Py.Value) : Py.M Bool := do
+  return (← (do let __v1 ← Py.getAttr «self» "_plan_review"; pure (!__v1.isNone)))
+
+def Py.«logic».«session».«Session».«store» («self» : Py.Value) : Py.M Py.Value := do
+  return (← Py.getAttr «self» "_store")
+
+def Py.«tui».«activity».«ActivityIndicator».«_append_thought» («self» : Py.Value) («text» : String) («label» : String) : Py.M Unit := do
+  let mut «self» := «self»
+  if (← (do let __v1 ← Py.__bool__ «text»; pure ((!__v1)))) then
+    return ()
+  if (← (do if (← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_thought"; (Py.fromValue __v2 : Py.M String)); Py.__bool__ __v3)) then (do let __v5 ← (do let __v4 ← Py.getAttr «self» "_thought_label"; (Py.fromValue __v4 : Py.M String)); pure (!(← Py.__eq__ «label» __v5))) else pure false)) then
+    let _ ← Py.«tui».«activity».«ActivityIndicator».«_flush_thought» «self»
+  if (← (do let __v8 ← (do let __v7 ← (do let __v6 ← Py.getAttr «self» "_thought"; (Py.fromValue __v6 : Py.M String)); Py.__bool__ __v7); pure ((!__v8)))) then
+    let _ ← (do let __v11 ← (do let __v10 ← (do let __v9 ← Py.ext "time.monotonic" []; (Py.fromValue __v9 : Py.M Float)); pure ((Py.toValue (__v10 : Float)))); Py.setAttr «self» "_thought_started" __v11)
+    Py.setAttr «self» "_thought_label" (Py.toValue («label» : String))
+  let _ ← (do let __v15 ← (do let __v14 ← (do let __v13 ← (do let __v12 ← Py.getAttr «self» "_thought"; (Py.fromValue __v12 : Py.M String)); pure ((__v13 ++ «text»))); pure ((Py.toValue (__v14 : String)))); Py.setAttr «self» "_thought" __v15)
+  let _ ← Py.«tui».«activity».«ActivityIndicator».«_refresh» «self»
+  return ()

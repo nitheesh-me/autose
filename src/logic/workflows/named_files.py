@@ -16,6 +16,7 @@ import re
 from ..common.tools.filesystem import read_file
 from ..common.workspace import Workspace
 from ..errors import WorkspaceEscapeError
+from ..settings import setting
 
 __all__ = ["named_files", "named_files_section"]
 
@@ -101,10 +102,12 @@ def named_files_section(text: str, workspace: Workspace) -> str:
     views: list[str] = []
     used = 0
     for path in named_files(text, workspace):
-        if len(views) == MAX_FILES:
+        if len(views) == setting("workflow.named_files", MAX_FILES):
             break
         view = read_file(path, workspace=workspace)
-        if view.startswith("Error") or used + len(view) > MAX_CHARS:
+        if view.startswith("Error") or used + len(view) > setting(
+            "workflow.named_file_chars", MAX_CHARS
+        ):
             continue
         views.append(view)
         used += len(view)

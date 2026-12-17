@@ -1,61 +1,123 @@
-"""Differential tests for `InferenceSettings` (`src/logic/inference/settings.py`) against
-`AutoSE.Providers.Config.InferenceSettings`."""
+"""Differential tests of the `settings:` section (DR-021, as amended 2026-12-17): the Lean model
+in `AutoSEModel/Providers/Settings.lean` against `logic.settings`."""
 
 from __future__ import annotations
 
 import pytest
 
-hypothesis = pytest.importorskip("hypothesis")
-from hypothesis import given, settings  # noqa: E402
-from hypothesis import strategies as st  # noqa: E402
+pytest.importorskip("hypothesis")
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
-from logic.errors import ConfigurationError  # noqa: E402
-from logic.inference.settings import InferenceSettings  # noqa: E402
-from tests.model.conftest import mirrors  # noqa: E402
+from logic import settings as settings_module
+from logic.errors import ConfigurationError
+from logic.settings import SETTINGS, Setting, check_setting, read_settings, setting
 
-URLS = st.sampled_from(["http://localhost:11434/v1", " http://h:1/ ", "http://h//", "", "  "])
-TEXT = st.sampled_from(["", " m ", "qwen3:8b", "  "])
+from .conftest import mirrors
+
+PSETTINGS = settings(max_examples=300, deadline=None)
+
+#: A few keys of each kind, and one that is no setting.
+KEYS = ["git.timeout_seconds", "git_log.max_count", "read_file.default_max_lines",
+        "processes.stop_grace_seconds", "inference.repeat_ratio", "web.user_agent",
+        "shell.max_nesting", "no.such_setting"]
+
+#: Which part of `check_setting`'s message names each refusal in the model.
+REFUSALS = {
+    "unknown setting": "unknown", "non-empty string": "not_text", "one line": "not_one_line",
+    "must be a number": "not_number", "whole number": "not_whole", "finite": "not_finite",
+    "at least": "below_minimum", "at most 1": "above_one",
+}
+
+values = st.one_of(
+    st.integers(-300, 300).map(lambda n: n / 100),
+    st.integers(-3, 300),
+    st.sampled_from([float("nan"), float("inf"), True, None, ["x"]]),
+    st.text(alphabet="ab \t\r\n\x07", max_size=4),
+)
 
 
-def _py(make):
+def _hundredths(spec: Setting) -> int:
+    return round(spec.minimum * 100)
+
+
+def _spec_json(spec: Setting) -> dict:
+    return {"kind": spec.kind, "minimum": _hundredths(spec), "fraction": spec.fraction}
+
+
+def _value_json(value) -> dict:
+    if isinstance(value, bool):
+        return {"t": "bool"}
+    if isinstance(value, (int, float)):
+        finite = value == value and value not in (float("inf"), float("-inf"))
+        return {"t": "num", "h": round(value * 100) if finite else 0,
+                "whole": finite and float(value).is_integer(), "finite": finite}
+    if isinstance(value, str):
+        return {"t": "str", "blank": not value.strip(),
+                "control": any(ord(c) < 0x20 or ord(c) == 0x7F for c in value)}
+    return {"t": "other"}
+
+
+@mirrors("logic.settings.check_setting")
+@PSETTINGS
+@given(key=st.sampled_from(KEYS), value=values)
+def test_settings_check(model, key, value):
     try:
-        s = make()
+        check_setting(key, value)
+        got = None
     except ConfigurationError as exc:
-        return {"error": str(exc)}
-    return {"base_url": s.base_url, "model": s.model, "api_key": s.api_key,
-            "provider": s.provider, "context_limit": s.context_limit}
+        got = next(tag for words, tag in REFUSALS.items() if words in str(exc))
+    specs = [[k, _spec_json(SETTINGS[k])] for k in KEYS if k in SETTINGS]
+    assert model("settings_check", specs=specs, key=key, value=_value_json(value)) == got
 
 
-@mirrors("logic.inference.settings.InferenceSettings.__post_init__")
-@mirrors("logic.inference.settings.InferenceSettings.require_model")
-@mirrors("logic.inference.settings.InferenceSettings.with_model")
-@mirrors("logic.inference.settings.InferenceSettings.with_context_limit")
-@settings(max_examples=300, deadline=None)
-@given(base_url=URLS, model_=TEXT, provider=st.sampled_from(["", "vllm", " lm-studio "]),
-       api_key=st.sampled_from(["", "k"]), limit=st.one_of(st.none(), st.integers(1, 9)),
-       new_model=TEXT, new_limit=st.one_of(st.none(), st.integers(1, 9)))
-def test_inference_settings(model, base_url, model_, provider, api_key, limit, new_model, new_limit):
-    args = {"base_url": base_url, "model": model_, "provider": provider, "api_key": api_key,
-            "context_limit": limit}
-    made = _py(lambda: InferenceSettings(**args))
-    lean = model("settings_ops", **args, new_model=new_model, new_limit=new_limit)
-    assert lean["init"] == made
-    if "error" in made:
-        return
-    s = InferenceSettings(**args)
-    assert lean["require"] == _py(s.require_model)
-    assert lean["with_model"] == _py(lambda: s.with_model(new_model))
-    assert lean["with_limit"] == _py(lambda: s.with_context_limit(new_limit))
+pairs = st.lists(st.tuples(st.sampled_from(KEYS[:-1]), st.integers(1, 4)), max_size=6)
 
 
-ADDRESSES = st.sampled_from(["", "http://a:1/v1", "HTTP://A:1/v1/", "http://a:1/V1", "http://b:1",
-                             "http://[::1]/v1", "http://[::1/v1", "http://::1]/v1"])
+def _section(entries: list[tuple[str, int]]) -> dict:
+    section: dict[str, dict[str, int]] = {}
+    for key, value in entries:
+        group, name = key.split(".", 1)
+        section.setdefault(group, {})[name] = value
+    return section
 
 
-@mirrors("logic.inference.settings.same_address")
-@settings(max_examples=200, deadline=None)
-@given(left=ADDRESSES, right=ADDRESSES)
-def test_same_address(model, left, right):
-    from logic.inference.settings import same_address
+def _flat(entries: list[tuple[str, int]]) -> list[list]:
+    """As a dict keeps them: the last value of a key, at its first place."""
+    out: dict[str, int] = {}
+    for key, value in entries:
+        out[key] = value
+    return [[k, v] for k, v in out.items()]
 
-    assert model("settings_same_address", left=left, right=right) == same_address(left, right)
+
+@mirrors("logic.settings.read_settings")
+@PSETTINGS
+@given(own=pairs, workspace=pairs)
+def test_settings_read(model, own, workspace):
+    # Values any number setting here accepts: whole, 1 to 4, so no fraction or string.
+    def usable(key: str) -> bool:
+        return SETTINGS[key].kind != "str" and not SETTINGS[key].fraction
+
+    own = [(k, v) for k, v in own if usable(k)]
+    workspace = [(k, v) for k, v in workspace if usable(k)]
+    got_values, got_decided, warnings = read_settings(_section(own), _section(workspace), "f")
+    ok = [k for k in KEYS if k in SETTINGS and SETTINGS[k].workspace]
+    want = model("settings_read", ok=ok, own=_flat(own), workspace=_flat(workspace))
+    assert want["values"] == [[k, v] for k, v in got_values.items()]
+    assert want["decided"] == [[k, v] for k, v in got_decided.items()]
+    assert [f"settings.{k} in f is ignored: only your own config file can change it."
+            for k in want["warnings"]] == list(warnings)
+
+
+@mirrors("logic.settings.setting")
+@PSETTINGS
+@given(entries=pairs, key=st.sampled_from(KEYS[:-1]), default=st.integers(1, 9),
+       given_=st.one_of(st.none(), st.integers(1, 9)))
+def test_settings_get(model, entries, key, default, given_):
+    flat = _flat(entries)
+    settings_module.configure_settings(dict(flat))
+    try:
+        got = setting(key, default) if given_ is None else setting(key, default, given_)
+    finally:
+        settings_module.configure_settings({})
+    assert model("settings_get", values=flat, key=key, default=default, given=given_) == got

@@ -8,6 +8,10 @@ namespace Py.Harness
 def part08 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : List Py.Obj)
     (globals : List (String × Py.Value)) : Option (Except String Json) :=
   match fn with
+  | "logic.inference.base.ChatModel.model" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«inference».«base».«ChatModel».«model» a0) oracle heap globals))
+  | "logic.inference.base.ChatModel.stream" => some (do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; let a3 ← arg args 3; let a4 ← arg args 4; pure (runM ((do let __v ← Py.«logic».«inference».«base».«ChatModel».«stream» a0 a1 a2 a3 a4; let __g := Py.Value.iterGen __v; Py.Gen.toList (Py.Gen.take 100 (Py.Gen.mapM (fun __x => (Py.fromValue __x : Py.M Py.«logic».«inference».«types».«StreamChunk»)) __g)))) oracle heap globals))
+  | "logic.inference.base.__all__" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«inference».«base».«__all__»), ("trace", Json.arr #[])]))
+  | "logic.inference.catalog.LoadedWindowReader.loaded_window" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«inference».«catalog».«LoadedWindowReader».«loaded_window» a0 a1) oracle heap globals))
   | "logic.inference.catalog.ModelCatalog.list_models" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«inference».«catalog».«ModelCatalog».«list_models» a0) oracle heap globals))
   | "logic.inference.catalog.ModelInfo.describe" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«inference».«catalog».«ModelInfo».«describe» a0) oracle heap globals))
   | "logic.inference.catalog.ModelInfo.is_context_capped" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«inference».«catalog».«ModelInfo».«is_context_capped» a0) oracle heap globals))
@@ -154,10 +158,6 @@ def part08 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : L
   | "logic.inference.registry.register_provider" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«inference».«registry».«register_provider» a0 a1) oracle heap globals))
   | "logic.inference.settings.DEFAULT_BASE_URL" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«inference».«settings».«DEFAULT_BASE_URL»), ("trace", Json.arr #[])]))
   | "logic.inference.settings.DEFAULT_DISCOVERY_TIMEOUT" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«inference».«settings».«DEFAULT_DISCOVERY_TIMEOUT»), ("trace", Json.arr #[])]))
-  | "logic.inference.settings.DEFAULT_PROVIDER" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«inference».«settings».«DEFAULT_PROVIDER»), ("trace", Json.arr #[])]))
-  | "logic.inference.settings.DEFAULT_REQUEST_TIMEOUT" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«inference».«settings».«DEFAULT_REQUEST_TIMEOUT»), ("trace", Json.arr #[])]))
-  | "logic.inference.settings.InferenceSettings.__post_init__" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«inference».«settings».«InferenceSettings».«__post_init__» a0) oracle heap globals))
-  | "logic.inference.settings.InferenceSettings.is_ready" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«inference».«settings».«InferenceSettings».«is_ready» a0) oracle heap globals))
   | _ => none
 
 end Py.Harness

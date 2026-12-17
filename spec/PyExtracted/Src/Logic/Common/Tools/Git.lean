@@ -4,6 +4,7 @@ import PyExtracted.Object
 import PyExtracted.Builtins
 import PyExtracted.Src.Logic.Common.Repository
 import PyExtracted.Src.Logic.Common.Workspace
+import PyExtracted.Src.Logic.Settings
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -203,30 +204,32 @@ def Py.«logic».«common».«tools».«git».«git_diff» [Py.Funcs] («path» 
     return ("No " ++ «state» ++ " changes" ++ «scope» ++ ".")
   return «output»
 
-def Py.«logic».«common».«tools».«git».«git_log» [Py.Funcs] («max_count» : Int) («path» : String) («workspace» : Py.«logic».«common».«workspace».«Workspace») : Py.M String := do
+def Py.«logic».«common».«tools».«git».«git_log» [Py.Funcs] («max_count» : Py.Value) («path» : String) («workspace» : Py.«logic».«common».«workspace».«Workspace») : Py.M String := do
+  let mut «max_count» := «max_count»
   let mut «count» : Int := default
   let mut «pathspec» : Py.Value := default
   let mut «ok» : Bool := default
   let mut «output» : String := default
   let mut «scope» : String := default
+  «max_count» := (← (do let __v2 ← (do let __v1 ← Py.«logic».«settings».«setting» "git_log.default_count" (Py.toValue (Py.«logic».«common».«tools».«git».«GIT_LOG_DEFAULT_COUNT» : Int)) «max_count»; (Py.fromValue __v1 : Py.M Int)); pure ((Py.toValue (__v2 : Int)))))
   try
-    «count» := «max_count»
-  catch __e1 =>
-    if __e1.isa "TypeError" || __e1.isa "ValueError" then
-      return (← (do let __v2 ← Py.__repr__ «max_count»; pure (("Error: max_count must be an integer, got " ++ __v2))))
+    «count» := (← (Py.fromValue «max_count» : Py.M Int))
+  catch __e3 =>
+    if __e3.isa "TypeError" || __e3.isa "ValueError" then
+      return (← (do let __v5 ← (do let __v4 ← (Py.fromValue «max_count» : Py.M Int); Py.__repr__ __v4); pure (("Error: max_count must be an integer, got " ++ __v5))))
     else
-      throw __e1
-  «count» := (max 1 (min «count» Py.«logic».«common».«tools».«git».«GIT_LOG_MAX_COUNT»))
+      throw __e3
+  «count» := (← (do let __v8 ← (do let __v7 ← (do let __v6 ← Py.«logic».«settings».«setting» "git_log.max_count" (Py.toValue (Py.«logic».«common».«tools».«git».«GIT_LOG_MAX_COUNT» : Int)) (Py.toValue (Py.«logic».«settings».«DEFAULT» : Py.«logic».«settings».«Default»)); (Py.fromValue __v6 : Py.M Int)); pure ((min «count» __v7))); pure ((max 1 __v8))))
   «pathspec» := (← Py.«logic».«common».«tools».«git».«_pathspec» «path» «workspace»)
   if (Py.Value.isa «pathspec» "str") then
     return (← (Py.fromValue «pathspec» : Py.M String))
-  let __t4 ← (do let __c3 ← (Py.fromValue «pathspec» : Py.M (List String)); let __s ← Py.bindArgs "_git" [{ name := "workspace", kind := .posOrKw, dflt := none }, { name := "arguments", kind := .varPos, dflt := none }] ([(Py.toValue («workspace» : Py.«logic».«common».«workspace».«Workspace»))] ++ [(Py.toValue ("log" : String))] ++ [(Py.toValue (("--max-count=" ++ Py.PyStr.str «count») : String))] ++ [(Py.toValue ("--date=short" : String))] ++ [(Py.toValue ("--pretty=format:%h  %ad  %an  %s" : String))] ++ (__c3.map Py.toValue)) ([]); Py.«logic».«common».«tools».«git».«_git» (← (Py.fromValue (__s.getD 0 Py.Value.none) : Py.M Py.«logic».«common».«workspace».«Workspace»)) (← (Py.fromValue (__s.getD 1 Py.Value.none) : Py.M (List String))) : Py.M (Bool × String))
-  «ok» := __t4.1
-  «output» := __t4.2
+  let __t10 ← (do let __c9 ← (Py.fromValue «pathspec» : Py.M (List String)); let __s ← Py.bindArgs "_git" [{ name := "workspace", kind := .posOrKw, dflt := none }, { name := "arguments", kind := .varPos, dflt := none }] ([(Py.toValue («workspace» : Py.«logic».«common».«workspace».«Workspace»))] ++ [(Py.toValue ("log" : String))] ++ [(Py.toValue (("--max-count=" ++ Py.PyStr.str «count») : String))] ++ [(Py.toValue ("--date=short" : String))] ++ [(Py.toValue ("--pretty=format:%h  %ad  %an  %s" : String))] ++ (__c9.map Py.toValue)) ([]); Py.«logic».«common».«tools».«git».«_git» (← (Py.fromValue (__s.getD 0 Py.Value.none) : Py.M Py.«logic».«common».«workspace».«Workspace»)) (← (Py.fromValue (__s.getD 1 Py.Value.none) : Py.M (List String))) : Py.M (Bool × String))
+  «ok» := __t10.1
+  «output» := __t10.2
   if (!«ok») then
     return «output»
-  if (← (do let __v5 ← Py.__bool__ (Py.Str.strip «output»); pure ((!__v5)))) then
-    «scope» := (← (do let __v6 ← Py.__bool__ «path»; pure ((if __v6 then (" touching " ++ «path») else ""))))
+  if (← (do let __v11 ← Py.__bool__ (Py.Str.strip «output»); pure ((!__v11)))) then
+    «scope» := (← (do let __v12 ← Py.__bool__ «path»; pure ((if __v12 then (" touching " ++ «path») else ""))))
     return ("No commits" ++ «scope» ++ ".")
   return «output»
 

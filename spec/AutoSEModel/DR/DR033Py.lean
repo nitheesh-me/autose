@@ -1,6 +1,7 @@
 /-
 DR-033 rules proved against the extracted Python (`spec/PyExtracted`, `scripts/pyextract`).
 -/
+import AutoSEModel.DR.DR021Py
 import AutoSEModel.Trace
 import AutoSEModel.Py.Effects
 import AutoSEModel.Py.TraceLogic
@@ -40,7 +41,9 @@ theorem subscribe_replays_newer (self : Value) (since : Int) :
   have sub : ∀ o, Triple (fun _ => True) (Py.«gui».«bridge».«_Subscriber».«__init__» o)
       (fun _ => True) (OnlyNewer since) := fun o => by
     unfold Py.«gui».«bridge».«_Subscriber».«__init__»
-    exact triple_seq (triple_seq (triple_ext _ _ (lit _ _ (by decide))) fun v =>
+    exact triple_seq (triple_seq (triple_seq (triple_seq (triple_seq
+      (DR_021.triple_setting _ _ _) fun v => quiet_int v _ _) fun _ => triple_pure _ trivial)
+      fun _ => triple_ext _ _ (lit _ _ (by decide))) fun v =>
       triple_of_silent (silent_setAttr _ _ _)) fun _ =>
       triple_seq (triple_of_silent (silent_setAttr _ _ _)) fun _ => triple_pure _ trivial
   have berr : ∀ o, Triple (fun _ => True)
@@ -89,7 +92,9 @@ theorem subscribe_replays_newer (self : Value) (since : Int) :
   refine triple_seq (triple_of_silent silent_token) fun tok => ?_
   refine triple_seq (triple_tryFinally (triple_tryCatch ?_ fun e1 => ?_) ?_) fun _ => triple_pure _ trivial
   · refine triple_bind (Q := fun _ => True) (triple_seq (triple_seq subs fun l =>
-      triple_weaken (triple_of_eq_pure (Py.len_list l)) (fun _ _ => trivial) (fun _ h => h)) fun _ => triple_pure _ trivial) fun d _ => ?_
+      triple_weaken (triple_of_eq_pure (Py.len_list l)) (fun _ _ => trivial) (fun _ h => h)) fun _ =>
+      triple_seq (triple_seq (DR_021.triple_setting _ _ _) fun v => quiet_int v _ _) fun _ =>
+        triple_pure _ trivial) fun d _ => ?_
     split
     · refine triple_seq ?_ fun _ => triple_seq hist fun l => triple_seq (loop sub l) fun _ =>
         triple_seq (triple_seq (triple_seq (triple_seq subs fun _ => triple_pure _ trivial) fun _ =>
@@ -313,7 +318,9 @@ theorem subscribe_all_newer (self : Value) (since : Int) :
   refine tt_prefix (tt_seq_np (tt_np_still (still_alloc _)) fun o => tt_seq_np ?_ fun _ =>
     tt_np_still (still_pure _)) fun sub => ?_
   · unfold Py.«gui».«bridge».«_Subscriber».«__init__»
-    exact tt_seq_np (tt_seq_np (np_ne _ (by decide) _) fun _ => tt_np_still (still_setAttr _ _ _))
+    exact tt_seq_np (tt_seq_np (tt_seq_np (tt_np_still (still_bind (still_bind
+      (DR_021.still_setting _ _ _) fun v => quietS_int v) fun _ => still_pure _)) fun _ =>
+      np_ne _ (by decide) _) fun _ => tt_np_still (still_setAttr _ _ _))
       fun _ => tt_seq_np (tt_np_still (still_setAttr _ _ _)) fun _ => tt_np_still (still_pure _)
   refine tt_prefix (tt_np_still (still_getAttr _ _)) fun cm => ?_
   refine tt_prefix (np_ne _ (by decide) _) fun _ => ?_
@@ -325,7 +332,9 @@ theorem subscribe_all_newer (self : Value) (since : Int) :
   · refine tt_bind (R1 := NP) ?_ (fun _ _ _ _ h => (by cases h)) fun d e1 h1 => ?_
     · exact tt_seq_np (tt_seq_np (tt_seq_np (tt_np_still (still_getAttr _ _)) fun v =>
         tt_np_still (quietS_list quietS_value v)) fun l => tt_np_still (by
-          simp only [Py.len_list]; exact still_pure _)) fun _ => tt_np_still (still_pure _)
+          simp only [Py.len_list]; exact still_pure _)) fun _ =>
+        tt_seq_np (tt_seq_np (tt_np_still (DR_021.still_setting _ _ _)) fun v =>
+          tt_np_still (quietS_int v)) fun _ => tt_np_still (still_pure _)
     dsimp only
     split
     · refine tt_bind (R1 := fun r _ => ∀ a, r ≠ .ok a) ?_ (fun _ _ _ _ h => (by cases h))

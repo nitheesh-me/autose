@@ -33,6 +33,7 @@ from logic.automation import (
     WatchOutcome,
     run_watch_command,
 )
+from logic.settings import DEFAULT, Default, setting
 
 __all__ = ["TICK_SECONDS", "Desk", "AutomationRunner", "SkippedRun"]
 
@@ -69,9 +70,10 @@ class AutomationRunner:
         store: Callable[[], AutomationStore],
         *,
         clock: Callable[[], float] = time.time,
-        interval: float = TICK_SECONDS,
+        interval: float | Default = DEFAULT,
         command_runner: CommandRunner = run_watch_command,
     ) -> None:
+        interval = setting("automation.tick_seconds", TICK_SECONDS, interval)
         self._desk = desk
         self._store = store
         self._clock = clock

@@ -10,21 +10,7 @@ import PyExtracted.Src.Tui.Theme
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
--- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
-def Py.«logic».«config».«EXAMPLE_CONFIG» : String :=
-  "# AutoSE runtime configuration.\n#\n# Every value here is optional. With no config file at all, AutoSE looks for a\n# local runtime (Ollama on its usual port) and picks a model from what it finds\n# Set values here only to override that.\n\ninference:\n  # Registered provider: ollama | ollama-cloud | lm-studio | vllm | llama-cpp |\n  # openai-compatible\n  provider: ollama\n  # OpenAI-compatible endpoint. Ollama's is at /v1 on port 11434.\n  base_url: http://localhost:11434/v1\n  # Leave empty to choose from the models the runtime reports.\n  model: \"\"\n  # Not needed for a local runtime. Prefer storing a hosted provider's key\n  # from the dashboard's settings, which keeps it in an owner-only\n  # credentials.yaml beside this file rather than here.\n  api_key: \"\"\n  # Leave empty to use the model's real context length where the runtime\n  # publishes one, as Ollama does.\n  context_limit: \"\"\n  temperature: 0.2\n  # Seconds to wait for one generation. Generous by default: a local model on\n  # modest hardware legitimately takes minutes.\n  timeout: 900\n\nworkspace:\n  # Directory AutoSE may read and modify. Empty means the directory you ran it\n  # from.\n  root: \"\"\n\napproval:\n  # Shell and network calls are shown to you and wait for your approval.\n  # Turning this off is for unattended runs only, and requires naming who did.\n  auto_approve: false\n  authorized_by: \"\"\n  # File edits are journalled and revertible with /undo rather than\n  # gated, because a local model makes many small edits and a prompt per edit\n  # is a prompt people stop reading. Turn this on to be asked first as well.\n  require_edit_approval: false\n\n# Every tunable knob AutoSE has, all optional, all commented out below\n# at the value that already applies if you leave them out. A repo's own\n# .autose/config.yaml (this file, at the workspace root) is always applied on\n# top of any machine-level config you also have, so these are the settings to\n# commit and share with a team working on this repo.\n#\n# -1 means \"no limit\" for every cap here, and the caps that decide how\n# long AutoSE keeps working — tool rounds, validation loopbacks, format\n# retries, the wall clock — are -1 already. A small local model works in many\n# more, smaller steps than a hosted one, so a number that looks generous for\n# GPT-scale models cuts it off mid-task. What ends a long run instead is you:\n# ctrl-c in the terminal (again to abort), or Stop in the dashboard, either of\n# which keeps the work done so far. Put real numbers back below for an\n# unattended run — CI, a cron job — where nobody is watching to stop it.\n# tuning:\n#   context:\n#     safety_factor: 1.10\n#     reserved_output_fraction: 0.25\n#     reserved_output_min: 512\n#     reserved_output_max: 8192\n#     max_history_rounds: 20      # -1 keeps every round, at the cost of a fuller window\n#     min_usable_context_tokens: 8192  # -1 runs in a window too small to work in\n#   tool_output:\n#     max_chars: 8000             # ceiling; the window narrows it; at least 300. -1 sends all\n#     max_artifacts: 20\n#   shell:\n#     command_timeout_seconds: 120  # -1 waits forever; nothing can stop it\n#   editing:\n#     max_edits_per_call: 20      # -1 accepts a batch of any size\n#   classifier:\n#     max_output_tokens: 200      # -1 sends no output cap at all\n#     reasoning_effort: none      # empty disables the field entirely\n#     max_history_messages: 4     # -1 sends the whole history; 0 sends none\n#   session:\n#     max_history_exchanges: 4    # -1 keeps the whole history verbatim; 0 keeps none verbatim\n#     max_summary_chars: 2000     # -1 never trims the rolling summary; 0 keeps no summary\n#     max_exchange_chars: 100000  # a longer prompt or answer is stored cut, with a marker; -1 keeps it whole\n#   spark:\n#     max_tool_rounds: -1\n#   craft:\n#     max_tool_rounds: -1\n#     max_validation_iterations: -1\n#     time_budget_seconds: -1\n#     max_format_retries: -1      # -1 stops a stage that fails the same way 5 times running\n#   forge:\n#     max_tool_rounds: -1\n#     max_validation_iterations: -1\n#     time_budget_seconds: -1\n#     max_format_retries: -1      # -1 stops a stage that fails the same way 5 times running\n\n# Where the agent's commands run. With bubblewrap installed (Linux),\n# every run_command runs in a sandbox: it can write only in the workspace, your\n# home directory is an empty stand-in (toolchains such as ~/.local/bin,\n# ~/.pyenv, ~/.cargo/bin and ~/.nvm are shown read-only), and keys such as\n# ~/.ssh are hidden. It is read only from your own config file\n# (~/.config/autose/config.yaml) and the environment (AUTOSE_SANDBOX,\n# AUTOSE_SANDBOX_NETWORK): in a repo's .autose/config.yaml it is ignored,\n# because the commands it confines can write that file.\n# sandbox:\n#   mode: auto        # auto: sandbox when possible; require: refuse commands without one; off\n#   network: true     # false cuts the network off inside the sandbox\n#   expose: []        # more paths to show read-only, e.g. [~/tools]\n#   hide: []          # more paths to hide, e.g. [/srv/secrets]\n\n# Replace any built-in prompt by name; see logic.prompt_overrides for the full\n# list. Everything not named here keeps its built-in default.\n# prompts:\n#   classifier_system: |\n#     ...\n#   spark_system: |\n#     ...\n#   design: |\n#     ...\n#   plan: |\n#     ...\n#   execute: |\n#     ...\n#   validate: |\n#     ...\n"
-
-
-def Py.«logic».«config».«__all__» : (List String) :=
-  ["AutoSEConfig", "config_search_paths", "find_config_file", "key_from_elsewhere", "load_config", "write_example_config", "save_workspace_context_limit", "CONFIG_FILENAME", "WORKSPACE_CONFIG_PATH"]
-
-def Py.«logic».«diagnostics».«__all__» : (List String) :=
-  ["Diagnosis", "diagnose"]
-
-
-
-
-
+-- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.prompt_overrides, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
 def Py.«logic».«followups».«__all__» : (List String) :=
   ["MAX_FOLLOW_UPS", "FollowUp", "suggest_follow_ups"]
 
@@ -48,11 +34,11 @@ instance : Py.FromValue Py.«logic».«persistence».«SessionStoreError» where
 def Py.«logic».«persistence».«__all__» : (List String) :=
   ["SESSION_FORMAT_VERSION", "SessionRecord", "TurnRecord", "SessionStore", "SessionStoreError", "QueuedRequest", "FileSessionStore", "NullSessionStore", "SESSIONS_DIRECTORY", "new_session_id", "same_session_file"]
 
+def Py.«logic».«prompt_overrides».«__all__» : (List String) :=
+  ["PromptOverrides", "KNOWN_PROMPT_NAMES", "built_in_prompts", "resolve_prompt", "format_prompt"]
+
 def Py.«logic».«session».«_SUMMARY_MAX_TOKENS» : Int :=
   400
-
-def Py.«logic».«session».«_SUMMARY_PROMPT» : String :=
-  "Condense this conversation history into at most 8 short bullet points capturing\nwhat was asked, what was decided, and what changed. Keep file paths and names\nexact. Write only the bullets.\n\n{history}\n"
 
 def Py.«logic».«session».«__all__» : (List String) :=
   ["Session", "Turn", "RecordedModel", "SessionSetup", "setup_from_config", "setup_for_provider"]
@@ -246,3 +232,28 @@ def Py.«tui».«activity».«_clip_at_word» («text» : String) («width» : I
 
 def Py.«tui».«activity».«_DETAIL_TAIL» : Int :=
   72
+
+def Py.«tui».«render».«verdict_panel» («data» : (Py.Dict Py.Value Py.Value)) : Py.M Py.Value := do
+  let mut «body» : Py.Value := default
+  let mut «lines» : (List Py.Value) := default
+  let mut «heading» : Py.Value := default
+  if (← Py.__bool__ («data».getD (Py.toValue ("passed" : String)) Py.Value.none)) then
+    «body» := (← Py.ext "rich.text.Text" [])
+    let _ ← Py.ext "rich.text.Text.append" [«body», (Py.toValue ((Py.«tui».«theme».«THEME».«ok_glyph» ++ " passed") : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (("bold " ++ Py.«tui».«theme».«THEME».«success») : String)))])]
+    let _ ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.Value.strM («data».getD (Py.toValue ("requirements" : String)) (Py.toValue ("" : String))); pure (("  " ++ __v1))); pure ((Py.toValue (__v2 : String)))); Py.ext "rich.text.Text.append" [«body», __v3, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])])
+    return (← Py.ext "rich.panel.Panel" [«body», (Py.Value.dict [(Py.Value.str "border_style", (Py.toValue (Py.«tui».«theme».«THEME».«success» : String))), (Py.Value.str "padding", (Py.toValue ((0, 2) : (Int × Int)))), (Py.Value.str "expand", (Py.toValue (false : Bool)))])])
+  «lines» := []
+  «heading» := (← Py.ext "rich.text.Text" [])
+  if (← Py.__bool__ («data».getD (Py.toValue ("overridden" : String)) Py.Value.none)) then
+    let _ ← Py.ext "rich.text.Text.append" [«heading», (Py.toValue ((Py.«tui».«theme».«THEME».«warn_glyph» ++ " claimed pass overridden") : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (("bold " ++ Py.«tui».«theme».«THEME».«warning») : String)))])]
+    let _ ← Py.ext "rich.text.Text.append" [«heading», (Py.toValue ("  the runner re-checked the ledger" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]
+  else
+    let _ ← Py.ext "rich.text.Text.append" [«heading», (Py.toValue ((Py.«tui».«theme».«THEME».«fail_glyph» ++ " sent back") : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (("bold " ++ Py.«tui».«theme».«THEME».«warning») : String)))])]
+    let _ ← (do let __v6 ← (do let __v5 ← (do let __v4 ← Py.Value.strM («data».getD (Py.toValue ("target" : String)) (Py.toValue ("?" : String))); pure ((" to " ++ __v4))); pure ((Py.toValue (__v5 : String)))); Py.ext "rich.text.Text.append" [«heading», __v6, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])])
+  «lines» := «lines» ++ [«heading»]
+  if (← Py.__bool__ («data».getD (Py.toValue ("unmet" : String)) Py.Value.none)) then
+    «lines» := (← (do let __v12 ← (do let __v11 ← (do let __v10 ← (do let __v9 ← (do let __v8 ← (do let __v7 ← Py.Dict.getItem «data» (Py.toValue ("unmet" : String)) (Py.Value.pyRepr (Py.toValue ((Py.toValue ("unmet" : String)) : Py.Value))); Py.Value.iter __v7); Py.Str.joinValues ", " __v8); pure (("  unverified: " ++ __v9))); pure ((Py.toValue (__v10 : String)))); Py.ext "rich.text.Text" [__v11, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«danger» : String)))])]); pure («lines» ++ [__v12])))
+  if (← Py.__bool__ («data».getD (Py.toValue ("feedback" : String)) Py.Value.none)) then
+    «lines» := (← (do let __v13 ← Py.ext "rich.text.Text" [(Py.toValue ("" : String))]; pure («lines» ++ [__v13])))
+    «lines» := (← (do let __v15 ← (do let __v14 ← Py.Dict.getItem «data» (Py.toValue ("feedback" : String)) (Py.Value.pyRepr (Py.toValue ((Py.toValue ("feedback" : String)) : Py.Value))); Py.ext "rich.text.Text" [__v14, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«assistant» : String)))])]); pure («lines» ++ [__v15])))
+  return (← (do let __v17 ← (do let __v16 ← Py.ext "rich.console.Group" ((«lines».map Py.toValue)); Py.Value.asOutside __v16); Py.ext "rich.panel.Panel" [__v17, (Py.Value.dict [(Py.Value.str "border_style", (Py.toValue (Py.«tui».«theme».«THEME».«warning» : String))), (Py.Value.str "padding", (Py.toValue ((0, 2) : (Int × Int))))])]))

@@ -3,6 +3,7 @@ import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
 import PyExtracted.Src.Logic.Common.Allowances
+import PyExtracted.Src.Logic.Settings
 import PyExtracted.Src.Logic.User_config
 
 set_option linter.unusedVariables false
@@ -158,7 +159,7 @@ def Py.«logic».«saved_allowances».«AllowanceFile».«add» («self» : Py.V
     «document» := (← Py.«logic».«saved_allowances».«AllowanceFile».«_read» «self»)
     «rules» := (← (List.flatten <$> ((← (do let __v6 ← (do let __v4 ← Py.Dict.getItem «document» "workspaces" (Py.Value.pyRepr (Py.toValue ("workspaces" : String))); let __v5 ← (do let __v3 ← (do let __v2 ← Py.getAttr «self» "_workspace"; (Py.fromValue __v2 : Py.M String)); pure ((Py.toValue (__v3 : String)))); Py.Value.get __v4 __v5 (Py.toValue ([] : (List Unit)))); Py.Value.iter __v6))).mapM (fun «pair» => (do if (← (do let __v11 ← (do let __v9 ← (do let __v7 ← Py.Value.getItem «pair» (Py.toValue (0 : Int)); Py.Value.strM __v7); let __v10 ← (do let __v8 ← Py.Value.getItem «pair» (Py.toValue (1 : Int)); Py.Value.strM __v8); pure ((__v9 ++ ":" ++ __v10))); let __v12 ← Py.«logic».«common».«allowances».«Allowance».«key» «allowance»; pure (!(← Py.__eq__ __v11 __v12)))) then pure [«pair»] else pure []))))
     «rules» := «rules» ++ [(Py.toValue ((«allowance».«tool», «allowance».«pattern») : (String × String)))]
-    «document» := (← (do let __v15 ← (do let __v14 ← (do let __v13 ← Py.getAttr «self» "_workspace"; (Py.fromValue __v13 : Py.M String)); pure ((Py.toValue (__v14 : String)))); (do let __in ← Py.Dict.getItem «document» "workspaces" (Py.Value.pyRepr (Py.toValue "workspaces")); let __new ← Py.Value.withItem __in __v15 (Py.toValue ((Py.List.slice «rules» (some (-Py.«logic».«saved_allowances».«MAX_WORKSPACE_RULES»)) none) : (List Py.Value))); pure («document».set "workspaces" __new))))
+    «document» := (← (do let __v20 ← (do let __v17 ← (do let __v16 ← (do let __v15 ← (do let __v14 ← (do let __v13 ← Py.«logic».«settings».«setting» "allowances.max_workspace_rules" (Py.toValue (Py.«logic».«saved_allowances».«MAX_WORKSPACE_RULES» : Int)) (Py.toValue (Py.«logic».«settings».«DEFAULT» : Py.«logic».«settings».«Default»)); (Py.fromValue __v13 : Py.M Int)); pure ((-__v14))); pure ((some __v15))); pure ((Py.List.slice «rules» __v16 none))); pure ((Py.toValue (__v17 : (List Py.Value))))); let __v21 ← (do let __v19 ← (do let __v18 ← Py.getAttr «self» "_workspace"; (Py.fromValue __v18 : Py.M String)); pure ((Py.toValue (__v19 : String)))); (do let __in ← Py.Dict.getItem «document» "workspaces" (Py.Value.pyRepr (Py.toValue "workspaces")); let __new ← Py.Value.withItem __in __v21 __v20; pure («document».set "workspaces" __new))))
     let _ ← Py.«logic».«saved_allowances».«AllowanceFile».«_write» «self» «document»
     pure ()
   catch __e1 =>

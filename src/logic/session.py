@@ -80,6 +80,7 @@ from .persistence import (
 )
 from .prompt_overrides import PromptOverrides, format_prompt, resolve_prompt
 from .saved_allowances import AllowanceFile
+from .settings import setting
 from .tiers import SPARK, TIER_SPECS, normalise_tier, ratchet
 from .tuning import Tuning
 from .workflows import (
@@ -107,7 +108,7 @@ __all__ = [
 #: this runs when history overflows, and it is condensing, not writing.
 _SUMMARY_MAX_TOKENS = 400
 
-_SUMMARY_PROMPT = """\
+SUMMARY_PROMPT = """\
 Condense this conversation history into at most 8 short bullet points capturing
 what was asked, what was decided, and what changed. Keep file paths and names
 exact. Write only the bullets.
@@ -1931,10 +1932,12 @@ class Session:
         """
         history = "\n\n".join(part for part in (existing_summary, exchange) if part)
         # Named, so a `prompts:` entry can replace it like any other (DR-021, #44).
-        template = resolve_prompt("session_summary", _SUMMARY_PROMPT, self._prompt_overrides)
+        template = resolve_prompt(
+            "session_summary", SUMMARY_PROMPT, self._prompt_overrides
+        )
         result = self._model.complete(
             [{"role": "user", "content": format_prompt(template, history=history)}],
-            max_output_tokens=_SUMMARY_MAX_TOKENS,
+            max_output_tokens=setting("session.summary_max_tokens", _SUMMARY_MAX_TOKENS),
         )
         if not (result.content or "").strip():
             raise InferenceError("the model returned an empty summary")

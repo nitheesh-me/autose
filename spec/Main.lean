@@ -186,6 +186,35 @@ def sandboxKindName : Tools.Sandbox.Kind → String
 def sandboxMountJson (m : Tools.Sandbox.Mount) : Json :=
   Json.mkObj [("kind", toJson (sandboxKindName m.kind)), ("path", toJson m.path)]
 
+/-- `[[key, int], ...]` as an association list. -/
+def settingsPairs (j : Json) (k : String) : Except String (List (String × Int)) := do
+  let arr ← j.getObjValAs? (Array (Array Json)) k
+  arr.toList.mapM fun kv => do return ((← (kv[0]!).getStr?), ← (kv[1]!).getInt?)
+
+def settingsVal (j : Json) : Except String Providers.Settings.Val := do
+  match ← j.getObjValAs? String "t" with
+  | "num" =>
+    let h ← j.getObjValAs? Int "h"
+    let whole ← j.getObjValAs? Bool "whole"
+    let finite ← j.getObjValAs? Bool "finite"
+    return .num h whole finite
+  | "str" =>
+    let blank ← j.getObjValAs? Bool "blank"
+    let control ← j.getObjValAs? Bool "control"
+    return .str blank control
+  | "bool" => return .bool
+  | _ => return .other
+
+def settingsSpec (j : Json) : Except String Providers.Settings.Spec := do
+  let kind : Providers.Settings.Kind ← match ← j.getObjValAs? String "kind" with
+    | "int" => pure .int | "float" => pure .float | _ => pure .str
+  return { kind, minimum := ← j.getObjValAs? Int "minimum", fraction := ← j.getObjValAs? Bool "fraction" }
+
+def refusalName : Providers.Settings.Refusal → String
+  | .unknown => "unknown" | .notText => "not_text" | .notOneLine => "not_one_line"
+  | .notNumber => "not_number" | .notWhole => "not_whole" | .notFinite => "not_finite"
+  | .belowMinimum => "below_minimum" | .aboveOne => "above_one"
+
 def eval (j : Json) : Except String Json := do
   match ← getStr j "fn" with
   | "ratchet" =>
@@ -723,6 +752,21 @@ def eval (j : Json) : Except String Json := do
   | "providers_table" => Providers.SessionJson.evalFn "providers_table" j
   | "providers_startup_key" => Providers.SessionJson.evalFn "providers_startup_key" j
   | "providers_startup_address" => Providers.SessionJson.evalFn "providers_startup_address" j
+  | "settings_get" =>
+    let given : Option Int := match j.getObjValAs? Int "given" with | .ok g => some g | .error _ => none
+    return toJson (Providers.Settings.setting (← settingsPairs j "values") (← getStr j "key")
+      (← j.getObjValAs? Int "default") given)
+  | "settings_check" =>
+    let arr ← j.getObjValAs? (Array (Array Json)) "specs"
+    let specs ← arr.toList.mapM fun kv => do return ((← (kv[0]!).getStr?), ← settingsSpec (kv[1]!))
+    return toJson ((Providers.Settings.checkSetting specs (← getStr j "key")
+      (← settingsVal (← j.getObjVal? "value"))).map refusalName)
+  | "settings_read" =>
+    let ok ← getStrs j "ok"
+    let r := Providers.Settings.readSettings (fun k => ok.contains k) (← settingsPairs j "own")
+      (← settingsPairs j "workspace")
+    return Json.mkObj [("values", toJson (r.values.map fun (k, v) => (k, v))),
+      ("decided", toJson (r.decided.map fun (k, v) => (k, v))), ("warnings", toJson r.warnings)]
   | "providers_cloud_window" => Providers.SessionJson.evalFn "providers_cloud_window" j
   | "providers_published_context" => Providers.SessionJson.evalFn "providers_published_context" j
   | "providers_user_config_file" => Providers.SessionJson.evalFn "providers_user_config_file" j

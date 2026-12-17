@@ -47,6 +47,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from ..errors import AutoSEError
+from ..settings import DEFAULT, Default, setting
 from .environment import child_environment
 from .events import Event, EventSink, NullEventSink
 
@@ -191,10 +192,11 @@ class BackgroundProcess:
         *,
         cwd: Path,
         shown_cwd: str = ".",
-        max_lines: int = MAX_OUTPUT_LINES,
+        max_lines: int | Default = DEFAULT,
         origin: dict[str, Any] | None = None,
         argv: list[str] | None = None,
     ) -> None:
+        max_lines = setting("processes.max_output_lines", MAX_OUTPUT_LINES, max_lines)
         self.id = _next_id()
         #: What actually runs, when it is not *command* through a shell: the
         #: command inside its sandbox (DR-086).
@@ -540,8 +542,9 @@ class BackgroundProcess:
             self._partial = _unfinished(rest)
 
     def _append(self, line: str) -> None:
-        if len(line) > _MAX_LINE_CHARS:
-            line = line[:_MAX_LINE_CHARS] + " …"
+        max_line_chars = setting("processes.max_line_chars", _MAX_LINE_CHARS)
+        if len(line) > max_line_chars:
+            line = line[:max_line_chars] + " …"
         self._lines.append(line)
         self._total += 1
         if len(self._links) < MAX_LINKS and "://" in line:
@@ -793,7 +796,7 @@ def _unfinished(raw: str) -> str:
         _, redrawn, last = raw.rstrip("\r").rpartition("\r")
         if redrawn:
             raw = last + ("\r" if raw.endswith("\r") else "")
-    return raw[-_MAX_LINE_CHARS:]
+    return raw[-setting("processes.max_line_chars", _MAX_LINE_CHARS) :]
 
 
 def _unbuffered_environment() -> dict[str, str]:
@@ -825,10 +828,17 @@ class ProcessManager:
         self,
         *,
         events: EventSink | None = None,
-        max_lines: int = MAX_OUTPUT_LINES,
-        stop_grace: float = STOP_GRACE_SECONDS,
-        max_running: int = MAX_RUNNING_PER_SESSION,
+        max_lines: int | Default = DEFAULT,
+        stop_grace: float | Default = DEFAULT,
+        max_running: int | Default = DEFAULT,
     ) -> None:
+        max_lines = setting("processes.max_output_lines", MAX_OUTPUT_LINES, max_lines)
+        stop_grace = setting(
+            "processes.stop_grace_seconds", STOP_GRACE_SECONDS, stop_grace
+        )
+        max_running = setting(
+            "processes.max_running_per_session", MAX_RUNNING_PER_SESSION, max_running
+        )
         self._events = events or NullEventSink()
         self._max_lines = max_lines
         self._stop_grace = stop_grace
@@ -1047,7 +1057,9 @@ def stop_managers(managers: Iterable[ProcessManager], *, wait: bool = True) -> N
     processes = [
         process for manager in managers for process in manager._close()  # noqa: SLF001
     ]
-    _stop_together(processes, STOP_GRACE_SECONDS, wait=wait)
+    _stop_together(
+        processes, setting("processes.stop_grace_seconds", STOP_GRACE_SECONDS), wait=wait
+    )
 
 
 def stop_every_process() -> None:
