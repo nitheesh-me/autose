@@ -32,7 +32,7 @@ unless the person's config says ``sandbox: {network: false}``. The environment
 is the one every child gets (DR-073).
 
 Where there is no backend (macOS, Windows, a kernel or policy without user
-namespaces) the commands run as before, under the shell check alone, and the
+namespaces) the commands run unconfined, under the shell check alone, and the
 start-up warnings say so once. ``sandbox: {mode: require}`` refuses to run
 commands at all instead.
 
@@ -223,7 +223,7 @@ def mount_table(
     table += [Mount(DEV, "/dev"), Mount(PROC, "/proc")]
     table += [Mount(RO, path) for path in shown]
     table.append(Mount(RW, root))
-    # Writable as before, but mount points of their own, which a command can
+    # Writable, but mount points of their own, which a command can
     # neither rename nor remove: `mv .git x && mkdir .git` would otherwise
     # leave the read-only `config` and `hooks` behind in `x`, and the new
     # `.git` writable.

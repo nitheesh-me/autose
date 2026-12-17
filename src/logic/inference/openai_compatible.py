@@ -197,7 +197,7 @@ _RESENT_REASONING = (
     "and the re-sent request's reasoning follows]\n\n"
 )
 #: Seconds to wait before each retry of a transient failure (about 15 minutes
-#: in all), after which the last error is raised as before.
+#: in all), after which the last error is raised.
 _TRANSIENT_RETRY_DELAYS = (5, 10, 20, 40, 60, 60, 60, 60, 120, 120, 120, 120, 120)
 
 #: OS errors that mean this machine's own network changed under an open

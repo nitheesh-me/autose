@@ -1746,8 +1746,8 @@ class Session:
             # that keeps failing, may already have written files. Its turn is
             # recorded anyway, with what the journal holds and a stop reason
             # that is never a success, so `/undo` reaches those writes and a
-            # resumed session shows the run. The error then reaches the adapter
-            # as before, which reports it the way it always has.
+            # resumed session shows the run. The error then reaches the adapter,
+            # which reports it.
             changes = journal.changes
             failed = Turn(
                 prompt=prompt,

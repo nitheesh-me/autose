@@ -15,27 +15,25 @@ for every adapter:
   it is answered one call at a time, so a person reads every run of it.
 * ``fetch_url`` — the host: "pages on docs.python.org".
 * anything else (``web_search``, and the edit tools when a workspace gates
-  them) — the tool, as before.
+  them) — the tool.
 
-Amended 2026-12-12: a standing yes used to cover every command with the same
-leading words, and each round of review found another command that shared them
-and did something the person never approved. Deciding from a command's words
-which other commands are "like it" was given up; a standing yes is now for the
-command that was read.
+Only the exact command, because no rule for which other commands are "like
+it" holds up: commands that share their leading words can do things the
+person never approved.
 
 These are text checks, not a sandbox: a script run again under an exact
 allowance runs whatever the script now says, and reads outside the workspace
 are left to the workspace checks of ``run_command``. Every call is still
 recorded as an event.
 
-Amended 2026-12-12 (DR-086): a standing yes for a command holds only while
-commands run in the sandbox. Where there is none (macOS, Windows, a kernel
+A standing yes for a command holds only while commands run in the sandbox
+(DR-086). Where there is none (macOS, Windows, a kernel
 without user namespaces, ``sandbox.mode: off``) the shell check is the only
 confinement, and it cannot recognise every command that reaches outside the
 workspace; so no allowance covers a ``run_command`` call there, and none is
 offered: every command is shown to the person. Rules already saved are kept,
 and apply again once a sandbox is there. ``--yes`` and
-``approval.auto_approve`` are not standing allowances and are unchanged.
+``approval.auto_approve`` are not standing allowances and still apply.
 """
 
 from __future__ import annotations
