@@ -276,6 +276,173 @@ Found while reviewing #113 (its `_may_have_changed_files` kept this case). Lean:
 - **Severity** low. **Security** no: the confinement check works; only the record is cleared.
 - **Fix** let `run_command` say whether it started a process, and clear only then.
 
+## Tools-5: a git pathspec can name a file outside the workspace
+
+Fixed, through a security advisory now published; this write-up was withheld from the public branch until then, and describes the code as it was.
+
+- Claim: DR-025.c3, "It is resolved through `Workspace` — so it cannot name a file outside the
+  root — and placed after a `--` separator".
+- Code: `src/logic/common/tools/git.py:124-138` (`_pathspec`). `Workspace.resolve(":/secret.txt")`
+  is `<root>/:/secret.txt`, inside the root, and its display `:/secret.txt` is passed after
+  `--`. Git still reads pathspec magic after `--`: `:/x` and `:(top)x` mean `x` from the top of
+  the repository. When the workspace is a subdirectory of a repository (a monorepo package),
+  `git_diff` and `git_log` then show files outside the workspace.
+- Trigger: repository `repo/` with a changed `secret.txt`, workspace `repo/ws`,
+  `git_diff(":/secret.txt")` or `git_log(5, ":(top)secret.txt")`.
+- Repro:
+  ```python
+  ws = Workspace(Path(".../repo/ws"))
+  git_diff(":/secret.txt", workspace=ws)
+  # 'diff --git a/secret.txt b/secret.txt\n...\n-secret\n+changed-secret\n'
+  git_log(5, ":(top)secret.txt", workspace=ws)   # 'b3c5314  2026-12-02  a  two'
+  git_diff("../secret.txt", workspace=ws)         # 'Error: path escapes the workspace root; ...'
+  ```
+- Lean: `AutoSE.Tools.Git.pathspec_magic_escapes` (git's reading of `:/` is modelled as
+  `gitTarget`, documented as git's behaviour, not AutoSE's).
+- Severity: medium. Read-only disclosure of other files' diffs and history in the same
+  repository, with no approval prompt (the git tools are ungated by design).
+- Security: yes (path handling).
+- Fix: pass `--literal-pathspecs` (or set `GIT_LITERAL_PATHSPECS=1` in `run_git`'s
+  environment), and/or prefix the pathspec with `:(literal)`; also consider scoping
+  `git_status` output to the workspace when it is a subdirectory of the repository.
+
+## Tools-6: the browser AutoSE opens inherits AutoSE's settings
+
+Fixed, through a security advisory now published; this write-up was withheld from the public branch until then, and describes the code as it was.
+
+- Claims: DR-073.c1, "**Every child AutoSE starts gets this process's environment with the
+  `AUTOSE_` prefix removed.**", and DR-073.c3, "**Every site, no exceptions.** Four places in
+  `src/` start a child that does work:".
+- Code: `src/gui/cli.py:238-240` (`serve`): `threading.Thread(target=webbrowser.open, ...)`.
+  `webbrowser` starts the browser (or the `$BROWSER` command) with `subprocess.Popen` and no
+  `env=`, so it inherits `os.environ` whole, `AUTOSE_API_KEY` included. DR-073 names only
+  `taskkill` as an exception.
+- Trigger: starting the dashboard (`serve`, browser opening is the default; `--no-browser`
+  turns it off) with `AUTOSE_API_KEY` exported.
+- Repro (stdlib behaviour the call relies on):
+  ```sh
+  AUTOSE_API_KEY=sk-test BROWSER=./dump.sh python3 -I -c \
+    "import webbrowser; webbrowser.open('http://127.0.0.1:1/')"
+  # dump.sh writes `env | grep AUTOSE_`:  AUTOSE_API_KEY=sk-test
+  ```
+- Lean: `AutoSE.Tools.Env.browser_inherits` over the `sites` fact table, which
+  `test_fact_tables` recomputes from the source (every `subprocess.run`/`Popen` call and every
+  `webbrowser.open` reference, with its `env=`).
+- Severity: low. The browser is the user's own program, but the DR's stated reason
+  ("`AUTOSE_API_KEY` reaching a child is a key handed to a program nobody vetted") applies to
+  `$BROWSER` too.
+- Security: yes (secret handling).
+- Fix: open the browser from a helper that runs the platform opener with
+  `env=child_environment()`, or list this site as a deliberate exception in DR-073.
+
+## Tools-901: Plan and Design still write through the shell with common forms (DR-085), GHSA-x638-jpj2-3m7x
+
+Fixed, through a security advisory now published; this write-up was withheld from the public branch until then, and describes the code as it was.
+
+- Claim: DR-085.c29, "`run_command` in those stages now refuses output redirected to a file,
+  `sed -i`/`perl -i`, `cp`, `mv`, `rm`, `mkdir`, `touch`, `tee`, `patch` and git subcommands
+  that change files, saying to put the change in the plan."
+- Code: `src/logic/common/tools/shell.py`, `changes_files`:
+  - `sed`/`perl` are caught only by a word starting with `-i` among the next three:
+    `perl -pi -e …` (the usual form), `sed --in-place`, `sed -Ei` pass;
+  - a program counts only at a command start, after `;`, `&`, `&&`, `|`, `||`, `(` or `)`.
+    `_words` reads a newline as a space, so anything on a second line passes (`ls⏎rm x`), as
+    do `env rm`, `xargs rm`, `bash -c 'rm x'`, `find … -delete`, `then rm` and `{ rm x; }`;
+  - `git` takes the first word after it that does not start with `-`, so `git -C . add`
+    reads `.` as the subcommand; `git init` is not in the list;
+  - `install`, `chmod`, `tar x`, `unzip`, `exec 3<>file` are not in the lists.
+- Repro: in a Plan `_reading_shell`, `perl -pi -e 's/1/2/' agent.py`, `sed --in-place …` and
+  `ls⏎perl -pi …` each run and change `agent.py`; `git init -q . && git -C . add agent.py`
+  writes `.git`.
+- Lean: `AutoSE.Tools.SlipsWitness.plan_writes_through_the_shell`.
+- Severity: medium. Plan and Design are read-only by DR-008 and now by DR-085; the guard
+  catches the forms the DR names but not their common variants. Each command still needs
+  approval unless an allowance or auto-approve covers it.
+- Security: yes (writes in a stage DR-008 makes read-only; the same family as #59).
+- Fix: read the command with a shell grammar (newline as a command break, `-i` inside a
+  cluster, `--in-place`, `git -C <dir>`, wrappers such as `env`/`xargs`/`sh -c`), or refuse in
+  Plan and Design every command that is not on a short read-only list.
+
+## Tools-902: an outside path inside a quoted argument now runs (DR-084, DR-085), GHSA-29vr-ww96-qrqg (item 1)
+
+Fixed, through a security advisory now published; this write-up was withheld from the public branch until then, and describes the code as it was.
+
+- Claim: DR-085.c30, "every other path outside is refused as before."
+- Code: `src/logic/common/tools/shell.py`, `_refuse_word`: a word is examined only when it
+  starts with `/` or `~` or has a `..` part. A quoted argument is one word, so
+  `python3 -c "print(open('/etc/hostname').read())"` has no examined word. The check before
+  DR-084 (`_ABSOLUTE_PATH = (^|[\s'"=])/` at `54c8e04`) refused it.
+- Repro: `refuse_escaping_command("python3 -c \"print(open('/etc/hostname').read())\"",
+  root=ws)` is `None`, and `run_command` prints the host name; the old function refuses it.
+- Lean: `AutoSE.Tools.SlipsWitness.quoted_outside_path_runs`.
+- Severity: medium. DR-084 accepts that "a subshell or an expanded variable reaches the shell
+  unexamined" and reads quoted text as not a path on purpose (`print(10 / 2)`), so this is a
+  conflict between DR-084.4 and DR-085.17's "as before" as much as a code defect; still, any
+  `python -c`, `node -e`, `sh -c '…'` or `awk '…'` can now read or write outside the workspace
+  once approved, where before the text was refused.
+- Security: yes (path confinement).
+- Fix: examine every `/`-, `~`- or `..`-led substring of each word (as before) and refuse it
+  when it lands outside, keeping DR-084's resolve-then-judge; or narrow DR-085.17's wording.
+
+Also withheld: a model may send `wait` to `process_output` although the schema has none
+(the executor reserves only `workspace` and `processes`: the already-reported "model
+arguments override caps" finding), so the 15
+patient looks can each last 600 s: two and a half hours of a stage counted as progress, not
+"about half an hour" (`AutoSE.Tools.SlipsWitness.patient_budget_with_wait`, untagged).
+
+## Tools-903: `search_files` runs a backtracking pattern with no bound, and holds the process, GHSA-p6jh-83vx-6xxf
+
+Fixed, through a security advisory now published; this write-up was withheld from the public branch until then, and describes the code as it was.
+
+- Claim (added): DR-030.c901, "`shell.command_timeout_seconds` is the one place a stop cannot
+  reach: nothing checks the cancel token while a subprocess blocks."
+- Code: `src/logic/common/tools/filesystem.py`, `search_files`: `re.compile(text, re.IGNORECASE)`
+  on the model's pattern, then `regex.search(line)` on every line of every file, in the agent's
+  process. Nothing bounds the time and nothing looks at the cancel token. `re` backtracks, and
+  holds the GIL for the whole `search`: no other thread runs until it returns.
+- Trigger: a pattern with nested or overlapping repetition, such as `(a+)+$` or `(\w+\s?)*:`, on
+  a line that almost matches. `(\w+\s?)*:` (lines with a label) takes 0.17 s on 20 letters with
+  no `:`, 1.24 s on 23. A small model writes such patterns by accident; text
+  in the repository or a fetched page can ask for one.
+- Repro: `search_files("(a+)+$")` on a file holding `"a" * n + "!"`: 0.11 s at n = 20, 0.46 s at
+  22, 1.77 s at 24; each letter more doubles it, so 40 letters is about a day and a half. With the search
+  on a worker thread, another thread that wants to wake every 10 ms got 2 turns in 3.6 s.
+- Lean: `AutoSE.Tools.SearchCost.search_not_bounded` (with `one_line_exponential`,
+  `thirty_letters`).
+- Test: `test_a_backtracking_search_leaves_the_process_responsive`.
+- Severity: medium. The stage hangs until the process is killed; in the dashboard every session
+  and the HTTP server stop too, so the Stop button cannot be delivered.
+- Security: yes (CWE-1333, denial of service from text the model or the repository controls).
+- Fix: run the match where it can be stopped, a child process with a time budget, and report a
+  pattern that runs out of time; or use a linear-time engine if one becomes a dependency.
+
+## Tools-904: a path glued to a short option is never checked (DR-084), GHSA-xh7p-7qm4-2rm3
+
+Fixed, through a security advisory now published; this write-up was withheld from the public branch until then, and describes the code as it was.
+
+- Claim: DR-084.c7, "it still refuses paths outside the workspace, but like before, a subshell
+  or an expanded variable reaches the shell unexamined." (and DR-084.c6, which says how words
+  are read).
+- Code: `src/logic/common/tools/shell.py`, `_candidates` adds an option's value only when
+  `_ASSIGNMENT` matches, which needs `=`; `_refuse_word` examines a word only when it starts with
+  `/` or `~` or has a `..` part. `-f/etc/hostname` starts with `-`.
+- Trigger: `file -f/etc/hostname` (each line of the file comes back as "cannot open `<line>`"),
+  `grep -f/abs …`, `sort -o/abs/x a.txt`, `cp -t/abs/dir a.txt`. With a space (`-f /etc/hostname`)
+  or `=` (`--files-from=/etc/hostname`) the same path is refused.
+- Repro: through Execute's, Validate's, Plan's and Design's `run_command` on `verified-se`
+  `e65b8ca`: `file -f/etc/hostname` printed the hostname, in the foreground and with
+  `background=true`; `sort -o<outside>/sorted.txt a.txt` and `cp -t<outside> a.txt` wrote both
+  files outside the workspace. A `grep` or `sort` standing allowance (offered after one approval
+  of `grep -rn x .` or `sort a.txt`) covers these commands. The regex check before DR-084
+  (`54c8e04`) missed them too.
+- Lean: `AutoSE.SmallModels.Escapes.attached_option_values_pass`.
+- Test: `test_a_path_glued_to_a_short_option_is_checked` (4 strict xfails).
+- Severity: high. It reads and writes outside the workspace from every stage with `run_command`;
+  behind only the approval prompt, which a standing allowance or auto-approval removes.
+- Security: yes (CWE-22).
+- Fix: in `_candidates`, also check the value glued to a short option (`-xVALUE`, and every tail
+  of a bundle such as `-rf/etc`), as `--opt=VALUE` already is.
+
 ## Out-of-scope reclassifications
 
 None. Every unmodelled claim in these DRs is now proved or refuted.
