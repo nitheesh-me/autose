@@ -8,6 +8,7 @@ namespace Py.Harness
 def part08 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : List Py.Obj)
     (globals : List (String × Py.Value)) : Option (Except String Json) :=
   match fn with
+  | "logic.inference.catalog.ModelCatalog.list_models" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«inference».«catalog».«ModelCatalog».«list_models» a0) oracle heap globals))
   | "logic.inference.catalog.ModelInfo.describe" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«inference».«catalog».«ModelInfo».«describe» a0) oracle heap globals))
   | "logic.inference.catalog.ModelInfo.is_context_capped" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«inference».«catalog».«ModelInfo».«is_context_capped» a0) oracle heap globals))
   | "logic.inference.catalog.ModelInfo.is_tool_capable" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«inference».«catalog».«ModelInfo».«is_tool_capable» a0) oracle heap globals))
@@ -157,7 +158,6 @@ def part08 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : L
   | "logic.inference.settings.DEFAULT_REQUEST_TIMEOUT" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«inference».«settings».«DEFAULT_REQUEST_TIMEOUT»), ("trace", Json.arr #[])]))
   | "logic.inference.settings.InferenceSettings.__post_init__" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«inference».«settings».«InferenceSettings».«__post_init__» a0) oracle heap globals))
   | "logic.inference.settings.InferenceSettings.is_ready" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«inference».«settings».«InferenceSettings».«is_ready» a0) oracle heap globals))
-  | "logic.inference.settings.InferenceSettings.require_model" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«inference».«settings».«InferenceSettings».«require_model» a0) oracle heap globals))
   | _ => none
 
 end Py.Harness

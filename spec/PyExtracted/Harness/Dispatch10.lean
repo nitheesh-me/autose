@@ -8,6 +8,7 @@ namespace Py.Harness
 def part10 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : List Py.Obj)
     (globals : List (String × Py.Value)) : Option (Except String Json) :=
   match fn with
+  | "logic.session.Session.clear_history" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«session».«Session».«clear_history» a0) oracle heap globals))
   | "logic.session.Session.clear_stop" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«session».«Session».«clear_stop» a0) oracle heap globals))
   | "logic.session.Session.close" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«session».«Session».«close» a0 a1) oracle heap globals))
   | "logic.session.Session.context_floor" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«session».«Session».«context_floor» a0) oracle heap globals))
@@ -157,7 +158,6 @@ def part10 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : L
   | "logic.workflows.prompts.__all__" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«workflows».«prompts».«__all__»), ("trace", Json.arr #[])]))
   | "logic.workflows.review.PlanDecision.approve" => some (do pure (runM (Py.«logic».«workflows».«review».«PlanDecision».«approve») oracle heap globals))
   | "logic.workflows.review.PlanDecision.edit" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«workflows».«review».«PlanDecision».«edit» a0) oracle heap globals))
-  | "logic.workflows.review.PlanDecision.revise" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«workflows».«review».«PlanDecision».«revise» a0) oracle heap globals))
   | _ => none
 
 end Py.Harness

@@ -491,6 +491,26 @@ def test_the_flags_follow_the_table(tmp_path, monkeypatch):
     ]
 
 
+def test_a_bubblewrap_without_overlays_shows_caches_read_only():
+    # bubblewrap before 0.10 (Ubuntu 24.04, Debian 12) has no overlay options:
+    # a command must still run, with the cache read-only.
+    table = [sandbox.Mount(sandbox.RO, "/"), sandbox.Mount(sandbox.OVERLAY, "/x")]
+    assert sandbox._flags(table, overlay=False) == ["--ro-bind", "/", "/", "--ro-bind", "/x", "/x"]
+
+
+def test_overlay_support_is_read_from_bubblewrap_s_help(tmp_path, monkeypatch):
+    monkeypatch.setattr(sandbox, "_overlays", {})
+    old = tmp_path / "old-bwrap"
+    old.write_text("#!/bin/sh\necho 'usage: bwrap [OPTIONS...] [--] COMMAND [ARGS...]'\necho '    --ro-bind SRC DEST'\n")
+    new = tmp_path / "new-bwrap"
+    new.write_text("#!/bin/sh\necho '    --tmp-overlay DEST'\n")
+    for script in (old, new):
+        script.chmod(0o755)
+    assert sandbox._has_overlays(str(old)) is False
+    assert sandbox._has_overlays(str(new)) is True
+    assert sandbox._has_overlays(str(tmp_path / "missing")) is False
+
+
 def test_the_sandbox_is_linux_only():
     if not sys.platform.startswith("linux"):
         assert sandbox._bwrap() is None

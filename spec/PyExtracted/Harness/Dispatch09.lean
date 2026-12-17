@@ -8,6 +8,7 @@ namespace Py.Harness
 def part09 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : List Py.Obj)
     (globals : List (String × Py.Value)) : Option (Except String Json) :=
   match fn with
+  | "logic.inference.settings.InferenceSettings.require_model" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«inference».«settings».«InferenceSettings».«require_model» a0) oracle heap globals))
   | "logic.inference.settings.InferenceSettings.with_context_limit" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«inference».«settings».«InferenceSettings».«with_context_limit» a0 a1) oracle heap globals))
   | "logic.inference.settings.InferenceSettings.with_model" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«inference».«settings».«InferenceSettings».«with_model» a0 a1) oracle heap globals))
   | "logic.inference.settings.__all__" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«inference».«settings».«__all__»), ("trace", Json.arr #[])]))
@@ -157,7 +158,6 @@ def part09 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : L
   | "logic.session.Session.cancel_token" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«session».«Session».«cancel_token» a0) oracle heap globals))
   | "logic.session.Session.choose_tier" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«session».«Session».«choose_tier» a0 a1) oracle heap globals))
   | "logic.session.Session.classify" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«session».«Session».«classify» a0 a1) oracle heap globals))
-  | "logic.session.Session.clear_history" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«session».«Session».«clear_history» a0) oracle heap globals))
   | _ => none
 
 end Py.Harness

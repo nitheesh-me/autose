@@ -8,6 +8,7 @@ namespace Py.Harness
 def part11 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : List Py.Obj)
     (globals : List (String × Py.Value)) : Option (Except String Json) :=
   match fn with
+  | "logic.workflows.review.PlanDecision.revise" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«workflows».«review».«PlanDecision».«revise» a0) oracle heap globals))
   | "logic.workflows.review.PlanDecision.stop" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«workflows».«review».«PlanDecision».«stop» a0) oracle heap globals))
   | "logic.workflows.review.PlanReviewGate.review" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«workflows».«review».«PlanReviewGate».«review» a0 a1) oracle heap globals))
   | "logic.workflows.review.__all__" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«workflows».«review».«__all__»), ("trace", Json.arr #[])]))
@@ -157,7 +158,6 @@ def part11 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : L
   | "logic.workflows.stages.PLAN" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«workflows».«stages».«PLAN»), ("trace", Json.arr #[])]))
   | "logic.workflows.stages.READ_ONLY_HINT" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«workflows».«stages».«READ_ONLY_HINT»), ("trace", Json.arr #[])]))
   | "logic.workflows.stages.StageAgent.__init__" => some (do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; let a3 ← arg args 3; let a4 ← arg args 4; let a5 ← arg args 5; let a6 ← arg args 6; let a7 ← arg args 7; pure (runM (Py.«logic».«workflows».«stages».«StageAgent».«__init__» a0 a1 a2 a3 a4 a5 a6 a7) oracle heap globals))
-  | "logic.workflows.stages.StageAgent._split_prompt" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«workflows».«stages».«StageAgent».«_split_prompt» a0) oracle heap globals))
   | _ => none
 
 end Py.Harness

@@ -8,6 +8,7 @@ namespace Py.Harness
 def part06 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : List Py.Obj)
     (globals : List (String × Py.Value)) : Option (Except String Json) :=
   match fn with
+  | "logic.common.tools.shell.COMMAND_MAX_TIMEOUT_SECONDS" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«common».«tools».«shell».«COMMAND_MAX_TIMEOUT_SECONDS»), ("trace", Json.arr #[])]))
   | "logic.common.tools.shell.COMMAND_TIMEOUT_SECONDS" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«common».«tools».«shell».«COMMAND_TIMEOUT_SECONDS»), ("trace", Json.arr #[])]))
   | "logic.common.tools.shell.READ_ONLY_GIT" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«common».«tools».«shell».«READ_ONLY_GIT»), ("trace", Json.arr #[])]))
   | "logic.common.tools.shell.READ_ONLY_PROGRAMS" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«common».«tools».«shell».«READ_ONLY_PROGRAMS»), ("trace", Json.arr #[])]))
@@ -157,7 +158,6 @@ def part06 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : L
   | "logic.common.trace._compact" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«common».«trace».«_compact» a0 a1) oracle heap globals))
   | "logic.common.trace._field" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«common».«trace».«_field» a0 a1) oracle heap globals))
   | "logic.common.trace._float" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«common».«trace».«_float» a0) oracle heap globals))
-  | "logic.common.trace._int" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«common».«trace».«_int» a0) oracle heap globals))
   | _ => none
 
 end Py.Harness

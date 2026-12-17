@@ -63650,14 +63650,14 @@
    "source_sha": "7e1b97779792bb1f"
   },
   "logic.common.sandbox._command_flags": {
-   "end_line": 440,
+   "end_line": 445,
    "kind": "function",
    "kwonly": [
     "die_with_parent"
    ],
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00ab_command_flags\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 422,
+   "line": 427,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [
@@ -63694,7 +63694,7 @@
     "logic.common.sandbox.RW",
     "logic.common.sandbox.TMPFS"
    ],
-   "end_line": 419,
+   "end_line": 424,
    "ext": {
     "os.path.isdir": {
      "draw": {
@@ -63738,6 +63738,9 @@
     }
    },
    "kind": "function",
+   "kwonly": [
+    "overlay"
+   ],
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00ab_flags\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
    "line": 399,
@@ -63755,6 +63758,12 @@
       ],
       "kind": "list"
      }
+    ],
+    [
+     "overlay",
+     {
+      "kind": "bool"
+     }
     ]
    ],
    "ret": {
@@ -63765,7 +63774,149 @@
     ],
     "kind": "list"
    },
-   "source_sha": "95948423fbc188a7"
+   "source_sha": "0d897bdf62d7e190"
+  },
+  "logic.common.sandbox._has_overlays": {
+   "calls": [
+    "logic.common.environment.child_environment"
+   ],
+   "end_line": 467,
+   "ext": {
+    "_thread.LockType.__enter__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": []
+    },
+    "_thread.LockType.__exit__": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "any"
+     },
+     "targets": []
+    },
+    "subprocess.CompletedProcess.stderr": {
+     "draw": {
+      "kind": "str"
+     },
+     "kind": "attr",
+     "raises": [
+      [
+       "builtins.OSError",
+       [
+        "OSError",
+        "Exception",
+        "BaseException"
+       ]
+      ],
+      [
+       "subprocess.SubprocessError",
+       [
+        "SubprocessError",
+        "Exception",
+        "BaseException"
+       ]
+      ]
+     ],
+     "ret": {
+      "kind": "str"
+     },
+     "targets": []
+    },
+    "subprocess.CompletedProcess.stdout": {
+     "draw": {
+      "kind": "str"
+     },
+     "kind": "attr",
+     "raises": [
+      [
+       "builtins.OSError",
+       [
+        "OSError",
+        "Exception",
+        "BaseException"
+       ]
+      ],
+      [
+       "subprocess.SubprocessError",
+       [
+        "SubprocessError",
+        "Exception",
+        "BaseException"
+       ]
+      ]
+     ],
+     "ret": {
+      "kind": "str"
+     },
+     "targets": []
+    },
+    "subprocess.run": {
+     "kind": "call",
+     "raises": [
+      [
+       "builtins.OSError",
+       [
+        "OSError",
+        "Exception",
+        "BaseException"
+       ]
+      ],
+      [
+       "subprocess.SubprocessError",
+       [
+        "SubprocessError",
+        "Exception",
+        "BaseException"
+       ]
+      ]
+     ],
+     "ret": {
+      "kind": "ext",
+      "name": "subprocess.CompletedProcess"
+     },
+     "targets": [
+      {
+       "global": "subprocess",
+       "module": "logic.common.sandbox",
+       "path": [
+        "run"
+       ]
+      }
+     ]
+    }
+   },
+   "ext_globals": {
+    "logic.common.sandbox:_lock": "_thread.LockType"
+   },
+   "globals": [
+    "logic.common.sandbox._overlays",
+    "subprocess.DEVNULL"
+   ],
+   "globals_written": [
+    "logic.common.sandbox._overlays"
+   ],
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00ab_has_overlays\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
+   "line": 452,
+   "module": "logic.common.sandbox",
+   "ok": true,
+   "params": [
+    [
+     "bwrap",
+     {
+      "kind": "str"
+     }
+    ]
+   ],
+   "ret": {
+    "kind": "bool"
+   },
+   "source_sha": "4fe69ad0c0c05164"
   },
   "logic.common.sandbox._lock": {
    "end_line": 166,
@@ -63780,6 +63931,28 @@
     "name": "_thread.LockType"
    },
    "source_sha": ""
+  },
+  "logic.common.sandbox._overlays": {
+   "end_line": 449,
+   "kind": "global",
+   "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00ab_overlays\u00bb",
+   "line": 449,
+   "module": "logic.common.sandbox",
+   "ok": true,
+   "params": [],
+   "ret": {
+    "args": [
+     {
+      "kind": "str"
+     },
+     {
+      "kind": "bool"
+     }
+    ],
+    "kind": "dict"
+   },
+   "source_sha": "",
+   "state": true
   },
   "logic.common.sandbox._policy_inputs": {
    "calls": [
@@ -64181,7 +64354,7 @@
     "logic.common.sandbox._bwrap",
     "logic.common.sandbox._command_flags"
    ],
-   "end_line": 474,
+   "end_line": 501,
    "ext": {
     "_thread.LockType.__enter__": {
      "kind": "method",
@@ -64270,7 +64443,7 @@
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00ab_probe\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 443,
+   "line": 470,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [
@@ -64797,11 +64970,11 @@
    "calls": [
     "logic.common.sandbox.status"
    ],
-   "end_line": 573,
+   "end_line": 600,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00abauto_approval_notice\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 557,
+   "line": 584,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [
@@ -65052,11 +65225,11 @@
    "calls": [
     "logic.common.sandbox.status"
    ],
-   "end_line": 554,
+   "end_line": 581,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00abnotice\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 531,
+   "line": 558,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [
@@ -65088,11 +65261,11 @@
     "logic.common.sandbox.current_settings",
     "logic.common.sandbox.status"
    ],
-   "end_line": 528,
+   "end_line": 555,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00abrefusal\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 517,
+   "line": 544,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [],
@@ -65318,7 +65491,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 514,
+   "end_line": 541,
    "kind": "function",
    "kwonly": [
     "root",
@@ -65327,7 +65500,7 @@
    ],
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00abshell\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 510,
+   "line": 537,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [
@@ -65378,11 +65551,11 @@
     "logic.common.sandbox._probe",
     "logic.common.sandbox.current_settings"
    ],
-   "end_line": 485,
+   "end_line": 512,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00abstatus\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 477,
+   "line": 504,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [
@@ -65698,6 +65871,7 @@
     "logic.common.processes._exit_on_signal",
     "logic.common.sandbox._command_flags",
     "logic.common.sandbox._flags",
+    "logic.common.sandbox._has_overlays",
     "logic.common.sandbox._probe",
     "logic.common.sandbox._real",
     "logic.common.sandbox.current_settings",
@@ -65811,7 +65985,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 507,
+   "end_line": 534,
    "kind": "function",
    "kwonly": [
     "root",
@@ -65820,7 +65994,7 @@
    ],
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00abwrap\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 488,
+   "line": 515,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [
@@ -65869,7 +66043,7 @@
     ],
     "kind": "opt"
    },
-   "source_sha": "d23b3e82305d922e"
+   "source_sha": "0352172cf1243586"
   },
   "logic.common.tool.NothingStarted.__slots__": {
    "end_line": 57,

@@ -8,6 +8,7 @@ namespace Py.Harness
 def part12 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : List Py.Obj)
     (globals : List (String × Py.Value)) : Option (Except String Json) :=
   match fn with
+  | "logic.workflows.stages.StageAgent._split_prompt" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«workflows».«stages».«StageAgent».«_split_prompt» a0) oracle heap globals))
   | "logic.workflows.stages.StageAgent.keeps_a_stopped_reply" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«workflows».«stages».«StageAgent».«keeps_a_stopped_reply»), ("trace", Json.arr #[])]))
   | "logic.workflows.stages.StageAgent.stage_rules" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«workflows».«stages».«StageAgent».«stage_rules» a0) oracle heap globals))
   | "logic.workflows.stages.StageAgent.system_prompt" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«workflows».«stages».«StageAgent».«system_prompt» a0) oracle heap globals))
@@ -157,7 +158,6 @@ def part12 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : L
   | "tui.approval.TerminalApprovalGate.request" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«tui».«approval».«TerminalApprovalGate».«request» a0 a1) oracle heap globals))
   | "tui.approval.TerminalApprovalGate.reset" => some (do let a0 ← arg args 0; pure (runM (Py.«tui».«approval».«TerminalApprovalGate».«reset» a0) oracle heap globals))
   | "tui.approval.TerminalApprovalGate.watch_for_stop" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«tui».«approval».«TerminalApprovalGate».«watch_for_stop» a0 a1) oracle heap globals))
-  | "tui.approval.TerminalApprovalGate.workspace_allowed" => some (do let a0 ← arg args 0; pure (runM (Py.«tui».«approval».«TerminalApprovalGate».«workspace_allowed» a0) oracle heap globals))
   | _ => none
 
 end Py.Harness

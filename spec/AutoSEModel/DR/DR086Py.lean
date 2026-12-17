@@ -108,7 +108,15 @@ open Py.«logic».«common».«sandbox» in
 (DR-086.c19): a cache is shown as itself with a throwaway overlay on top. -/
 @[dr_claim "DR-086.c19"]
 theorem cache_is_a_throwaway_overlay (p : String) :
-    _flags [⟨OVERLAY, p⟩] = pure ["--overlay-src", p, "--tmp-overlay", p] := by
+    _flags [⟨OVERLAY, p⟩] true = pure ["--overlay-src", p, "--tmp-overlay", p] := by
+  simp [_flags, RO, RW, TMPFS, OVERLAY]
+
+open Py.«logic».«common».«sandbox» in
+/-- Where bubblewrap has no overlay options (before 0.10), a cache is shown read-only instead: an
+install reads what was downloaded before and cannot add to it, so nothing it adds outlives the
+command either. -/
+theorem cache_without_overlays_is_read_only (p : String) :
+    _flags [⟨OVERLAY, p⟩] false = pure ["--ro-bind", p, p] := by
   simp [_flags, RO, RW, TMPFS, OVERLAY]
 
 open Py.«logic».«common».«sandbox» in
@@ -120,7 +128,7 @@ theorem fresh_tmp_dev_proc (root : String) (homes tools caches shown prot hid : 
     (∃ pre post, mount_table root homes tools caches RUN_KEEP shown [] prot hid =
       pure (pre ++ [⟨"tmpfs", "/tmp"⟩, ⟨"tmpfs", "/var/tmp"⟩, ⟨"dev", "/dev"⟩, ⟨"proc", "/proc"⟩] ++
         post)) ∧
-    _flags [⟨TMPFS, "/tmp"⟩, ⟨TMPFS, "/var/tmp"⟩, ⟨DEV, "/dev"⟩, ⟨PROC, "/proc"⟩] =
+    _flags [⟨TMPFS, "/tmp"⟩, ⟨TMPFS, "/var/tmp"⟩, ⟨DEV, "/dev"⟩, ⟨PROC, "/proc"⟩] true =
       pure ["--tmpfs", "/tmp", "--tmpfs", "/var/tmp", "--dev", "/dev", "--proc", "/proc"] := by
   refine ⟨⟨([⟨"ro", "/"⟩] ++ (homes.filter (· != "/")).map (fun h => ⟨"tmpfs", h⟩) ++
       tools.map (fun p => ⟨"ro", p⟩) ++ caches.map (fun p => ⟨"overlay", p⟩) : List Mount) ++ [⟨"tmpfs", "/run"⟩, ⟨"ro", "/run/systemd/resolve"⟩], (shown.map (fun p => ⟨"ro", p⟩) ++ [⟨"rw", root⟩] ++ prot.map (fun p => ⟨"ro", p⟩) ++
@@ -181,11 +189,12 @@ open Py Py.Effects
 abbrev SMount' := Py.«logic».«common».«sandbox».«Mount»
 
 /-- The bubblewrap flags one mount gives, by its kind (`hide` asks the file system which). -/
-def Allowed (m : SMount') (s : List String) : Prop :=
+def Allowed (ov : Bool) (m : SMount') (s : List String) : Prop :=
   if m.kind = "ro" then s = ["--ro-bind", m.path, m.path]
   else if m.kind = "rw" then s = ["--bind", m.path, m.path]
   else if m.kind = "tmpfs" then s = ["--tmpfs", m.path]
-  else if m.kind = "overlay" then s = ["--overlay-src", m.path, "--tmp-overlay", m.path]
+  else if m.kind = "overlay" then
+    (if ov then s = ["--overlay-src", m.path, "--tmp-overlay", m.path] else s = ["--ro-bind", m.path, m.path])
   else if m.kind = "dev" then s = ["--dev", m.path]
   else if m.kind = "proc" then s = ["--proc", m.path]
   else if m.kind = "hide" then
@@ -193,12 +202,12 @@ def Allowed (m : SMount') (s : List String) : Prop :=
   else s = []
 
 /-- Flags made of one allowed segment per mount, in the table's order. -/
-def Segs (done : List SMount') (fl : List String) : Prop :=
+def Segs (ov : Bool) (done : List SMount') (fl : List String) : Prop :=
   ∃ segs : List (SMount' × List String), segs.map Prod.fst = done ∧
-    (∀ p ∈ segs, Allowed p.1 p.2) ∧ fl = (segs.map Prod.snd).flatten
+    (∀ p ∈ segs, Allowed ov p.1 p.2) ∧ fl = (segs.map Prod.snd).flatten
 
-theorem segs_snoc {done : List SMount'} {fl : List String} (m : SMount') (s : List String)
-    (h : Segs done fl) (hs : Allowed m s) : Segs (done ++ [m]) (fl ++ s) := by
+theorem segs_snoc {ov : Bool} {done : List SMount'} {fl : List String} (m : SMount') (s : List String)
+    (h : Segs ov done fl) (hs : Allowed ov m s) : Segs ov (done ++ [m]) (fl ++ s) := by
   obtain ⟨segs, h1, h2, h3⟩ := h
   refine ⟨segs ++ [(m, s)], by simp [h1], fun p hp => ?_, by simp [h3]⟩
   rcases List.mem_append.mp hp with hp | hp
@@ -207,16 +216,17 @@ theorem segs_snoc {done : List SMount'} {fl : List String} (m : SMount') (s : Li
 
 /-- DR-086.c19 and c20 on the extracted `_flags`: whatever the file system answers, the bubblewrap
 flags are one segment per mount, in order: an overlay is `--overlay-src p --tmp-overlay p` (an
-install reads what was there; what it adds is gone when the command ends), a `tmpfs` mount (`/tmp`,
+install reads what was there; what it adds is gone when the command ends) where bubblewrap has the
+overlay options, and read-only where it has not, a `tmpfs` mount (`/tmp`,
 `/var/tmp`) is a fresh `--tmpfs`, `/dev` is `--dev`, `/proc` is `--proc`; only an `rw` mount
 gives `--bind`. -/
 @[dr_claim "DR-086.c19" "DR-086.c20"]
-theorem flags_segments (table : List SMount') :
-    Triple (fun _ => True) (Py.«logic».«common».«sandbox».«_flags» table) (Segs table)
+theorem flags_segments (table : List SMount') (ov : Bool) :
+    Triple (fun _ => True) (Py.«logic».«common».«sandbox».«_flags» table ov) (Segs ov table)
       (fun _ => True) := by
   unfold Py.«logic».«common».«sandbox».«_flags»
   simp only [Py.eq_string, pure_bind]
-  refine triple_bind (triple_forIn_prefix _ table Segs ?_ _ ⟨[], rfl, by simp, rfl⟩)
+  refine triple_bind (triple_forIn_prefix _ table (Segs ov) ?_ _ ⟨[], rfl, by simp, rfl⟩)
     fun fl h => triple_pure _ h
   intro done m rest fl _ hfl
   simp only [Py.«logic».«common».«sandbox».«RO», Py.«logic».«common».«sandbox».«RW»,
@@ -231,7 +241,9 @@ theorem flags_segments (table : List SMount') :
   by_cases h3 : m.kind = "tmpfs"
   · simp only [h3]; exact triple_pure _ (segs_snoc m _ hfl (by simp [Allowed, h3]))
   by_cases h4 : m.kind = "overlay"
-  · simp only [h4]; exact triple_pure _ (segs_snoc m _ hfl (by simp [Allowed, h4]))
+  · cases ov
+    · simp only [h4]; exact triple_pure _ (segs_snoc m _ hfl (by simp [Allowed, h4]))
+    · simp only [h4]; exact triple_pure _ (segs_snoc m _ hfl (by simp [Allowed, h4]))
   by_cases h5 : m.kind = "dev"
   · simp only [h5]; exact triple_pure _ (segs_snoc m _ hfl (by simp [Allowed, h5]))
   by_cases h6 : m.kind = "proc"
@@ -247,7 +259,8 @@ theorem flags_segments (table : List SMount') :
     split
     · exact triple_pure _ (segs_snoc m _ hfl (by simp [Allowed, h7]))
     · exact triple_pure _ (segs_snoc m _ hfl (by simp [Allowed, h7]))
-  simp only [h1, h2, h3, h4, h5, h6, h7, ite_false]
+  have h4' : (m.kind == "overlay") = false := by simpa using h4
+  simp only [h1, h2, h3, h4, h5, h6, h7, h4', Bool.false_and, Bool.false_eq_true, ite_false]
   have := segs_snoc m [] hfl (by simp [Allowed, h1, h2, h3, h4, h5, h6, h7])
   simp only [List.append_nil] at this
   exact triple_pure _ this

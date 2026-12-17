@@ -396,7 +396,10 @@ def _bwrap() -> str | None:
     return shutil.which("bwrap")
 
 
-def _flags(table: Sequence[Mount]) -> list[str]:
+def _flags(table: Sequence[Mount], *, overlay: bool = True) -> list[str]:
+    """bubblewrap's options for *table*. Without *overlay* (a bubblewrap before
+    0.10, which has no overlay options), a package cache is shown read-only:
+    an install then reads what was downloaded before and cannot add to it."""
     flags: list[str] = []
     for mount in table:
         if mount.kind == RO:
@@ -405,8 +408,10 @@ def _flags(table: Sequence[Mount]) -> list[str]:
             flags += ["--bind", mount.path, mount.path]
         elif mount.kind == TMPFS:
             flags += ["--tmpfs", mount.path]
-        elif mount.kind == OVERLAY:
+        elif mount.kind == OVERLAY and overlay:
             flags += ["--overlay-src", mount.path, "--tmp-overlay", mount.path]
+        elif mount.kind == OVERLAY:
+            flags += ["--ro-bind", mount.path, mount.path]
         elif mount.kind == DEV:
             flags += ["--dev", mount.path]
         elif mount.kind == PROC:
@@ -438,6 +443,28 @@ def _command_flags(network: bool, *, die_with_parent: bool = True) -> list[str]:
     if not network:
         flags.append("--unshare-net")
     return flags
+
+
+#: Whether the bubblewrap found has the overlay options (0.10 and later), by its path.
+_overlays: dict[str, bool] = {}
+
+
+def _has_overlays(bwrap: str) -> bool:
+    """Whether *bwrap* takes ``--tmp-overlay``: its help lists the option."""
+    with _lock:
+        if bwrap in _overlays:
+            return _overlays[bwrap]
+    try:
+        shown = subprocess.run(  # noqa: S603 - a fixed argv
+            [bwrap, "--help"], capture_output=True, text=True, timeout=10,
+            stdin=subprocess.DEVNULL, env=child_environment(),
+        )
+        found = "--tmp-overlay" in (shown.stdout or "") + (shown.stderr or "")
+    except (OSError, subprocess.SubprocessError):
+        found = False
+    with _lock:
+        _overlays[bwrap] = found
+    return found
 
 
 def _probe(network: bool) -> tuple[str | None, str]:
@@ -501,7 +528,7 @@ def wrap(
     if bwrap is None:
         return None
     return [
-        bwrap, *_flags(table_for(root, settings)),
+        bwrap, *_flags(table_for(root, settings), overlay=_has_overlays(bwrap)),
         *_command_flags(settings.network, die_with_parent=die_with_parent),
         "--chdir", _real(cwd or root), "--", *argv,
     ]

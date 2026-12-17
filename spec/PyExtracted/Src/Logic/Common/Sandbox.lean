@@ -194,7 +194,7 @@ def Py.«logic».«common».«sandbox».«_command_flags» («network» : Bool) 
     «flags» := «flags» ++ ["--unshare-net"]
   return «flags»
 
-def Py.«logic».«common».«sandbox».«_flags» («table» : (List Py.«logic».«common».«sandbox».«Mount»)) : Py.M (List String) := do
+def Py.«logic».«common».«sandbox».«_flags» («table» : (List Py.«logic».«common».«sandbox».«Mount»)) («overlay» : Bool) : Py.M (List String) := do
   let mut «flags» : (List String) := default
   «flags» := []
   for «mount» in «table» do
@@ -207,21 +207,65 @@ def Py.«logic».«common».«sandbox».«_flags» («table» : (List Py.«logic
         if (← Py.__eq__ «mount».«kind» Py.«logic».«common».«sandbox».«TMPFS») then
           «flags» := («flags» ++ ["--tmpfs", «mount».«path»])
         else
-          if (← Py.__eq__ «mount».«kind» Py.«logic».«common».«sandbox».«OVERLAY») then
+          if (← (do let __v1 ← Py.__eq__ «mount».«kind» Py.«logic».«common».«sandbox».«OVERLAY»; pure ((__v1 && «overlay»)))) then
             «flags» := («flags» ++ ["--overlay-src", «mount».«path», "--tmp-overlay", «mount».«path»])
           else
-            if (← Py.__eq__ «mount».«kind» Py.«logic».«common».«sandbox».«DEV») then
-              «flags» := («flags» ++ ["--dev", «mount».«path»])
+            if (← Py.__eq__ «mount».«kind» Py.«logic».«common».«sandbox».«OVERLAY») then
+              «flags» := («flags» ++ ["--ro-bind", «mount».«path», «mount».«path»])
             else
-              if (← Py.__eq__ «mount».«kind» Py.«logic».«common».«sandbox».«PROC») then
-                «flags» := («flags» ++ ["--proc", «mount».«path»])
+              if (← Py.__eq__ «mount».«kind» Py.«logic».«common».«sandbox».«DEV») then
+                «flags» := («flags» ++ ["--dev", «mount».«path»])
               else
-                if (← Py.__eq__ «mount».«kind» Py.«logic».«common».«sandbox».«HIDE») then
-                  if (← (do if (← (do let __v1 ← Py.ext "os.path.isdir" [(Py.toValue («mount».«path» : String))]; (Py.fromValue __v1 : Py.M Bool))) then (do let __v3 ← (do let __v2 ← Py.ext "os.path.islink" [(Py.toValue («mount».«path» : String))]; (Py.fromValue __v2 : Py.M Bool)); pure ((!__v3))) else pure false)) then
-                    «flags» := («flags» ++ ["--tmpfs", «mount».«path», "--remount-ro", «mount».«path»])
-                  else
-                    «flags» := («flags» ++ ["--ro-bind", "/dev/null", «mount».«path»])
+                if (← Py.__eq__ «mount».«kind» Py.«logic».«common».«sandbox».«PROC») then
+                  «flags» := («flags» ++ ["--proc", «mount».«path»])
+                else
+                  if (← Py.__eq__ «mount».«kind» Py.«logic».«common».«sandbox».«HIDE») then
+                    if (← (do if (← (do let __v2 ← Py.ext "os.path.isdir" [(Py.toValue («mount».«path» : String))]; (Py.fromValue __v2 : Py.M Bool))) then (do let __v4 ← (do let __v3 ← Py.ext "os.path.islink" [(Py.toValue («mount».«path» : String))]; (Py.fromValue __v3 : Py.M Bool)); pure ((!__v4))) else pure false)) then
+                      «flags» := («flags» ++ ["--tmpfs", «mount».«path», "--remount-ro", «mount».«path»])
+                    else
+                      «flags» := («flags» ++ ["--ro-bind", "/dev/null", «mount».«path»])
   return «flags»
+
+def Py.«logic».«common».«sandbox».«_has_overlays» («bwrap» : String) : Py.M Bool := do
+  let mut «shown» : Py.Value := default
+  let mut «found» : Bool := default
+  let __cm1 := (Py.Value.handle "_thread.LockType" 2283052644)
+  let _ ← Py.ext "_thread.LockType.__enter__" [__cm1]
+  let __tok1 ← Py.token
+  try
+    if (← (do let __v3 ← (do let __v2 ← (Py.readGlobal "logic.common.sandbox._overlays"); (Py.fromValue __v2 : Py.M (Py.Dict String Bool))); pure ((__v3.contains «bwrap»)))) then
+      return (← (do let __v5 ← (do let __v4 ← (Py.readGlobal "logic.common.sandbox._overlays"); (Py.fromValue __v4 : Py.M (Py.Dict String Bool))); Py.Dict.getItem __v5 «bwrap» (Py.Value.pyRepr (Py.toValue («bwrap» : String)))))
+    pure ()
+  catch __e1 =>
+    Py.markExited __tok1
+    if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
+      throw __e1
+  finally
+    if !(← Py.exitedQ __tok1) then
+      let _ ← Py.ext "_thread.LockType.__exit__" [__cm1, Py.Value.none]
+  try
+    «shown» := (← (do let __v10 ← (do let __v8 ← (do let __v7 ← (Py.readGlobal "subprocess.DEVNULL"); (Py.fromValue __v7 : Py.M Int)); pure ((Py.toValue (__v8 : Int)))); let __v11 ← (do let __v9 ← Py.«logic».«common».«environment».«child_environment» false; pure ((Py.toValue (__v9 : (Py.Dict String String))))); Py.ext "subprocess.run" [(Py.toValue ([(Py.toValue («bwrap» : String)), (Py.toValue ("--help" : String))] : (List Py.Value))), (Py.Value.dict [(Py.Value.str "capture_output", (Py.toValue (true : Bool))), (Py.Value.str "text", (Py.toValue (true : Bool))), (Py.Value.str "timeout", (Py.toValue (10 : Int))), (Py.Value.str "stdin", __v10), (Py.Value.str "env", __v11)])]))
+    «found» := (← (do let __v18 ← (do let __v16 ← (do let __b13 ← (do let __v12 ← Py.ext "subprocess.CompletedProcess.stdout" [«shown»]; (Py.fromValue __v12 : Py.M String)); (do if (← Py.__bool__ __b13) then pure __b13 else pure "")); let __v17 ← (do let __b15 ← (do let __v14 ← Py.ext "subprocess.CompletedProcess.stderr" [«shown»]; (Py.fromValue __v14 : Py.M String)); (do if (← Py.__bool__ __b15) then pure __b15 else pure "")); pure ((__v16 ++ __v17))); pure ((Py.Str.contains __v18 "--tmp-overlay"))))
+  catch __e6 =>
+    if __e6.isa "OSError" || __e6.isa "SubprocessError" then
+      «found» := false
+    else
+      throw __e6
+  let __cm19 := (Py.Value.handle "_thread.LockType" 2283052644)
+  let _ ← Py.ext "_thread.LockType.__enter__" [__cm19]
+  let __tok19 ← Py.token
+  try
+    let _ ← (do let __v21 ← (do let __v20 ← (Py.readGlobal "logic.common.sandbox._overlays"); (Py.fromValue __v20 : Py.M (Py.Dict String Bool))); Py.writeGlobal "logic.common.sandbox._overlays" (Py.toValue ((__v21.set «bwrap» «found») : (Py.Dict String Bool))))
+    pure ()
+  catch __e19 =>
+    Py.markExited __tok19
+    if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm19, (Py.Value.str __e19.cls)])) then
+      throw __e19
+  finally
+    if !(← Py.exitedQ __tok19) then
+      let _ ← Py.ext "_thread.LockType.__exit__" [__cm19, Py.Value.none]
+  return «found»
+
 
 
 def Py.«logic».«common».«sandbox».«_real» («path» : Py.Value) : Py.M String := do
@@ -508,7 +552,7 @@ def Py.«logic».«common».«sandbox».«wrap» [Py.Funcs] («argv» : (List St
   «bwrap» := __t1.1
   if «bwrap».isNone then
     return none
-  return (← (do let __v12 ← (do let __v11 ← (do let __v9 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.«logic».«common».«sandbox».«table_for» «root» (some «settings»); Py.«logic».«common».«sandbox».«_flags» __v3); pure (([(Py.narrow «bwrap»)] ++ __v4))); let __v6 ← Py.«logic».«common».«sandbox».«_command_flags» «settings».«network» «die_with_parent»; pure ((__v5 ++ __v6))); let __v10 ← (do let __v8 ← (do let __v7 ← (do if (← Py.__bool__ «cwd») then pure «cwd» else pure «root»); Py.«logic».«common».«sandbox».«_real» __v7); pure (["--chdir", __v8, "--"])); pure ((__v9 ++ __v10))); pure ((__v11 ++ «argv»))); pure ((some __v12))))
+  return (← (do let __v14 ← (do let __v13 ← (do let __v11 ← (do let __v7 ← (do let __v6 ← (do let __c4 ← Py.«logic».«common».«sandbox».«table_for» «root» (some «settings»); let __c5 ← Py.«logic».«common».«sandbox».«_has_overlays» (Py.narrow «bwrap»); Py.«logic».«common».«sandbox».«_flags» __c4 __c5 : Py.M (List String)); pure (([(Py.narrow «bwrap»)] ++ __v6))); let __v8 ← Py.«logic».«common».«sandbox».«_command_flags» «settings».«network» «die_with_parent»; pure ((__v7 ++ __v8))); let __v12 ← (do let __v10 ← (do let __v9 ← (do if (← Py.__bool__ «cwd») then pure «cwd» else pure «root»); Py.«logic».«common».«sandbox».«_real» __v9); pure (["--chdir", __v10, "--"])); pure ((__v11 ++ __v12))); pure ((__v13 ++ «argv»))); pure ((some __v14))))
 
 def Py.«logic».«common».«sandbox».«shell» [Py.Funcs] («command» : String) («root» : Py.Value) («cwd» : Py.Value) («die_with_parent» : Bool) : Py.M (Option (List String)) := do
   return (← Py.«logic».«common».«sandbox».«wrap» ["/bin/sh", "-c", «command»] «root» «cwd» «die_with_parent»)

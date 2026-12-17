@@ -27,7 +27,8 @@ def part05 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : L
   | "logic.common.sandbox._account_home" => some (do pure (runM (Py.«logic».«common».«sandbox».«_account_home») oracle heap globals))
   | "logic.common.sandbox._bwrap" => some (do pure (runM (Py.«logic».«common».«sandbox».«_bwrap») oracle heap globals))
   | "logic.common.sandbox._command_flags" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«common».«sandbox».«_command_flags» a0 a1) oracle heap globals))
-  | "logic.common.sandbox._flags" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«common».«sandbox».«_flags» a0) oracle heap globals))
+  | "logic.common.sandbox._flags" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«common».«sandbox».«_flags» a0 a1) oracle heap globals))
+  | "logic.common.sandbox._has_overlays" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«common».«sandbox».«_has_overlays» a0) oracle heap globals))
   | "logic.common.sandbox._policy_inputs" => some (do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; pure (runM (Py.«logic».«common».«sandbox».«_policy_inputs» a0 a1 a2) oracle heap globals))
   | "logic.common.sandbox._probe" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«common».«sandbox».«_probe» a0) oracle heap globals))
   | "logic.common.sandbox._real" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«common».«sandbox».«_real» a0) oracle heap globals))
@@ -157,7 +158,6 @@ def part05 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : L
   | "logic.common.tools.invisible._escape" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«common».«tools».«invisible».«_escape» a0) oracle heap globals))
   | "logic.common.tools.invisible._is_invisible" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«common».«tools».«invisible».«_is_invisible» a0) oracle heap globals))
   | "logic.common.tools.invisible.invisible_note" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«common».«tools».«invisible».«invisible_note» a0 a1) oracle heap globals))
-  | "logic.common.tools.shell.COMMAND_MAX_TIMEOUT_SECONDS" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«common».«tools».«shell».«COMMAND_MAX_TIMEOUT_SECONDS»), ("trace", Json.arr #[])]))
   | _ => none
 
 end Py.Harness

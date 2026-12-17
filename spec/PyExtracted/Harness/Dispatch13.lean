@@ -8,6 +8,7 @@ namespace Py.Harness
 def part13 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : List Py.Obj)
     (globals : List (String × Py.Value)) : Option (Except String Json) :=
   match fn with
+  | "tui.approval.TerminalApprovalGate.workspace_allowed" => some (do let a0 ← arg args 0; pure (runM (Py.«tui».«approval».«TerminalApprovalGate».«workspace_allowed» a0) oracle heap globals))
   | "tui.approval.TerminalApprovalGate.workspace_dropped" => some (do let a0 ← arg args 0; pure (runM (Py.«tui».«approval».«TerminalApprovalGate».«workspace_dropped» a0) oracle heap globals))
   | "tui.approval._ALLOW_ALWAYS" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«tui».«approval».«_ALLOW_ALWAYS»), ("trace", Json.arr #[])]))
   | "tui.approval._ALLOW_ONCE" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«tui».«approval».«_ALLOW_ONCE»), ("trace", Json.arr #[])]))
