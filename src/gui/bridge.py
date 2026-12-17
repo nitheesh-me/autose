@@ -34,6 +34,7 @@ from __future__ import annotations
 import contextlib
 import queue
 import secrets
+import stat
 import threading
 import time
 from collections import deque
@@ -115,6 +116,7 @@ from logic.session import (
 from logic.settings import DEFAULT, GROUPS, SETTINGS, Default, check_setting, setting
 from logic.tiers import SPARK, is_tier
 from logic.user_config import (
+    atomic_write_text,
     save_default_inference,
     update_yaml_scalars,
     user_config_dir,
@@ -122,7 +124,7 @@ from logic.user_config import (
 from logic.workflows import UnavailableTierError
 from logic.workflows.review import PlanDecision, PlanReview
 
-from .automation import TICK_SECONDS, AutomationRunner, SkippedRun
+from .automation import AutomationRunner, SkippedRun
 from .payloads import (
     change_payload,
     connection_payload,
@@ -551,7 +553,7 @@ class SessionBridge:
         approval_timeout: float | Default = DEFAULT,
         credentials: CredentialStore | None = None,
         clock: Callable[[], float] = time.time,
-        automation_interval: float = TICK_SECONDS,
+        automation_interval: float | Default = DEFAULT,
         command_runner: CommandRunner = run_watch_command,
     ) -> None:
         approval_timeout = setting(
@@ -979,6 +981,10 @@ class SessionBridge:
             root = self._config.resolve_workspace_root()
             try:
                 target = own_config_file(self._config_path, root)
+            except ConfigurationError as exc:
+                raise BridgeError(str(exc)) from exc
+            before = target.read_text(encoding="utf-8") if target.is_file() else None
+            try:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 update_yaml_scalars(target, {dotted: checked})
                 fresh = load_config(
@@ -987,13 +993,27 @@ class SessionBridge:
                     environment_key_for=self._environment_key_for,
                 )
             except ConfigurationError as exc:
+                # The file is put back as it was: a change that does not load is
+                # not saved. (Loading also applied it; the old file is loaded again.)
+                if before is None:
+                    target.unlink(missing_ok=True)
+                else:
+                    atomic_write_text(target, before, mode=stat.S_IMODE(target.stat().st_mode))
+                load_config(
+                    self._config_path,
+                    workspace_root=self._config.workspace_root,
+                    environment_key_for=self._environment_key_for,
+                )
                 raise BridgeError(str(exc)) from exc
             self._config_path = target
+            # Loading the file applied all of it, the sandbox section included: what
+            # the dashboard shows of the configuration follows it.
             self._config = replace(
                 self._config,
                 settings=fresh.settings,
                 settings_from_workspace=fresh.settings_from_workspace,
                 prompt_overrides=fresh.prompt_overrides,
+                sandbox=fresh.sandbox,
             )
         return self.settings_view()
 

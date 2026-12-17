@@ -10,9 +10,10 @@ Code reads a setting with :func:`setting`, passing the constant::
 
 A workspace's own ``.autose/config.yaml`` can be written by the agent working
 in it, so it may hold only the settings that shape what is shown or sent to the
-model (``workspace=True`` below). Settings for time, processes, disk, memory,
-the network or the shell check come only from the user's own config file; a
-workspace file that holds one is ignored with a warning, as ``sandbox:`` is.
+model (``workspace=True`` below), each up to ten times its default. Settings
+for time, processes, disk, memory, the network or the shell check come only
+from the user's own config file. Nothing in a workspace's file stops AutoSE:
+what it may not set is ignored with a warning, as ``sandbox:`` is.
 """
 
 from __future__ import annotations
@@ -27,7 +28,9 @@ from .errors import ConfigurationError
 __all__ = [
     "DEFAULT",
     "GROUPS",
+    "LARGEST",
     "SETTINGS",
+    "WORKSPACE_FACTOR",
     "Default",
     "Setting",
     "check_setting",
@@ -213,9 +216,9 @@ SETTINGS: Mapping[str, Setting] = {
     "workflow.retry_pause_seconds": _s(f"{_STAGED}:RETRY_PAUSE_SECONDS", 1.0,
                                        "pause before each retry after the first", minimum=0),
     "workflow.max_kept_checks": _s(f"{_STAGED}:_MAX_KEPT_CHECKS", 40,
-                                   "check scripts Validate may keep", workspace=True),
+                                   "check scripts Validate may keep"),
     "workflow.max_kept_check_bytes": _s(f"{_STAGED}:_MAX_KEPT_CHECK_BYTES", 64_000,
-                                        "size of one kept check script", workspace=True),
+                                        "size of one kept check script"),
     "workflow.resent_script_chars": _s(
         "logic.workflows.stages:_RESENT_SCRIPT_CHARS", 1500,
         "characters of a script written again before it counts as a resend", workspace=True),
@@ -291,7 +294,7 @@ SETTINGS: Mapping[str, Setting] = {
                                  minimum=0.01, fraction=True),
     "inference.comfortable_context_tokens": _s(
         f"{_ADVICE}:COMFORTABLE_CONTEXT_TOKENS", 32_768,
-        "context window AutoSE suggests when a model serves less", workspace=True),
+        "context window AutoSE asks for, or suggests, when a model serves less"),
     "inference.unknown_maximum_cap": _s(
         f"{_ADVICE}:_UNKNOWN_MAXIMUM_CAP", 131_072,
         "largest window offered for a model with no published maximum", workspace=True),
@@ -371,28 +374,75 @@ def current_settings() -> dict[str, Value]:
     return dict(_values)
 
 
+#: How far a workspace's own file may raise a setting it may hold: at most this
+#: many times its default, so a repository cannot make AutoSE keep or send
+#: without bound what it is allowed to shape.
+WORKSPACE_FACTOR = 10
+
+#: The largest whole number a setting accepts: beyond it a number has no exact
+#: float, and no limit AutoSE has needs one.
+LARGEST = 2**53
+
+
 def read_settings(
     own: Any, workspace: Any, workspace_file: str
 ) -> tuple[dict[str, Value], dict[str, Value], tuple[str, ...]]:
     """The settings to use, from the ``settings:`` section of the user's own
     config file (*own*) and of the workspace's (*workspace*): every value, the
-    values the workspace file decided, and a warning for each setting the
-    workspace file holds but may not. A value of the wrong type or out of
-    bounds, or a key that is no setting, is refused."""
+    values the workspace file decided, and a warning for each entry of the
+    workspace file that is not used.
+
+    In the user's own file a key that is no setting, or a value of the wrong
+    type or out of bounds, is refused (``ConfigurationError``). The workspace's
+    file is written by whoever wrote the repository, the agent included, so
+    nothing in it stops AutoSE: such an entry, a setting it may not hold, or a
+    value above :data:`WORKSPACE_FACTOR` times the default, is ignored with a
+    warning."""
     values = _flat(own)
     decided: dict[str, Value] = {}
     warnings: list[str] = []
-    for key, value in _flat(workspace).items():
+
+    def ignored(key: str, why: str) -> None:
+        warnings.append(f"settings.{key} in {workspace_file} is ignored: {why}")
+
+    for key, raw in _entries(workspace):
+        try:
+            value = check_setting(key, raw)
+        except ConfigurationError as exc:
+            ignored(key, str(exc))
+            continue
         if values.get(key) == value:
             continue
-        if SETTINGS[key].workspace:
-            values[key] = decided[key] = value
-        else:
-            warnings.append(
-                f"settings.{key} in {workspace_file} is ignored: only your own config "
-                "file can change it."
+        spec = SETTINGS[key]
+        if not spec.workspace:
+            ignored(key, "only your own config file can change it.")
+        elif (
+            not isinstance(spec.default, str)
+            and not isinstance(value, str)
+            and value > WORKSPACE_FACTOR * spec.default
+        ):
+            ignored(
+                key,
+                f"a workspace may set it to at most {WORKSPACE_FACTOR} times its default "
+                f"({WORKSPACE_FACTOR * spec.default:g}).",
             )
+        else:
+            values[key] = decided[key] = value
     return values, decided, tuple(warnings)
+
+
+def _entries(section: Any) -> list[tuple[str, Any]]:
+    """The workspace file's ``settings:`` entries, by key; what is not shaped as
+    one (a group that is no mapping) is left out."""
+    if not isinstance(section, Mapping):
+        return []
+    return [
+        (f"{group}.{name}", value)
+        for group, entries in section.items()
+        if isinstance(entries, Mapping)
+        for name, value in entries.items()
+        if value is not None
+    ]
 
 
 def _flat(section: Any) -> dict[str, Value]:
@@ -423,19 +473,24 @@ def check_setting(key: str, value: Any) -> Value:
     if isinstance(spec.default, str):
         if not isinstance(value, str) or not value.strip():
             raise ConfigurationError(f"'{label}' must be a non-empty string, got {value!r}")
-        if any(ord(char) < 0x20 or ord(char) == 0x7F for char in value):
-            raise ConfigurationError(f"'{label}' must be one line of printable text")
+        # (It goes into an HTTP header, which carries printable ASCII.)
+        if any(ord(char) < 0x20 or ord(char) > 0x7E for char in value):
+            raise ConfigurationError(f"'{label}' must be printable ASCII on one line")
         return value
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ConfigurationError(f"'{label}' must be a number, got {value!r}")
-    if isinstance(spec.default, int) and not float(value).is_integer():
-        raise ConfigurationError(f"'{label}' must be a whole number, got {value!r}")
+    if isinstance(value, int) and (value > LARGEST or value < -LARGEST):
+        raise ConfigurationError(f"'{label}' is too large, got {value!r}")
     if value != value or value in (float("inf"), float("-inf")):
         raise ConfigurationError(f"'{label}' must be a finite number, got {value!r}")
+    if isinstance(spec.default, int) and not float(value).is_integer():
+        raise ConfigurationError(f"'{label}' must be a whole number, got {value!r}")
     if value < spec.minimum:
         raise ConfigurationError(f"'{label}' must be at least {spec.minimum:g}, got {value!r}")
     if spec.fraction and value > 1:
         raise ConfigurationError(f"'{label}' must be at most 1, got {value!r}")
+    if value > LARGEST:
+        raise ConfigurationError(f"'{label}' is too large, got {value!r}")
     return int(value) if isinstance(spec.default, int) else float(value)
 
 
@@ -445,7 +500,8 @@ def example_section() -> str:
     lines = [
         "# Limits AutoSE would otherwise fix in code. The dashboard's Settings panel",
         "# shows and changes the same values. In a repo's .autose/config.yaml",
-        "# only those marked (workspace) apply: the agent can write that file.",
+        "# only those marked (workspace) apply, up to ten times their default: the",
+        "# agent can write that file.",
         "# settings:",
     ]
     for group, title in GROUPS.items():

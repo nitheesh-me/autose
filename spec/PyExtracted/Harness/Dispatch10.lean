@@ -95,6 +95,7 @@ def part10 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : L
   | "logic.settings.DEFAULT" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«settings».«DEFAULT»), ("trace", Json.arr #[])]))
   | "logic.settings.GROUPS" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«settings».«GROUPS»), ("trace", Json.arr #[])]))
   | "logic.settings.Setting.kind" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«settings».«Setting».«kind» a0) oracle heap globals))
+  | "logic.settings.WORKSPACE_FACTOR" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«settings».«WORKSPACE_FACTOR»), ("trace", Json.arr #[])]))
   | "logic.settings._ADVICE" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«settings».«_ADVICE»), ("trace", Json.arr #[])]))
   | "logic.settings._AGENT" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«settings».«_AGENT»), ("trace", Json.arr #[])]))
   | "logic.settings._AUTO" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«settings».«_AUTO»), ("trace", Json.arr #[])]))
@@ -112,6 +113,7 @@ def part10 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : L
   | "logic.settings._TRACE" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«settings».«_TRACE»), ("trace", Json.arr #[])]))
   | "logic.settings._WEB" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«settings».«_WEB»), ("trace", Json.arr #[])]))
   | "logic.settings.__all__" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«settings».«__all__»), ("trace", Json.arr #[])]))
+  | "logic.settings._entries" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«settings».«_entries» a0) oracle heap globals))
   | "logic.settings._flat" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«settings».«_flat» a0) oracle heap globals))
   | "logic.settings._s" => some (do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; let a3 ← arg args 3; let a4 ← arg args 4; let a5 ← arg args 5; pure (runM (Py.«logic».«settings».«_s» a0 a1 a2 a3 a4 a5) oracle heap globals))
   | "logic.settings.check_setting" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«settings».«check_setting» a0 a1) oracle heap globals))
@@ -156,8 +158,6 @@ def part10 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : L
   | "logic.user_config.user_config_dir" => some (do pure (runM (Py.«logic».«user_config».«user_config_dir») oracle heap globals))
   | "logic.user_config.user_config_file" => some (do pure (runM (Py.«logic».«user_config».«user_config_file») oracle heap globals))
   | "logic.workflows.__all__" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«workflows».«__all__»), ("trace", Json.arr #[])]))
-  | "logic.workflows.base.TERMINAL_REVIEW_CHANGES" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«workflows».«base».«TERMINAL_REVIEW_CHANGES»), ("trace", Json.arr #[])]))
-  | "logic.workflows.base.Workflow.run" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«workflows».«base».«Workflow».«run» a0 a1) oracle heap globals))
   | _ => none
 
 end Py.Harness

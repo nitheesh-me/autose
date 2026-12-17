@@ -8,6 +8,8 @@ namespace Py.Harness
 def part13 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : List Py.Obj)
     (globals : List (String × Py.Value)) : Option (Except String Json) :=
   match fn with
+  | "tui.activity._is_tty" => some (do let a0 ← arg args 0; pure (runM (Py.«tui».«activity».«_is_tty» a0) oracle heap globals))
+  | "tui.app.App.__init__" => some (do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; let a3 ← arg args 3; let a4 ← arg args 4; pure (runM (Py.«tui».«app».«App».«__init__» a0 a1 a2 a3 a4) oracle heap globals))
   | "tui.app.App._announce_stop" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«tui».«app».«App».«_announce_stop» a0 a1) oracle heap globals))
   | "tui.app.App._end_activity" => some (do let a0 ← arg args 0; pure (runM (Py.«tui».«app».«App».«_end_activity» a0) oracle heap globals))
   | "tui.app.App._input" => some (do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; pure (runM (Py.«tui».«app».«App».«_input» a0 a1 a2) oracle heap globals))
@@ -156,8 +158,6 @@ def part13 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : L
   | "tui.render.status_line" => some (do let a0 ← arg args 0; pure (runM (Py.«tui».«render».«status_line» a0) oracle heap globals))
   | "tui.render.thinking_block" => some (do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; let a3 ← arg args 3; let a4 ← arg args 4; let a5 ← arg args 5; pure (runM (Py.«tui».«render».«thinking_block» a0 a1 a2 a3 a4 a5) oracle heap globals))
   | "tui.render.thinking_hidden_line" => some (do let a0 ← arg args 0; pure (runM (Py.«tui».«render».«thinking_hidden_line» a0) oracle heap globals))
-  | "tui.render.thinking_summary" => some (do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; pure (runM (Py.«tui».«render».«thinking_summary» a0 a1 a2) oracle heap globals))
-  | "tui.render.tier_table" => some (do let a0 ← arg args 0; pure (runM (Py.«tui».«render».«tier_table» a0) oracle heap globals))
   | _ => none
 
 end Py.Harness

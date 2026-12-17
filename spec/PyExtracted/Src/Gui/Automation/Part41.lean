@@ -14,6 +14,7 @@ import PyExtracted.Src.Gui.Automation.Part17
 import PyExtracted.Src.Gui.Automation.Part21
 import PyExtracted.Src.Gui.Automation.Part22
 import PyExtracted.Src.Gui.Automation.Part27
+import PyExtracted.Src.Gui.Automation.Part28
 import PyExtracted.Src.Gui.Automation.Part29
 import PyExtracted.Src.Gui.Automation.Part31
 import PyExtracted.Src.Gui.Automation.Part32
@@ -22,6 +23,12 @@ set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
 -- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.prompt_overrides, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
+def Py.«logic».«common».«changes».«ChangeJournal».«from_changes» («workspace» : Py.«logic».«common».«workspace».«Workspace») («changes» : (List Py.«logic».«common».«changes».«FileChange»)) («kwargs» : (Py.Dict String Py.Value)) : Py.M Py.Value := do
+  let mut «journal» : Py.Value := default
+  «journal» := (← (do let __o ← Py.alloc "logic.common.changes.ChangeJournal"; let _ ← (do let __s ← Py.bindArgs "__init__" [{ name := "workspace", kind := .posOrKw, dflt := none }, { name := "max_snapshot_bytes", kind := .kwOnly, dflt := some (Py.toValue (Py.«logic».«settings».«DEFAULT» : Py.«logic».«settings».«Default»)) }, { name := "max_tracked_files", kind := .kwOnly, dflt := some (Py.toValue (Py.«logic».«settings».«DEFAULT» : Py.«logic».«settings».«Default»)) }] ([(Py.toValue («workspace» : Py.«logic».«common».«workspace».«Workspace»))]) ((«kwargs».entries.map fun (k, v) => (k, Py.toValue v))); Py.«logic».«common».«changes».«ChangeJournal».«__init__» __o (← (Py.fromValue (__s.getD 0 Py.Value.none) : Py.M Py.«logic».«common».«workspace».«Workspace»)) (← (Py.fromValue (__s.getD 1 Py.Value.none) : Py.M Py.Value)) (← (Py.fromValue (__s.getD 2 Py.Value.none) : Py.M Py.Value)) : Py.M Unit); pure __o))
+  Py.setAttr «journal» "_changes" (Py.toValue ((Py.Dict.ofList («changes».map (fun «change» => («change».«path», «change»)))) : (Py.Dict String Py.«logic».«common».«changes».«FileChange»)))
+  return «journal»
+
 def Py.«logic».«common».«changes».«ChangeJournal».«_revert_one» («self» : Py.Value) («change» : Py.«logic».«common».«changes».«FileChange») : Py.M (Option String) := do
   let mut «why» : (Option String) := default
   let mut «target» : Py.Value := default

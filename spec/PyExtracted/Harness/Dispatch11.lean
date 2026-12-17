@@ -8,6 +8,8 @@ namespace Py.Harness
 def part11 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : List Py.Obj)
     (globals : List (String × Py.Value)) : Option (Except String Json) :=
   match fn with
+  | "logic.workflows.base.TERMINAL_REVIEW_CHANGES" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«logic».«workflows».«base».«TERMINAL_REVIEW_CHANGES»), ("trace", Json.arr #[])]))
+  | "logic.workflows.base.Workflow.run" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«workflows».«base».«Workflow».«run» a0 a1) oracle heap globals))
   | "logic.workflows.base.Workflow.stream" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM ((do let __v ← Py.«logic».«workflows».«base».«Workflow».«stream» a0 a1; let __g := Py.Value.iterGen __v; Py.Gen.toList (Py.Gen.take 100 (Py.Gen.mapM (fun __x => (Py.fromValue __x : Py.M String)) __g)))) oracle heap globals))
   | "logic.workflows.base.Workflow.tier" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«workflows».«base».«Workflow».«tier» a0) oracle heap globals))
   | "logic.workflows.base.WorkflowOutcome.succeeded" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«workflows».«base».«WorkflowOutcome».«succeeded» a0) oracle heap globals))
@@ -156,8 +158,6 @@ def part11 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : L
   | "logic.workflows.staged._as_sentence" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«workflows».«staged».«_as_sentence» a0) oracle heap globals))
   | "logic.workflows.staged._asks_at" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«workflows».«staged».«_asks_at» a0 a1) oracle heap globals))
   | "logic.workflows.staged._bound_reason" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«workflows».«staged».«_bound_reason» a0) oracle heap globals))
-  | "logic.workflows.staged._bounds_from_tuning" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«workflows».«staged».«_bounds_from_tuning» a0 a1) oracle heap globals))
-  | "logic.workflows.staged._cancellation_message" => some (do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; let a3 ← arg args 3; let a4 ← arg args 4; pure (runM (Py.«logic».«workflows».«staged».«_cancellation_message» a0 a1 a2 a3 a4) oracle heap globals))
   | _ => none
 
 end Py.Harness

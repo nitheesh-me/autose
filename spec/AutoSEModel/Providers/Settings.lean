@@ -38,20 +38,23 @@ structure Spec where
   fraction : Bool
   deriving DecidableEq, Repr
 
-/-- A value as written in the file: a number (in hundredths, whether it is whole, whether it is
-finite), a string (whether it is blank after trimming, whether it holds a control character), a
-boolean, or anything else. -/
+/-- A value as written in the file: a number (in hundredths, whether Python holds it as an int,
+whether it is whole, whether it is finite), a string (whether it is blank after trimming, whether
+it holds a character that is not printable ASCII), a boolean, or anything else. -/
 inductive Val
-  | num (hundredths : Int) (whole : Bool) (finite : Bool)
-  | str (blank : Bool) (control : Bool)
+  | num (hundredths : Int) (isInt : Bool) (whole : Bool) (finite : Bool)
+  | str (blank : Bool) (notAscii : Bool)
   | bool
   | other
   deriving DecidableEq, Repr
 
 /-- Why a value is refused, in the order `check_setting` tests. -/
-inductive Refusal | unknown | notText | notOneLine | notNumber | notWhole | notFinite
+inductive Refusal | unknown | notText | notOneLine | notNumber | tooLarge | notWhole | notFinite
   | belowMinimum | aboveOne
   deriving DecidableEq, Repr
+
+/-- `LARGEST` (2⁵³), in hundredths. -/
+def largest : Int := 2 ^ 53 * 100
 
 @[py_mirror "logic.settings.check_setting"]
 def checkSetting (specs : List (String × Spec)) (key : String) (v : Val) : Option Refusal :=
@@ -60,40 +63,45 @@ def checkSetting (specs : List (String × Spec)) (key : String) (v : Val) : Opti
   | some spec =>
     if spec.kind = .str then
       match v with
-      | .str blank control =>
-        if blank then some .notText else if control then some .notOneLine else none
+      | .str blank notAscii =>
+        if blank then some .notText else if notAscii then some .notOneLine else none
       | _ => some .notText
     else
       match v with
-      | .num h whole finite =>
-        if spec.kind = .int ∧ ¬whole then some .notWhole
+      | .num h isInt whole finite =>
+        if isInt ∧ (h > largest ∨ h < -largest) then some .tooLarge
         else if ¬finite then some .notFinite
+        else if spec.kind = .int ∧ ¬whole then some .notWhole
         else if h < spec.minimum then some .belowMinimum
         else if spec.fraction ∧ h > 100 then some .aboveOne
+        else if h > largest then some .tooLarge
         else none
       | _ => some .notNumber
 
-/-- "a number below its minimum, a fraction above 1, a value of the wrong type, a key that is no
-setting, or a string with a control character is refused when the file is loaded." (DR-021.c13) -/
+/-- "a number below its minimum, a fraction above 1, a number too large to be exact, a value of
+the wrong type, a key that is no setting, or a string that is not printable ASCII on one line is
+refused when the user's own file is loaded." (DR-021.c13) -/
 @[dr_claim "DR-021.c13"]
 theorem bad_values_refused (specs : List (String × Spec)) (key : String) :
     -- a key that is no setting
     (specs.lookup key = none → ∀ v, checkSetting specs key v ≠ none) ∧
     ∀ spec, specs.lookup key = some spec →
       -- a value of the wrong type
-      (spec.kind ≠ .str → ∀ v, (∀ h w f, v ≠ .num h w f) → checkSetting specs key v ≠ none) ∧
+      (spec.kind ≠ .str → ∀ v, (∀ h i w f, v ≠ .num h i w f) → checkSetting specs key v ≠ none) ∧
       (spec.kind = .str → ∀ v, (∀ b c, v ≠ .str b c) → checkSetting specs key v ≠ none) ∧
-      -- a string with a control character
+      -- a string that is not printable ASCII on one line
       (spec.kind = .str → ∀ b, checkSetting specs key (.str b true) ≠ none) ∧
       -- a number below its minimum
-      (spec.kind ≠ .str → ∀ h w, h < spec.minimum → checkSetting specs key (.num h w true) ≠ none) ∧
+      (spec.kind ≠ .str → ∀ h i w, h < spec.minimum → checkSetting specs key (.num h i w true) ≠ none) ∧
       -- a fraction above 1
-      (spec.kind ≠ .str → spec.fraction = true → ∀ h w, h > 100 →
-        checkSetting specs key (.num h w true) ≠ none) := by
-  refine ⟨fun h v => by simp [checkSetting, h], fun spec hs => ⟨?_, ?_, ?_, ?_, ?_⟩⟩
+      (spec.kind ≠ .str → spec.fraction = true → ∀ h i w, h > 100 →
+        checkSetting specs key (.num h i w true) ≠ none) ∧
+      -- a number too large to be exact
+      (spec.kind ≠ .str → ∀ h i w f, h > largest → checkSetting specs key (.num h i w f) ≠ none) := by
+  refine ⟨fun h v => by simp [checkSetting, h], fun spec hs => ⟨?_, ?_, ?_, ?_, ?_, ?_⟩⟩
   · intro hk v hv
     cases v with
-    | num h w f => exact absurd rfl (hv h w f)
+    | num h i w f => exact absurd rfl (hv h i w f)
     | _ => simp [checkSetting, hs, hk]
   · intro hk v hv
     cases v with
@@ -101,12 +109,15 @@ theorem bad_values_refused (specs : List (String × Spec)) (key : String) :
     | _ => simp [checkSetting, hs, hk]
   · intro hk b
     cases b <;> simp [checkSetting, hs, hk]
-  · intro hk h w hlt
+  · intro hk h i w hlt
     simp only [checkSetting, hs, hk, if_false]
-    split <;> (try simp) <;> split <;> simp_all
-  · intro hk hf h w hgt
+    repeat (first | split | simp_all | omega)
+  · intro hk hf h i w hgt
     simp only [checkSetting, hs, hk, if_false]
-    split <;> (try simp) <;> split <;> (try simp_all) <;> split <;> simp_all <;> omega
+    repeat (first | split | simp_all | omega)
+  · intro hk h i w f hgt
+    simp only [checkSetting, hs, hk, if_false]
+    repeat (first | split | simp_all | omega)
 
 /-- `values[key] = value`, on an association list: the first entry for the key is replaced, or
 one is added at the end. -/
@@ -127,6 +138,18 @@ theorem lookup_setKey_ne {V : Type} (l : List (String × V)) (k k' : String) (v 
     · simp only [setKey, ha, if_false, List.lookup]
       split <;> simp_all
 
+theorem lookup_setKey_eq {V : Type} (l : List (String × V)) (k : String) (v : V) :
+    (setKey l k v).lookup k = some v := by
+  induction l with
+  | nil => simp [setKey, List.lookup]
+  | cons kv r ih =>
+    obtain ⟨a, b⟩ := kv
+    by_cases ha : a = k
+    · subst ha; simp [setKey, List.lookup]
+    · have : (k == a) = false := beq_false_of_ne (fun e => ha e.symm)
+      simp only [setKey, ha, if_false, List.lookup, this]
+      exact ih
+
 /-- What `read_settings` builds: every value, the ones the workspace decided, and the settings
 it warned about. -/
 structure Read (V : Type) where
@@ -134,40 +157,47 @@ structure Read (V : Type) where
   decided : List (String × V)
   warnings : List String
 
-/-- One entry of the workspace's file: the same value as yours is nothing to decide; a setting
-the workspace may set is set; any other is ignored with a warning. -/
-def step {V : Type} [DecidableEq V] (workspaceOk : String → Bool) (acc : Read V)
-    (kv : String × V) : Read V :=
-  if acc.values.lookup kv.1 = some kv.2 then acc
-  else if workspaceOk kv.1 then
-    { acc with values := setKey acc.values kv.1 kv.2, decided := setKey acc.decided kv.1 kv.2 }
-  else { acc with warnings := acc.warnings ++ [kv.1] }
+/-- One entry of the workspace's file, `none` when it is no setting or its value is refused:
+that, or a setting the workspace may not set to that value (`ok`: one it may hold, up to ten
+times its default), is warned about; the same value as yours is nothing to decide; anything else
+is set. -/
+def step {V : Type} [DecidableEq V] (ok : String → V → Bool) (acc : Read V)
+    (kv : String × Option V) : Read V :=
+  match kv.2 with
+  | none => { acc with warnings := acc.warnings ++ [kv.1] }
+  | some v =>
+    if acc.values.lookup kv.1 = some v then acc
+    else if ok kv.1 v then
+      { acc with values := setKey acc.values kv.1 v, decided := setKey acc.decided kv.1 v }
+    else { acc with warnings := acc.warnings ++ [kv.1] }
 
 @[py_mirror "logic.settings.read_settings"]
-def readSettings {V : Type} [DecidableEq V] (workspaceOk : String → Bool)
-    (own workspace : List (String × V)) : Read V :=
-  workspace.foldl (step workspaceOk) ⟨own, [], []⟩
+def readSettings {V : Type} [DecidableEq V] (ok : String → V → Bool)
+    (own : List (String × V)) (workspace : List (String × Option V)) : Read V :=
+  workspace.foldl (step ok) ⟨own, [], []⟩
 
-theorem step_keeps {V : Type} [DecidableEq V] (ok : String → Bool) (k : String)
-    (hk : ok k = false) (acc : Read V) (kv : String × V) :
+theorem step_keeps {V : Type} [DecidableEq V] (ok : String → V → Bool) (k : String)
+    (hk : ∀ v, ok k v = false) (acc : Read V) (kv : String × Option V) :
     (step ok acc kv).values.lookup k = acc.values.lookup k := by
   unfold step
   split
   · rfl
   · split
-    · rename_i hok
-      exact lookup_setKey_ne _ _ _ _ (fun he => by subst he; simp_all)
     · rfl
+    · split
+      · rename_i v _ _ hok
+        exact lookup_setKey_ne _ _ _ _ (fun he => by subst he; simp_all)
+      · rfl
 
-theorem fold_keeps {V : Type} [DecidableEq V] (ok : String → Bool) (k : String)
-    (hk : ok k = false) (ws : List (String × V)) (acc : Read V) :
+theorem fold_keeps {V : Type} [DecidableEq V] (ok : String → V → Bool) (k : String)
+    (hk : ∀ v, ok k v = false) (ws : List (String × Option V)) (acc : Read V) :
     (ws.foldl (step ok) acc).values.lookup k = acc.values.lookup k := by
   induction ws generalizing acc with
   | nil => rfl
   | cons kv r ih => simp only [List.foldl]; rw [ih, step_keeps ok k hk]
 
-theorem fold_warnings_grow {V : Type} [DecidableEq V] (ok : String → Bool)
-    (ws : List (String × V)) (acc : Read V) (x : String) (hx : x ∈ acc.warnings) :
+theorem fold_warnings_grow {V : Type} [DecidableEq V] (ok : String → V → Bool)
+    (ws : List (String × Option V)) (acc : Read V) (x : String) (hx : x ∈ acc.warnings) :
     x ∈ (ws.foldl (step ok) acc).warnings := by
   induction ws generalizing acc with
   | nil => exact hx
@@ -175,20 +205,24 @@ theorem fold_warnings_grow {V : Type} [DecidableEq V] (ok : String → Bool)
     apply ih
     unfold step
     split
-    · exact hx
+    · simp [hx]
     · split
       · exact hx
-      · simp [hx]
+      · split
+        · exact hx
+        · simp [hx]
 
 /-- "Settings for time, processes, disk, memory, the network or the shell check are read only
 from the user's own config file; in a workspace's file they are ignored, with a warning"
 (DR-021.c14): for a setting the workspace may not set, the value in force is yours, whatever its
 file says; and a value there that differs from yours is warned about. -/
 @[dr_claim "DR-021.c14"]
-theorem workspace_cannot_set_the_rest {V : Type} [DecidableEq V] (ok : String → Bool)
-    (own workspace : List (String × V)) (k : String) (hk : ok k = false) :
+theorem workspace_cannot_set_the_rest {V : Type} [DecidableEq V] (ok : String → V → Bool)
+    (own : List (String × V)) (workspace : List (String × Option V)) (k : String)
+    (hk : ∀ v, ok k v = false) :
     (readSettings ok own workspace).values.lookup k = own.lookup k ∧
-    ∀ v, (k, v) ∈ workspace → own.lookup k ≠ some v → k ∈ (readSettings ok own workspace).warnings := by
+    ∀ v, (k, some v) ∈ workspace → own.lookup k ≠ some v →
+      k ∈ (readSettings ok own workspace).warnings := by
   refine ⟨fold_keeps ok k hk workspace _, fun v hmem hne => ?_⟩
   unfold readSettings
   suffices ∀ (acc : Read V), acc.values.lookup k = own.lookup k →
@@ -203,5 +237,58 @@ theorem workspace_cannot_set_the_rest {V : Type} [DecidableEq V] (ok : String �
       apply fold_warnings_grow
       simp [step, hacc, hne, hk]
     · exact ih hr _ (by rw [step_keeps ok k hk, hacc])
+
+/-- "Nothing in a workspace's file stops AutoSE from starting: an unknown key or a bad value
+there is ignored with a warning too." (DR-021.c16): reading the workspace's entries always gives
+a result, and every entry that is no setting or holds a refused value is among its warnings. -/
+@[dr_claim "DR-021.c16"]
+theorem bad_workspace_entries_warned {V : Type} [DecidableEq V] (ok : String → V → Bool)
+    (own : List (String × V)) (workspace : List (String × Option V)) (k : String)
+    (hk : (k, none) ∈ workspace) : k ∈ (readSettings ok own workspace).warnings := by
+  unfold readSettings
+  suffices ∀ (acc : Read V), k ∈ (workspace.foldl (step ok) acc).warnings from this _
+  induction workspace with
+  | nil => simp at hk
+  | cons kv r ih =>
+    intro acc
+    simp only [List.foldl]
+    rcases List.mem_cons.mp hk with he | hr
+    · subst he
+      exact fold_warnings_grow ok r _ k (by simp [step])
+    · exact ih hr _
+
+theorem fold_decided_ok {V : Type} [DecidableEq V] (ok : String → V → Bool)
+    (ws : List (String × Option V)) (acc : Read V)
+    (h : ∀ k v, acc.decided.lookup k = some v → ok k v = true) :
+    ∀ k v, (ws.foldl (step ok) acc).decided.lookup k = some v → ok k v = true := by
+  induction ws generalizing acc with
+  | nil => exact h
+  | cons kv r ih =>
+    apply ih
+    intro k v hl
+    unfold step at hl
+    split at hl
+    · exact h k v hl
+    · split at hl
+      · exact h k v hl
+      · split at hl
+        · rename_i w _ _ hok
+          by_cases hkk : kv.1 = k
+          · subst hkk
+            rw [lookup_setKey_eq] at hl
+            cases hl; exact hok
+          · rw [lookup_setKey_ne _ _ _ _ hkk] at hl
+            exact h k v hl
+        · exact h k v hl
+
+/-- "a workspace's own `.autose/config.yaml` may set only the settings that shape what is shown
+or sent to the model (how many lines `read_file` returns, how much of a stage's output is kept),
+and each to at most ten times its default." (DR-021.c17): every value the workspace's file
+decided is one `ok` allows: a setting it may hold, within its bound. -/
+@[dr_claim "DR-021.c17"]
+theorem workspace_values_within_bounds {V : Type} [DecidableEq V] (ok : String → V → Bool)
+    (own : List (String × V)) (workspace : List (String × Option V)) (k : String) (v : V)
+    (h : (readSettings ok own workspace).decided.lookup k = some v) : ok k v = true :=
+  fold_decided_ok ok workspace _ (by simp [List.lookup]) k v h
 
 end AutoSE.Providers.Settings

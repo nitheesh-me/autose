@@ -2,6 +2,7 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
+import PyExtracted.Src.Logic.Common.Cancel
 import PyExtracted.Src.Logic.Common.Workspace
 import PyExtracted.Src.Logic.Inference.Catalog
 import PyExtracted.Src.Logic.Inference.Settings
@@ -15,6 +16,7 @@ import PyExtracted.Src.Gui.Automation.Part11
 import PyExtracted.Src.Gui.Automation.Part14
 import PyExtracted.Src.Gui.Automation.Part19
 import PyExtracted.Src.Gui.Automation.Part20
+import PyExtracted.Src.Gui.Automation.Part21
 import PyExtracted.Src.Gui.Automation.Part23
 import PyExtracted.Src.Gui.Automation.Part24
 import PyExtracted.Src.Gui.Automation.Part28
@@ -34,6 +36,23 @@ set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
 -- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.prompt_overrides, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
+def Py.«logic».«session».«Session».«request_stop» [Py.Funcs] («self» : Py.Value) («reason» : String) : Py.M Bool := do
+  let mut «first» : Bool := default
+  «first» := (← (do let __o := (← (do let __v1 ← Py.getAttr «self» "_cancel"; Py.Value.asObject __v1 ["logic.common.cancel.CancelToken", "logic.workflows.staged._StageStop"])); match Py.Value.typeName __o with | "logic.common.cancel.CancelToken" => Py.«logic».«common».«cancel».«CancelToken».«request» __o «reason» | "logic.workflows.staged._StageStop" => Py.«logic».«workflows».«staged».«_StageStop».«request» __o «reason» | _ => Py.builtinRaise "TypeError" "no class of logic.common.cancel.CancelToken"))
+  if «first» then
+    let _ ← (do let __c2 ← (do if (← Py.__bool__ «reason») then pure «reason» else pure "stopping at the next safe point"); Py.«logic».«session».«Session».«_emit» «self» "stop_requested" __c2 (Py.Dict.ofList [("reason", (Py.toValue («reason» : String)))]) : Py.M Unit)
+  return «first»
+
+def Py.«gui».«server».«Dashboard».«stop» («self» : Py.Value) : Py.M Unit := do
+  let mut «self» := «self»
+  let mut «closing» : Py.Value := default
+  Py.setAttr «self» "stopping" (Py.toValue (true : Bool))
+  let _ ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "bridge"; Py.Value.asObject __v1 ["gui.bridge.SessionBridge"]); Py.«gui».«bridge».«SessionBridge».«shutdown» __v2)
+  «closing» := (← (do let __v3 ← Py.ext "socketserver.BaseServer.shutdown" [«self»]; Py.ext "threading.Thread" [(Py.Value.dict [(Py.Value.str "target", __v3), (Py.Value.str "daemon", (Py.toValue (true : Bool)))])]))
+  let _ ← (do let __v4 ← Py.ext "threading.Thread.start" [«closing»]; (Py.fromValue __v4 : Py.M Unit))
+  let _ ← (do let __v5 ← Py.ext "threading.Thread.join" [«closing», (Py.Value.dict [(Py.Value.str "timeout", (Py.toValue ((2.0 : Float) : Float)))])]; (Py.fromValue __v5 : Py.M Unit))
+  return ()
+
 def Py.«logic».«common».«processes».«ProcessManager».«clear» [Py.Funcs] («self» : Py.Value) («process_id» : String) : Py.M Unit := do
   let mut «process» : Py.Value := default
   «process» := (← Py.«logic».«common».«processes».«ProcessManager».«get» «self» «process_id»)

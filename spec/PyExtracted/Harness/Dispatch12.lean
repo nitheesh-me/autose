@@ -8,6 +8,8 @@ namespace Py.Harness
 def part12 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : List Py.Obj)
     (globals : List (String × Py.Value)) : Option (Except String Json) :=
   match fn with
+  | "logic.workflows.staged._bounds_from_tuning" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«workflows».«staged».«_bounds_from_tuning» a0 a1) oracle heap globals))
+  | "logic.workflows.staged._cancellation_message" => some (do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; let a3 ← arg args 3; let a4 ← arg args 4; pure (runM (Py.«logic».«workflows».«staged».«_cancellation_message» a0 a1 a2 a3 a4) oracle heap globals))
   | "logic.workflows.staged._changes_end" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«workflows».«staged».«_changes_end» a0 a1) oracle heap globals))
   | "logic.workflows.staged._ends" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«workflows».«staged».«_ends» a0 a1) oracle heap globals))
   | "logic.workflows.staged._failure_reason" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«workflows».«staged».«_failure_reason» a0) oracle heap globals))
@@ -156,8 +158,6 @@ def part12 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : L
   | "tui.activity.__all__" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«tui».«activity».«__all__»), ("trace", Json.arr #[])]))
   | "tui.activity._clip_at_word" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«tui».«activity».«_clip_at_word» a0 a1) oracle heap globals))
   | "tui.activity._describe_arguments" => some (do let a0 ← arg args 0; pure (runM (Py.«tui».«activity».«_describe_arguments» a0) oracle heap globals))
-  | "tui.activity._is_tty" => some (do let a0 ← arg args 0; pure (runM (Py.«tui».«activity».«_is_tty» a0) oracle heap globals))
-  | "tui.app.App.__init__" => some (do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; let a3 ← arg args 3; let a4 ← arg args 4; pure (runM (Py.«tui».«app».«App».«__init__» a0 a1 a2 a3 a4) oracle heap globals))
   | _ => none
 
 end Py.Harness

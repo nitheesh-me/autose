@@ -3,7 +3,6 @@ import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
 import PyExtracted.Src.Logic.Common.Approval
-import PyExtracted.Src.Logic.Common.Cancel
 import PyExtracted.Src.Logic.Common.Memory
 import PyExtracted.Src.Logic.Common.Sandbox
 import PyExtracted.Src.Logic.Inference.Catalog
@@ -28,7 +27,6 @@ import PyExtracted.Src.Gui.Automation.Part16
 import PyExtracted.Src.Gui.Automation.Part17
 import PyExtracted.Src.Gui.Automation.Part18
 import PyExtracted.Src.Gui.Automation.Part20
-import PyExtracted.Src.Gui.Automation.Part21
 import PyExtracted.Src.Gui.Automation.Part26
 import PyExtracted.Src.Gui.Automation.Part27
 import PyExtracted.Src.Gui.Automation.Part30
@@ -39,7 +37,6 @@ import PyExtracted.Src.Gui.Automation.Part45
 import PyExtracted.Src.Gui.Automation.Part46
 import PyExtracted.Src.Gui.Automation.Part49
 import PyExtracted.Src.Gui.Automation.Part55
-import PyExtracted.Src.Gui.Automation.Part56
 import PyExtracted.Src.Gui.Automation.Part58
 import PyExtracted.Src.Gui.Automation.Part59
 
@@ -171,6 +168,7 @@ def Py.«gui».«bridge».«SessionBridge».«change_setting» («self» : Py.Va
   let mut «dotted» : String := default
   let mut «root» : Py.Value := default
   let mut «target» : Py.Value := default
+  let mut «before» : (Option String) := default
   let mut «fresh» : Py.«logic».«config».«AutoSEConfig» := default
   if (← Py.__eq__ «kind» "setting") then
     try
@@ -199,17 +197,30 @@ def Py.«gui».«bridge».«SessionBridge».«change_setting» («self» : Py.Va
     «root» := (← (do let __v9 ← (do let __v8 ← Py.getAttr «self» "_config"; (Py.fromValue __v8 : Py.M Py.«logic».«config».«AutoSEConfig»)); Py.«logic».«config».«AutoSEConfig».«resolve_workspace_root» __v9))
     try
       «target» := (← (do let __c11 ← Py.getAttr «self» "_config_path"; Py.«logic».«config».«own_config_file» __c11 «root» : Py.M Py.Value))
-      let _ ← (do let __v13 ← (do let __v12 ← Py.ext "pathlib.Path.parent" [«target»]; Py.ext "pathlib.Path.mkdir" [__v12, (Py.Value.dict [(Py.Value.str "parents", (Py.toValue (true : Bool))), (Py.Value.str "exist_ok", (Py.toValue (true : Bool)))])]); (Py.fromValue __v13 : Py.M Unit))
-      let _ ← Py.«logic».«user_config».«update_yaml_scalars» «target» (Py.Dict.ofList [(«dotted», «checked»)]) 384
-      «fresh» := (← (do let __c16 ← (do let __v15 ← (do let __v14 ← Py.getAttr «self» "_config"; (Py.fromValue __v14 : Py.M Py.«logic».«config».«AutoSEConfig»)); pure (__v15.«workspace_root»)); let __c18 ← (do let __v17 ← Py.getAttr «self» "_environment_key_for"; (Py.fromValue __v17 : Py.M (String × String))); Py.«logic».«config».«load_config» «target» __c16 (some __c18) : Py.M Py.«logic».«config».«AutoSEConfig»))
     catch __e10 =>
       if __e10.isa "ConfigurationError" then
         let «exc» := __e10
         (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := «exc».msg; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 400; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
       else
         throw __e10
+    «before» := (← (do if (← (do let __v12 ← Py.ext "pathlib.Path.is_file" [«target»]; (Py.fromValue __v12 : Py.M Bool))) then (do let __v14 ← (do let __v13 ← Py.ext "pathlib.Path.read_text" [«target», (Py.Value.dict [(Py.Value.str "encoding", (Py.toValue ("utf-8" : String)))])]; (Py.fromValue __v13 : Py.M String)); pure ((some __v14))) else pure none))
+    try
+      let _ ← (do let __v17 ← (do let __v16 ← Py.ext "pathlib.Path.parent" [«target»]; Py.ext "pathlib.Path.mkdir" [__v16, (Py.Value.dict [(Py.Value.str "parents", (Py.toValue (true : Bool))), (Py.Value.str "exist_ok", (Py.toValue (true : Bool)))])]); (Py.fromValue __v17 : Py.M Unit))
+      let _ ← Py.«logic».«user_config».«update_yaml_scalars» «target» (Py.Dict.ofList [(«dotted», «checked»)]) 384
+      «fresh» := (← (do let __c20 ← (do let __v19 ← (do let __v18 ← Py.getAttr «self» "_config"; (Py.fromValue __v18 : Py.M Py.«logic».«config».«AutoSEConfig»)); pure (__v19.«workspace_root»)); let __c22 ← (do let __v21 ← Py.getAttr «self» "_environment_key_for"; (Py.fromValue __v21 : Py.M (String × String))); Py.«logic».«config».«load_config» «target» __c20 (some __c22) : Py.M Py.«logic».«config».«AutoSEConfig»))
+    catch __e15 =>
+      if __e15.isa "ConfigurationError" then
+        let «exc» := __e15
+        if «before».isNone then
+          let _ ← (do let __v23 ← Py.ext "pathlib.Path.unlink" [«target», (Py.Value.dict [(Py.Value.str "missing_ok", (Py.toValue (true : Bool)))])]; (Py.fromValue __v23 : Py.M Unit))
+        else
+          let _ ← (do let __c29 ← (do let __v28 ← (do let __v27 ← (do let __v26 ← (do let __v25 ← (do let __v24 ← Py.ext "pathlib.Path.stat" [«target»]; Py.ext "os.stat_result.st_mode" [__v24]); (Py.fromValue __v25 : Py.M Int)); pure ((Py.toValue (__v26 : Int)))); Py.ext "stat.S_IMODE" [__v27]); (Py.fromValue __v28 : Py.M Int)); Py.«logic».«user_config».«atomic_write_text» «target» (Py.narrow «before») __c29 : Py.M Unit)
+        let _ ← (do let __c30 ← Py.getAttr «self» "_config_path"; let __c33 ← (do let __v32 ← (do let __v31 ← Py.getAttr «self» "_config"; (Py.fromValue __v31 : Py.M Py.«logic».«config».«AutoSEConfig»)); pure (__v32.«workspace_root»)); let __c35 ← (do let __v34 ← Py.getAttr «self» "_environment_key_for"; (Py.fromValue __v34 : Py.M (String × String))); Py.«logic».«config».«load_config» __c30 __c33 (some __c35) : Py.M Py.«logic».«config».«AutoSEConfig»)
+        (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := «exc».msg; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 400; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
+      else
+        throw __e15
     Py.setAttr «self» "_config_path" «target»
-    let _ ← (do let __v22 ← (do let __v21 ← (do let __v20 ← (do let __v19 ← Py.getAttr «self» "_config"; (Py.fromValue __v19 : Py.M Py.«logic».«config».«AutoSEConfig»)); pure ({ __v20 with «settings» := «fresh».«settings», «settings_from_workspace» := «fresh».«settings_from_workspace», «prompt_overrides» := «fresh».«prompt_overrides» })); pure ((Py.toValue (__v21 : Py.«logic».«config».«AutoSEConfig»)))); Py.setAttr «self» "_config" __v22)
+    let _ ← (do let __v39 ← (do let __v38 ← (do let __v37 ← (do let __v36 ← Py.getAttr «self» "_config"; (Py.fromValue __v36 : Py.M Py.«logic».«config».«AutoSEConfig»)); pure ({ __v37 with «settings» := «fresh».«settings», «settings_from_workspace» := «fresh».«settings_from_workspace», «prompt_overrides» := «fresh».«prompt_overrides», «sandbox» := «fresh».«sandbox» })); pure ((Py.toValue (__v38 : Py.«logic».«config».«AutoSEConfig»)))); Py.setAttr «self» "_config" __v39)
     pure ()
   catch __e7 =>
     Py.markExited __tok7
@@ -247,20 +258,3 @@ def Py.«logic».«diagnostics».«diagnose» [Py.Funcs] («config» : (Option P
   if (← (do if (← Py.__bool__ «tool_incapable») then (do let __v12 ← Py.«logic».«diagnostics».«_any_tool_capable» «runtimes»; pure ((!__v12))) else pure false)) then
     «problems» := «problems» ++ [("no available model reports tool-calling support. AutoSE needs tools to read and change files. Models found: " ++ (Py.Str.join ", " «tool_incapable») ++ ".")]
   return (← (do let __v14 ← Py.«logic».«workflows».«base».«available_tiers»; let __v15 ← (do let __c13 ← Py.«logic».«tuning».«ContextTuning».«usable_floor» (((Py.narrow «config»).«tuning»).«context»); Py.«logic».«diagnostics».«_context_advisories» «runtimes» __c13 : Py.M (List String)); pure (({ «config» := (Py.narrow «config»), «runtimes» := «runtimes», «implemented_tiers» := __v14, «problems» := «problems», «advisories» := __v15, «configured_url» := (if «configured».isSome then (Py.narrow «configured»).«base_url» else "") } : Py.«logic».«diagnostics».«Diagnosis»))))
-
-def Py.«logic».«session».«Session».«request_stop» [Py.Funcs] («self» : Py.Value) («reason» : String) : Py.M Bool := do
-  let mut «first» : Bool := default
-  «first» := (← (do let __o := (← (do let __v1 ← Py.getAttr «self» "_cancel"; Py.Value.asObject __v1 ["logic.common.cancel.CancelToken", "logic.workflows.staged._StageStop"])); match Py.Value.typeName __o with | "logic.common.cancel.CancelToken" => Py.«logic».«common».«cancel».«CancelToken».«request» __o «reason» | "logic.workflows.staged._StageStop" => Py.«logic».«workflows».«staged».«_StageStop».«request» __o «reason» | _ => Py.builtinRaise "TypeError" "no class of logic.common.cancel.CancelToken"))
-  if «first» then
-    let _ ← (do let __c2 ← (do if (← Py.__bool__ «reason») then pure «reason» else pure "stopping at the next safe point"); Py.«logic».«session».«Session».«_emit» «self» "stop_requested" __c2 (Py.Dict.ofList [("reason", (Py.toValue («reason» : String)))]) : Py.M Unit)
-  return «first»
-
-def Py.«gui».«server».«Dashboard».«stop» («self» : Py.Value) : Py.M Unit := do
-  let mut «self» := «self»
-  let mut «closing» : Py.Value := default
-  Py.setAttr «self» "stopping" (Py.toValue (true : Bool))
-  let _ ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "bridge"; Py.Value.asObject __v1 ["gui.bridge.SessionBridge"]); Py.«gui».«bridge».«SessionBridge».«shutdown» __v2)
-  «closing» := (← (do let __v3 ← Py.ext "socketserver.BaseServer.shutdown" [«self»]; Py.ext "threading.Thread" [(Py.Value.dict [(Py.Value.str "target", __v3), (Py.Value.str "daemon", (Py.toValue (true : Bool)))])]))
-  let _ ← (do let __v4 ← Py.ext "threading.Thread.start" [«closing»]; (Py.fromValue __v4 : Py.M Unit))
-  let _ ← (do let __v5 ← Py.ext "threading.Thread.join" [«closing», (Py.Value.dict [(Py.Value.str "timeout", (Py.toValue ((2.0 : Float) : Float)))])]; (Py.fromValue __v5 : Py.M Unit))
-  return ()

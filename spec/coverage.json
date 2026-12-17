@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 850,
-    "in_scope": 740,
+    "claims": 852,
+    "in_scope": 742,
     "by_status": {
       "out-of-scope": 110,
-      "proved": 740
+      "proved": 742
     },
     "settled_pct": 100.0,
     "modelled_modules": [
@@ -90,12 +90,12 @@
     "functions_mirrored": 330,
     "mirrors_diff_tested": 469,
     "mirrors_total": 658,
-    "lean_theorems": 862,
+    "lean_theorems": 864,
     "sorry_free": true,
     "bridges": 17,
     "bridgeable": 647,
     "claims_on_extracted": 64,
-    "claims_proved": 740,
+    "claims_proved": 742,
     "headlines": {
       "missing": 1,
       "proved": 78
@@ -491,7 +491,7 @@
       "proved": 3
     },
     "DR-021": {
-      "proved": 14,
+      "proved": 16,
       "out-of-scope": 1
     },
     "DR-022": {
@@ -3588,7 +3588,7 @@
       "dr": "DR-021",
       "kind": "safety",
       "status": "proved",
-      "quote": "a number below its minimum, a fraction above 1, a value of the wrong type, a key that is no setting, or a string with a control character is refused when the file is loaded.",
+      "quote": "a number below its minimum, a fraction above 1, a number too large to be exact, a value of the wrong type, a key that is no setting, or a string that is not printable ASCII on one line is refused when the user's own file is loaded.",
       "python": [
         "logic.settings.check_setting"
       ],
@@ -3618,13 +3618,43 @@
       "dr": "DR-021",
       "kind": "safety",
       "status": "out-of-scope",
-      "quote": "It does not write a config file inside the workspace.",
+      "quote": "It does not write a config file inside the workspace: with no file of the user's own yet, it creates the per-user one.",
       "python": [
         "logic.config.own_config_file"
       ],
       "proved_by": [],
       "refuted_by": [],
       "reason": "Decided on resolved filesystem paths (`_is_workspace_file`); tested in tests/test_gui_providers.py."
+    },
+    {
+      "id": "DR-021.c16",
+      "dr": "DR-021",
+      "kind": "liveness",
+      "status": "proved",
+      "quote": "Nothing in a workspace's file stops AutoSE from starting: an unknown key or a bad value there is ignored with a warning too.",
+      "python": [
+        "logic.settings.read_settings"
+      ],
+      "proved_by": [
+        "AutoSE.Providers.Settings.bad_workspace_entries_warned"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-021.c17",
+      "dr": "DR-021",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "a workspace's own `.autose/config.yaml` may set only the settings that shape what is shown or sent to the model (how many lines `read_file` returns, how much of a stage's output is kept), and each to at most ten times its default.",
+      "python": [
+        "logic.settings.read_settings"
+      ],
+      "proved_by": [
+        "AutoSE.Providers.Settings.workspace_values_within_bounds"
+      ],
+      "refuted_by": [],
+      "reason": ""
     },
     {
       "id": "DR-022.c1",

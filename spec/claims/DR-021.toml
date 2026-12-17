@@ -101,7 +101,7 @@ python = ["logic.settings.setting"]
 
 [[claim]]
 id = "DR-021.c13"
-quote = "a number below its minimum, a fraction above 1, a value of the wrong type, a key that is no setting, or a string with a control character is refused when the file is loaded."
+quote = "a number below its minimum, a fraction above 1, a number too large to be exact, a value of the wrong type, a key that is no setting, or a string that is not printable ASCII on one line is refused when the user's own file is loaded."
 kind = "safety"
 scope = "model"
 reason = ""
@@ -110,6 +110,7 @@ python = ["logic.settings.check_setting"]
 [[claim]]
 id = "DR-021.c14"
 quote = "Settings for time, processes, disk, memory, the network or the shell check are read only from the user's own config file; in a workspace's file they are ignored, with a warning"
+
 kind = "safety"
 scope = "model"
 reason = ""
@@ -117,8 +118,24 @@ python = ["logic.settings.read_settings"]
 
 [[claim]]
 id = "DR-021.c15"
-quote = "It does not write a config file inside the workspace."
+quote = "It does not write a config file inside the workspace: with no file of the user's own yet, it creates the per-user one."
 kind = "safety"
 scope = "out-of-scope"
 reason = "Decided on resolved filesystem paths (`_is_workspace_file`); tested in tests/test_gui_providers.py."
 python = ["logic.config.own_config_file"]
+
+[[claim]]
+id = "DR-021.c16"
+quote = "Nothing in a workspace's file stops AutoSE from starting: an unknown key or a bad value there is ignored with a warning too."
+kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.settings.read_settings"]
+
+[[claim]]
+id = "DR-021.c17"
+quote = "a workspace's own `.autose/config.yaml` may set only the settings that shape what is shown or sent to the model (how many lines `read_file` returns, how much of a stage's output is kept), and each to at most ten times its default."
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.settings.read_settings"]

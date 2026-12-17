@@ -2293,11 +2293,11 @@
    "source_sha": "669f9933ddb51bcd"
   },
   "gui.bridge.APPROVAL_TIMEOUT_SECONDS": {
-   "end_line": 153,
+   "end_line": 155,
    "kind": "const",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abAPPROVAL_TIMEOUT_SECONDS\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part03.lean",
-   "line": 153,
+   "line": 155,
    "module": "gui.bridge",
    "ok": true,
    "params": [],
@@ -2307,14 +2307,14 @@
    "source_sha": ""
   },
   "gui.bridge.BridgeError.__init__": {
-   "end_line": 249,
+   "end_line": 251,
    "kind": "method",
    "kwonly": [
     "status"
    ],
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abBridgeError\u00bb.\u00ab__init__\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part15.lean",
-   "line": 247,
+   "line": 249,
    "method_of": "gui.bridge.BridgeError",
    "module": "gui.bridge",
    "ok": true,
@@ -2345,11 +2345,11 @@
    "source_sha": "f440ac0c5ce4849e"
   },
   "gui.bridge.LANE_SECONDS": {
-   "end_line": 219,
+   "end_line": 221,
    "kind": "const",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abLANE_SECONDS\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part01.lean",
-   "line": 219,
+   "line": 221,
    "module": "gui.bridge",
    "ok": true,
    "params": [],
@@ -2359,11 +2359,11 @@
    "source_sha": ""
   },
   "gui.bridge.MAX_OPEN_SESSIONS": {
-   "end_line": 159,
+   "end_line": 161,
    "kind": "const",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abMAX_OPEN_SESSIONS\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part00.lean",
-   "line": 159,
+   "line": 161,
    "module": "gui.bridge",
    "ok": true,
    "params": [],
@@ -2377,7 +2377,6 @@
     "gui.automation.AutomationRunner.__init__",
     "gui.automation.AutomationRunner._loop",
     "gui.automation.AutomationRunner.start",
-    "gui.automation.TICK_SECONDS",
     "gui.bridge.APPROVAL_TIMEOUT_SECONDS",
     "gui.bridge.SessionBridge._add_schedule",
     "gui.bridge.SessionBridge._add_watcher",
@@ -2555,7 +2554,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 609,
+   "end_line": 611,
    "ext": {
     "pathlib.Path.__truediv__": {
      "kind": "method",
@@ -2616,7 +2615,7 @@
    ],
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab__init__\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part83.lean",
-   "line": 544,
+   "line": 546,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -2689,7 +2688,7 @@
     [
      "automation_interval",
      {
-      "kind": "float"
+      "kind": "any"
      }
     ],
     [
@@ -2703,7 +2702,7 @@
    "ret": {
     "kind": "unit"
    },
-   "source_sha": "9e61481c46afb2b7"
+   "source_sha": "f3447bb552be90b2"
   },
   "gui.bridge.SessionBridge._add_schedule": {
    "calls": [
@@ -2878,7 +2877,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 2495,
+   "end_line": 2515,
    "ext": {
     "callable.__call__": {
      "draw": {
@@ -2895,7 +2894,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_add_schedule\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part75.lean",
-   "line": 2493,
+   "line": 2513,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -3108,7 +3107,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 2513,
+   "end_line": 2533,
    "ext": {
     "callable.__call__": {
      "draw": {
@@ -3125,7 +3124,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_add_watcher\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part75.lean",
-   "line": 2511,
+   "line": 2531,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -3352,7 +3351,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1952,
+   "end_line": 1972,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -3385,7 +3384,7 @@
    ],
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_add_workspace_allowance\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part76.lean",
-   "line": 1905,
+   "line": 1925,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -3436,11 +3435,11 @@
     "logic.connections.allowed_key",
     "logic.inference.settings.InferenceSettings.__post_init__"
    ],
-   "end_line": 2217,
+   "end_line": 2237,
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_adopt_key\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part54.lean",
-   "line": 2196,
+   "line": 2216,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -3484,7 +3483,7 @@
     "logic.common.approval.ApprovalDecision.deny",
     "logic.session.Session.stop_requested"
    ],
-   "end_line": 2949,
+   "end_line": 2969,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -3520,7 +3519,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_ask\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part63.lean",
-   "line": 2879,
+   "line": 2899,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -3729,7 +3728,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 2441,
+   "end_line": 2461,
    "ext": {
     "pathlib.Path.__truediv__": {
      "kind": "method",
@@ -3744,7 +3743,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_automation_store\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part71.lean",
-   "line": 2437,
+   "line": 2457,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -3935,11 +3934,11 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 3006,
+   "end_line": 3026,
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_broadcast_state\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part78.lean",
-   "line": 3003,
+   "line": 3023,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -4138,11 +4137,11 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 2527,
+   "end_line": 2547,
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_check_now\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part88.lean",
-   "line": 2526,
+   "line": 2546,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -4183,11 +4182,11 @@
    "source_sha": "25edb390280679bc"
   },
   "gui.bridge.SessionBridge._default_payload": {
-   "end_line": 2286,
+   "end_line": 2306,
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_default_payload\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part54.lean",
-   "line": 2275,
+   "line": 2295,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -4217,11 +4216,11 @@
    "calls": [
     "gui.bridge.SessionBridge._on_default_provider"
    ],
-   "end_line": 2292,
+   "end_line": 2312,
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_default_window\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part58.lean",
-   "line": 2288,
+   "line": 2308,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -4424,11 +4423,11 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 2506,
+   "end_line": 2526,
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_delete_schedule\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part76.lean",
-   "line": 2503,
+   "line": 2523,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -4641,11 +4640,11 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 2524,
+   "end_line": 2544,
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_delete_watcher\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part76.lean",
-   "line": 2521,
+   "line": 2541,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -4690,7 +4689,7 @@
     "logic.common.approval.ApprovalDecision.deny",
     "logic.workflows.review.PlanDecision.stop"
    ],
-   "end_line": 2961,
+   "end_line": 2981,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -4720,7 +4719,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_deny_pending\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part55.lean",
-   "line": 2951,
+   "line": 2971,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -4922,11 +4921,11 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1903,
+   "end_line": 1923,
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_keep_allowances\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part71.lean",
-   "line": 1900,
+   "line": 1920,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -4963,11 +4962,11 @@
     "logic.session.Session.tier",
     "logic.session.Session.usage"
    ],
-   "end_line": 1391,
+   "end_line": 1411,
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_live_payload\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part54.lean",
-   "line": 1353,
+   "line": 1373,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -5008,11 +5007,11 @@
     "logic.settings.DEFAULT",
     "logic.settings.setting"
    ],
-   "end_line": 2579,
+   "end_line": 2599,
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_make_room_for_unattended\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part58.lean",
-   "line": 2564,
+   "line": 2584,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -5035,11 +5034,11 @@
     "logic.inference.registry.get_provider",
     "logic.session.shared_offer"
    ],
-   "end_line": 2185,
+   "end_line": 2205,
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_offer_payload\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part54.lean",
-   "line": 2173,
+   "line": 2193,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -5074,11 +5073,11 @@
    "calls": [
     "logic.session.Session.inference"
    ],
-   "end_line": 2300,
+   "end_line": 2320,
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_on_default_provider\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part54.lean",
-   "line": 2294,
+   "line": 2314,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -5113,7 +5112,7 @@
     "logic.settings.DEFAULT",
     "logic.settings.setting"
    ],
-   "end_line": 2993,
+   "end_line": 3013,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -5135,7 +5134,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_on_event\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part58.lean",
-   "line": 2971,
+   "line": 2991,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -5173,14 +5172,14 @@
     "logic.persistence.FileSessionStore.load",
     "logic.persistence.same_session_file"
    ],
-   "end_line": 1112,
+   "end_line": 1132,
    "kind": "method",
    "kwonly": [
     "cautious"
    ],
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_open_on_file\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part67.lean",
-   "line": 1085,
+   "line": 1105,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -5398,14 +5397,14 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 723,
+   "end_line": 725,
    "kind": "method",
    "kwonly": [
     "focus"
    ],
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_open_session\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part78.lean",
-   "line": 650,
+   "line": 652,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -5620,11 +5619,11 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 2268,
+   "end_line": 2288,
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_pick_up_keys\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part67.lean",
-   "line": 2219,
+   "line": 2239,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -5648,7 +5647,7 @@
     "logic.common.processes.ProcessManager.get",
     "logic.session.Session.processes"
    ],
-   "end_line": 2722,
+   "end_line": 2742,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -5670,7 +5669,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_process\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part55.lean",
-   "line": 2713,
+   "line": 2733,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -5698,11 +5697,11 @@
    "calls": [
     "gui.bridge._Bus.publish"
    ],
-   "end_line": 2997,
+   "end_line": 3017,
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_publish\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part54.lean",
-   "line": 2995,
+   "line": 3015,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -5739,11 +5738,11 @@
     "gui.bridge._Bus.publish",
     "gui.bridge._Live.id"
    ],
-   "end_line": 3001,
+   "end_line": 3021,
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_publish_for\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part54.lean",
-   "line": 2999,
+   "line": 3019,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -5787,11 +5786,11 @@
     "gui.bridge.BridgeError.__init__",
     "logic.inference.registry.get_provider"
    ],
-   "end_line": 2194,
+   "end_line": 2214,
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_registered\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part55.lean",
-   "line": 2187,
+   "line": 2207,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -5822,11 +5821,11 @@
     "logic.settings.DEFAULT",
     "logic.settings.setting"
    ],
-   "end_line": 3035,
+   "end_line": 3055,
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_require_desk_room\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part55.lean",
-   "line": 3029,
+   "line": 3049,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -5848,11 +5847,11 @@
    "calls": [
     "gui.bridge.BridgeError.__init__"
    ],
-   "end_line": 3027,
+   "end_line": 3047,
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_require_idle\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part55.lean",
-   "line": 3023,
+   "line": 3043,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -5882,14 +5881,14 @@
     "gui.bridge.BridgeError.__init__",
     "gui.bridge._Live.id"
    ],
-   "end_line": 3052,
+   "end_line": 3072,
    "kind": "method",
    "kwonly": [
     "ignoring"
    ],
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_require_nothing_running\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part55.lean",
-   "line": 3037,
+   "line": 3057,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -6097,14 +6096,14 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 648,
+   "end_line": 650,
    "kind": "method",
    "kwonly": [
     "resume"
    ],
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_resolve\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part79.lean",
-   "line": 613,
+   "line": 615,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -6305,11 +6304,11 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 2273,
+   "end_line": 2293,
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_retry_if_idle\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part83.lean",
-   "line": 2270,
+   "line": 2290,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -6500,11 +6499,11 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 747,
+   "end_line": 749,
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_return_to_record\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part75.lean",
-   "line": 725,
+   "line": 727,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -6546,7 +6545,7 @@
     "logic.workflows.review.PlanDecision.approve",
     "logic.workflows.review.PlanDecision.stop"
    ],
-   "end_line": 1798,
+   "end_line": 1818,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -6579,7 +6578,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_review_plan\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part58.lean",
-   "line": 1770,
+   "line": 1790,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -6620,11 +6619,11 @@
     "gui.bridge.SessionBridge._workspace_rules",
     "logic.saved_allowances.AllowanceFile.remove"
    ],
-   "end_line": 1965,
+   "end_line": 1985,
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_revoke_workspace_allowance\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part64.lean",
-   "line": 1954,
+   "line": 1974,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -6661,11 +6660,11 @@
     "gui.bridge.SessionBridge._workspace_rules",
     "logic.saved_allowances.AllowanceFile.rules"
    ],
-   "end_line": 1898,
+   "end_line": 1918,
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_rules_for\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part58.lean",
-   "line": 1883,
+   "line": 1903,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -6887,11 +6886,11 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 2509,
+   "end_line": 2529,
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_run_now\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part88.lean",
-   "line": 2508,
+   "line": 2528,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -7107,14 +7106,14 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 2711,
+   "end_line": 2731,
    "kind": "method",
    "kwonly": [
     "again_of"
    ],
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_start_for_person\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part67.lean",
-   "line": 2700,
+   "line": 2720,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -7327,7 +7326,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 2831,
+   "end_line": 2851,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -7349,7 +7348,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_start_queued\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part78.lean",
-   "line": 2817,
+   "line": 2837,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -7392,7 +7391,7 @@
    "calls": [
     "gui.bridge.BridgeError.__init__"
    ],
-   "end_line": 3021,
+   "end_line": 3041,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -7414,7 +7413,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_target\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part54.lean",
-   "line": 3008,
+   "line": 3028,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -7618,7 +7617,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 2501,
+   "end_line": 2521,
    "ext": {
     "callable.__call__": {
      "draw": {
@@ -7635,7 +7634,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_update_schedule\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part76.lean",
-   "line": 2497,
+   "line": 2517,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -7850,7 +7849,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 2519,
+   "end_line": 2539,
    "ext": {
     "callable.__call__": {
      "draw": {
@@ -7867,7 +7866,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_update_watcher\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part76.lean",
-   "line": 2515,
+   "line": 2535,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -8092,7 +8091,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 2815,
+   "end_line": 2835,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -8148,7 +8147,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_work\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part90.lean",
-   "line": 2726,
+   "line": 2746,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -8197,11 +8196,11 @@
     "logic.common.allowances.Allowance.to_dict",
     "logic.saved_allowances.AllowanceFile.rules"
    ],
-   "end_line": 1881,
+   "end_line": 1901,
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_workspace_allowances_payload\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part58.lean",
-   "line": 1879,
+   "line": 1899,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -8237,11 +8236,11 @@
     "logic.config.AutoSEConfig.resolve_workspace_root",
     "logic.saved_allowances.AllowanceFile.for_workspace"
    ],
-   "end_line": 1877,
+   "end_line": 1897,
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00ab_workspace_rules\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part54.lean",
-   "line": 1871,
+   "line": 1891,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -8446,7 +8445,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1848,
+   "end_line": 1868,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -8480,7 +8479,7 @@
    ],
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abadd_allowance\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part78.lean",
-   "line": 1800,
+   "line": 1820,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -8709,14 +8708,14 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 2698,
+   "end_line": 2718,
    "kind": "method",
    "kwonly": [
     "session_id"
    ],
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abask_for_process\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part78.lean",
-   "line": 2676,
+   "line": 2696,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -8933,7 +8932,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 2461,
+   "end_line": 2481,
    "ext": {
     "pathlib.Path.__str__": {
      "draw": {
@@ -8950,7 +8949,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abautomation\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part76.lean",
-   "line": 2447,
+   "line": 2467,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -9149,7 +9148,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 2491,
+   "end_line": 2511,
    "ext": {
     "callable.__call__": {
      "kind": "call",
@@ -9199,7 +9198,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abautomation_action\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part79.lean",
-   "line": 2463,
+   "line": 2483,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -9254,9 +9253,10 @@
     "logic.config.own_config_file",
     "logic.prompt_overrides.KNOWN_PROMPT_NAMES",
     "logic.settings.check_setting",
+    "logic.user_config.atomic_write_text",
     "logic.user_config.update_yaml_scalars"
    ],
-   "end_line": 998,
+   "end_line": 1018,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -9271,6 +9271,28 @@
      "raises": [],
      "ret": {
       "kind": "any"
+     },
+     "targets": []
+    },
+    "os.stat_result.st_mode": {
+     "draw": {
+      "kind": "int"
+     },
+     "kind": "attr",
+     "raises": [],
+     "ret": {
+      "kind": "int"
+     },
+     "targets": []
+    },
+    "pathlib.Path.is_file": {
+     "draw": {
+      "kind": "bool"
+     },
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "bool"
      },
      "targets": []
     },
@@ -9310,12 +9332,59 @@
       "name": "pathlib.Path"
      },
      "targets": []
+    },
+    "pathlib.Path.read_text": {
+     "draw": {
+      "kind": "str"
+     },
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "str"
+     },
+     "targets": []
+    },
+    "pathlib.Path.stat": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "ext",
+      "name": "os.stat_result"
+     },
+     "targets": []
+    },
+    "pathlib.Path.unlink": {
+     "kind": "method",
+     "raises": [],
+     "ret": {
+      "kind": "unit"
+     },
+     "targets": []
+    },
+    "stat.S_IMODE": {
+     "draw": {
+      "kind": "int"
+     },
+     "kind": "call",
+     "raises": [],
+     "ret": {
+      "kind": "int"
+     },
+     "targets": [
+      {
+       "global": "stat",
+       "module": "gui.bridge",
+       "path": [
+        "S_IMODE"
+       ]
+      }
+     ]
     }
    },
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abchange_setting\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part65.lean",
-   "line": 956,
+   "line": 958,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -9357,7 +9426,7 @@
     ],
     "kind": "dict"
    },
-   "source_sha": "7051c63cae972ea2"
+   "source_sha": "ec3b7cac01161629"
   },
   "gui.bridge.SessionBridge.changes": {
    "calls": [
@@ -9537,14 +9606,14 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1439,
+   "end_line": 1459,
    "kind": "method",
    "kwonly": [
     "turn"
    ],
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abchanges\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part59.lean",
-   "line": 1405,
+   "line": 1425,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -9767,7 +9836,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 2388,
+   "end_line": 2408,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -9789,7 +9858,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abclear_history\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part79.lean",
-   "line": 2383,
+   "line": 2403,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -10002,7 +10071,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1083,
+   "end_line": 1103,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -10024,7 +10093,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abclose_session\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part79.lean",
-   "line": 1053,
+   "line": 1073,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -10241,7 +10310,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 894,
+   "end_line": 896,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -10359,7 +10428,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abconnect\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part87.lean",
-   "line": 782,
+   "line": 784,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -10583,7 +10652,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 2111,
+   "end_line": 2131,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -10605,7 +10674,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abdelete_key\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part79.lean",
-   "line": 2083,
+   "line": 2103,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -10811,7 +10880,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1138,
+   "end_line": 1158,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -10833,7 +10902,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abdelete_session\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part73.lean",
-   "line": 1129,
+   "line": 1149,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -11038,11 +11107,11 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1487,
+   "end_line": 1507,
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abdoctor\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part68.lean",
-   "line": 1485,
+   "line": 1505,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -11076,11 +11145,11 @@
     "logic.common.workspace.Workspace.at",
     "logic.config.AutoSEConfig.resolve_workspace_root"
    ],
-   "end_line": 1483,
+   "end_line": 1503,
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abfile_text\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part56.lean",
-   "line": 1469,
+   "line": 1489,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -11286,7 +11355,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1467,
+   "end_line": 1487,
    "ext": {
     "pathlib.Path.__str__": {
      "draw": {
@@ -11303,7 +11372,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abfiles\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part56.lean",
-   "line": 1463,
+   "line": 1483,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -11503,7 +11572,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1051,
+   "end_line": 1071,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -11525,7 +11594,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abfocus\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part80.lean",
-   "line": 1042,
+   "line": 1062,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -11733,7 +11802,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1606,
+   "end_line": 1626,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -11755,7 +11824,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abinterrupt\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part68.lean",
-   "line": 1585,
+   "line": 1605,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -11793,7 +11862,7 @@
    "source_sha": "a791f14511b52226"
   },
   "gui.bridge.SessionBridge.is_running": {
-   "end_line": 2584,
+   "end_line": 2604,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -11815,7 +11884,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abis_running\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part54.lean",
-   "line": 2581,
+   "line": 2601,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -12015,7 +12084,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1008,
+   "end_line": 1028,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -12037,7 +12106,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abnew_session\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part80.lean",
-   "line": 1000,
+   "line": 1020,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -12249,7 +12318,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 2655,
+   "end_line": 2675,
    "ext": {
     "*.alive": {
      "kind": "attr",
@@ -12315,7 +12384,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abprocess_action\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part73.lean",
-   "line": 2631,
+   "line": 2651,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -12531,7 +12600,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 2629,
+   "end_line": 2649,
    "ext": {
     "*.cursor": {
      "kind": "attr",
@@ -12620,7 +12689,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abprocesses\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part59.lean",
-   "line": 2592,
+   "line": 2612,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -12843,7 +12912,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 2067,
+   "end_line": 2087,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -12876,7 +12945,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abproviders\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part73.lean",
-   "line": 2020,
+   "line": 2040,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -13075,11 +13144,11 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 2588,
+   "end_line": 2608,
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abpublish_automation\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part79.lean",
-   "line": 2586,
+   "line": 2606,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -13289,7 +13358,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 2877,
+   "end_line": 2897,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -13316,7 +13385,7 @@
    ],
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abqueue_action\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part80.lean",
-   "line": 2833,
+   "line": 2853,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -13564,7 +13633,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 780,
+   "end_line": 782,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -13598,7 +13667,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abreload\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part84.lean",
-   "line": 749,
+   "line": 751,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -13801,7 +13870,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1127,
+   "end_line": 1147,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -13823,7 +13892,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abrename_session\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part80.lean",
-   "line": 1114,
+   "line": 1134,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -14038,7 +14107,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 2381,
+   "end_line": 2401,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -14063,7 +14132,7 @@
    ],
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abrequest_tier\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part80.lean",
-   "line": 2361,
+   "line": 2381,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -14289,7 +14358,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1693,
+   "end_line": 1713,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -14335,7 +14404,7 @@
    ],
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abresolve_approval\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part77.lean",
-   "line": 1608,
+   "line": 1628,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -14389,7 +14458,7 @@
    "calls": [
     "gui.bridge.BridgeError.__init__"
    ],
-   "end_line": 1741,
+   "end_line": 1761,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -14424,7 +14493,7 @@
    ],
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abresolve_plan\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part56.lean",
-   "line": 1707,
+   "line": 1727,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -14653,7 +14722,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1040,
+   "end_line": 1060,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -14675,7 +14744,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abresume\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part80.lean",
-   "line": 1010,
+   "line": 1030,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -14886,7 +14955,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1867,
+   "end_line": 1887,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -14912,7 +14981,7 @@
    ],
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abrevoke_allowance\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part77.lean",
-   "line": 1850,
+   "line": 1870,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -15145,7 +15214,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 2359,
+   "end_line": 2379,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -15181,7 +15250,7 @@
    ],
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00absave_context_default\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part81.lean",
-   "line": 2315,
+   "line": 2335,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -15403,7 +15472,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 2081,
+   "end_line": 2101,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -15425,7 +15494,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00absave_key\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part87.lean",
-   "line": 2069,
+   "line": 2089,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -15642,7 +15711,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 2016,
+   "end_line": 2036,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -15669,7 +15738,7 @@
    ],
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abselect_model\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part81.lean",
-   "line": 1967,
+   "line": 1987,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -15907,7 +15976,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1403,
+   "end_line": 1423,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -15929,7 +15998,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00absessions\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part68.lean",
-   "line": 1393,
+   "line": 1413,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -16131,7 +16200,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 2313,
+   "end_line": 2333,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -16156,7 +16225,7 @@
    ],
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abset_context_window\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part81.lean",
-   "line": 2302,
+   "line": 2322,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -16380,7 +16449,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 2171,
+   "end_line": 2191,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -16416,7 +16485,7 @@
    ],
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abset_default\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part81.lean",
-   "line": 2113,
+   "line": 2133,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -16640,7 +16709,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1705,
+   "end_line": 1725,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -16680,7 +16749,7 @@
    ],
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abset_plan_review\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part81.lean",
-   "line": 1695,
+   "line": 1715,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -16897,7 +16966,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1768,
+   "end_line": 1788,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -16927,7 +16996,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abset_yolo\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part82.lean",
-   "line": 1743,
+   "line": 1763,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -16968,7 +17037,7 @@
     "logic.settings.GROUPS",
     "logic.settings.Setting.kind"
    ],
-   "end_line": 954,
+   "end_line": 956,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -17014,7 +17083,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00absettings_view\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part55.lean",
-   "line": 896,
+   "line": 898,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -17047,7 +17116,7 @@
     "logic.common.processes.stop_managers",
     "logic.session.Session.processes"
    ],
-   "end_line": 1148,
+   "end_line": 1168,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -17069,7 +17138,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abshutdown\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part59.lean",
-   "line": 1140,
+   "line": 1160,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -17306,7 +17375,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1351,
+   "end_line": 1371,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -17339,7 +17408,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00absnapshot\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part75.lean",
-   "line": 1152,
+   "line": 1172,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -17369,11 +17438,11 @@
    "calls": [
     "gui.automation.AutomationRunner.start"
    ],
-   "end_line": 2445,
+   "end_line": 2465,
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abstart_automation\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part56.lean",
-   "line": 2443,
+   "line": 2463,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -17566,7 +17635,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 2674,
+   "end_line": 2694,
    "ext": {
     "*.id": {
      "kind": "attr",
@@ -17599,7 +17668,7 @@
    ],
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abstart_process\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part73.lean",
-   "line": 2657,
+   "line": 2677,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -17821,7 +17890,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 2562,
+   "end_line": 2582,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -17849,7 +17918,7 @@
    ],
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abstart_unattended\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part79.lean",
-   "line": 2531,
+   "line": 2551,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -17912,14 +17981,14 @@
     "logic.session.Session.history",
     "logic.session.Session.session_id"
    ],
-   "end_line": 1461,
+   "end_line": 1481,
    "kind": "method",
    "kwonly": [
     "turn"
    ],
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00absteps\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part59.lean",
-   "line": 1441,
+   "line": 1461,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -18152,7 +18221,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1583,
+   "end_line": 1603,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -18254,7 +18323,7 @@
    ],
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00absubmit\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part75.lean",
-   "line": 1491,
+   "line": 1511,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -18324,14 +18393,14 @@
    "calls": [
     "gui.bridge._Bus.subscribe"
    ],
-   "end_line": 2966,
+   "end_line": 2986,
    "kind": "method",
    "kwonly": [
     "since"
    ],
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00absubscribe\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part56.lean",
-   "line": 2965,
+   "line": 2985,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -18534,7 +18603,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 2407,
+   "end_line": 2427,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -18556,7 +18625,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abundo\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part82.lean",
-   "line": 2390,
+   "line": 2410,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -18771,7 +18840,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 2433,
+   "end_line": 2453,
    "ext": {
     "_thread.RLock.__enter__": {
      "kind": "method",
@@ -18796,7 +18865,7 @@
    ],
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abundo_file\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part82.lean",
-   "line": 2409,
+   "line": 2429,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -18849,11 +18918,11 @@
    "calls": [
     "gui.bridge._Bus.unsubscribe"
    ],
-   "end_line": 2969,
+   "end_line": 2989,
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abSessionBridge\u00bb.\u00abunsubscribe\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part56.lean",
-   "line": 2968,
+   "line": 2988,
    "method_of": "gui.bridge.SessionBridge",
    "module": "gui.bridge",
    "ok": true,
@@ -18879,11 +18948,11 @@
    "source_sha": "b46e9f1109289788"
   },
   "gui.bridge.TRUSTED_COMMANDS_FILENAME": {
-   "end_line": 198,
+   "end_line": 200,
    "kind": "const",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abTRUSTED_COMMANDS_FILENAME\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part03.lean",
-   "line": 198,
+   "line": 200,
    "module": "gui.bridge",
    "ok": true,
    "params": [],
@@ -18893,11 +18962,11 @@
    "source_sha": ""
   },
   "gui.bridge._BridgePlanGate.__init__": {
-   "end_line": 370,
+   "end_line": 372,
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_BridgePlanGate\u00bb.\u00ab__init__\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part21.lean",
-   "line": 369,
+   "line": 371,
    "method_of": "gui.bridge._BridgePlanGate",
    "module": "gui.bridge",
    "ok": true,
@@ -19097,7 +19166,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 373,
+   "end_line": 375,
    "ext": {
     "callable.__call__": {
      "kind": "call",
@@ -19112,7 +19181,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_BridgePlanGate\u00bb.\u00abreview\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part18.lean",
-   "line": 372,
+   "line": 374,
    "method_of": "gui.bridge._BridgePlanGate",
    "module": "gui.bridge",
    "ok": true,
@@ -19144,7 +19213,7 @@
     "logic.settings.DEFAULT",
     "logic.settings.setting"
    ],
-   "end_line": 273,
+   "end_line": 275,
    "ext": {
     "collections.deque": {
      "kind": "new",
@@ -19182,7 +19251,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_Bus\u00bb.\u00ab__init__\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part28.lean",
-   "line": 267,
+   "line": 269,
    "method_of": "gui.bridge._Bus",
    "module": "gui.bridge",
    "ok": true,
@@ -19201,7 +19270,7 @@
    "source_sha": "ceefb35edc3addbf"
   },
   "gui.bridge._Bus.publish": {
-   "end_line": 284,
+   "end_line": 286,
    "ext": {
     "_thread.LockType.__enter__": {
      "kind": "method",
@@ -19248,7 +19317,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_Bus\u00bb.\u00abpublish\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part26.lean",
-   "line": 275,
+   "line": 277,
    "method_of": "gui.bridge._Bus",
    "module": "gui.bridge",
    "ok": true,
@@ -19281,7 +19350,7 @@
    "source_sha": "c9ff7140beda65f9"
   },
   "gui.bridge._Bus.sequence": {
-   "end_line": 319,
+   "end_line": 321,
    "ext": {
     "_thread.LockType.__enter__": {
      "kind": "method",
@@ -19303,7 +19372,7 @@
    "kind": "property",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_Bus\u00bb.\u00absequence\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part27.lean",
-   "line": 316,
+   "line": 318,
    "method_of": "gui.bridge._Bus",
    "module": "gui.bridge",
    "ok": true,
@@ -19329,7 +19398,7 @@
     "logic.settings.DEFAULT",
     "logic.settings.setting"
    ],
-   "end_line": 309,
+   "end_line": 311,
    "ext": {
     "_thread.LockType.__enter__": {
      "kind": "method",
@@ -19400,7 +19469,7 @@
    ],
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_Bus\u00bb.\u00absubscribe\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part31.lean",
-   "line": 286,
+   "line": 288,
    "method_of": "gui.bridge._Bus",
    "module": "gui.bridge",
    "ok": true,
@@ -19426,7 +19495,7 @@
    "source_sha": "adf0f19655d38d25"
   },
   "gui.bridge._Bus.unsubscribe": {
-   "end_line": 314,
+   "end_line": 316,
    "ext": {
     "_thread.LockType.__enter__": {
      "kind": "method",
@@ -19448,7 +19517,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_Bus\u00bb.\u00abunsubscribe\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part31.lean",
-   "line": 311,
+   "line": 313,
    "method_of": "gui.bridge._Bus",
    "module": "gui.bridge",
    "ok": true,
@@ -19474,11 +19543,11 @@
    "source_sha": "5ff10421f4ac7409"
   },
   "gui.bridge._FRAME_HISTORY": {
-   "end_line": 202,
+   "end_line": 204,
    "kind": "const",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_FRAME_HISTORY\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part04.lean",
-   "line": 202,
+   "line": 204,
    "module": "gui.bridge",
    "ok": true,
    "params": [],
@@ -19492,7 +19561,7 @@
     "logic.common.allowances.Allowance.key",
     "logic.session.Session.allowances"
    ],
-   "end_line": 434,
+   "end_line": 436,
    "ext": {
     "time.time": {
      "draw": {
@@ -19520,7 +19589,7 @@
    ],
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_Live\u00bb.\u00ab__init__\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part49.lean",
-   "line": 385,
+   "line": 387,
    "method_of": "gui.bridge._Live",
    "module": "gui.bridge",
    "ok": true,
@@ -19553,11 +19622,11 @@
    "source_sha": "cd64ce53ed8d1cbe"
   },
   "gui.bridge._Live._note_strip": {
-   "end_line": 502,
+   "end_line": 504,
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_Live\u00bb.\u00ab_note_strip\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part49.lean",
-   "line": 477,
+   "line": 479,
    "method_of": "gui.bridge._Live",
    "module": "gui.bridge",
    "ok": true,
@@ -19599,11 +19668,11 @@
    "calls": [
     "logic.session.Session.session_id"
    ],
-   "end_line": 538,
+   "end_line": 540,
    "kind": "property",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_Live\u00bb.\u00abid\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part49.lean",
-   "line": 536,
+   "line": 538,
    "method_of": "gui.bridge._Live",
    "module": "gui.bridge",
    "ok": true,
@@ -19625,7 +19694,7 @@
    "calls": [
     "gui.bridge.LANE_SECONDS"
    ],
-   "end_line": 466,
+   "end_line": 468,
    "ext": {
     "time.time": {
      "draw": {
@@ -19650,7 +19719,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_Live\u00bb.\u00abmark\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part49.lean",
-   "line": 453,
+   "line": 455,
    "method_of": "gui.bridge._Live",
    "module": "gui.bridge",
    "ok": true,
@@ -19686,11 +19755,11 @@
    "source_sha": "aabc8fb98f452636"
   },
   "gui.bridge._Live.queue_payload": {
-   "end_line": 441,
+   "end_line": 443,
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_Live\u00bb.\u00abqueue_payload\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part49.lean",
-   "line": 436,
+   "line": 438,
    "method_of": "gui.bridge._Live",
    "module": "gui.bridge",
    "ok": true,
@@ -19726,11 +19795,11 @@
     "logic.settings.DEFAULT",
     "logic.settings.setting"
    ],
-   "end_line": 534,
+   "end_line": 536,
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_Live\u00bb.\u00abrecord\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part54.lean",
-   "line": 504,
+   "line": 506,
    "method_of": "gui.bridge._Live",
    "module": "gui.bridge",
    "ok": true,
@@ -19763,11 +19832,11 @@
    "source_sha": "4eae7e56d55e6992"
   },
   "gui.bridge._Live.reset_turn": {
-   "end_line": 451,
+   "end_line": 453,
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_Live\u00bb.\u00abreset_turn\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part49.lean",
-   "line": 443,
+   "line": 445,
    "method_of": "gui.bridge._Live",
    "module": "gui.bridge",
    "ok": true,
@@ -19786,11 +19855,11 @@
    "source_sha": "296f4db57103594a"
   },
   "gui.bridge._Live.strip_payload": {
-   "end_line": 475,
+   "end_line": 477,
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_Live\u00bb.\u00abstrip_payload\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part50.lean",
-   "line": 468,
+   "line": 470,
    "method_of": "gui.bridge._Live",
    "module": "gui.bridge",
    "ok": true,
@@ -19817,11 +19886,11 @@
    "source_sha": "04c6887cdd3e92b4"
   },
   "gui.bridge._MAX_SUBSCRIBERS": {
-   "end_line": 237,
+   "end_line": 239,
    "kind": "const",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_MAX_SUBSCRIBERS\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part09.lean",
-   "line": 237,
+   "line": 239,
    "module": "gui.bridge",
    "ok": true,
    "params": [],
@@ -19831,11 +19900,11 @@
    "source_sha": ""
   },
   "gui.bridge._PINNED_EVENTS": {
-   "end_line": 216,
+   "end_line": 218,
    "kind": "const",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_PINNED_EVENTS\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part01.lean",
-   "line": 216,
+   "line": 218,
    "module": "gui.bridge",
    "ok": true,
    "params": [],
@@ -19850,7 +19919,7 @@
    "source_sha": ""
   },
   "gui.bridge._Pending.__init__": {
-   "end_line": 330,
+   "end_line": 332,
    "ext": {
     "secrets.token_hex": {
      "draw": {
@@ -19911,7 +19980,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_Pending\u00bb.\u00ab__init__\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part14.lean",
-   "line": 325,
+   "line": 327,
    "method_of": "gui.bridge._Pending",
    "module": "gui.bridge",
    "ok": true,
@@ -19942,11 +20011,11 @@
     "logic.common.allowances.offer_for",
     "logic.common.approval.ApprovalRequest.to_dict"
    ],
-   "end_line": 342,
+   "end_line": 344,
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_Pending\u00bb.\u00abpayload\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part14.lean",
-   "line": 332,
+   "line": 334,
    "method_of": "gui.bridge._Pending",
    "module": "gui.bridge",
    "ok": true,
@@ -19973,7 +20042,7 @@
    "source_sha": "559f3112b4de2119"
   },
   "gui.bridge._PlanPending.__init__": {
-   "end_line": 352,
+   "end_line": 354,
    "ext": {
     "secrets.token_hex": {
      "draw": {
@@ -20015,7 +20084,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_PlanPending\u00bb.\u00ab__init__\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part17.lean",
-   "line": 348,
+   "line": 350,
    "method_of": "gui.bridge._PlanPending",
    "module": "gui.bridge",
    "ok": true,
@@ -20041,11 +20110,11 @@
    "source_sha": "37c62e86e378eaa1"
   },
   "gui.bridge._PlanPending.payload": {
-   "end_line": 363,
+   "end_line": 365,
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_PlanPending\u00bb.\u00abpayload\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part16.lean",
-   "line": 354,
+   "line": 356,
    "method_of": "gui.bridge._PlanPending",
    "module": "gui.bridge",
    "ok": true,
@@ -20072,11 +20141,11 @@
    "source_sha": "d42f0dce8850843c"
   },
   "gui.bridge._QUEUE_LIMIT": {
-   "end_line": 206,
+   "end_line": 208,
    "kind": "const",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_QUEUE_LIMIT\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part09.lean",
-   "line": 206,
+   "line": 208,
    "module": "gui.bridge",
    "ok": true,
    "params": [],
@@ -20086,11 +20155,11 @@
    "source_sha": ""
   },
   "gui.bridge._RESENT_MARK": {
-   "end_line": 233,
+   "end_line": 235,
    "kind": "const",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_RESENT_MARK\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part01.lean",
-   "line": 230,
+   "line": 232,
    "module": "gui.bridge",
    "ok": true,
    "params": [],
@@ -20100,11 +20169,11 @@
    "source_sha": ""
   },
   "gui.bridge._STREAMED_EVENTS": {
-   "end_line": 225,
+   "end_line": 227,
    "kind": "const",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_STREAMED_EVENTS\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part01.lean",
-   "line": 225,
+   "line": 227,
    "module": "gui.bridge",
    "ok": true,
    "params": [],
@@ -20119,11 +20188,11 @@
    "source_sha": ""
   },
   "gui.bridge._STREAM_TAIL": {
-   "end_line": 222,
+   "end_line": 224,
    "kind": "const",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_STREAM_TAIL\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part01.lean",
-   "line": 222,
+   "line": 224,
    "module": "gui.bridge",
    "ok": true,
    "params": [],
@@ -20138,7 +20207,7 @@
     "logic.settings.DEFAULT",
     "logic.settings.setting"
    ],
-   "end_line": 261,
+   "end_line": 263,
    "ext": {
     "queue.Queue": {
      "kind": "new",
@@ -20161,7 +20230,7 @@
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_Subscriber\u00bb.\u00ab__init__\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part21.lean",
-   "line": 255,
+   "line": 257,
    "method_of": "gui.bridge._Subscriber",
    "module": "gui.bridge",
    "ok": true,
@@ -20180,11 +20249,11 @@
    "source_sha": "1719a060f6b73507"
   },
   "gui.bridge._TIMELINE_LIMIT": {
-   "end_line": 212,
+   "end_line": 214,
    "kind": "const",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_TIMELINE_LIMIT\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part01.lean",
-   "line": 212,
+   "line": 214,
    "module": "gui.bridge",
    "ok": true,
    "params": [],
@@ -20194,11 +20263,11 @@
    "source_sha": ""
   },
   "gui.bridge.__all__": {
-   "end_line": 147,
+   "end_line": 149,
    "kind": "const",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab__all__\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part09.lean",
-   "line": 142,
+   "line": 144,
    "module": "gui.bridge",
    "ok": true,
    "params": [],
@@ -20217,11 +20286,11 @@
     "logic.common.allowances.Allowance.key",
     "logic.common.allowances.Allowance.to_dict"
    ],
-   "end_line": 3215,
+   "end_line": 3235,
    "kind": "function",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_allowances_payload\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part49.lean",
-   "line": 3214,
+   "line": 3234,
    "module": "gui.bridge",
    "ok": true,
    "params": [
@@ -20252,11 +20321,11 @@
    "source_sha": "c8bf6794557045ad"
   },
   "gui.bridge._apply_overrides": {
-   "end_line": 3100,
+   "end_line": 3120,
    "kind": "function",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_apply_overrides\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part40.lean",
-   "line": 3068,
+   "line": 3088,
    "module": "gui.bridge",
    "ok": true,
    "params": [
@@ -20295,7 +20364,7 @@
     "logic.session.serves_requested_window",
     "logic.settings.DEFAULT"
    ],
-   "end_line": 3142,
+   "end_line": 3162,
    "kind": "function",
    "kwonly": [
     "default_window",
@@ -20303,7 +20372,7 @@
    ],
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_context_payload\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part50.lean",
-   "line": 3102,
+   "line": 3122,
    "module": "gui.bridge",
    "ok": true,
    "params": [
@@ -20354,11 +20423,11 @@
    "calls": [
     "gui.bridge.BridgeError.__init__"
    ],
-   "end_line": 3228,
+   "end_line": 3248,
    "kind": "function",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_id_of\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part28.lean",
-   "line": 3224,
+   "line": 3244,
    "module": "gui.bridge",
    "ok": true,
    "params": [
@@ -20554,11 +20623,11 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 3178,
+   "end_line": 3198,
    "kind": "function",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_keep_queue\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part70.lean",
-   "line": 3162,
+   "line": 3182,
    "module": "gui.bridge",
    "ok": true,
    "params": [
@@ -20576,7 +20645,7 @@
    "source_sha": "11a5f76c5e1c349c"
   },
   "gui.bridge._remote_host": {
-   "end_line": 3065,
+   "end_line": 3085,
    "ext": {
     "urllib.parse.SplitResult.hostname": {
      "kind": "attr",
@@ -20628,7 +20697,7 @@
    "kind": "function",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_remote_host\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part02.lean",
-   "line": 3055,
+   "line": 3075,
    "module": "gui.bridge",
    "ok": true,
    "params": [
@@ -20648,11 +20717,11 @@
    "calls": [
     "gui.bridge.BridgeError.__init__"
    ],
-   "end_line": 3221,
+   "end_line": 3241,
    "kind": "function",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_require_scope\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part31.lean",
-   "line": 3218,
+   "line": 3238,
    "module": "gui.bridge",
    "ok": true,
    "params": [
@@ -20673,7 +20742,7 @@
     "logic.session.Session.queued",
     "logic.tiers.is_tier"
    ],
-   "end_line": 3211,
+   "end_line": 3231,
    "ext": {
     "secrets.token_hex": {
      "draw": {
@@ -20698,7 +20767,7 @@
    "kind": "function",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_restore_queue\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part49.lean",
-   "line": 3181,
+   "line": 3201,
    "module": "gui.bridge",
    "ok": true,
    "params": [
@@ -20720,11 +20789,11 @@
     "logic.session.adopt_context_window",
     "logic.session.serves_requested_window"
    ],
-   "end_line": 3159,
+   "end_line": 3179,
    "kind": "function",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00ab_setup_with_window\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part47.lean",
-   "line": 3145,
+   "line": 3165,
    "module": "gui.bridge",
    "ok": true,
    "params": [
@@ -20769,11 +20838,11 @@
    "calls": [
     "logic.common.changes.never_restorable"
    ],
-   "end_line": 194,
+   "end_line": 196,
    "kind": "function",
    "lean": "Py.\u00abgui\u00bb.\u00abbridge\u00bb.\u00abdashboard_review_changes\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part31.lean",
-   "line": 161,
+   "line": 163,
    "module": "gui.bridge",
    "ok": true,
    "params": [
@@ -21426,7 +21495,6 @@
     "gui.DEFAULT_PORT",
     "gui.automation.AutomationRunner._loop",
     "gui.automation.AutomationRunner.start",
-    "gui.automation.TICK_SECONDS",
     "gui.bridge.SessionBridge.__init__",
     "gui.bridge.SessionBridge._add_schedule",
     "gui.bridge.SessionBridge._add_watcher",
@@ -22921,7 +22989,7 @@
    },
    "kind": "method",
    "lean": "Py.\u00abgui\u00bb.\u00abserver\u00bb.\u00abDashboard\u00bb.\u00abstop\u00bb",
-   "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part65.lean",
+   "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part66.lean",
    "line": 148,
    "method_of": "gui.server.Dashboard",
    "module": "gui.server",
@@ -48912,7 +48980,7 @@
    "end_line": 334,
    "kind": "classmethod",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00abchanges\u00bb.\u00abChangeJournal\u00bb.\u00abfrom_changes\u00bb",
-   "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part40.lean",
+   "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part41.lean",
    "line": 321,
    "method_of": "logic.common.changes.ChangeJournal",
    "module": "logic.common.changes",
@@ -63782,7 +63850,7 @@
    "source_sha": ""
   },
   "logic.common.sandbox.HOME_SECRETS": {
-   "end_line": 125,
+   "end_line": 126,
    "kind": "const",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00abHOME_SECRETS\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
@@ -63792,6 +63860,9 @@
    "params": [],
    "ret": {
     "args": [
+     {
+      "kind": "str"
+     },
      {
       "kind": "str"
      },
@@ -64022,11 +64093,11 @@
    "source_sha": ""
   },
   "logic.common.sandbox.RUN_KEEP": {
-   "end_line": 129,
+   "end_line": 130,
    "kind": "const",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00abRUN_KEEP\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 129,
+   "line": 130,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [],
@@ -64059,11 +64130,11 @@
    "calls": [
     "logic.common.sandbox.MODES"
    ],
-   "end_line": 145,
+   "end_line": 146,
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00abSandboxSettings\u00bb.\u00ab__post_init__\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 143,
+   "line": 144,
    "method_of": "logic.common.sandbox.SandboxSettings",
    "module": "logic.common.sandbox",
    "ok": true,
@@ -64115,7 +64186,7 @@
    "source_sha": ""
   },
   "logic.common.sandbox._account_home": {
-   "end_line": 354,
+   "end_line": 362,
    "ext": {
     "os.getuid": {
      "draw": {
@@ -64244,7 +64315,7 @@
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00ab_account_home\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 347,
+   "line": 355,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [],
@@ -64254,7 +64325,7 @@
    "source_sha": "b4e2cc611b3d3f7c"
   },
   "logic.common.sandbox._bwrap": {
-   "end_line": 402,
+   "end_line": 410,
    "ext": {
     "shutil.which": {
      "kind": "call",
@@ -64284,7 +64355,7 @@
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00ab_bwrap\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 399,
+   "line": 407,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [],
@@ -64299,14 +64370,14 @@
    "source_sha": "7e1b97779792bb1f"
   },
   "logic.common.sandbox._command_flags": {
-   "end_line": 451,
+   "end_line": 459,
    "kind": "function",
    "kwonly": [
     "die_with_parent"
    ],
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00ab_command_flags\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 433,
+   "line": 441,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [
@@ -64343,7 +64414,7 @@
     "logic.common.sandbox.RW",
     "logic.common.sandbox.TMPFS"
    ],
-   "end_line": 430,
+   "end_line": 438,
    "ext": {
     "os.path.isdir": {
      "draw": {
@@ -64392,7 +64463,7 @@
    ],
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00ab_flags\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 405,
+   "line": 413,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [
@@ -64429,7 +64500,7 @@
    "calls": [
     "logic.common.environment.child_environment"
    ],
-   "end_line": 473,
+   "end_line": 481,
    "ext": {
     "_thread.LockType.__enter__": {
      "kind": "method",
@@ -64551,7 +64622,7 @@
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00ab_has_overlays\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 458,
+   "line": 466,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [
@@ -64568,10 +64639,10 @@
    "source_sha": "4fe69ad0c0c05164"
   },
   "logic.common.sandbox._lock": {
-   "end_line": 167,
+   "end_line": 168,
    "kind": "outside-global",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00ab_lock\u00bb",
-   "line": 167,
+   "line": 168,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [],
@@ -64582,10 +64653,10 @@
    "source_sha": ""
   },
   "logic.common.sandbox._overlays": {
-   "end_line": 455,
+   "end_line": 463,
    "kind": "global",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00ab_overlays\u00bb",
-   "line": 455,
+   "line": 463,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [],
@@ -64783,7 +64854,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 327,
+   "end_line": 335,
    "ext": {
     "callable.__call__": {
      "draw": {
@@ -64965,7 +65036,7 @@
    ],
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00ab_policy_inputs\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 262,
+   "line": 263,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [
@@ -64997,7 +65068,7 @@
     "kind": "user",
     "name": "logic.common.sandbox._Inputs"
    },
-   "source_sha": "d1edcb2e4cf23fa7"
+   "source_sha": "dbeae566b1cbc75a"
   },
   "logic.common.sandbox._probe": {
    "calls": [
@@ -65005,7 +65076,7 @@
     "logic.common.sandbox._bwrap",
     "logic.common.sandbox._command_flags"
    ],
-   "end_line": 507,
+   "end_line": 515,
    "ext": {
     "_thread.LockType.__enter__": {
      "kind": "method",
@@ -65094,7 +65165,7 @@
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00ab_probe\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 476,
+   "line": 484,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [
@@ -65124,10 +65195,10 @@
    "source_sha": "5bddeff82f894543"
   },
   "logic.common.sandbox._probed": {
-   "end_line": 169,
+   "end_line": 170,
    "kind": "global",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00ab_probed\u00bb",
-   "line": 169,
+   "line": 170,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [],
@@ -65159,7 +65230,7 @@
    "state": true
   },
   "logic.common.sandbox._real": {
-   "end_line": 247,
+   "end_line": 248,
    "ext": {
     "os.path.abspath": {
      "draw": {
@@ -65205,7 +65276,7 @@
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00ab_real\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 245,
+   "line": 246,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [
@@ -65394,7 +65465,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 393,
+   "end_line": 401,
    "ext": {
     "callable.__call__": {
      "draw": {
@@ -65535,7 +65606,7 @@
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00ab_repository_mounts\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 357,
+   "line": 365,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [
@@ -65578,10 +65649,10 @@
    "source_sha": "2e1cb62f2efe3f68"
   },
   "logic.common.sandbox._settings": {
-   "end_line": 166,
+   "end_line": 167,
    "kind": "global",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00ab_settings\u00bb",
-   "line": 166,
+   "line": 167,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [],
@@ -65593,11 +65664,11 @@
    "state": true
   },
   "logic.common.sandbox._under": {
-   "end_line": 191,
+   "end_line": 192,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00ab_under\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 187,
+   "line": 188,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [
@@ -65623,11 +65694,11 @@
    "calls": [
     "logic.common.sandbox.status"
    ],
-   "end_line": 606,
+   "end_line": 614,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00abauto_approval_notice\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 590,
+   "line": 598,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [
@@ -65655,7 +65726,7 @@
    "source_sha": "66ff1cf1ba4f4079"
   },
   "logic.common.sandbox.configure": {
-   "end_line": 176,
+   "end_line": 177,
    "ext": {
     "_thread.LockType.__enter__": {
      "kind": "method",
@@ -65683,7 +65754,7 @@
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00abconfigure\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 172,
+   "line": 173,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [
@@ -65701,7 +65772,7 @@
    "source_sha": "ff323471b2b43316"
   },
   "logic.common.sandbox.current_settings": {
-   "end_line": 181,
+   "end_line": 182,
    "ext": {
     "_thread.LockType.__enter__": {
      "kind": "method",
@@ -65729,7 +65800,7 @@
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00abcurrent_settings\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 179,
+   "line": 180,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [],
@@ -65750,7 +65821,7 @@
     "logic.common.sandbox.TMPFS",
     "logic.common.sandbox._under"
    ],
-   "end_line": 233,
+   "end_line": 234,
    "kind": "function",
    "kwonly": [
     "homes",
@@ -65764,7 +65835,7 @@
    ],
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00abmount_table\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 194,
+   "line": 195,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [
@@ -65878,11 +65949,11 @@
    "calls": [
     "logic.common.sandbox.status"
    ],
-   "end_line": 587,
+   "end_line": 595,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00abnotice\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 564,
+   "line": 572,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [
@@ -65914,11 +65985,11 @@
     "logic.common.sandbox.current_settings",
     "logic.common.sandbox.status"
    ],
-   "end_line": 561,
+   "end_line": 569,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00abrefusal\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 550,
+   "line": 558,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [],
@@ -65936,11 +66007,11 @@
    "calls": [
     "logic.common.sandbox._under"
    ],
-   "end_line": 242,
+   "end_line": 243,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00abresolve_mount\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 236,
+   "line": 237,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [
@@ -66146,7 +66217,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 547,
+   "end_line": 555,
    "kind": "function",
    "kwonly": [
     "root",
@@ -66155,7 +66226,7 @@
    ],
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00abshell\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 543,
+   "line": 551,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [
@@ -66206,11 +66277,11 @@
     "logic.common.sandbox._probe",
     "logic.common.sandbox.current_settings"
    ],
-   "end_line": 518,
+   "end_line": 526,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00abstatus\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 510,
+   "line": 518,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [
@@ -66408,7 +66479,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 344,
+   "end_line": 352,
    "ext": {
     "genericpath.exists": {
      "kind": "call",
@@ -66431,7 +66502,7 @@
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00abtable_for\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 330,
+   "line": 338,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [
@@ -66644,7 +66715,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 540,
+   "end_line": 548,
    "kind": "function",
    "kwonly": [
     "root",
@@ -66653,7 +66724,7 @@
    ],
    "lean": "Py.\u00ablogic\u00bb.\u00abcommon\u00bb.\u00absandbox\u00bb.\u00abwrap\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Common/Sandbox.lean",
-   "line": 521,
+   "line": 529,
    "module": "logic.common.sandbox",
    "ok": true,
    "params": [
@@ -88708,10 +88779,10 @@
    "calls": [
     "logic.settings.example_section"
    ],
-   "end_line": 950,
+   "end_line": 959,
    "kind": "global",
    "lean": "Py.\u00ablogic\u00bb.\u00abconfig\u00bb.\u00abEXAMPLE_CONFIG\u00bb",
-   "line": 823,
+   "line": 832,
    "module": "logic.config",
    "ok": true,
    "params": [],
@@ -88721,10 +88792,10 @@
    "source_sha": ""
   },
   "logic.config.WORKSPACE_CONFIG_PATH": {
-   "end_line": 192,
+   "end_line": 196,
    "kind": "outside-global",
    "lean": "Py.\u00ablogic\u00bb.\u00abconfig\u00bb.\u00abWORKSPACE_CONFIG_PATH\u00bb",
-   "line": 192,
+   "line": 196,
    "module": "logic.config",
    "ok": true,
    "params": [],
@@ -88880,11 +88951,11 @@
    "source_sha": ""
   },
   "logic.config._address": {
-   "end_line": 1003,
+   "end_line": 1012,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abconfig\u00bb.\u00ab_address\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part01.lean",
-   "line": 1001,
+   "line": 1010,
    "module": "logic.config",
    "ok": true,
    "params": [
@@ -88904,7 +88975,7 @@
    "calls": [
     "logic.config._ENV_API_KEY"
    ],
-   "end_line": 433,
+   "end_line": 442,
    "ext": {
     "os._Environ.get": {
      "draw": {
@@ -88924,7 +88995,7 @@
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abconfig\u00bb.\u00ab_api_key_override\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part14.lean",
-   "line": 427,
+   "line": 436,
    "module": "logic.config",
    "ok": true,
    "params": [],
@@ -88945,7 +89016,7 @@
     "logic.config._optional_int",
     "logic.inference.settings.InferenceSettings.__post_init__"
    ],
-   "end_line": 723,
+   "end_line": 732,
    "ext": {
     "os._Environ.__getitem__": {
      "draw": {
@@ -89005,7 +89076,7 @@
    ],
    "lean": "Py.\u00ablogic\u00bb.\u00abconfig\u00bb.\u00ab_apply_environment\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part40.lean",
-   "line": 684,
+   "line": 693,
    "module": "logic.config",
    "ok": true,
    "params": [
@@ -89041,11 +89112,11 @@
    "source_sha": "29a3cee2c998d9a6"
   },
   "logic.config._bool": {
-   "end_line": 802,
+   "end_line": 811,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abconfig\u00bb.\u00ab_bool\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part08.lean",
-   "line": 792,
+   "line": 801,
    "module": "logic.config",
    "ok": true,
    "params": [
@@ -89077,11 +89148,11 @@
    "calls": [
     "logic.credentials.checked_key"
    ],
-   "end_line": 416,
+   "end_line": 425,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abconfig\u00bb.\u00ab_check_key\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part08.lean",
-   "line": 413,
+   "line": 422,
    "module": "logic.config",
    "ok": true,
    "params": [
@@ -89107,11 +89178,11 @@
    "calls": [
     "logic.inference.registry.available_providers"
    ],
-   "end_line": 761,
+   "end_line": 770,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abconfig\u00bb.\u00ab_conventional_base_url\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part07.lean",
-   "line": 754,
+   "line": 763,
    "module": "logic.config",
    "ok": true,
    "params": [
@@ -89131,11 +89202,11 @@
    "calls": [
     "logic.config._deep_merge"
    ],
-   "end_line": 563,
+   "end_line": 572,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abconfig\u00bb.\u00ab_deep_merge\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part08.lean",
-   "line": 550,
+   "line": 559,
    "module": "logic.config",
    "ok": true,
    "params": [
@@ -89182,11 +89253,11 @@
    "source_sha": "761beb38c5227a6c"
   },
   "logic.config._float": {
-   "end_line": 789,
+   "end_line": 798,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abconfig\u00bb.\u00ab_float\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part08.lean",
-   "line": 783,
+   "line": 792,
    "module": "logic.config",
    "ok": true,
    "params": [
@@ -89233,7 +89304,7 @@
     "logic.inference.settings.InferenceSettings.__post_init__",
     "logic.tuning.Tuning.from_mapping"
    ],
-   "end_line": 659,
+   "end_line": 668,
    "ext": {
     "pathlib.Path": {
      "kind": "new",
@@ -89266,7 +89337,7 @@
    ],
    "lean": "Py.\u00ablogic\u00bb.\u00abconfig\u00bb.\u00ab_from_document\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part56.lean",
-   "line": 589,
+   "line": 598,
    "module": "logic.config",
    "ok": true,
    "params": [
@@ -89302,7 +89373,7 @@
    "calls": [
     "logic.user_config.user_config_dir"
    ],
-   "end_line": 495,
+   "end_line": 504,
    "ext": {
     "pathlib.Path.__truediv__": {
      "kind": "method",
@@ -89369,7 +89440,7 @@
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abconfig\u00bb.\u00ab_is_workspace_file\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part07.lean",
-   "line": 478,
+   "line": 487,
    "module": "logic.config",
    "ok": true,
    "params": [
@@ -89407,11 +89478,11 @@
    "varargs": "others"
   },
   "logic.config._mapping": {
-   "end_line": 810,
+   "end_line": 819,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abconfig\u00bb.\u00ab_mapping\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part08.lean",
-   "line": 805,
+   "line": 814,
    "module": "logic.config",
    "ok": true,
    "params": [
@@ -89445,11 +89516,11 @@
    "calls": [
     "logic.config._float"
    ],
-   "end_line": 818,
+   "end_line": 827,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abconfig\u00bb.\u00ab_optional_float\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part20.lean",
-   "line": 813,
+   "line": 822,
    "module": "logic.config",
    "ok": true,
    "params": [
@@ -89488,11 +89559,11 @@
    "source_sha": "ee1638efce8a536b"
   },
   "logic.config._optional_int": {
-   "end_line": 780,
+   "end_line": 789,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abconfig\u00bb.\u00ab_optional_int\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part08.lean",
-   "line": 773,
+   "line": 782,
    "module": "logic.config",
    "ok": true,
    "params": [
@@ -89523,7 +89594,7 @@
    "calls": [
     "logic.config._ENV_WORKSPACE"
    ],
-   "end_line": 508,
+   "end_line": 517,
    "ext": {
     "os._Environ.__getitem__": {
      "draw": {
@@ -89571,7 +89642,7 @@
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abconfig\u00bb.\u00ab_other_workspaces\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part21.lean",
-   "line": 498,
+   "line": 507,
    "module": "logic.config",
    "ok": true,
    "params": [
@@ -89607,7 +89678,7 @@
     "logic.config._read_yaml",
     "logic.config._without_approval_grant"
    ],
-   "end_line": 475,
+   "end_line": 484,
    "ext": {
     "pathlib.Path.__truediv__": {
      "kind": "method",
@@ -89653,7 +89724,7 @@
    ],
    "lean": "Py.\u00ablogic\u00bb.\u00abconfig\u00bb.\u00ab_overlay_workspace_config\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part31.lean",
-   "line": 457,
+   "line": 466,
    "module": "logic.config",
    "ok": true,
    "params": [
@@ -89719,11 +89790,11 @@
    "calls": [
     "logic.prompt_overrides.KNOWN_PROMPT_NAMES"
    ],
-   "end_line": 681,
+   "end_line": 690,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abconfig\u00bb.\u00ab_prompt_override_warnings\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part20.lean",
-   "line": 673,
+   "line": 682,
    "module": "logic.config",
    "ok": true,
    "params": [
@@ -89754,11 +89825,11 @@
    "source_sha": "0638a03fd145a460"
   },
   "logic.config._prompt_overrides": {
-   "end_line": 670,
+   "end_line": 679,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abconfig\u00bb.\u00ab_prompt_overrides\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part08.lean",
-   "line": 662,
+   "line": 671,
    "module": "logic.config",
    "ok": true,
    "params": [
@@ -89783,7 +89854,7 @@
    "source_sha": "9fa4f489cf88a221"
   },
   "logic.config._read_yaml": {
-   "end_line": 586,
+   "end_line": 595,
    "ext": {
     "pathlib.Path.__str__": {
      "draw": {
@@ -89859,7 +89930,7 @@
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abconfig\u00bb.\u00ab_read_yaml\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part08.lean",
-   "line": 569,
+   "line": 578,
    "module": "logic.config",
    "ok": true,
    "params": [
@@ -89888,11 +89959,11 @@
    "calls": [
     "logic.inference.settings.same_address"
    ],
-   "end_line": 394,
+   "end_line": 403,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abconfig\u00bb.\u00ab_same_target\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part08.lean",
-   "line": 389,
+   "line": 398,
    "module": "logic.config",
    "ok": true,
    "params": [
@@ -89932,7 +90003,7 @@
     "logic.config._bool",
     "logic.config._mapping"
    ],
-   "end_line": 751,
+   "end_line": 760,
    "ext": {
     "os._Environ.get": {
      "draw": {
@@ -89952,7 +90023,7 @@
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abconfig\u00bb.\u00ab_sandbox_settings\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part21.lean",
-   "line": 726,
+   "line": 735,
    "module": "logic.config",
    "ok": true,
    "params": [
@@ -89970,11 +90041,11 @@
    "source_sha": "054af50570ca93a4"
   },
   "logic.config._section": {
-   "end_line": 770,
+   "end_line": 779,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abconfig\u00bb.\u00ab_section\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part08.lean",
-   "line": 764,
+   "line": 773,
    "module": "logic.config",
    "ok": true,
    "params": [
@@ -90016,11 +90087,11 @@
    "calls": [
     "logic.credentials.validate_api_key"
    ],
-   "end_line": 424,
+   "end_line": 433,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abconfig\u00bb.\u00ab_usable_key\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part09.lean",
-   "line": 419,
+   "line": 428,
    "module": "logic.config",
    "ok": true,
    "params": [
@@ -90044,11 +90115,11 @@
     "logic.credentials.CredentialStore.usable",
     "logic.inference.settings.InferenceSettings.__post_init__"
    ],
-   "end_line": 410,
+   "end_line": 419,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abconfig\u00bb.\u00ab_with_stored_key\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part47.lean",
-   "line": 397,
+   "line": 406,
    "module": "logic.config",
    "ok": true,
    "params": [
@@ -90088,7 +90159,7 @@
     "logic.config._workspace_inference",
     "logic.inference.settings.InferenceSettings.__post_init__"
    ],
-   "end_line": 386,
+   "end_line": 395,
    "ext": {
     "os._Environ.get": {
      "kind": "method",
@@ -90125,7 +90196,7 @@
    ],
    "lean": "Py.\u00ablogic\u00bb.\u00abconfig\u00bb.\u00ab_withhold_key_from_workspace_address\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part40.lean",
-   "line": 334,
+   "line": 343,
    "module": "logic.config",
    "ok": true,
    "params": [
@@ -90162,7 +90233,7 @@
     "logic.config.CONFIG_FILENAME",
     "logic.user_config.user_config_dir"
    ],
-   "end_line": 547,
+   "end_line": 556,
    "ext": {
     "pathlib.Path.__str__": {
      "draw": {
@@ -90191,7 +90262,7 @@
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abconfig\u00bb.\u00ab_without_approval_grant\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part21.lean",
-   "line": 511,
+   "line": 520,
    "module": "logic.config",
    "ok": true,
    "params": [
@@ -90253,7 +90324,7 @@
     "logic.config._read_yaml",
     "logic.config._section"
    ],
-   "end_line": 331,
+   "end_line": 340,
    "ext": {
     "pathlib.Path.__truediv__": {
      "kind": "method",
@@ -90282,7 +90353,7 @@
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abconfig\u00bb.\u00ab_workspace_inference\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part31.lean",
-   "line": 314,
+   "line": 323,
    "module": "logic.config",
    "ok": true,
    "params": [
@@ -90430,7 +90501,7 @@
    "calls": [
     "logic.config.config_search_paths"
    ],
-   "end_line": 185,
+   "end_line": 189,
    "ext": {
     "pathlib.Path.is_file": {
      "draw": {
@@ -90447,7 +90518,7 @@
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abconfig\u00bb.\u00abfind_config_file\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part31.lean",
-   "line": 183,
+   "line": 187,
    "module": "logic.config",
    "ok": true,
    "params": [],
@@ -90462,11 +90533,11 @@
     "logic.config._api_key_override",
     "logic.inference.settings.same_address"
    ],
-   "end_line": 454,
+   "end_line": 463,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abconfig\u00bb.\u00abkey_from_elsewhere\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part36.lean",
-   "line": 436,
+   "line": 445,
    "module": "logic.config",
    "ok": true,
    "params": [
@@ -90521,7 +90592,7 @@
     "logic.settings.configure_settings",
     "logic.settings.read_settings"
    ],
-   "end_line": 311,
+   "end_line": 320,
    "ext": {
     "pathlib.Path": {
      "kind": "new",
@@ -90626,7 +90697,7 @@
    ],
    "lean": "Py.\u00ablogic\u00bb.\u00abconfig\u00bb.\u00abload_config\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part59.lean",
-   "line": 195,
+   "line": 199,
    "module": "logic.config",
    "ok": true,
    "params": [
@@ -90666,7 +90737,7 @@
     "kind": "user",
     "name": "logic.config.AutoSEConfig"
    },
-   "source_sha": "f6fce94dea837749"
+   "source_sha": "af4c06613c51e61a"
   },
   "logic.config.own_config_file": {
    "calls": [
@@ -90676,7 +90747,7 @@
     "logic.config.find_config_file",
     "logic.user_config.user_config_dir"
    ],
-   "end_line": 180,
+   "end_line": 184,
    "ext": {
     "pathlib.Path": {
      "kind": "new",
@@ -90748,13 +90819,13 @@
     "kind": "ext",
     "name": "pathlib.Path"
    },
-   "source_sha": "bbedb34704d64201"
+   "source_sha": "b63564a0ee88577e"
   },
   "logic.config.save_workspace_context_limit": {
    "calls": [
     "logic.user_config.update_yaml_scalars"
    ],
-   "end_line": 998,
+   "end_line": 1007,
    "ext": {
     "pathlib.Path": {
      "kind": "new",
@@ -90880,7 +90951,7 @@
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abconfig\u00bb.\u00absave_workspace_context_limit\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part09.lean",
-   "line": 963,
+   "line": 972,
    "module": "logic.config",
    "ok": true,
    "params": [
@@ -90904,7 +90975,7 @@
    "source_sha": "e1df70cbd11ebce7"
   },
   "logic.config.write_example_config": {
-   "end_line": 960,
+   "end_line": 969,
    "ext": {
     "pathlib.Path": {
      "kind": "new",
@@ -90987,7 +91058,7 @@
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abconfig\u00bb.\u00abwrite_example_config\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part11.lean",
-   "line": 953,
+   "line": 962,
    "module": "logic.config",
    "ok": true,
    "params": [
@@ -94680,7 +94751,7 @@
     "kind": "list",
     "tuple": true
    },
-   "source_sha": "8e757d5d1e035d22"
+   "source_sha": "1fe125c13ce1a85a"
   },
   "logic.followups._proposes_a_change": {
    "end_line": 325,
@@ -111493,7 +111564,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 651,
+   "end_line": 652,
    "ext": {
     "threading.Lock": {
      "kind": "call",
@@ -111554,7 +111625,7 @@
    ],
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00ab__init__\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part49.lean",
-   "line": 519,
+   "line": 520,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -111727,11 +111798,11 @@
    "calls": [
     "logic.saved_allowances.AllowanceFile.for_workspace"
    ],
-   "end_line": 975,
+   "end_line": 976,
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00ab_allowances_file\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part44.lean",
-   "line": 972,
+   "line": 973,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -111754,11 +111825,11 @@
    "calls": [
     "logic.common.changes.never_restorable"
    ],
-   "end_line": 1570,
+   "end_line": 1571,
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00ab_blocker\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part47.lean",
-   "line": 1561,
+   "line": 1562,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -111978,7 +112049,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1944,
+   "end_line": 1945,
    "ext": {
     "logic.inference.base.ChatModel.complete": {
      "kind": "method",
@@ -111993,7 +112064,7 @@
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00ab_compress_history\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part47.lean",
-   "line": 1922,
+   "line": 1923,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -112195,7 +112266,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1947,
+   "end_line": 1948,
    "ext": {
     "time.time": {
      "draw": {
@@ -112219,7 +112290,7 @@
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00ab_emit\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part58.lean",
-   "line": 1946,
+   "line": 1947,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -112268,11 +112339,11 @@
    "calls": [
     "logic.session.serves_requested_window"
    ],
-   "end_line": 1247,
+   "end_line": 1248,
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00ab_explicit_window\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part44.lean",
-   "line": 1235,
+   "line": 1236,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -112302,11 +112373,11 @@
    "source_sha": "1945e691dc876267"
   },
   "logic.session.Session._later_change": {
-   "end_line": 1559,
+   "end_line": 1560,
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00ab_later_change\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part47.lean",
-   "line": 1550,
+   "line": 1551,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -112346,11 +112417,11 @@
     "logic.session.Session._blocker",
     "logic.session.Session._later_change"
    ],
-   "end_line": 1588,
+   "end_line": 1589,
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00ab_later_reason\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part51.lean",
-   "line": 1572,
+   "line": 1573,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -112558,7 +112629,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1371,
+   "end_line": 1372,
    "ext": {
     "*.loaded_window": {
      "kind": "attr",
@@ -112576,7 +112647,7 @@
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00ab_loaded_window\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part46.lean",
-   "line": 1363,
+   "line": 1364,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -112605,11 +112676,11 @@
     "logic.common.changes.never_restorable",
     "logic.session.Session._later_reason"
    ],
-   "end_line": 1621,
+   "end_line": 1622,
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00ab_passed_over\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part56.lean",
-   "line": 1609,
+   "line": 1610,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -112821,11 +112892,11 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1261,
+   "end_line": 1262,
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00ab_rebuild_model\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part49.lean",
-   "line": 1249,
+   "line": 1250,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -113019,11 +113090,11 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1920,
+   "end_line": 1921,
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00ab_record\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part67.lean",
-   "line": 1872,
+   "line": 1873,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -113059,11 +113130,11 @@
     "logic.session.serves_requested_window",
     "logic.settings.DEFAULT"
    ],
-   "end_line": 1870,
+   "end_line": 1871,
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00ab_require_usable_context\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part50.lean",
-   "line": 1803,
+   "line": 1804,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -113273,7 +113344,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1801,
+   "end_line": 1802,
    "ext": {
     "logic.workflows.base.Workflow.stream": {
      "kind": "method",
@@ -113305,7 +113376,7 @@
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00ab_run\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part88.lean",
-   "line": 1696,
+   "line": 1697,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -113539,11 +113610,11 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1439,
+   "end_line": 1440,
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00ab_set_tier\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part65.lean",
-   "line": 1429,
+   "line": 1430,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -113739,11 +113810,11 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1205,
+   "end_line": 1206,
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00ab_stay\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part63.lean",
-   "line": 1188,
+   "line": 1189,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -113784,11 +113855,11 @@
    "calls": [
     "logic.common.changes.never_restorable"
    ],
-   "end_line": 1607,
+   "end_line": 1608,
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00ab_turn_to_undo\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part44.lean",
-   "line": 1590,
+   "line": 1591,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -113812,11 +113883,11 @@
    "source_sha": "44f7d9a91b23ec41"
   },
   "logic.session.Session.allowances": {
-   "end_line": 954,
+   "end_line": 955,
    "kind": "property",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00aballowances\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part44.lean",
-   "line": 951,
+   "line": 952,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -113842,11 +113913,11 @@
    "source_sha": "ab60da5111f8cc1e"
   },
   "logic.session.Session.approval_policy": {
-   "end_line": 777,
+   "end_line": 778,
    "kind": "property",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abapproval_policy\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part47.lean",
-   "line": 775,
+   "line": 776,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -114040,7 +114111,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1011,
+   "end_line": 1012,
    "ext": {
     "logic.inference.catalog.ModelCatalog.list_models": {
      "kind": "method",
@@ -114069,7 +114140,7 @@
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abavailable_models\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part44.lean",
-   "line": 1006,
+   "line": 1007,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -114095,11 +114166,11 @@
    "source_sha": "5257518f0fa8fd9b"
   },
   "logic.session.Session.cancel_token": {
-   "end_line": 730,
+   "end_line": 731,
    "kind": "property",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abcancel_token\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part47.lean",
-   "line": 727,
+   "line": 728,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -114292,11 +114363,11 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1427,
+   "end_line": 1428,
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abchoose_tier\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part68.lean",
-   "line": 1419,
+   "line": 1420,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -114493,11 +114564,11 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1625,
+   "end_line": 1626,
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abclassify\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part55.lean",
-   "line": 1623,
+   "line": 1624,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -114696,11 +114767,11 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1445,
+   "end_line": 1446,
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abclear_history\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part68.lean",
-   "line": 1441,
+   "line": 1442,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -114723,11 +114794,11 @@
     "logic.common.cancel.CancelToken.clear",
     "logic.workflows.staged._StageStop.clear"
    ],
-   "end_line": 745,
+   "end_line": 746,
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abclear_stop\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part44.lean",
-   "line": 736,
+   "line": 737,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -114749,14 +114820,14 @@
    "calls": [
     "logic.common.processes.ProcessManager.stop_all"
    ],
-   "end_line": 801,
+   "end_line": 802,
    "kind": "method",
    "kwonly": [
     "wait"
    ],
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abclose\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part54.lean",
-   "line": 792,
+   "line": 793,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -114784,11 +114855,11 @@
    "calls": [
     "logic.tuning.ContextTuning.usable_floor"
    ],
-   "end_line": 999,
+   "end_line": 1000,
    "kind": "property",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abcontext_floor\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part44.lean",
-   "line": 993,
+   "line": 994,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -114807,11 +114878,11 @@
    "source_sha": "2d23074c3a155b68"
   },
   "logic.session.Session.context_limit": {
-   "end_line": 1004,
+   "end_line": 1005,
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abcontext_limit\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part44.lean",
-   "line": 1001,
+   "line": 1002,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -114835,11 +114906,11 @@
    "source_sha": "9b70363cd6af7c44"
   },
   "logic.session.Session.dropped_allowances": {
-   "end_line": 959,
+   "end_line": 960,
    "kind": "property",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abdropped_allowances\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part44.lean",
-   "line": 956,
+   "line": 957,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -115044,7 +115115,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 702,
+   "end_line": 703,
    "kind": "classmethod",
    "kwonly": [
     "events",
@@ -115057,7 +115128,7 @@
    ],
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abfrom_setup\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part67.lean",
-   "line": 655,
+   "line": 656,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -115129,11 +115200,11 @@
    "source_sha": "6b22112e39946464"
   },
   "logic.session.Session.history": {
-   "end_line": 725,
+   "end_line": 726,
    "kind": "property",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abhistory\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part44.lean",
-   "line": 723,
+   "line": 724,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -115162,11 +115233,11 @@
    "calls": [
     "logic.workflows.base.available_tiers"
    ],
-   "end_line": 991,
+   "end_line": 992,
    "kind": "property",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abimplemented_tiers\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part47.lean",
-   "line": 989,
+   "line": 990,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -115191,11 +115262,11 @@
    "source_sha": "be0bc08c008f39c6"
   },
   "logic.session.Session.inference": {
-   "end_line": 708,
+   "end_line": 709,
    "kind": "property",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abinference\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part44.lean",
-   "line": 706,
+   "line": 707,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -115387,11 +115458,11 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 970,
+   "end_line": 971,
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abkeep_allowances\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part67.lean",
-   "line": 961,
+   "line": 962,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -115593,11 +115664,11 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 949,
+   "end_line": 950,
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abkeep_queue\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part67.lean",
-   "line": 935,
+   "line": 936,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -115628,11 +115699,11 @@
    "source_sha": "aec5d2a6aa911e00"
   },
   "logic.session.Session.keyless_addresses": {
-   "end_line": 1211,
+   "end_line": 1212,
    "kind": "property",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abkeyless_addresses\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part47.lean",
-   "line": 1207,
+   "line": 1208,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -115662,11 +115733,11 @@
    "calls": [
     "logic.session.Session._turn_to_undo"
    ],
-   "end_line": 982,
+   "end_line": 983,
    "kind": "property",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00ablast_changes\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part50.lean",
-   "line": 977,
+   "line": 978,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -115870,11 +115941,11 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1361,
+   "end_line": 1362,
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abmatch_loaded_window\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part65.lean",
-   "line": 1309,
+   "line": 1310,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -115893,11 +115964,11 @@
    "source_sha": "d5658364553a02e2"
   },
   "logic.session.Session.memory": {
-   "end_line": 769,
+   "end_line": 770,
    "kind": "property",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abmemory\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part47.lean",
-   "line": 767,
+   "line": 768,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -115917,11 +115988,11 @@
    "source_sha": "1b0f528419ef9b69"
   },
   "logic.session.Session.model_info": {
-   "end_line": 716,
+   "end_line": 717,
    "kind": "property",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abmodel_info\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part44.lean",
-   "line": 714,
+   "line": 715,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -115946,11 +116017,11 @@
    "source_sha": "606f69422cb77c5c"
   },
   "logic.session.Session.name": {
-   "end_line": 914,
+   "end_line": 915,
    "kind": "property",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abname\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part44.lean",
-   "line": 911,
+   "line": 912,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -116143,7 +116214,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 928,
+   "end_line": 929,
    "ext": {
     "_thread.LockType.__enter__": {
      "kind": "method",
@@ -116197,7 +116268,7 @@
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abpersist\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part63.lean",
-   "line": 921,
+   "line": 922,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -116216,11 +116287,11 @@
    "source_sha": "8168cbc64d896f11"
   },
   "logic.session.Session.processes": {
-   "end_line": 790,
+   "end_line": 791,
    "kind": "property",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abprocesses\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part45.lean",
-   "line": 787,
+   "line": 788,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -116240,11 +116311,11 @@
    "source_sha": "db6464e123e8ef36"
   },
   "logic.session.Session.queued": {
-   "end_line": 933,
+   "end_line": 934,
    "kind": "property",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abqueued\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part44.lean",
-   "line": 930,
+   "line": 931,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -116445,11 +116516,11 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1233,
+   "end_line": 1234,
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abrefresh_api_key\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part63.lean",
-   "line": 1213,
+   "line": 1214,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -116639,11 +116710,11 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1413,
+   "end_line": 1414,
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abrefresh_model_info\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part50.lean",
-   "line": 1397,
+   "line": 1398,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -116833,11 +116904,11 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 919,
+   "end_line": 920,
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abrename\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part68.lean",
-   "line": 916,
+   "line": 917,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -117035,11 +117106,11 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 765,
+   "end_line": 766,
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abrequest_stop\u00bb",
-   "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part65.lean",
-   "line": 747,
+   "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part66.lean",
+   "line": 748,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -117236,11 +117307,11 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1417,
+   "end_line": 1418,
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abrequest_tier\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part68.lean",
-   "line": 1415,
+   "line": 1416,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -117440,11 +117511,11 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 909,
+   "end_line": 910,
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abrestore\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part63.lean",
-   "line": 856,
+   "line": 857,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -117651,7 +117722,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1186,
+   "end_line": 1187,
    "ext": {
     "logic.inference.catalog.ModelCatalog.list_models": {
      "kind": "method",
@@ -117680,7 +117751,7 @@
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abreturn_to_recorded_model\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part70.lean",
-   "line": 1134,
+   "line": 1135,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -117712,11 +117783,11 @@
    "source_sha": "f2829ccd529fc131"
   },
   "logic.session.Session.review_changes_with": {
-   "end_line": 1391,
+   "end_line": 1392,
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abreview_changes_with\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part44.lean",
-   "line": 1381,
+   "line": 1382,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -117741,11 +117812,11 @@
    "source_sha": "74616d489b8cafc1"
   },
   "logic.session.Session.review_plans_with": {
-   "end_line": 1379,
+   "end_line": 1380,
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abreview_plans_with\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part47.lean",
-   "line": 1373,
+   "line": 1374,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -117771,11 +117842,11 @@
    "source_sha": "53763bf4c56cf721"
   },
   "logic.session.Session.reviews_plans": {
-   "end_line": 1395,
+   "end_line": 1396,
    "kind": "property",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abreviews_plans\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part47.lean",
-   "line": 1393,
+   "line": 1394,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -117967,7 +118038,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1637,
+   "end_line": 1638,
    "kind": "method",
    "kwonly": [
     "tier",
@@ -117975,7 +118046,7 @@
    ],
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abrun\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part90.lean",
-   "line": 1629,
+   "line": 1630,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -118196,7 +118267,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1052,
+   "end_line": 1053,
    "kind": "method",
    "kwonly": [
     "provider",
@@ -118204,7 +118275,7 @@
    ],
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abselect_model\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part67.lean",
-   "line": 1015,
+   "line": 1016,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -118251,11 +118322,11 @@
    "source_sha": "118f3bfc77bad5f1"
   },
   "logic.session.Session.session_id": {
-   "end_line": 781,
+   "end_line": 782,
    "kind": "property",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00absession_id\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part44.lean",
-   "line": 779,
+   "line": 780,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -118449,11 +118520,11 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1302,
+   "end_line": 1303,
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abset_context_window\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part66.lean",
-   "line": 1263,
+   "line": 1264,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -118484,7 +118555,7 @@
     "logic.saved_allowances.AllowanceFile.seal",
     "logic.session.Session._allowances_file"
    ],
-   "end_line": 854,
+   "end_line": 855,
    "ext": {
     "pathlib.Path.__str__": {
      "draw": {
@@ -118520,7 +118591,7 @@
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00absnapshot\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part49.lean",
-   "line": 803,
+   "line": 804,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -118543,11 +118614,11 @@
    "calls": [
     "logic.common.cancel.CancelToken.requested"
    ],
-   "end_line": 734,
+   "end_line": 735,
    "kind": "property",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abstop_requested\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part44.lean",
-   "line": 732,
+   "line": 733,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -118566,11 +118637,11 @@
    "source_sha": "a079fe0aa3f3e99c"
   },
   "logic.session.Session.store": {
-   "end_line": 785,
+   "end_line": 786,
    "kind": "property",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abstore\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part47.lean",
-   "line": 783,
+   "line": 784,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -118771,7 +118842,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1692,
+   "end_line": 1693,
    "kind": "method",
    "kwonly": [
     "tier",
@@ -118779,7 +118850,7 @@
    ],
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abstream\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part89.lean",
-   "line": 1639,
+   "line": 1640,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -118822,11 +118893,11 @@
    "source_sha": "c24fc891496e05d1"
   },
   "logic.session.Session.tier": {
-   "end_line": 721,
+   "end_line": 722,
    "kind": "property",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abtier\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part44.lean",
-   "line": 718,
+   "line": 719,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -119021,11 +119092,11 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1548,
+   "end_line": 1549,
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abundo_file\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part69.lean",
-   "line": 1497,
+   "line": 1498,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -119234,11 +119305,11 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1495,
+   "end_line": 1496,
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abundo_last_change\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part69.lean",
-   "line": 1447,
+   "line": 1448,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -119266,11 +119337,11 @@
    "calls": [
     "logic.session.Session._turn_to_undo"
    ],
-   "end_line": 987,
+   "end_line": 988,
    "kind": "property",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abundo_turn\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part50.lean",
-   "line": 984,
+   "line": 985,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -119294,11 +119365,11 @@
    "source_sha": "75230fcc9ac8b5df"
   },
   "logic.session.Session.usage": {
-   "end_line": 773,
+   "end_line": 774,
    "kind": "property",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abusage\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part44.lean",
-   "line": 771,
+   "line": 772,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -119502,7 +119573,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1132,
+   "end_line": 1133,
    "ext": {
     "logic.inference.catalog.ModelCatalog.list_models": {
      "kind": "method",
@@ -119536,7 +119607,7 @@
    ],
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abuse_provider\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part63.lean",
-   "line": 1054,
+   "line": 1055,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -119601,11 +119672,11 @@
    "source_sha": "c9b39c0a5499d5ae"
   },
   "logic.session.Session.window_matched": {
-   "end_line": 1307,
+   "end_line": 1308,
    "kind": "property",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abwindow_matched\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part44.lean",
-   "line": 1304,
+   "line": 1305,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -119624,11 +119695,11 @@
    "source_sha": "89c63fb14daa5dba"
   },
   "logic.session.Session.workspace": {
-   "end_line": 712,
+   "end_line": 713,
    "kind": "property",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abSession\u00bb.\u00abworkspace\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part45.lean",
-   "line": 710,
+   "line": 711,
    "method_of": "logic.session.Session",
    "module": "logic.session",
    "ok": true,
@@ -119825,14 +119896,14 @@
    "source_sha": "dc22f108267b8260"
   },
   "logic.session.TurnStream.__init__": {
-   "end_line": 1955,
+   "end_line": 1956,
    "inout": [
     "holder"
    ],
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abTurnStream\u00bb.\u00ab__init__\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part40.lean",
-   "line": 1953,
+   "line": 1954,
    "method_of": "logic.session.TurnStream",
    "module": "logic.session",
    "ok": true,
@@ -120048,12 +120119,12 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1958,
+   "end_line": 1959,
    "generator": true,
    "kind": "method",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abTurnStream\u00bb.\u00ab__iter__\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part40.lean",
-   "line": 1957,
+   "line": 1958,
    "method_of": "logic.session.TurnStream",
    "module": "logic.session",
    "ok": true,
@@ -120077,11 +120148,11 @@
    "source_sha": ""
   },
   "logic.session.TurnStream.turn": {
-   "end_line": 1962,
+   "end_line": 1963,
    "kind": "property",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abTurnStream\u00bb.\u00abturn\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part40.lean",
-   "line": 1960,
+   "line": 1961,
    "method_of": "logic.session.TurnStream",
    "module": "logic.session",
    "ok": true,
@@ -120146,14 +120217,14 @@
     "logic.session.serves_requested_window",
     "logic.settings.DEFAULT"
    ],
-   "end_line": 2047,
+   "end_line": 2048,
    "kind": "function",
    "kwonly": [
     "floor"
    ],
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00ab_capability_warnings\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part17.lean",
-   "line": 1996,
+   "line": 1997,
    "module": "logic.session",
    "ok": true,
    "params": [
@@ -120194,11 +120265,11 @@
    "source_sha": "f4a897833795d8ca"
   },
   "logic.session._configured_window": {
-   "end_line": 2154,
+   "end_line": 2155,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00ab_configured_window\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part44.lean",
-   "line": 2143,
+   "line": 2144,
    "module": "logic.session",
    "ok": true,
    "params": [
@@ -120395,7 +120466,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 1993,
+   "end_line": 1994,
    "ext": {
     "logic.inference.catalog.ModelCatalog.list_models": {
      "kind": "method",
@@ -120424,7 +120495,7 @@
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00ab_enumerate\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part03.lean",
-   "line": 1982,
+   "line": 1983,
    "module": "logic.session",
    "ok": true,
    "params": [
@@ -120452,11 +120523,11 @@
     "logic.connections.missing_key_message",
     "logic.inference.registry.available_providers"
    ],
-   "end_line": 2055,
+   "end_line": 2056,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00ab_missing_key_warning\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part03.lean",
-   "line": 2050,
+   "line": 2051,
    "module": "logic.session",
    "ok": true,
    "params": [
@@ -120481,11 +120552,11 @@
     "logic.inference.settings.DEFAULT_REQUEST_TIMEOUT",
     "logic.inference.settings.InferenceSettings.__post_init__"
    ],
-   "end_line": 409,
+   "end_line": 410,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00ab_names_an_endpoint\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part03.lean",
-   "line": 403,
+   "line": 404,
    "module": "logic.session",
    "ok": true,
    "params": [
@@ -120506,11 +120577,11 @@
    "calls": [
     "logic.inference.registry.local_providers"
    ],
-   "end_line": 2104,
+   "end_line": 2105,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00ab_no_runtime_message\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part03.lean",
-   "line": 2087,
+   "line": 2088,
    "module": "logic.session",
    "ok": true,
    "params": [
@@ -120534,11 +120605,11 @@
    "source_sha": "760a3ae0d5c73a04"
   },
   "logic.session._one_line": {
-   "end_line": 1979,
+   "end_line": 1980,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00ab_one_line\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part04.lean",
-   "line": 1968,
+   "line": 1969,
    "module": "logic.session",
    "ok": true,
    "params": [
@@ -120586,7 +120657,7 @@
    "calls": [
     "logic.inference.registry.get_provider"
    ],
-   "end_line": 2140,
+   "end_line": 2141,
    "ext": {
     "urllib.parse.SplitResult.scheme": {
      "draw": {
@@ -120621,7 +120692,7 @@
    ],
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00ab_recorded_address\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part01.lean",
-   "line": 2116,
+   "line": 2117,
    "module": "logic.session",
    "ok": true,
    "params": [
@@ -120836,11 +120907,11 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 441,
+   "end_line": 442,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00ab_setup_on_named_endpoint\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part45.lean",
-   "line": 412,
+   "line": 413,
    "module": "logic.session",
    "ok": true,
    "params": [
@@ -120866,11 +120937,11 @@
    "source_sha": "d85785aed64d2c30"
   },
   "logic.session._shared_offer_message": {
-   "end_line": 2084,
+   "end_line": 2085,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00ab_shared_offer_message\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part04.lean",
-   "line": 2077,
+   "line": 2078,
    "module": "logic.session",
    "ok": true,
    "params": [
@@ -120892,11 +120963,11 @@
     "logic.credentials.CredentialStore.resolve",
     "logic.inference.registry.available_providers"
    ],
-   "end_line": 2067,
+   "end_line": 2068,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00ab_unusable_reason\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part01.lean",
-   "line": 2058,
+   "line": 2059,
    "module": "logic.session",
    "ok": true,
    "params": [
@@ -120930,11 +121001,11 @@
    "calls": [
     "logic.inference.registry.get_provider"
    ],
-   "end_line": 2113,
+   "end_line": 2114,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00ab_usual_address\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part01.lean",
-   "line": 2107,
+   "line": 2108,
    "module": "logic.session",
    "ok": true,
    "params": [
@@ -120960,9 +121031,11 @@
    "calls": [
     "logic.inference.context_advice.COMFORTABLE_CONTEXT_TOKENS",
     "logic.inference.settings.InferenceSettings.with_context_limit",
-    "logic.session.serves_requested_window"
+    "logic.session.serves_requested_window",
+    "logic.settings.DEFAULT",
+    "logic.settings.setting"
    ],
-   "end_line": 305,
+   "end_line": 306,
    "kind": "function",
    "kwonly": [
     "explicit"
@@ -121022,14 +121095,14 @@
     ],
     "kind": "tuple"
    },
-   "source_sha": "0a28a4906c46abe9"
+   "source_sha": "561b35a08d3d3cd2"
   },
   "logic.session.failure_message": {
-   "end_line": 503,
+   "end_line": 504,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abfailure_message\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part04.lean",
-   "line": 491,
+   "line": 492,
    "module": "logic.session",
    "ok": true,
    "params": [
@@ -121047,11 +121120,11 @@
    "source_sha": "9e7775d468987fcf"
   },
   "logic.session.failure_stop_reason": {
-   "end_line": 513,
+   "end_line": 514,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abfailure_stop_reason\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part04.lean",
-   "line": 506,
+   "line": 507,
    "module": "logic.session",
    "ok": true,
    "params": [
@@ -121270,7 +121343,7 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 488,
+   "end_line": 489,
    "kind": "function",
    "kwonly": [
     "base_url",
@@ -121278,7 +121351,7 @@
    ],
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00absetup_for_provider\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part47.lean",
-   "line": 444,
+   "line": 445,
    "module": "logic.session",
    "ok": true,
    "params": [
@@ -121515,14 +121588,14 @@
     "tui.keys.KeyReader.start",
     "tui.keys.KeyReader.stop"
    ],
-   "end_line": 400,
+   "end_line": 401,
    "kind": "function",
    "kwonly": [
     "discover"
    ],
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00absetup_from_config\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part50.lean",
-   "line": 308,
+   "line": 309,
    "module": "logic.session",
    "ok": true,
    "params": [
@@ -121551,11 +121624,11 @@
     "logic.inference.discovery.DetectedRuntime.usable",
     "logic.inference.registry.get_provider"
    ],
-   "end_line": 2074,
+   "end_line": 2075,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00absession\u00bb.\u00abshared_offer\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part02.lean",
-   "line": 2070,
+   "line": 2071,
    "module": "logic.session",
    "ok": true,
    "params": [
@@ -121585,11 +121658,11 @@
    "source_sha": "0aa7a4723cb8abf9"
   },
   "logic.settings.DEFAULT": {
-   "end_line": 345,
+   "end_line": 348,
    "kind": "const",
    "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00abDEFAULT\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Settings.lean",
-   "line": 345,
+   "line": 348,
    "module": "logic.settings",
    "ok": true,
    "params": [],
@@ -121600,11 +121673,11 @@
    "source_sha": ""
   },
   "logic.settings.GROUPS": {
-   "end_line": 97,
+   "end_line": 100,
    "kind": "const",
    "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00abGROUPS\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Settings.lean",
-   "line": 74,
+   "line": 77,
    "module": "logic.settings",
    "ok": true,
    "params": [],
@@ -121618,6 +121691,19 @@
      }
     ],
     "kind": "dict"
+   },
+   "source_sha": ""
+  },
+  "logic.settings.LARGEST": {
+   "end_line": 384,
+   "kind": "global",
+   "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00abLARGEST\u00bb",
+   "line": 384,
+   "module": "logic.settings",
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "int"
    },
    "source_sha": ""
   },
@@ -121641,10 +121727,10 @@
     "logic.settings._WEB",
     "logic.settings._s"
    ],
-   "end_line": 331,
+   "end_line": 334,
    "kind": "global",
    "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00abSETTINGS\u00bb",
-   "line": 117,
+   "line": 120,
    "module": "logic.settings",
    "ok": true,
    "params": [],
@@ -121663,11 +121749,11 @@
    "source_sha": ""
   },
   "logic.settings.Setting.kind": {
-   "end_line": 65,
+   "end_line": 68,
    "kind": "property",
    "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00abSetting\u00bb.\u00abkind\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Settings.lean",
-   "line": 62,
+   "line": 65,
    "method_of": "logic.settings.Setting",
    "module": "logic.settings",
    "ok": true,
@@ -121685,80 +121771,24 @@
    },
    "source_sha": "ea7606943671a8d9"
   },
+  "logic.settings.WORKSPACE_FACTOR": {
+   "end_line": 380,
+   "kind": "const",
+   "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00abWORKSPACE_FACTOR\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Settings.lean",
+   "line": 380,
+   "module": "logic.settings",
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "int"
+   },
+   "source_sha": ""
+  },
   "logic.settings._ADVICE": {
-   "end_line": 111,
-   "kind": "const",
-   "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00ab_ADVICE\u00bb",
-   "lean_file": "spec/PyExtracted/Src/Logic/Settings.lean",
-   "line": 111,
-   "module": "logic.settings",
-   "ok": true,
-   "params": [],
-   "ret": {
-    "kind": "str"
-   },
-   "source_sha": ""
-  },
-  "logic.settings._AGENT": {
-   "end_line": 104,
-   "kind": "const",
-   "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00ab_AGENT\u00bb",
-   "lean_file": "spec/PyExtracted/Src/Logic/Settings.lean",
-   "line": 104,
-   "module": "logic.settings",
-   "ok": true,
-   "params": [],
-   "ret": {
-    "kind": "str"
-   },
-   "source_sha": ""
-  },
-  "logic.settings._AUTO": {
-   "end_line": 112,
-   "kind": "const",
-   "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00ab_AUTO\u00bb",
-   "lean_file": "spec/PyExtracted/Src/Logic/Settings.lean",
-   "line": 112,
-   "module": "logic.settings",
-   "ok": true,
-   "params": [],
-   "ret": {
-    "kind": "str"
-   },
-   "source_sha": ""
-  },
-  "logic.settings._BG": {
-   "end_line": 103,
-   "kind": "const",
-   "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00ab_BG\u00bb",
-   "lean_file": "spec/PyExtracted/Src/Logic/Settings.lean",
-   "line": 103,
-   "module": "logic.settings",
-   "ok": true,
-   "params": [],
-   "ret": {
-    "kind": "str"
-   },
-   "source_sha": ""
-  },
-  "logic.settings._BRIDGE": {
-   "end_line": 113,
-   "kind": "const",
-   "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00ab_BRIDGE\u00bb",
-   "lean_file": "spec/PyExtracted/Src/Logic/Settings.lean",
-   "line": 113,
-   "module": "logic.settings",
-   "ok": true,
-   "params": [],
-   "ret": {
-    "kind": "str"
-   },
-   "source_sha": ""
-  },
-  "logic.settings._BROWSE": {
    "end_line": 114,
    "kind": "const",
-   "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00ab_BROWSE\u00bb",
+   "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00ab_ADVICE\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Settings.lean",
    "line": 114,
    "module": "logic.settings",
@@ -121769,10 +121799,10 @@
    },
    "source_sha": ""
   },
-  "logic.settings._CONTEXT": {
+  "logic.settings._AGENT": {
    "end_line": 107,
    "kind": "const",
-   "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00ab_CONTEXT\u00bb",
+   "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00ab_AGENT\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Settings.lean",
    "line": 107,
    "module": "logic.settings",
@@ -121783,12 +121813,12 @@
    },
    "source_sha": ""
   },
-  "logic.settings._FILES": {
-   "end_line": 100,
+  "logic.settings._AUTO": {
+   "end_line": 115,
    "kind": "const",
-   "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00ab_FILES\u00bb",
+   "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00ab_AUTO\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Settings.lean",
-   "line": 100,
+   "line": 115,
    "module": "logic.settings",
    "ok": true,
    "params": [],
@@ -121797,10 +121827,10 @@
    },
    "source_sha": ""
   },
-  "logic.settings._MEMORY": {
+  "logic.settings._BG": {
    "end_line": 106,
    "kind": "const",
-   "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00ab_MEMORY\u00bb",
+   "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00ab_BG\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Settings.lean",
    "line": 106,
    "module": "logic.settings",
@@ -121811,12 +121841,12 @@
    },
    "source_sha": ""
   },
-  "logic.settings._PROC": {
-   "end_line": 102,
+  "logic.settings._BRIDGE": {
+   "end_line": 116,
    "kind": "const",
-   "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00ab_PROC\u00bb",
+   "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00ab_BRIDGE\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Settings.lean",
-   "line": 102,
+   "line": 116,
    "module": "logic.settings",
    "ok": true,
    "params": [],
@@ -121825,10 +121855,24 @@
    },
    "source_sha": ""
   },
-  "logic.settings._REPEAT": {
+  "logic.settings._BROWSE": {
+   "end_line": 117,
+   "kind": "const",
+   "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00ab_BROWSE\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Settings.lean",
+   "line": 117,
+   "module": "logic.settings",
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": ""
+  },
+  "logic.settings._CONTEXT": {
    "end_line": 110,
    "kind": "const",
-   "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00ab_REPEAT\u00bb",
+   "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00ab_CONTEXT\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Settings.lean",
    "line": 110,
    "module": "logic.settings",
@@ -121839,12 +121883,12 @@
    },
    "source_sha": ""
   },
-  "logic.settings._SHELL": {
-   "end_line": 99,
+  "logic.settings._FILES": {
+   "end_line": 103,
    "kind": "const",
-   "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00ab_SHELL\u00bb",
+   "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00ab_FILES\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Settings.lean",
-   "line": 99,
+   "line": 103,
    "module": "logic.settings",
    "ok": true,
    "params": [],
@@ -121853,38 +121897,10 @@
    },
    "source_sha": ""
   },
-  "logic.settings._STAGED": {
-   "end_line": 105,
-   "kind": "const",
-   "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00ab_STAGED\u00bb",
-   "lean_file": "spec/PyExtracted/Src/Logic/Settings.lean",
-   "line": 105,
-   "module": "logic.settings",
-   "ok": true,
-   "params": [],
-   "ret": {
-    "kind": "str"
-   },
-   "source_sha": ""
-  },
-  "logic.settings._STORE": {
-   "end_line": 108,
-   "kind": "const",
-   "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00ab_STORE\u00bb",
-   "lean_file": "spec/PyExtracted/Src/Logic/Settings.lean",
-   "line": 108,
-   "module": "logic.settings",
-   "ok": true,
-   "params": [],
-   "ret": {
-    "kind": "str"
-   },
-   "source_sha": ""
-  },
-  "logic.settings._TRACE": {
+  "logic.settings._MEMORY": {
    "end_line": 109,
    "kind": "const",
-   "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00ab_TRACE\u00bb",
+   "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00ab_MEMORY\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Settings.lean",
    "line": 109,
    "module": "logic.settings",
@@ -121895,12 +121911,96 @@
    },
    "source_sha": ""
   },
+  "logic.settings._PROC": {
+   "end_line": 105,
+   "kind": "const",
+   "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00ab_PROC\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Settings.lean",
+   "line": 105,
+   "module": "logic.settings",
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": ""
+  },
+  "logic.settings._REPEAT": {
+   "end_line": 113,
+   "kind": "const",
+   "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00ab_REPEAT\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Settings.lean",
+   "line": 113,
+   "module": "logic.settings",
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": ""
+  },
+  "logic.settings._SHELL": {
+   "end_line": 102,
+   "kind": "const",
+   "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00ab_SHELL\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Settings.lean",
+   "line": 102,
+   "module": "logic.settings",
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": ""
+  },
+  "logic.settings._STAGED": {
+   "end_line": 108,
+   "kind": "const",
+   "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00ab_STAGED\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Settings.lean",
+   "line": 108,
+   "module": "logic.settings",
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": ""
+  },
+  "logic.settings._STORE": {
+   "end_line": 111,
+   "kind": "const",
+   "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00ab_STORE\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Settings.lean",
+   "line": 111,
+   "module": "logic.settings",
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": ""
+  },
+  "logic.settings._TRACE": {
+   "end_line": 112,
+   "kind": "const",
+   "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00ab_TRACE\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Settings.lean",
+   "line": 112,
+   "module": "logic.settings",
+   "ok": true,
+   "params": [],
+   "ret": {
+    "kind": "str"
+   },
+   "source_sha": ""
+  },
   "logic.settings._WEB": {
-   "end_line": 101,
+   "end_line": 104,
    "kind": "const",
    "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00ab_WEB\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Settings.lean",
-   "line": 101,
+   "line": 104,
    "module": "logic.settings",
    "ok": true,
    "params": [],
@@ -121910,11 +122010,11 @@
    "source_sha": ""
   },
   "logic.settings.__all__": {
-   "end_line": 39,
+   "end_line": 42,
    "kind": "const",
    "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00ab__all__\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Settings.lean",
-   "line": 27,
+   "line": 28,
    "module": "logic.settings",
    "ok": true,
    "params": [],
@@ -121928,15 +122028,49 @@
    },
    "source_sha": ""
   },
+  "logic.settings._entries": {
+   "end_line": 445,
+   "kind": "function",
+   "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00ab_entries\u00bb",
+   "lean_file": "spec/PyExtracted/Src/Logic/Settings.lean",
+   "line": 434,
+   "module": "logic.settings",
+   "ok": true,
+   "params": [
+    [
+     "section",
+     {
+      "kind": "any"
+     }
+    ]
+   ],
+   "ret": {
+    "args": [
+     {
+      "args": [
+       {
+        "kind": "str"
+       },
+       {
+        "kind": "any"
+       }
+      ],
+      "kind": "tuple"
+     }
+    ],
+    "kind": "list"
+   },
+   "source_sha": "3a15112c4e5979f5"
+  },
   "logic.settings._flat": {
    "calls": [
     "logic.settings.check_setting"
    ],
-   "end_line": 412,
+   "end_line": 462,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00ab_flat\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Settings.lean",
-   "line": 398,
+   "line": 448,
    "module": "logic.settings",
    "ok": true,
    "params": [
@@ -121961,7 +122095,7 @@
    "source_sha": "b3f35b8c8200d00e"
   },
   "logic.settings._s": {
-   "end_line": 70,
+   "end_line": 73,
    "kind": "function",
    "kwonly": [
     "workspace",
@@ -121970,7 +122104,7 @@
    ],
    "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00ab_s\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Settings.lean",
-   "line": 68,
+   "line": 71,
    "module": "logic.settings",
    "ok": true,
    "params": [
@@ -122018,10 +122152,10 @@
    "source_sha": "7a2226c682e2603c"
   },
   "logic.settings._values": {
-   "end_line": 349,
+   "end_line": 352,
    "kind": "global",
    "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00ab_values\u00bb",
-   "line": 349,
+   "line": 352,
    "module": "logic.settings",
    "ok": true,
    "params": [],
@@ -122040,14 +122174,15 @@
    "state": true
   },
   "logic.settings.check_setting": {
-   "end_line": 439,
+   "end_line": 494,
    "globals": [
+    "logic.settings.LARGEST",
     "logic.settings.SETTINGS"
    ],
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00abcheck_setting\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Settings.lean",
-   "line": 415,
+   "line": 465,
    "module": "logic.settings",
    "ok": true,
    "params": [
@@ -122067,17 +122202,17 @@
    "ret": {
     "kind": "any"
    },
-   "source_sha": "b7966614db8e62c6"
+   "source_sha": "0c749c738bdf2131"
   },
   "logic.settings.configure_settings": {
-   "end_line": 366,
+   "end_line": 369,
    "globals_written": [
     "logic.settings._values"
    ],
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00abconfigure_settings\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Settings.lean",
-   "line": 363,
+   "line": 366,
    "module": "logic.settings",
    "ok": true,
    "params": [
@@ -122102,14 +122237,14 @@
    "source_sha": "6f86e923d674151c"
   },
   "logic.settings.current_settings": {
-   "end_line": 371,
+   "end_line": 374,
    "globals": [
     "logic.settings._values"
    ],
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00abcurrent_settings\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Settings.lean",
-   "line": 369,
+   "line": 372,
    "module": "logic.settings",
    "ok": true,
    "params": [],
@@ -122130,34 +122265,37 @@
    "calls": [
     "logic.settings.GROUPS"
    ],
-   "end_line": 461,
+   "end_line": 517,
    "globals": [
     "logic.settings.SETTINGS"
    ],
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00abexample_section\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Settings.lean",
-   "line": 442,
+   "line": 497,
    "module": "logic.settings",
    "ok": true,
    "params": [],
    "ret": {
     "kind": "str"
    },
-   "source_sha": "ad6dbb89ab8a132a"
+   "source_sha": "74c1aa3b7357a6c1"
   },
   "logic.settings.read_settings": {
    "calls": [
-    "logic.settings._flat"
+    "logic.settings.WORKSPACE_FACTOR",
+    "logic.settings._entries",
+    "logic.settings._flat",
+    "logic.settings.check_setting"
    ],
-   "end_line": 395,
+   "end_line": 431,
    "globals": [
     "logic.settings.SETTINGS"
    ],
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00abread_settings\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Settings.lean",
-   "line": 374,
+   "line": 387,
    "module": "logic.settings",
    "ok": true,
    "params": [
@@ -122216,20 +122354,20 @@
     ],
     "kind": "tuple"
    },
-   "source_sha": "d4d49fbe490fa284"
+   "source_sha": "8ae3775f96cc8b65"
   },
   "logic.settings.setting": {
    "calls": [
     "logic.settings.DEFAULT"
    ],
-   "end_line": 360,
+   "end_line": 363,
    "globals": [
     "logic.settings._values"
    ],
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00absettings\u00bb.\u00absetting\u00bb",
    "lean_file": "spec/PyExtracted/Src/Logic/Settings.lean",
-   "line": 352,
+   "line": 355,
    "module": "logic.settings",
    "ok": true,
    "params": [

@@ -131,6 +131,7 @@ def Py.«logic».«config».«load_config» («path» : Py.Value) («workspace_r
   let mut «ignored» : (List String) := default
   let mut «machine_sandbox» : Py.Value := default
   let mut «own_settings» : Py.Value := default
+  let mut «settings_file» : String := default
   let mut «settings» : (Py.Dict String Py.Value) := default
   let mut «from_workspace» : (Py.Dict String Py.Value) := default
   let mut «settings_ignored» : (List String) := default
@@ -162,31 +163,34 @@ def Py.«logic».«config».«load_config» («path» : Py.Value) («workspace_r
   «document» := (← (do let __c18 ← (do let __v ← Py.deref «refused»; (Py.fromValue __v : Py.M (List String))); Py.«logic».«config».«_overlay_workspace_config» «document» «root» «resolved» «refused» : Py.M (Py.Dict String Py.Value)))
   if (← (do let __v20 ← (do let __v19 ← Py.__bool__ «ignored»; pure ((!__v19))); pure ((__v20 && ((«document».getD "sandbox" Py.Value.none) != «machine_sandbox»))))) then
     «ignored» := (← (do let __v24 ← (do let __v23 ← (do let __v22 ← (do let __v21 ← Py.ext "pathlib.Path.__truediv__" [«root», (Py.Value.handle "pathlib.Path" 325637091)]; Py.ext "pathlib.Path.__str__" [__v21]); (Py.fromValue __v22 : Py.M String)); pure (("The sandbox section in " ++ __v23 ++ " is ignored: only your own config file can change the sandbox."))); pure ([__v24])))
-  let __t28 ← (do let __c27 ← (do let __v26 ← (do let __v25 ← (do if «in_workspace» then pure «resolved» else Py.ext "pathlib.Path.__truediv__" [«root», (Py.Value.handle "pathlib.Path" 325637091)]); Py.ext "pathlib.Path.__str__" [__v25]); (Py.fromValue __v26 : Py.M String)); Py.«logic».«settings».«read_settings» «own_settings» (if ((«document».getD "settings" Py.Value.none) != «own_settings») then («document».getD "settings" Py.Value.none) else (Py.toValue (() : Unit))) __c27 : Py.M ((Py.Dict String Py.Value) × (Py.Dict String Py.Value) × (List String)))
-  «settings» := __t28.1
-  «from_workspace» := __t28.2.1
-  «settings_ignored» := __t28.2.2
+  «settings_file» := (← (do let __v26 ← (do let __v25 ← Py.ext "pathlib.Path.__truediv__" [«root», (Py.Value.handle "pathlib.Path" 325637091)]; Py.ext "pathlib.Path.__str__" [__v25]); (Py.fromValue __v26 : Py.M String)))
+  if (← (do if «in_workspace» then (do let __v28 ← (do let __v27 ← Py.ext "pathlib.Path.__str__" [«resolved»]; (Py.fromValue __v27 : Py.M String)); pure (!(← Py.__eq__ __v28 «settings_file»))) else pure false)) then
+    «settings_file» := (← (do let __v30 ← (do let __v29 ← Py.ext "pathlib.Path.__str__" [«resolved»]; (Py.fromValue __v29 : Py.M String)); pure ((__v30 ++ " or " ++ «settings_file»))))
+  let __t31 ← Py.«logic».«settings».«read_settings» «own_settings» (if ((«document».getD "settings" Py.Value.none) != «own_settings») then («document».getD "settings" Py.Value.none) else (Py.toValue (() : Unit))) «settings_file»
+  «settings» := __t31.1
+  «from_workspace» := __t31.2.1
+  «settings_ignored» := __t31.2.2
   «document» := (Py.Dict.ofList (((«document».items).filter (fun («key», «value») => (!([("sandbox", "settings").1, ("sandbox", "settings").2].contains «key»)))).map (fun («key», «value») => («key», «value»))))
   «from_file» := (← Py.«logic».«config».«_from_document» «document» «resolved»)
-  «file_url» := (← (do let __v31 ← (do let __b30 ← (do let __v29 ← Py.«logic».«config».«_section» «document» "inference"; pure ((__v29.getD "base_url" Py.Value.none))); (do if (← Py.__bool__ __b30) then pure __b30 else pure (Py.toValue ("" : String)))); Py.Value.strM __v31))
+  «file_url» := (← (do let __v34 ← (do let __b33 ← (do let __v32 ← Py.«logic».«config».«_section» «document» "inference"; pure ((__v32.getD "base_url" Py.Value.none))); (do if (← Py.__bool__ __b33) then pure __b33 else pure (Py.toValue ("" : String)))); Py.Value.strM __v34))
   let _ ← Py.«logic».«common».«sandbox».«configure» «sandbox_settings»
   let _ ← Py.«logic».«settings».«configure_settings» «settings»
   «told» := (← Py.«logic».«common».«sandbox».«notice» (some «sandbox_settings»))
-  «from_file» := (← (do let __v40 ← (do let __v39 ← (do let __v37 ← (do let __v36 ← (do let __v34 ← (do let __v33 ← (do let __v32 ← (do let __v ← Py.deref «refused»; (Py.fromValue __v : Py.M (List String))); pure ((«from_file».«warnings» ++ __v32))); pure ((__v33 ++ «ignored»))); pure ((__v34 ++ «settings_ignored»))); pure ((Py.Value.tuple ((__v36 : (List String)).map Py.toValue)))); let __v38 ← (do let __v35 ← Py.__bool__ «told»; pure ((if __v35 then (Py.Value.tuple (([(Py.narrow «told»)] : (List String)).map Py.toValue)) else (Py.Value.tuple (([] : (List Unit)).map Py.toValue))))); Py.Value.arith "+" __v37 __v38); (Py.fromValue __v39 : Py.M (List String))); pure ({ «from_file» with «sandbox» := «sandbox_settings», «settings» := «settings», «settings_from_workspace» := «from_workspace», «warnings» := __v40 })))
+  «from_file» := (← (do let __v43 ← (do let __v42 ← (do let __v40 ← (do let __v39 ← (do let __v37 ← (do let __v36 ← (do let __v35 ← (do let __v ← Py.deref «refused»; (Py.fromValue __v : Py.M (List String))); pure ((«from_file».«warnings» ++ __v35))); pure ((__v36 ++ «ignored»))); pure ((__v37 ++ «settings_ignored»))); pure ((Py.Value.tuple ((__v39 : (List String)).map Py.toValue)))); let __v41 ← (do let __v38 ← Py.__bool__ «told»; pure ((if __v38 then (Py.Value.tuple (([(Py.narrow «told»)] : (List String)).map Py.toValue)) else (Py.Value.tuple (([] : (List Unit)).map Py.toValue))))); Py.Value.arith "+" __v40 __v41); (Py.fromValue __v42 : Py.M (List String))); pure ({ «from_file» with «sandbox» := «sandbox_settings», «settings» := «settings», «settings_from_workspace» := «from_workspace», «warnings» := __v43 })))
   «config» := (← Py.«logic».«config».«_apply_environment» «from_file» (some "") «file_url»)
   «legacy» := (Py.Str.strip «from_file».«inference».«api_key»)
   «override» := (← Py.«logic».«config».«_api_key_override»)
-  if (← (do if «environment_key_for».isSome then (do let __v41 ← Py.«logic».«config».«_same_target» «config».«inference» (Py.narrow «environment_key_for»); pure ((!__v41))) else pure false)) then
+  if (← (do if «environment_key_for».isSome then (do let __v44 ← Py.«logic».«config».«_same_target» «config».«inference» (Py.narrow «environment_key_for»); pure ((!__v44))) else pure false)) then
     «override» := ""
     «legacy» := ""
-    «config» := (← (do let __v42 ← (do let __o := { «config».«inference» with «api_key» := "" }; Py.«logic».«inference».«settings».«InferenceSettings».«__post_init__» __o); Py.«logic».«config».«AutoSEConfig».«with_inference» «config» __v42))
+    «config» := (← (do let __v45 ← (do let __o := { «config».«inference» with «api_key» := "" }; Py.«logic».«inference».«settings».«InferenceSettings».«__post_init__» __o); Py.«logic».«config».«AutoSEConfig».«with_inference» «config» __v45))
   if (← Py.__bool__ «override») then
-    «config» := (← (do let __v43 ← (do let __o := { «config».«inference» with «api_key» := «override» }; Py.«logic».«inference».«settings».«InferenceSettings».«__post_init__» __o); Py.«logic».«config».«AutoSEConfig».«with_inference» «config» __v43))
+    «config» := (← (do let __v46 ← (do let __o := { «config».«inference» with «api_key» := «override» }; Py.«logic».«inference».«settings».«InferenceSettings».«__post_init__» __o); Py.«logic».«config».«AutoSEConfig».«with_inference» «config» __v46))
   let _ ← Py.«logic».«config».«_check_key» «override» Py.«logic».«config».«_ENV_API_KEY»
   if (← (do if (← Py.__bool__ «override») then pure true else Py.__bool__ «legacy»)) then
-    «config» := (← (do let __v45 ← (do let __v44 ← Py.«logic».«config».«_usable_key» «legacy»; pure ((if __v44 then «legacy» else ""))); let __v46 ← Py.__bool__ «override»; pure ({ «config» with «key_elsewhere_for» := (Py.Str.lower (Py.Str.strip «config».«inference».«provider»)), «key_elsewhere_at» := «config».«inference».«base_url», «legacy_api_key» := __v45, «key_from_environment» := __v46 })))
+    «config» := (← (do let __v48 ← (do let __v47 ← Py.«logic».«config».«_usable_key» «legacy»; pure ((if __v47 then «legacy» else ""))); let __v49 ← Py.__bool__ «override»; pure ({ «config» with «key_elsewhere_for» := (Py.Str.lower (Py.Str.strip «config».«inference».«provider»)), «key_elsewhere_at» := «config».«inference».«base_url», «legacy_api_key» := __v48, «key_from_environment» := __v49 })))
   «config» := (← Py.«logic».«config».«_with_stored_key» «config» (some «override»))
-  if (← (do if (← (do let __v47 ← Py.__bool__ «override»; pure ((!__v47)))) then (do if (← Py.__bool__ «legacy») then Py.__eq__ (Py.Str.strip «config».«inference».«api_key») «legacy» else pure false) else pure false)) then
+  if (← (do if (← (do let __v50 ← Py.__bool__ «override»; pure ((!__v50)))) then (do if (← Py.__bool__ «legacy») then Py.__eq__ (Py.Str.strip «config».«inference».«api_key») «legacy» else pure false) else pure false)) then
     let _ ← Py.«logic».«config».«_check_key» «legacy» "inference.api_key"
   return (← Py.«logic».«config».«_withhold_key_from_workspace_address» «config» «root» «resolved»)
 

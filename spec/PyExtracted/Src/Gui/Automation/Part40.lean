@@ -110,11 +110,15 @@ def Py.«logic».«session».«TurnStream».«turn» («self» : Py.Value) : Py.
 
 def Py.«logic».«config».«own_config_file» («config_path» : Py.Value) («workspace_root» : Py.Value) : Py.M Py.Value := do
   let mut «user_paths» : (List Py.Value) := default
+  let mut «found» : Py.Value := default
   let mut «target» : Py.Value := default
   «user_paths» := (← (do let __b4 ← (do let __v1 ← Py.«logic».«config».«config_search_paths»; pure ((Py.List.slice __v1 none (some (-1))))); (do if (← Py.__bool__ __b4) then pure __b4 else (do let __v3 ← (do let __v2 ← Py.«logic».«user_config».«user_config_dir»; Py.ext "pathlib.Path.__truediv__" [__v2, (Py.toValue (Py.«logic».«config».«CONFIG_FILENAME» : String))]); pure ([__v3])))))
-  «target» := (← (do let __v7 ← (do let __v6 ← (do if (← Py.__bool__ «config_path») then pure «config_path» else (do let __b5 ← Py.«logic».«config».«find_config_file»; (do if (← Py.__bool__ __b5) then pure __b5 else Py.List.getItem «user_paths» 0))); Py.ext "pathlib.Path" [__v6]); Py.ext "pathlib.Path.expanduser" [__v7]))
+  «found» := (← Py.«logic».«config».«find_config_file»)
+  if ((!«found».isNone) && (!(«user_paths».contains «found»))) then
+    «found» := Py.Value.none
+  «target» := (← (do let __v6 ← (do let __v5 ← (do if (← Py.__bool__ «config_path») then pure «config_path» else (do if (← Py.__bool__ «found») then pure «found» else Py.List.getItem «user_paths» 0)); Py.ext "pathlib.Path" [__v5]); Py.ext "pathlib.Path.expanduser" [__v6]))
   if (← Py.«logic».«config».«_is_workspace_file» «target» «workspace_root» []) then
-    (do let __x0 ← (do let __v9 ← (do let __v8 ← Py.ext "pathlib.Path.__str__" [«target»]; (Py.fromValue __v8 : Py.M String)); pure (("AutoSE is using " ++ __v9 ++ ", a file in the workspace, so the dashboard does not change settings in it. Start AutoSE without --config, or with your own file."))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+    (do let __x0 ← (do let __v8 ← (do let __v7 ← Py.ext "pathlib.Path.__str__" [«target»]; (Py.fromValue __v7 : Py.M String)); pure (("AutoSE is using " ++ __v8 ++ ", a file in the workspace, so the dashboard does not change settings in it. Start AutoSE without --config, or with your own file."))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   return «target»
 
 def Py.«logic».«config».«_apply_environment» («config» : Py.«logic».«config».«AutoSEConfig») («api_key» : (Option String)) («file_base_url» : String) : Py.M Py.«logic».«config».«AutoSEConfig» := do
@@ -242,9 +246,3 @@ def Py.«logic».«diagnostics».«_probe_configured» [Py.Funcs] («config» : 
     else
       throw __e3
   return (some ({ «provider» := «settings».«provider», «base_url» := «settings».«base_url», «reachable» := true, «models» := «models», «error» := "", «description» := "" } : Py.«logic».«inference».«discovery».«DetectedRuntime»))
-
-def Py.«logic».«common».«changes».«ChangeJournal».«from_changes» («workspace» : Py.«logic».«common».«workspace».«Workspace») («changes» : (List Py.«logic».«common».«changes».«FileChange»)) («kwargs» : (Py.Dict String Py.Value)) : Py.M Py.Value := do
-  let mut «journal» : Py.Value := default
-  «journal» := (← (do let __o ← Py.alloc "logic.common.changes.ChangeJournal"; let _ ← (do let __s ← Py.bindArgs "__init__" [{ name := "workspace", kind := .posOrKw, dflt := none }, { name := "max_snapshot_bytes", kind := .kwOnly, dflt := some (Py.toValue (Py.«logic».«settings».«DEFAULT» : Py.«logic».«settings».«Default»)) }, { name := "max_tracked_files", kind := .kwOnly, dflt := some (Py.toValue (Py.«logic».«settings».«DEFAULT» : Py.«logic».«settings».«Default»)) }] ([(Py.toValue («workspace» : Py.«logic».«common».«workspace».«Workspace»))]) ((«kwargs».entries.map fun (k, v) => (k, Py.toValue v))); Py.«logic».«common».«changes».«ChangeJournal».«__init__» __o (← (Py.fromValue (__s.getD 0 Py.Value.none) : Py.M Py.«logic».«common».«workspace».«Workspace»)) (← (Py.fromValue (__s.getD 1 Py.Value.none) : Py.M Py.Value)) (← (Py.fromValue (__s.getD 2 Py.Value.none) : Py.M Py.Value)) : Py.M Unit); pure __o))
-  Py.setAttr «journal» "_changes" (Py.toValue ((Py.Dict.ofList («changes».map (fun «change» => («change».«path», «change»)))) : (Py.Dict String Py.«logic».«common».«changes».«FileChange»)))
-  return «journal»

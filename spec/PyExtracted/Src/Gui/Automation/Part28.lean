@@ -36,9 +36,9 @@ def Py.«logic».«followups».«_pick» («candidates» : (List Py.«logic».«
     if Py.truthy (Py.setInter (fun x y => x == y) «keys» «seen») then
       continue
     «seen» := (Py.dedup («seen» ++ «keys»))
-    «chosen» := «chosen» ++ [({ «label» := «label», «prompt» := «prompt» } : Py.«logic».«followups».«FollowUp»)]
-    if (← (do let __v5 ← Py.len «chosen»; let __v6 ← (do let __v4 ← Py.«logic».«settings».«setting» "followups.max_follow_ups" (Py.toValue (Py.«logic».«followups».«MAX_FOLLOW_UPS» : Int)) (Py.toValue (Py.«logic».«settings».«DEFAULT» : Py.«logic».«settings».«Default»)); (Py.fromValue __v4 : Py.M Int)); pure ((← Py.__eq__ __v5 __v6)))) then
+    if (← (do let __v5 ← Py.len «chosen»; let __v6 ← (do let __v4 ← Py.«logic».«settings».«setting» "followups.max_follow_ups" (Py.toValue (Py.«logic».«followups».«MAX_FOLLOW_UPS» : Int)) (Py.toValue (Py.«logic».«settings».«DEFAULT» : Py.«logic».«settings».«Default»)); (Py.fromValue __v4 : Py.M Int)); pure (decide (__v5 ≥ __v6)))) then
       break
+    «chosen» := «chosen» ++ [({ «label» := «label», «prompt» := «prompt» } : Py.«logic».«followups».«FollowUp»)]
   return «chosen»
 
 def Py.«logic».«automation».«TrustFile».«allows» («self» : Py.Value) («command» : String) : Py.M Bool := do

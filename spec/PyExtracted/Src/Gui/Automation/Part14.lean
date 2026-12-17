@@ -8,6 +8,7 @@ import PyExtracted.Src.Logic.Inference.Catalog
 import PyExtracted.Src.Logic.Inference.Context_advice
 import PyExtracted.Src.Logic.Inference.Settings
 import PyExtracted.Src.Logic.Inference.Types
+import PyExtracted.Src.Logic.Settings
 import PyExtracted.Src.Gui.Automation.Part00
 import PyExtracted.Src.Gui.Automation.Part01
 
@@ -200,6 +201,7 @@ instance : Py.FromValue Py.«logic».«persistence».«TurnRecord» where
 
 def Py.«logic».«session».«adopt_context_window» («inference» : Py.«logic».«inference».«settings».«InferenceSettings») («info» : (Option Py.«logic».«inference».«catalog».«ModelInfo»)) («explicit» : (Option Int)) : Py.M (Py.«logic».«inference».«settings».«InferenceSettings» × (Option Py.«logic».«inference».«catalog».«ModelInfo»)) := do
   let mut «maximum» : (Option Int) := default
+  let mut «comfortable» : Int := default
   let mut «window» : Int := default
   let mut «observed» : Bool := default
   if (← (do let __v1 ← Py.«logic».«session».«serves_requested_window» «inference».«provider»; pure ((!__v1)))) then
@@ -209,19 +211,20 @@ def Py.«logic».«session».«adopt_context_window» («inference» : Py.«logi
       return (← (do let __t4 ← (do let __v3 ← Py.«logic».«inference».«settings».«InferenceSettings».«with_context_limit» «inference» (some (Py.narrow ((Py.narrow «info»).«context_length»))); pure ((__v3, (Py.narrow «info»)))); pure (__t4.1, (some __t4.2))))
     return («inference», «info»)
   «maximum» := (if «info».isSome then (Py.narrow «info»).«max_context_length» else none)
+  «comfortable» := (← (do let __v5 ← Py.«logic».«settings».«setting» "inference.comfortable_context_tokens" (Py.toValue (Py.«logic».«inference».«context_advice».«COMFORTABLE_CONTEXT_TOKENS» : Int)) (Py.toValue (Py.«logic».«settings».«DEFAULT» : Py.«logic».«settings».«Default»)); (Py.fromValue __v5 : Py.M Int)))
   if (← Py.__bool__ «explicit») then
     «window» := (Py.narrow «explicit»)
   else
-    if (← (do if «info».isSome then (do let __v5 ← Py.__bool__ ((Py.narrow «info»).«context_length»); pure ((__v5 && (decide ((Py.narrow ((Py.narrow «info»).«context_length»)) ≥ Py.«logic».«inference».«context_advice».«COMFORTABLE_CONTEXT_TOKENS»))))) else pure false)) then
+    if (← (do if «info».isSome then (do let __v6 ← Py.__bool__ ((Py.narrow «info»).«context_length»); pure ((__v6 && (decide ((Py.narrow ((Py.narrow «info»).«context_length»)) ≥ «comfortable»))))) else pure false)) then
       «window» := (Py.narrow ((Py.narrow «info»).«context_length»))
     else
-      «window» := Py.«logic».«inference».«context_advice».«COMFORTABLE_CONTEXT_TOKENS»
+      «window» := «comfortable»
   if (← Py.__bool__ «maximum») then
     «window» := (min «window» (Py.narrow «maximum»))
   if «info».isNone then
-    return (← (do let __t7 ← (do let __v6 ← Py.«logic».«inference».«settings».«InferenceSettings».«with_context_limit» «inference» (some «window»); pure ((__v6, ()))); pure (__t7.1, none)))
+    return (← (do let __t8 ← (do let __v7 ← Py.«logic».«inference».«settings».«InferenceSettings».«with_context_limit» «inference» (some «window»); pure ((__v7, ()))); pure (__t8.1, none)))
   «observed» := (← (do if (Py.narrow «info»).«context_length_measured» then Py.__eq__ ((Py.narrow «info»).«context_length») (some «window») else pure false))
-  return (← (do let __t9 ← (do let __v8 ← Py.«logic».«inference».«settings».«InferenceSettings».«with_context_limit» «inference» (some «window»); pure ((__v8, { (Py.narrow «info») with «context_length» := (some «window»), «context_length_measured» := true, «gpu_fraction» := (if «observed» then (Py.narrow «info»).«gpu_fraction» else none) }))); pure (__t9.1, (some __t9.2))))
+  return (← (do let __t10 ← (do let __v9 ← Py.«logic».«inference».«settings».«InferenceSettings».«with_context_limit» «inference» (some «window»); pure ((__v9, { (Py.narrow «info») with «context_length» := (some «window»), «context_length_measured» := true, «gpu_fraction» := (if «observed» then (Py.narrow «info»).«gpu_fraction» else none) }))); pure (__t10.1, (some __t10.2))))
 
 instance : Py.PyObject Py.«logic».«persistence».«QueuedRequest» where
   typeName := "QueuedRequest"

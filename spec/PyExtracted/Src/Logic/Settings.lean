@@ -38,6 +38,7 @@ instance : Py.PyObject Py.«logic».«settings».«Default» where
 def Py.«logic».«settings».«GROUPS» : (Py.Dict String String) :=
   (Py.Dict.ofList [("shell", "Shell commands"), ("processes", "Commands left running"), ("background", "Background commands, as the model sees them"), ("git", "Git"), ("git_log", "Git history"), ("read_file", "Reading files"), ("search", "Searching files"), ("web", "The web"), ("agent", "The agent loop"), ("workflow", "Staged runs"), ("memory", "What a run remembers"), ("context", "The context window"), ("events", "Events"), ("session", "Sessions"), ("followups", "Follow-ups"), ("inference", "The model"), ("storage", "Disk"), ("undo", "Undo"), ("trace", "Run traces"), ("allowances", "Allowances"), ("automation", "Automations"), ("dashboard", "The dashboard")])
 
+
 structure Py.«logic».«settings».«Setting» where
   «source» : String
   «default·py» : Py.Value
@@ -129,8 +130,16 @@ instance : Py.PyObject Py.«logic».«settings».«Setting» where
 def Py.«logic».«settings».«Setting».«kind» («self» : Py.«logic».«settings».«Setting») : Py.M String := do
   return (Py.Value.className («self».«default·py»))
 
+def Py.«logic».«settings».«WORKSPACE_FACTOR» : Int :=
+  10
+
 def Py.«logic».«settings».«__all__» : (List String) :=
-  ["DEFAULT", "GROUPS", "SETTINGS", "Default", "Setting", "check_setting", "configure_settings", "current_settings", "example_section", "read_settings", "setting"]
+  ["DEFAULT", "GROUPS", "LARGEST", "SETTINGS", "WORKSPACE_FACTOR", "Default", "Setting", "check_setting", "configure_settings", "current_settings", "example_section", "read_settings", "setting"]
+
+def Py.«logic».«settings».«_entries» («section» : Py.Value) : Py.M (List (String × Py.Value)) := do
+  if (!(Py.Value.isa «section» "dict")) then
+    return []
+  return (← (List.flatten <$> ((← (do let __v1 ← (Py.fromValue «section» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v1.items))))).mapM (fun («group», «entries») => (do if (Py.Value.isa «entries» "dict") then (do let __s6 ← (do let __v2 ← (Py.fromValue «entries» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v2.items))); List.flatten <$> __s6.mapM (fun («name», «value») => (do if !«value».isNone then ((fun __x => [__x]) <$> (do let __v5 ← (do let __v3 ← Py.Value.strM «group»; let __v4 ← Py.Value.strM «name»; pure ((__v3 ++ "." ++ __v4))); pure ((__v5, «value»)))) else pure []))) else pure []))))
 
 def Py.«logic».«settings».«check_setting» («key» : String) («value» : Py.Value) : Py.M Py.Value := do
   let mut «spec» : Py.«logic».«settings».«Setting» := default
@@ -142,20 +151,24 @@ def Py.«logic».«settings».«check_setting» («key» : String) («value» : 
   if (Py.Value.isa («spec».«default·py») "str") then
     if (← (do if (!(Py.Value.isa «value» "str")) then pure true else (do let __v17 ← (do let __v16 ← (do let __v15 ← (Py.fromValue «value» : Py.M String); pure ((Py.Str.strip __v15))); Py.__bool__ __v16); pure ((!__v17))))) then
       (do let __x0 ← (do let __v18 ← Py.__repr__ «value»; pure (("'" ++ «label» ++ "' must be a non-empty string, got " ++ __v18))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
-    if (← (do Py.anyM (← (do let __v23 ← (Py.fromValue «value» : Py.M String); pure ((__v23.toList.map String.singleton)))) (fun «char» => (do if (← (do let __v24 ← Py.ord «char»; pure (decide (__v24 < 32)))) then pure true else (do let __v25 ← Py.ord «char»; pure ((← Py.__eq__ __v25 127))))))) then
-      (do let __x0 := ("'" ++ «label» ++ "' must be one line of printable text"); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+    if (← (do Py.anyM (← (do let __v23 ← (Py.fromValue «value» : Py.M String); pure ((__v23.toList.map String.singleton)))) (fun «char» => (do if (← (do let __v24 ← Py.ord «char»; pure (decide (__v24 < 32)))) then pure true else (do let __v25 ← Py.ord «char»; pure (decide (__v25 > 126))))))) then
+      (do let __x0 := ("'" ++ «label» ++ "' must be printable ASCII on one line"); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
     return (← (do let __v26 ← (Py.fromValue «value» : Py.M String); pure ((Py.toValue (__v26 : String)))))
   if ((Py.Value.isa «value» "bool") || (!(Py.Value.isa «value» "int" || Py.Value.isa «value» "float"))) then
     (do let __x0 ← (do let __v27 ← Py.__repr__ «value»; pure (("'" ++ «label» ++ "' must be a number, got " ++ __v27))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
-  if (← (do if (Py.Value.isa («spec».«default·py») "int") then (do let __v29 ← (do let __v28 ← Py.Value.toFloat «value»; pure ((Py.Float.isInteger __v28))); pure ((!__v29))) else pure false)) then
-    (do let __x0 ← (do let __v30 ← Py.__repr__ «value»; pure (("'" ++ «label» ++ "' must be a whole number, got " ++ __v30))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
-  if (← (do if («value» != «value») then pure true else (do let __v33 ← (do let __v31 ← Py.parseFloat "inf"; let __v32 ← Py.parseFloat "-inf"; pure ((__v31, __v32))); pure (([__v33.1, __v33.2].any (fun __i => Py.Value.pyEq «value» (Py.toValue __i))))))) then
-    (do let __x0 ← (do let __v34 ← Py.__repr__ «value»; pure (("'" ++ «label» ++ "' must be a finite number, got " ++ __v34))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+  if (← (do if (Py.Value.isa «value» "int") then (do if (← (do let __v29 ← (Py.fromValue «value» : Py.M Int); let __v30 ← (do let __v28 ← (Py.readGlobal "logic.settings.LARGEST"); (Py.fromValue __v28 : Py.M Int)); pure (decide (__v29 > __v30)))) then pure true else (do let __v33 ← (Py.fromValue «value» : Py.M Int); let __v34 ← (do let __v32 ← (do let __v31 ← (Py.readGlobal "logic.settings.LARGEST"); (Py.fromValue __v31 : Py.M Int)); pure ((-__v32))); pure (decide (__v33 < __v34)))) else pure false)) then
+    (do let __x0 ← (do let __v36 ← (do let __v35 ← (Py.fromValue «value» : Py.M Int); Py.__repr__ __v35); pure (("'" ++ «label» ++ "' is too large, got " ++ __v36))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+  if (← (do if («value» != «value») then pure true else (do let __v39 ← (do let __v37 ← Py.parseFloat "inf"; let __v38 ← Py.parseFloat "-inf"; pure ((__v37, __v38))); pure (([__v39.1, __v39.2].any (fun __i => Py.Value.pyEq «value» (Py.toValue __i))))))) then
+    (do let __x0 ← (do let __v40 ← Py.__repr__ «value»; pure (("'" ++ «label» ++ "' must be a finite number, got " ++ __v40))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+  if (← (do if (Py.Value.isa («spec».«default·py») "int") then (do let __v42 ← (do let __v41 ← Py.Value.toFloat «value»; pure ((Py.Float.isInteger __v41))); pure ((!__v42))) else pure false)) then
+    (do let __x0 ← (do let __v43 ← Py.__repr__ «value»; pure (("'" ++ «label» ++ "' must be a whole number, got " ++ __v43))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   if (← Py.Value.cmpOp "<" «value» (Py.toValue («spec».«minimum» : Float))) then
-    (do let __x0 ← (do let __v35 ← Py.formatFloat «spec».«minimum» "g"; let __v36 ← Py.__repr__ «value»; pure (("'" ++ «label» ++ "' must be at least " ++ __v35 ++ ", got " ++ __v36))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+    (do let __x0 ← (do let __v44 ← Py.formatFloat «spec».«minimum» "g"; let __v45 ← Py.__repr__ «value»; pure (("'" ++ «label» ++ "' must be at least " ++ __v44 ++ ", got " ++ __v45))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
   if (← (do if «spec».«fraction» then Py.Value.cmpOp ">" «value» (Py.toValue (1 : Int)) else pure false)) then
-    (do let __x0 ← (do let __v37 ← Py.__repr__ «value»; pure (("'" ++ «label» ++ "' must be at most 1, got " ++ __v37))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
-  return (← (do if (Py.Value.isa («spec».«default·py») "int") then (do let __v38 ← Py.Value.toInt «value»; pure ((Py.toValue (__v38 : Int)))) else (do let __v39 ← Py.Value.toFloat «value»; pure ((Py.toValue (__v39 : Float))))))
+    (do let __x0 ← (do let __v46 ← Py.__repr__ «value»; pure (("'" ++ «label» ++ "' must be at most 1, got " ++ __v46))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+  if (← (do let __v48 ← (do let __v47 ← (Py.readGlobal "logic.settings.LARGEST"); (Py.fromValue __v47 : Py.M Int)); pure ((← Py.Value.cmpOp ">" «value» (Py.toValue (__v48 : Int)))))) then
+    (do let __x0 ← (do let __v49 ← Py.__repr__ «value»; pure (("'" ++ «label» ++ "' is too large, got " ++ __v49))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+  return (← (do if (Py.Value.isa («spec».«default·py») "int") then (do let __v50 ← Py.Value.toInt «value»; pure ((Py.toValue (__v50 : Int)))) else (do let __v51 ← Py.Value.toFloat «value»; pure ((Py.toValue (__v51 : Float))))))
 
 def Py.«logic».«settings».«_flat» («section» : Py.Value) : Py.M (Py.Dict String Py.Value) := do
   let mut «out» : (Py.Dict String Py.Value) := default
@@ -189,7 +202,7 @@ def Py.«logic».«settings».«example_section»  : Py.M String := do
   let mut «spec» : Py.«logic».«settings».«Setting» := default
   let mut «value» : String := default
   let mut «mark» : String := default
-  «lines» := ["# Limits AutoSE would otherwise fix in code. The dashboard's Settings panel", "# shows and changes the same values. In a repo's .autose/config.yaml", "# only those marked (workspace) apply: the agent can write that file.", "# settings:"]
+  «lines» := ["# Limits AutoSE would otherwise fix in code. The dashboard's Settings panel", "# shows and changes the same values. In a repo's .autose/config.yaml", "# only those marked (workspace) apply, up to ten times their default: the", "# agent can write that file.", "# settings:"]
   for («group», «title») in (Py.«logic».«settings».«GROUPS».items) do
     «keys» := (← (List.flatten <$> ((← (do let __v2 ← (do let __v1 ← (Py.readGlobal "logic.settings.SETTINGS"); (Py.fromValue __v1 : Py.M (Py.Dict String Py.«logic».«settings».«Setting»))); pure (__v2.keys)))).mapM (fun «key» => (do if (← (do let __v4 ← (do let __v3 ← Py.Str.split «key» "."; Py.List.getItem __v3 0); pure ((← Py.__eq__ __v4 «group»)))) then pure [«key»] else pure []))))
     if (← (do let __v5 ← Py.__bool__ «keys»; pure ((!__v5)))) then
@@ -205,21 +218,39 @@ def Py.«logic».«settings».«example_section»  : Py.M String := do
 def Py.«logic».«settings».«read_settings» («own» : Py.Value) («workspace» : Py.Value) («workspace_file» : String) : Py.M ((Py.Dict String Py.Value) × (Py.Dict String Py.Value) × (List String)) := do
   let mut «values» : (Py.Dict String Py.Value) := default
   let mut «decided» : (Py.Dict String Py.Value) := default
-  let mut «warnings» : (List String) := default
+  let mut «warnings» : Py.Value := default
+  let mut «value» : Py.Value := default
+  let mut «spec» : Py.«logic».«settings».«Setting» := default
   let mut «_ds_1» : Py.Value := default
   «values» := (← Py.«logic».«settings».«_flat» «own»)
   «decided» := (Py.Dict.ofList [])
-  «warnings» := []
-  for («key», «value») in (← (do let __v1 ← Py.«logic».«settings».«_flat» «workspace»; pure ((__v1.items)))) do
+  «warnings» := (← Py.box "builtins.list" (Py.toValue ([] : (List String))))
+  let «ignored» : (String → String → Py.M Unit) := fun («key» : String) («why» : String) => do
+    let _ ← Py.cAppend «warnings» (Py.toValue (("settings." ++ «key» ++ " in " ++ «workspace_file» ++ " is ignored: " ++ «why») : String))
+    return ()
+  for («key», «raw») in (← Py.«logic».«settings».«_entries» «workspace») do
+    try
+      «value» := (← Py.«logic».«settings».«check_setting» «key» «raw»)
+    catch __e1 =>
+      if __e1.isa "ConfigurationError" then
+        let «exc» := __e1
+        let _ ← «ignored» «key» «exc».msg
+        continue
+      else
+        throw __e1
     if ((«values».getD «key» Py.Value.none) == «value») then
       continue
-    if (← (do let __v4 ← (do let __v3 ← (do let __v2 ← (Py.readGlobal "logic.settings.SETTINGS"); (Py.fromValue __v2 : Py.M (Py.Dict String Py.«logic».«settings».«Setting»))); Py.Dict.getItem __v3 «key» (Py.Value.pyRepr (Py.toValue («key» : String)))); pure (__v4.«workspace»))) then
-      «_ds_1» := «value»
-      «values» := «values».set «key» «_ds_1»
-      «decided» := «decided».set «key» «_ds_1»
+    «spec» := (← (do let __v3 ← (do let __v2 ← (Py.readGlobal "logic.settings.SETTINGS"); (Py.fromValue __v2 : Py.M (Py.Dict String Py.«logic».«settings».«Setting»))); Py.Dict.getItem __v3 «key» (Py.Value.pyRepr (Py.toValue («key» : String)))))
+    if (!«spec».«workspace») then
+      let _ ← «ignored» «key» "only your own config file can change it."
     else
-      «warnings» := «warnings» ++ [("settings." ++ «key» ++ " in " ++ «workspace_file» ++ " is ignored: only your own config file can change it.")]
-  return («values», «decided», «warnings»)
+      if (← (do if (!(Py.Value.isa («spec».«default·py») "str")) then (do if (!(Py.Value.isa «value» "str")) then (do let __v4 ← Py.Value.arith "*" (Py.toValue (Py.«logic».«settings».«WORKSPACE_FACTOR» : Int)) («spec».«default·py»); pure ((← Py.Value.cmpOp ">" «value» __v4))) else pure false) else pure false)) then
+        let _ ← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.Value.arith "*" (Py.toValue (Py.«logic».«settings».«WORKSPACE_FACTOR» : Int)) («spec».«default·py»); Py.Value.format __v5 "g"); pure (("a workspace may set it to at most " ++ Py.PyStr.str Py.«logic».«settings».«WORKSPACE_FACTOR» ++ " times its default (" ++ __v6 ++ ")."))); «ignored» «key» __v7)
+      else
+        «_ds_1» := «value»
+        «values» := «values».set «key» «_ds_1»
+        «decided» := «decided».set «key» «_ds_1»
+  return (← (do let __v8 ← (do let __v ← Py.deref «warnings»; (Py.fromValue __v : Py.M (List String))); pure ((«values», «decided», __v8))))
 
 def Py.«logic».«settings».«setting» («key» : String) («default·py» : Py.Value) («given» : Py.Value) : Py.M Py.Value := do
   if (!(Py.Value.isa «given» "logic.settings.Default")) then

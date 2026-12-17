@@ -953,3 +953,32 @@ def test_the_panel_will_not_write_a_file_the_workspace_brought(world, tmp_path):
     with pytest.raises(BridgeError, match="a file in the workspace"):
         bridge.change_setting("setting", "git.timeout_seconds", 45)
     assert "settings" not in inside.read_text(encoding="utf-8")
+
+
+def test_the_dashboard_checks_automations_as_often_as_the_setting_says(world):
+    from logic.settings import configure_settings
+
+    configure_settings({"automation.tick_seconds": 5.0})
+    bridge = SessionBridge(world["bridge"]._config, default_tier="spark")
+    assert bridge._runner._interval == 5.0
+
+
+def test_a_change_that_does_not_load_leaves_your_file_as_it_was(world, monkeypatch):
+    from gui import bridge as bridge_module
+    from logic.errors import ConfigurationError
+
+    path = user_config_file()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("# mine\nsettings:\n  git:\n    timeout_seconds: 40\n", encoding="utf-8")
+    real, calls = bridge_module.load_config, []
+
+    def failing_once(*args, **kwargs):
+        calls.append(args)
+        if len(calls) == 1:
+            raise ConfigurationError("the sandbox section is broken")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(bridge_module, "load_config", failing_once)
+    with pytest.raises(BridgeError, match="the sandbox section is broken"):
+        world["bridge"].change_setting("setting", "git.timeout_seconds", 75)
+    assert path.read_text(encoding="utf-8") == "# mine\nsettings:\n  git:\n    timeout_seconds: 40\n"

@@ -195,13 +195,14 @@ def settingsVal (j : Json) : Except String Providers.Settings.Val := do
   match ← j.getObjValAs? String "t" with
   | "num" =>
     let h ← j.getObjValAs? Int "h"
+    let isInt ← j.getObjValAs? Bool "is_int"
     let whole ← j.getObjValAs? Bool "whole"
     let finite ← j.getObjValAs? Bool "finite"
-    return .num h whole finite
+    return .num h isInt whole finite
   | "str" =>
     let blank ← j.getObjValAs? Bool "blank"
-    let control ← j.getObjValAs? Bool "control"
-    return .str blank control
+    let notAscii ← j.getObjValAs? Bool "not_ascii"
+    return .str blank notAscii
   | "bool" => return .bool
   | _ => return .other
 
@@ -212,7 +213,8 @@ def settingsSpec (j : Json) : Except String Providers.Settings.Spec := do
 
 def refusalName : Providers.Settings.Refusal → String
   | .unknown => "unknown" | .notText => "not_text" | .notOneLine => "not_one_line"
-  | .notNumber => "not_number" | .notWhole => "not_whole" | .notFinite => "not_finite"
+  | .notNumber => "not_number" | .tooLarge => "too_large" | .notWhole => "not_whole"
+  | .notFinite => "not_finite"
   | .belowMinimum => "below_minimum" | .aboveOne => "above_one"
 
 def eval (j : Json) : Except String Json := do
@@ -762,9 +764,14 @@ def eval (j : Json) : Except String Json := do
     return toJson ((Providers.Settings.checkSetting specs (← getStr j "key")
       (← settingsVal (← j.getObjVal? "value"))).map refusalName)
   | "settings_read" =>
-    let ok ← getStrs j "ok"
-    let r := Providers.Settings.readSettings (fun k => ok.contains k) (← settingsPairs j "own")
-      (← settingsPairs j "workspace")
+    let caps ← settingsPairs j "caps"
+    let arr ← j.getObjValAs? (Array (Array Json)) "workspace"
+    let ws ← arr.toList.mapM fun kv => do
+      let v : Option Int := match (kv[1]!).getInt? with | .ok i => some i | .error _ => none
+      return ((← (kv[0]!).getStr?), v)
+    let r := Providers.Settings.readSettings
+      (fun k v => match caps.lookup k with | some c => decide (v ≤ c) | none => false)
+      (← settingsPairs j "own") ws
     return Json.mkObj [("values", toJson (r.values.map fun (k, v) => (k, v))),
       ("decided", toJson (r.decided.map fun (k, v) => (k, v))), ("warnings", toJson r.warnings)]
   | "providers_cloud_window" => Providers.SessionJson.evalFn "providers_cloud_window" j

@@ -517,6 +517,35 @@ def test_git_s_credential_store_is_hidden_wherever_git_reads_it(tmp_path, monkey
     assert kind(home / ".config" / "git" / "config") == sandbox.RO  # still shown: git's settings
 
 
+@pytest.mark.parametrize("variable", ["", "UV_CREDENTIALS_DIR", "UV_DATA_DIR", "XDG_DATA_HOME"])
+def test_uv_s_saved_passwords_are_hidden_though_its_tools_are_shown(tmp_path, monkeypatch, variable):
+    # `~/.local/share/uv` is shown (the Python builds and tools uv installed);
+    # the passwords `uv auth login` keeps in it, or wherever uv is told to, are not.
+    home, elsewhere = tmp_path / "home", tmp_path / "elsewhere"
+    store = {
+        "": home / ".local" / "share" / "uv" / "credentials",
+        "UV_CREDENTIALS_DIR": elsewhere,
+        "UV_DATA_DIR": elsewhere / "credentials",
+        "XDG_DATA_HOME": elsewhere / "uv" / "credentials",
+    }[variable]
+    for folder in (home / ".local" / "share" / "uv" / "python", home / "ws", store):
+        folder.mkdir(parents=True, exist_ok=True)
+    (store / "credentials.toml").write_text('[[credential]]\npassword = "token"\n')
+    monkeypatch.setenv("HOME", str(home))
+    for name in ("UV_CREDENTIALS_DIR", "UV_DATA_DIR", "XDG_DATA_HOME"):
+        monkeypatch.delenv(name, raising=False)
+    if variable:
+        monkeypatch.setenv(variable, str(elsewhere))
+    monkeypatch.setattr(sandbox, "_account_home", lambda: "")
+    table = sandbox.table_for(home / "ws", SandboxSettings(expose=(str(home), str(elsewhere))))
+
+    def kind(path):
+        return sandbox.resolve_mount(table, os.path.realpath(path)).kind
+
+    assert kind(store / "credentials.toml") == sandbox.HIDE
+    assert kind(home / ".local" / "share" / "uv" / "python") == sandbox.RO
+
+
 @needs_sandbox
 def test_a_command_cannot_read_git_s_credential_store(machine, check_off):
     # The home directory is shown (the fixture exposes it); the store is hidden

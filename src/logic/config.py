@@ -167,11 +167,15 @@ def config_search_paths() -> tuple[Path, ...]:
 
 def own_config_file(config_path: str | Path | None, workspace_root: Path) -> Path:
     """The config file the dashboard's Settings panel writes to: the one
-    AutoSE was started with, or the first in :func:`config_search_paths`, or the
-    per-user file when there is none yet. ``ConfigurationError`` when that is
-    a file the workspace brought: it may not set most settings (DR-021)."""
+    AutoSE was started with, else the user's own (``AUTOSE_CONFIG``, or the
+    per-user file, which is created if there is none yet). ``ConfigurationError``
+    when AutoSE was started with a file the workspace brought: it may not set
+    most settings (DR-021)."""
     user_paths = config_search_paths()[:-1] or (user_config_dir() / CONFIG_FILENAME,)
-    target = Path(config_path or find_config_file() or user_paths[0]).expanduser()
+    found = find_config_file()
+    if found is not None and found not in user_paths:
+        found = None  # the workspace's own file, found by the search: not the user's
+    target = Path(config_path or found or user_paths[0]).expanduser()
     if _is_workspace_file(target, workspace_root):
         raise ConfigurationError(
             f"AutoSE is using {target}, a file in the workspace, so the dashboard does not "
@@ -251,10 +255,15 @@ def load_config(
     if not ignored and document.get("sandbox") != machine_sandbox:
         ignored = (f"The sandbox section in {root / WORKSPACE_CONFIG_PATH} is ignored: only "
                    "your own config file can change the sandbox.",)
+    # The file a workspace's settings came from: its own, or the one AutoSE was
+    # started with when that is in the workspace too (the two are merged).
+    settings_file = str(root / WORKSPACE_CONFIG_PATH)
+    if in_workspace and str(resolved) != settings_file:
+        settings_file = f"{resolved} or {settings_file}"
     settings, from_workspace, settings_ignored = read_settings(
         own_settings,
         document.get("settings") if document.get("settings") != own_settings else None,
-        str(resolved if in_workspace else root / WORKSPACE_CONFIG_PATH),
+        settings_file,
     )
     document = {
         key: value

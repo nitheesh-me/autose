@@ -8,6 +8,8 @@ namespace Py.Harness
 def part14 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : List Py.Obj)
     (globals : List (String × Py.Value)) : Option (Except String Json) :=
   match fn with
+  | "tui.render.thinking_summary" => some (do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; pure (runM (Py.«tui».«render».«thinking_summary» a0 a1 a2) oracle heap globals))
+  | "tui.render.tier_table" => some (do let a0 ← arg args 0; pure (runM (Py.«tui».«render».«tier_table» a0) oracle heap globals))
   | "tui.render.tool_line" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«tui».«render».«tool_line» a0 a1) oracle heap globals))
   | "tui.render.tool_table" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«tui».«render».«tool_table» a0 a1) oracle heap globals))
   | "tui.render.undo_note" => some (do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; pure (runM (Py.«tui».«render».«undo_note» a0 a1 a2) oracle heap globals))
