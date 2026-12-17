@@ -43,7 +43,6 @@ from ..common.events import Event, EventSink
 from ..common.memory import ArtifactTooLargeError, RequestMemory
 from ..common.tool_output import BoundedToolOutput, FileToolOutputStore
 from ..common.tools.filesystem import read_inside
-from ..common.workspace import Workspace
 from ..errors import (
     ContextBudgetError,
     IterationBudgetExhausted,
@@ -1453,7 +1452,7 @@ def _as_sentence(text: str) -> str:
     return text + "."
 
 
-def _keep_checks(workspace: Workspace, kept: dict[str, str]) -> None:
+def _keep_checks(workspace, kept: dict[str, str]) -> None:
     """Remember the check scripts this validation pass wrote."""
     try:
         if scratch_is_link(workspace):
@@ -1483,7 +1482,7 @@ def _keep_checks(workspace: Workspace, kept: dict[str, str]) -> None:
         pass
 
 
-def _restore_checks(workspace: Workspace, kept: dict[str, str]) -> bool:
+def _restore_checks(workspace, kept: dict[str, str]) -> bool:
     """Put earlier passes' check scripts back; say whether any were restored."""
     if not kept:
         return False
@@ -1518,7 +1517,7 @@ def _write_fresh(path, content: str) -> None:
         handle.write(content)
 
 
-def _remove_scratch(workspace: Workspace) -> None:
+def _remove_scratch(workspace) -> None:
     """Delete the validate stage's scratch scripts so they never ship.
 
     Only a real directory is removed. A `.autose-scratch` that is a link is

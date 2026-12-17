@@ -163,7 +163,7 @@ def _history_tuning(exchanges: int, summary: int = 2_000) -> Tuning:
 
 
 def test_a_failed_summary_says_the_exchange_was_dropped(scripted, tmp_path):
-    """DR-004.c4 (#27): the dropped exchange is reported as an event, not lost silently."""
+    """DR-004 (#27): the dropped exchange is reported as an event, not lost silently."""
     events = RecordingEventSink()
     session = _session(
         scripted,
@@ -207,7 +207,7 @@ def test_a_long_summary_error_is_reported_on_one_line(scripted, tmp_path):
 
 
 def test_an_empty_summary_is_a_failed_one(scripted, tmp_path):
-    """DR-004.c4: an empty reply is not taken as the summary; it erases nothing and is reported."""
+    """DR-004: an empty reply is not taken as the summary; it erases nothing and is reported."""
     events = RecordingEventSink()
     session = _session(
         scripted,
@@ -239,7 +239,7 @@ def test_a_drop_the_configuration_asked_for_is_not_reported(scripted, tmp_path):
 
 
 def test_a_summary_cut_short_by_ctrl_c_is_a_reported_drop_and_the_turn_is_saved(scripted, tmp_path):
-    """DR-004.c4 (#129): a second ctrl-c in the summary request is a failed summary like any
+    """DR-004 (#129): a second ctrl-c in the summary request is a failed summary like any
     other: the drop is counted and reported, and the turn, already recorded, is still saved."""
     events = RecordingEventSink()
     session = _session(
@@ -850,14 +850,14 @@ def _stopped_after_a_write(scripted, tmp_path, words=None):
 
 
 def test_a_stop_says_the_terminal_s_diff_and_undo_by_default(scripted, tmp_path):
-    """DR-045.c15, c17: the terminal (the default) keeps /diff and /undo."""
+    """DR-045, c17: the terminal (the default) keeps /diff and /undo."""
     turn = _stopped_after_a_write(scripted, tmp_path)
     assert turn.stop_reason == "cancelled"
     assert "retry.py. Review them with /diff; /undo puts back what it can." in turn.answer
 
 
 def test_a_stop_says_the_words_the_adapter_gave(scripted, tmp_path):
-    """DR-045.c16 (#105): an Adapter without slash commands names its own controls."""
+    """DR-045 (#105): an Adapter without slash commands names its own controls."""
     turn = _stopped_after_a_write(scripted, tmp_path, "Use the Changes panel.")
     assert turn.stop_reason == "cancelled"
     assert "retry.py. Use the Changes panel." in turn.answer

@@ -279,7 +279,7 @@ def test_a_stop_is_asked_under_the_lock_submit_clears_it_under(scripted, tmp_pat
 
 
 def test_a_stray_stop_does_not_cancel_the_next_dashboard_turn(scripted, tmp_path):
-    """DR-030.c8: a stop asked while nothing runs (as the last turn ended) is cleared when the
+    """DR-030: a stop asked while nothing runs (as the last turn ended) is cleared when the
     next turn is submitted."""
     bridge = _bridge(scripted, tmp_path, [answer("done")])
     subscriber = bridge.subscribe()
@@ -3319,7 +3319,7 @@ _STOP_CASES = {
 
 
 def test_a_stop_names_controls_the_page_has():
-    """DR-045.c18 (#105): every control a stop's message names is on the page, by that label."""
+    """DR-045 (#105): every control a stop's message names is on the page, by that label."""
     from gui.bridge import dashboard_review_changes
 
     page = {name: (STATIC_ROOT / name).read_text(encoding="utf-8") for name in ("index.html", "app.js", "diff.js")}
@@ -3339,7 +3339,7 @@ def test_a_stop_names_controls_the_page_has():
 
 
 def test_a_stop_names_undo_only_when_the_stopped_run_is_the_one_it_reverts():
-    """DR-045.c21 (#111 after #102), one case each: "Undo these changes" is named exactly when
+    """DR-045 (#111 after #102), one case each: "Undo these changes" is named exactly when
     one of the stopped run's changes is one undo could put back, which makes
     `Session._turn_to_undo` pick the stopped run, the newest; "See the diff" when AutoSE kept
     a copy of a change to show; neither when it kept none, and the message says why (c22)."""
@@ -3363,7 +3363,7 @@ def test_a_stop_names_undo_only_when_the_stopped_run_is_the_one_it_reverts():
 
 
 def test_a_stopped_run_undo_passes_over_does_not_name_the_undo_button(scripted, tmp_path, monkeypatch):
-    """DR-045.c21/c22 (#111 after #102), end to end: run 1 edits a small file; run 2 writes one
+    """DR-045 (#111 after #102), end to end: run 1 edits a small file; run 2 writes one
     too large to keep and is stopped. Undo would go back to run 1, so the diff viewer does not
     show "Undo these changes" on run 2, and run 2's message names neither control."""
     import logic.session as session_module
@@ -3411,7 +3411,7 @@ def test_a_stopped_run_undo_passes_over_does_not_name_the_undo_button(scripted, 
 
 
 def test_a_stopped_run_whose_change_undo_never_can_put_back_names_only_the_diff(scripted, tmp_path):
-    """DR-045.c21 (#111 after #102), end to end: a craft run writes notes.txt; while it waits on
+    """DR-045 (#111 after #102), end to end: a craft run writes notes.txt; while it waits on
     approval for a command, notes.txt is changed on disk; the run writes it again and is
     stopped. AutoSE kept both halves, so "See the diff" shows it, but undo never can put it back.
     No run holds a change undo could, so #102's fallback makes this run `undo_turn`, and the
@@ -3445,7 +3445,7 @@ def test_a_stopped_run_whose_change_undo_never_can_put_back_names_only_the_diff(
 
 
 def test_a_stop_names_no_control_that_shows_only_an_icon_on_a_narrow_screen():
-    """DR-045.c19 (#111 review): at 760px or narrower the session bar hides `.sb-label`, so its
+    """DR-045 (#111 review): at 760px or narrower the session bar hides `.sb-label`, so its
     Changes button shows only an icon. The stop's message must not send the person to "the
     Changes button" there, and the controls it does name keep their words at that width."""
     import re

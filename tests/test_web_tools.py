@@ -196,7 +196,7 @@ def test_the_opener_refuses_to_connect_to_loopback(internal_target):
 
 
 def test_a_rebinding_name_does_not_reach_loopback(internal_target, rebinding_name):
-    """DR-023.c6: the check's lookup said public, the connection's would say
+    """DR-023: the check's lookup said public, the connection's would say
     127.0.0.1. The connection uses the one answer it checked itself."""
     port = internal_target.rsplit(":", 1)[1]
     result = fetch_url(f"http://rebind.test:{port}/latest/meta-data/")
@@ -208,7 +208,7 @@ def test_a_rebinding_name_does_not_reach_loopback(internal_target, rebinding_nam
 def test_a_redirect_to_a_rebinding_name_does_not_reach_loopback(
     internal_target, rebinding_name, first_hop_on_loopback
 ):
-    """DR-023.c6 by redirection: the redirect check passes on the public
+    """DR-023 by redirection: the redirect check passes on the public
     answer, and the hop's connection is refused on the loopback one."""
     port = internal_target.rsplit(":", 1)[1]
 

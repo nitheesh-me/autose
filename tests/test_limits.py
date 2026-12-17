@@ -243,9 +243,8 @@ def test_a_token_reports_who_asked_first_and_can_be_re_armed():
 
 
 def test_a_stop_after_clear_stop_survives_an_armed_turn_start(tmp_path):
-    """#96: `clear_stop` then `stream(..., stop_armed=True)` keeps a stop asked in between, as
-    `AutoSE.Session.Limits.stop_before_the_turn_starts_stands` states; without `stop_armed` the
-    turn clears it (DR-030.c8, `cleared_at_every_turn`)."""
+    """#96: `clear_stop` then `stream(..., stop_armed=True)` keeps a stop asked in between
+    (DR-030); without `stop_armed` the turn clears it."""
     from logic.inference.catalog import ModelInfo
     from logic.inference.registry import Provider, register_provider
     from logic.inference.settings import InferenceSettings
@@ -511,7 +510,7 @@ class _StopDuringToolFreeCall(ScriptedChatModel):
 
 
 def test_a_stop_during_execute_s_forced_answer_is_not_a_success(tmp_path):
-    """#5 (DR-030.c10/c11): Execute stalls, the person presses Stop while it
+    """#5 (DR-030): Execute stalls, the person presses Stop while it
     writes the answer it is asked for with tools removed, and that answer is a
     complete report. The run is `cancelled` and keeps the report."""
     (tmp_path / "m.txt").write_text("x", encoding="utf-8")
@@ -629,7 +628,7 @@ def test_a_stop_during_a_spark_answer_is_not_a_success(workspace):
 
 
 def test_a_stop_during_spark_s_unusable_forced_answer_is_a_stop(tmp_path):
-    """DR-030.c10: spark stalls, the stop lands during the forced answer, and
+    """DR-030: spark stalls, the stop lands during the forced answer, and
     that answer comes back empty. The run is `cancelled`, not `stalled`."""
     from logic.workflows.spark import SparkWorkflow
 
@@ -655,7 +654,7 @@ def test_a_stop_during_spark_s_unusable_forced_answer_is_a_stop(tmp_path):
 
 
 def test_a_stop_during_execute_s_format_repair_is_not_a_success(tmp_path):
-    """DR-030.c10/c11 (#5): Execute is the last stage since DR-083, so nothing
+    """DR-030 (#5): Execute is the last stage since DR-083, so nothing
     after it checked for a stop asked for during its repair."""
     token = CancelToken()
     model = _StopDuringToolFreeCall(
@@ -2013,7 +2012,7 @@ def test_the_real_pause_is_cut_short_by_a_stop(tmp_path, monkeypatch):
 
 
 def test_an_empty_turn_every_time_stops_after_five_and_is_paced(tmp_path):
-    """DR-030.c18's other stuck model: a reply that is always empty ends each attempt
+    """DR-030's other stuck model: a reply that is always empty ends each attempt
     incomplete (after the DR-019 nudges). Those retries are paced and counted too."""
     from logic.workflows.staged import RETRY_PAUSE_SECONDS, SAME_FAILURE_LIMIT
 

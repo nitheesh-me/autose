@@ -54,7 +54,7 @@ def test_a_rule_today_s_rules_refuse_is_not_trusted(tool, pattern):
 
 @pytest.mark.parametrize("pattern", ["pytest", "rm", "sudo pytest", "pytest -q"])
 def test_a_saved_command_rule_now_means_exactly_that_command(pattern):
-    """DR-048.c14, DR-057.c12: the format is unchanged, and what a rule covers is narrowed to
+    """DR-048, DR-057: the format is unchanged, and what a rule covers is narrowed to
     the one command it names."""
     rule = recheck_rule("run_command", pattern)
     assert rule == Allowance("run_command", pattern)

@@ -90,7 +90,7 @@ def _land_a_ctrl_c_on_every_line(method: str, stray: bool) -> list[dict]:
 def test_a_ctrl_c_during_clear_never_hangs_and_leaves_a_whole_state(stray):
     """#96: every turn calls `clear()` as it starts, under the ctrl-c handler. A ctrl-c on any
     of its lines returns, and leaves the token either cleared (it landed before the clear took
-    effect, like a press before the turn: DR-030.c8) or holding this stop and its reason."""
+    effect, like a press before the turn: DR-030) or holding this stop and its reason."""
     for result in _land_a_ctrl_c_on_every_line("clear", stray):
         assert (result["requested"], result["reason"]) in {(False, ""), (True, "ctrl-c")}, result
 

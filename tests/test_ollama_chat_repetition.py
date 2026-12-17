@@ -91,7 +91,7 @@ def test_both_readers_stop_the_same_reply_after_the_same_text(monkeypatch):
     )
     assert ollama_error is not None and openai_error is not None
     assert str(ollama_error) == str(openai_error)
-    # The words for the person (DR-039.c9, #110) are the same on both readers too.
+    # The words for the person (DR-039, #110) are the same on both readers too.
     assert getattr(ollama_error, "reason", None) == "it kept repeating itself"
     assert getattr(openai_error, "reason", None) == "it kept repeating itself"
     assert ollama_seen == openai_seen
@@ -126,7 +126,7 @@ def test_ollama_leaves_repeating_reasoning_to_the_cap(monkeypatch):
 
 @pytest.mark.parametrize("reader", ["ollama", "openai"])
 def test_a_short_repeated_reply_is_too_short_to_judge(monkeypatch, reader):
-    """Under 1,500 characters nothing is stopped, however repetitive (DR-084.c3)."""
+    """Under 1,500 characters nothing is stopped, however repetitive (DR-084)."""
     parts = ["ok\n"] * 400  # 1,200 characters
     if reader == "ollama":
         seen, error = _content_seen(_ollama(), monkeypatch, _ndjson([{"content": p} for p in parts]))

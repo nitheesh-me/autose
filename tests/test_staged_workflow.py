@@ -750,7 +750,7 @@ def _timed(tmp_path, script, durations, budget):
 
 
 def test_a_last_stage_that_overruns_the_budget_does_not_complete(tmp_path):
-    """#4 (DR-009.c4): a 600 s budget, and a Validate that takes 3600 s and passes. The run
+    """#4 (DR-009): a 600 s budget, and a Validate that takes 3600 s and passes. The run
     used to end `completed` at 3620 s; it ends `time_budget_exhausted` when Validate returns."""
     outcome = _timed(tmp_path, [plan("R1"), execute("R1"), validate("R1")], [10, 10, 3600], 600.0)
     assert not outcome.succeeded
@@ -1329,7 +1329,7 @@ def _replanned_after_execute_wrote(tmp_path, *decisions, **request_fields):
 
 
 def test_a_stop_at_a_re_plan_review_names_the_files_already_changed(tmp_path):
-    """DR-045.c10 (#37), c17: after a loopback, Execute has written; the stop says so."""
+    """DR-045 (#37), c17: after a loopback, Execute has written; the stop says so."""
     from logic.workflows.review import PlanDecision
 
     outcome, _ = _replanned_after_execute_wrote(
@@ -1347,7 +1347,7 @@ def test_a_stop_at_a_re_plan_review_names_the_files_already_changed(tmp_path):
 
 
 def test_a_stop_says_how_to_review_in_the_adapter_s_own_words(tmp_path):
-    """DR-045.c15/c16 (#105): the files, then the driving Adapter's words, not /diff."""
+    """DR-045 (#105): the files, then the driving Adapter's words, not /diff."""
     from logic.workflows.review import PlanDecision
 
     words = 'Review them with "See the diff" below.'
@@ -1371,7 +1371,7 @@ def test_a_stop_with_no_words_for_review_still_names_the_files(tmp_path):
 
 
 def test_a_stop_between_stages_says_the_adapter_s_words(tmp_path, monkeypatch):
-    """DR-045.c16 (#105) for `_check_cancelled`: the stop is asked for once Execute
+    """DR-045 (#105) for `_check_cancelled`: the stop is asked for once Execute
     has finished, so the runner, not the agent, ends the run."""
     from logic.common.cancel import CancelToken
 
@@ -1720,7 +1720,7 @@ def _read(cid: str, path: str) -> CompletionResult:
 
 
 def test_the_time_budget_stops_a_stage_between_rounds(tmp_path):
-    """#4 (DR-009.c3, CODE.time-budget-in-stage): a 10 s budget; Execute's first two rounds take
+    """#4 (DR-009, CODE.time-budget-in-stage): a 10 s budget; Execute's first two rounds take
     6 s each. The stage stops before its third round, as a person's stop stops it, and the run
     ends `time_budget_exhausted`, naming what was kept and the file already changed."""
     outcome, model, events = _budget_run(
@@ -1867,7 +1867,7 @@ def _rewritten_execute() -> str:
 
 
 def test_execute_cannot_rewrite_what_a_requirement_says(tmp_path):
-    """DR-005.c5 (#6): Execute's status and evidence are adopted, its text is not; the
+    """DR-005 (#6): Execute's status and evidence are adopted, its text is not; the
     difference is noted in its feedback, and the stage is not refused over it."""
     events = RecordingEventSink()
     request = _request(tmp_path, [plan("R1", "R2"), _rewritten_execute()], events=events)

@@ -258,7 +258,7 @@ def test_a_thread_that_cannot_start_still_has_the_child_killed(tmp_path, monkeyp
 
 
 def test_a_backtracking_search_leaves_the_process_responsive(tmp_path):
-    """DR-030.c901, fixed (GHSA-p6jh-83vx-6xxf) — `AutoSE.Tools.SearchBound.search_bounded`.
+    """DR-030, fixed (GHSA-p6jh-83vx-6xxf).
 
     `(a+)+$` on a line of 25 letters `a` and a `!` takes a few seconds in `re` (each letter more
     doubles it), and `re` holds the GIL throughout. Another thread (the dashboard's server, which

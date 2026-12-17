@@ -662,7 +662,7 @@ class ActivityIndicator:
             return
         if self._thought and label != self._thought_label:
             # A stage's own text after its reasoning, or the reverse: keep them
-            # as two segments, each under its own label (DR-016.c8, #117).
+            # as two segments, each under its own label (DR-016, #117).
             self._flush_thought()
         if not self._thought:
             self._thought_started = time.monotonic()

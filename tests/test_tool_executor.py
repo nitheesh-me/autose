@@ -208,7 +208,7 @@ def _gated(workspace, handler, gate, events):
 
 
 def test_a_precheck_refusal_comes_before_the_gate(workspace):
-    """#200 (DR-003.c10): a call the tool refuses anyway is not put to the person."""
+    """#200 (DR-003): a call the tool refuses anyway is not put to the person."""
     gate, events, handler = RecordingApprovalGate(default=True), RecordingEventSink(), _Guarded(True)
     result = _gated(workspace, handler, gate, events).execute(
         tool_call("edit_file", path="b.py", edits=[]))

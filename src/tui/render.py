@@ -568,7 +568,7 @@ def loopback_notice(data: dict) -> RenderableType:
     line = Text()
     line.append(f"  ↻ back to {data.get('target', '?')}", style=THEME.warning)
     line.append(
-        # DR-030.c3 (#86): an unlimited cap arrives as `None`; say so in words.
+        # DR-030 (#86): an unlimited cap arrives as `None`; say so in words.
         f"  (attempt {data.get('iteration', 0)} of {describe_limit(data.get('cap'))})",
         style=THEME.muted,
     )

@@ -722,7 +722,7 @@ def test_a_saved_key_still_says_stored(tmp_path, world, monkeypatch):
 
 
 def test_the_card_shows_autose_api_key_over_a_saved_key(tmp_path, world, monkeypatch):
-    """#183 (option 2 of #185): start-up uses `AUTOSE_API_KEY` (DR-036.c5), so the card shows
+    """#183 (option 2 of #185): start-up uses `AUTOSE_API_KEY` (DR-036), so the card shows
     it, labelled `environment`, and the overridden saved key's tail beside it."""
     row = _key_row(tmp_path, monkeypatch, env="sk-test-000-env-abcd", stored=_KEY)
     assert (row["masked_key"], row["key_source"], row["saved_key"]) == (

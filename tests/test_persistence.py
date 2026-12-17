@@ -330,7 +330,7 @@ _NO_VERSION = object()
     "version", ["2.0", "1", 0, -3, None, True, 1.0, 1.5, [1], _NO_VERSION]
 )
 def test_a_version_this_build_does_not_understand_is_refused(store, version):
-    """DR-026.c7, #53: only the integer the format names is parsed."""
+    """DR-026, #53: only the integer the format names is parsed."""
     document = {"id": "odd", "model": "m"}
     if version is not _NO_VERSION:
         document["version"] = version
@@ -397,7 +397,7 @@ def test_a_newer_copy_does_not_take_its_sessions_place_at_the_cap(tmp_path, copy
 
 
 def test_only_files_named_like_a_session_id_are_pruned(tmp_path):
-    """DR-026.c18 (#176): any other file is left where it is, and does not count."""
+    """DR-026 (#176): any other file is left where it is, and does not count."""
     store = FileSessionStore(tmp_path / "sessions", max_sessions=2)
     store.root.mkdir(parents=True)
     for name in ("notes.json", "s1.json", "20261208-101500-A1B2C3.json"):

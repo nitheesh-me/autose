@@ -80,7 +80,7 @@ class CancelToken:
         """Re-arm the token, discarding any earlier request.
 
         One assignment, with no lock held: a ctrl-c landing before it is
-        discarded with the rest (as a press just before the turn is, DR-030.c8),
+        discarded with the rest (as a press just before the turn is, DR-030),
         and one landing after it stands, with its reason (#96).
         """
         self._event = _Request()

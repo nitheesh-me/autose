@@ -125,7 +125,7 @@ def test_a_refused_request_naming_the_context_is_still_an_overflow(monkeypatch):
 
 @pytest.mark.parametrize("code", [401, 403, 500])
 def test_auth_and_server_errors_are_never_an_overflow(monkeypatch, code):
-    """DR-079.c1: whatever the body says."""
+    """DR-079: whatever the body says."""
     _network(monkeypatch, *[_http_error(code, '{"error": "context length exceeded"}')] * 20)
     with pytest.raises(InferenceError) as raised:
         _stream(_model())

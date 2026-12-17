@@ -306,7 +306,8 @@ def _typed(expected: type, value: Any) -> Any:
         if not isinstance(value, (int, str)):
             raise TypeError(value)
         return int(value)
-    # Every tuning field is a str, an int or a float.
-    if not isinstance(value, (int, float, str)):
-        raise TypeError(value)
-    return float(value)
+    if expected is float:
+        if not isinstance(value, (int, float, str)):
+            raise TypeError(value)
+        return float(value)
+    return value if isinstance(value, expected) else expected(value)

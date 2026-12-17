@@ -1,5 +1,5 @@
 """A workspace's own `.autose/config.yaml` cannot turn on auto-approval
-(DR-012.c6, GHSA-v27j-fmjv-gc5w).
+(DR-012, GHSA-v27j-fmjv-gc5w).
 
 Auto-approval is "a deliberate flag set by the invoking user/operator for that
 run". A cloned repository is not that person, so `approval.auto_approve: true`

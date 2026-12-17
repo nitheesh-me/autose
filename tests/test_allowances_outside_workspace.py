@@ -1,4 +1,4 @@
-"""Rules that last are never taken from inside the workspace (DR-057.c3,
+"""Rules that last are never taken from inside the workspace (DR-057,
 GHSA-j48c-cpmp-pwxc).
 
 When the workspace holds the user's config directory (the agent runs in the

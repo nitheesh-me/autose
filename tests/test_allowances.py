@@ -29,7 +29,7 @@ def _covered(allowed: str, command: str) -> bool:
     return standing_for(ApprovalRequest("run_command", {"command": command}), (allowance,)) is not None
 
 
-# -- DR-048.c11: the approved command, and nothing else ---------------------------
+# -- DR-048: the approved command, and nothing else ---------------------------
 
 
 @pytest.mark.parametrize(
@@ -49,7 +49,7 @@ def _covered(allowed: str, command: str) -> bool:
     ],
 )
 def test_a_command_is_allowed_as_written(command, pattern):
-    """DR-048.c11 — `AutoSE.Approval.allowance_admits_only_approved`."""
+    """DR-048: an allowance admits the approved command and nothing else."""
     offer = _command(command)
     assert offer.allowance is not None
     assert offer.allowance.pattern == pattern
@@ -96,7 +96,7 @@ def test_an_allowance_covers_the_same_command_with_other_spacing():
     assert not allowance.covers(ApprovalRequest("fetch_url", {"url": "https://git.status"}))
 
 
-# -- DR-048.c12: commands that expand something are only once ----------------------
+# -- DR-048: commands that expand something are only once ----------------------
 
 
 @pytest.mark.parametrize(
@@ -109,7 +109,7 @@ def test_an_allowance_covers_the_same_command_with_other_spacing():
     ],
 )
 def test_a_command_that_expands_something_is_only_once(command):
-    """DR-048.c12 — `AutoSE.Approval.expansion_is_only_once`."""
+    """DR-048: a command that expands something is allowed only once."""
     offer = _command(command)
     assert offer.allowance is None
     assert offer.reason.startswith("it expands ")
@@ -151,7 +151,7 @@ def test_the_once_reason_names_what_expands():
     ],
 )
 def test_a_here_document_or_arithmetic_is_only_once(command):
-    """DR-048.c12, review of 9231cdb: a here-document's body expands `$(…)`, and `#` in `((`
+    """DR-048, review of 9231cdb: a here-document's body expands `$(…)`, and `#` in `((`
     is no comment, so neither is read as quotes and comments; both are only once."""
     offer = _command(command)
     assert offer.allowance is None
@@ -194,7 +194,7 @@ def test_a_here_document_runs_nothing_unasked(tmp_path, monkeypatch):
     assert not (tmp_path / "m1").exists()
 
 
-# -- DR-048.c11: an allowance holds no directory ---------------------------------------
+# -- DR-048: an allowance holds no directory ---------------------------------------
 
 
 @pytest.mark.parametrize("cwd", ["build", "./", "..", " .", "src/app"])
@@ -236,11 +236,11 @@ def test_other_tools_are_allowed_as_a_whole():
     assert allowance.to_dict()["id"] == "web_search:"
 
 
-# -- DR-048.c13: rules written by hand are the exact command -------------------------
+# -- DR-048: rules written by hand are the exact command -------------------------
 
 
 def test_a_rule_written_by_hand_is_the_exact_command():
-    """DR-048.c13 — `AutoSE.Approval.rule_is_the_exact_command`."""
+    """DR-048: a rule is the exact command it was made from."""
     rule = allowance_for_rule("run_command", "  pip  install -r requirements.txt ")
     assert rule == Allowance("run_command", "pip install -r requirements.txt")
     assert rule.label == "exactly pip install -r requirements.txt"
@@ -266,7 +266,7 @@ def test_a_rule_written_by_hand_is_the_exact_command():
 
 
 def test_a_rule_for_a_program_no_longer_covers_its_other_commands():
-    """DR-048.c14: a rule `pytest` (as saved before) means exactly `pytest`."""
+    """DR-048: a rule `pytest` (as saved before) means exactly `pytest`."""
     rule = allowance_for_rule("run_command", "pytest")
     assert rule.covers(ApprovalRequest("run_command", {"command": "pytest"}))
     assert not rule.covers(ApprovalRequest("run_command", {"command": "pytest -q"}))
@@ -446,7 +446,7 @@ def test_an_allowance_does_not_cover_a_command_that_leaves_the_workspace(allowed
     ],
 )
 def test_a_command_the_escape_checks_cannot_read_is_only_once(command):
-    """GHSA-h364-hrpq-qcrq — `AutoSE.Approval.expansion_is_only_once`: the shell expands these
+    """GHSA-h364-hrpq-qcrq: the shell expands these
     after the workspace checks have read the words, so a person reads every run of them."""
     assert _command(command).allowance is None
     held = tuple(Allowance("run_command", text) for text in ("cat", "ls", "cd", "cat secret.txt", command))

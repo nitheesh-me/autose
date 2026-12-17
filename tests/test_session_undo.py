@@ -571,7 +571,7 @@ def _write_then_fail(scripted, tmp_path, failure, **kwargs) -> Session:
 
 
 def test_a_model_failure_after_a_write_still_records_the_turn(scripted, tmp_path):
-    """DR-024.c11/DR-009.c4: the run wrote m.py, then the model call failed."""
+    """DR-024/DR-009: the run wrote m.py, then the model call failed."""
     session = _write_then_fail(scripted, tmp_path, InferenceError("connection lost"))
 
     with pytest.raises(InferenceError, match="connection lost"):

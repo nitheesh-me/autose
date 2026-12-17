@@ -32,6 +32,8 @@ _ARGUMENT_SPLIT = re.compile(r",\s*(?=\w[\w\s]*:)")
 
 def parse_text_tool_call(content: str, known_tools: Container[str]) -> ToolCall | None:
     """Return a tool call recovered from *content*, or ``None`` if there is none."""
+    if not content:
+        return None
     match = _TEXT_CALL.search(content)
     if not match:
         return None
@@ -45,8 +47,9 @@ def parse_text_tool_call(content: str, known_tools: Container[str]) -> ToolCall 
         separator = part.find(":")
         if separator <= 0:
             continue
-        # Never empty: the part is stripped and the separator is past its first character.
-        arguments[part[:separator].strip()] = part[separator + 1 :].strip()
+        key = part[:separator].strip()
+        if key:
+            arguments[key] = part[separator + 1 :].strip()
     if not arguments:
         return None
 

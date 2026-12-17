@@ -506,7 +506,7 @@ def test_a_model_that_keeps_writing_malformed_calls_fails_the_stage(workspace):
 
 
 def test_a_malformed_round_does_not_count_against_the_round_limit(workspace):
-    """#124 (DR-039.c14): with `max_tool_rounds: 2`, the second round's reply is malformed;
+    """#124 (DR-039): with `max_tool_rounds: 2`, the second round's reply is malformed;
     the model is asked again and that round answers, rather than the cap ending the call."""
     events = RecordingEventSink()
     model = ScriptedChatModel(
@@ -539,7 +539,7 @@ def test_the_round_limit_still_counts_every_round_that_came_back(workspace):
 
 def test_malformed_retries_under_a_round_limit_are_still_bounded(workspace):
     """#124: not counting a malformed round cannot loop: the fourth malformed reply in a call
-    re-raises whatever the round limit (DR-039.c3)."""
+    re-raises whatever the round limit (DR-039)."""
     from logic.errors import MalformedToolCallError
 
     model = ScriptedChatModel([_malformed() for _ in range(4)])

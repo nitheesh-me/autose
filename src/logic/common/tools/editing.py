@@ -214,11 +214,13 @@ def _undecodable(text: str) -> str:
         where = f" ({getattr(err, 'msg', err)} at character {pos}, right after {doc[max(0, pos - 40) : pos]!r})"
         hint = "A quote or backslash inside a string is probably not escaped."
     else:
-        # Something follows the JSON: a whole value alone, or one followed only
-        # by stray closing brackets, `_decoded` already took as the edits.
-        start = len(doc) - len(doc[end:].lstrip())
-        where = f" (at character {start}, after the JSON, comes {doc[start : start + 40]!r})"
-        hint = "Leave out what comes after the JSON."
+        if end < len(doc):
+            start = len(doc) - len(doc[end:].lstrip())
+            where = f" (at character {start}, after the JSON, comes {doc[start : start + 40]!r})"
+            hint = "Leave out what comes after the JSON."
+        else:
+            where = ""
+            hint = "A quote or backslash inside a string is probably not escaped."
     return (
         "Error: 'edits' was sent as text, and that text is not a JSON array of "
         f"{{old_str, new_str}} objects{where}. {hint} Send 'edits' itself as an "

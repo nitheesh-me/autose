@@ -571,7 +571,7 @@ def test_a_completed_tool_is_reported_with_its_size():
 
 
 def test_a_dropped_history_exchange_is_said_in_the_terminal():
-    """DR-004.c4 (#27): the warning line a failed history summary leaves."""
+    """DR-004 (#27): the warning line a failed history summary leaves."""
     console = _console()
     indicator = ActivityIndicator(console)
     message = (
@@ -1047,7 +1047,7 @@ def test_an_exhausted_bound_is_never_rendered_as_a_success():
 
 
 def test_a_stop_after_text_streamed_points_at_it_even_with_no_answer_kept():
-    """#150, DR-030.c12: the round a ctrl-c cut short is not kept, so the answer is empty, but
+    """#150, DR-030: the round a ctrl-c cut short is not kept, so the answer is empty, but
     its text is on screen; the panel points at it instead of saying nothing was shown."""
     from tui.render import outcome_panel
 
@@ -1277,7 +1277,7 @@ def test_a_nudge_line_names_its_cause_and_an_attempt_only_when_there_is_one(mess
 
 
 def test_a_loopback_with_unlimited_iterations_says_unlimited():
-    """#86, DR-030.c3: no user-facing string prints a cap of `None` or `-1`."""
+    """#86, DR-030: no user-facing string prints a cap of `None` or `-1`."""
     assert "(attempt 1 of unlimited)" in _render(
         loopback_notice({"target": "execute", "iteration": 1, "cap": None})
     )
@@ -1319,7 +1319,7 @@ def test_a_tool_line_after_an_approval_that_printed_nothing_starts_its_own_row()
 
 
 def test_a_stage_s_text_after_its_reasoning_is_kept_under_the_stage():
-    """#117, DR-016.c8: reasoning and the stage's own text in one round are two segments."""
+    """#117, DR-016: reasoning and the stage's own text in one round are two segments."""
     indicator = ActivityIndicator(_console())
     indicator.start()
     indicator.emit(Event("workflow_started", "", {"tier": "craft", "stages": ["plan", "execute"]}))
@@ -1627,7 +1627,7 @@ def test_a_ctrl_c_just_before_the_turn_starts_is_that_turns_stop(tmp_path):
 
 
 def test_a_stray_stop_does_not_cancel_the_next_terminal_turn(tmp_path):
-    """DR-030.c8: a stop left set while no turn runs (a ctrl-c as the last turn ended) is cleared
+    """DR-030: a stop left set while no turn runs (a ctrl-c as the last turn ended) is cleared
     when the next turn starts; the terminal clears it before installing its handler (#96)."""
     from tui.app import App
 
@@ -2008,7 +2008,7 @@ _REPEATING = (
 def test_a_reply_stopped_for_repeating_itself_says_so_in_words_for_the_user(tmp_path):
     """#112 review: the row under the notice is the reason in words for the person, not
     the advice the model is given ("Keep commands short: …"), and it is not cut mid-word
-    (DR-039.c6 as amended)."""
+    (DR-039 as amended)."""
     app, _ = _stopped_reply_app(
         tmp_path, ["Here are the cases:\n", "x1 = check(1)"],
         error=_REPEATING, reason="it kept repeating itself",
@@ -2141,7 +2141,7 @@ def test_a_stop_after_the_retry_wrote_text_still_points_at_the_text_above(tmp_pa
 
 
 def test_only_a_word_longer_than_half_the_row_is_cut_inside():
-    """DR-039.c10: the cut backs off to the start of the word it falls in, unless that word
+    """DR-039: the cut backs off to the start of the word it falls in, unless that word
     is longer than half the row."""
     from tui.activity import _clip_at_word
 
@@ -2173,7 +2173,7 @@ def test_the_runtime_s_error_is_cut_at_a_word_in_wide_characters_too():
 def test_a_turn_that_ends_on_a_discarded_reply_shows_the_answer_again(tmp_path):
     """#112 review: the retry comes back empty, so the turn answers with round 1's text, and
     the last text on screen is the discarded reply. The answer is shown again under it, so
-    the screen does not end on text marked as discarded (DR-039.c13)."""
+    the screen does not end on text marked as discarded (DR-039)."""
     (tmp_path / "VERSION").write_text("1.0\n")
     model = _ToolThenStoppedThenStopped(lambda: None, retry_empty=True)
     app, _ = _stopped_reply_app(tmp_path, [], model=model)
@@ -2210,7 +2210,7 @@ def test_a_message_the_loop_capped_is_cut_at_a_word_on_a_wide_terminal():
 def test_a_stop_after_two_discarded_replies_shows_the_answer_it_kept(tmp_path):
     """#112 review: two replies in a row are discarded, then the run is stopped. The text
     just before the last discarded reply is the first discarded one, so the panel cannot
-    point at "the text before it": it shows the text the run kept (DR-039.c11)."""
+    point at "the text before it": it shows the text the run kept (DR-039)."""
     (tmp_path / "VERSION").write_text("1.0\n")
     holder: list = []
     model = _ToolThenStoppedThenStopped(lambda: holder[0].session.request_stop(), discards=2)

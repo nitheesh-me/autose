@@ -953,7 +953,7 @@ def test_a_removed_key_falls_back_to_autose_api_key_after_switching_back(
 def test_a_removed_key_falls_back_to_a_legacy_config_key(
     two_providers, tmp_path, monkeypatch, legacy
 ):
-    """#49, DR-058.c14: a legacy `inference.api_key` is a key from elsewhere too,
+    """#49, DR-058: a legacy `inference.api_key` is a key from elsewhere too,
     whether or not it equals the stored key that hid it at start-up."""
     monkeypatch.delenv("AUTOSE_API_KEY", raising=False)
     store = CredentialStore()  # the one `load_config` reads

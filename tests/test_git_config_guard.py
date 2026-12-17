@@ -1,4 +1,4 @@
-"""The agent cannot make AutoSE's own git calls run a program (DR-025.c912).
+"""The agent cannot make AutoSE's own git calls run a program (DR-025).
 
 A repository's `.git/config` names programs git runs: `core.fsmonitor` on `status` and `diff`,
 `diff.external` and a textconv driver on `diff` and `log -p`, hooks on some subcommands. The git
@@ -68,7 +68,7 @@ def test_the_planted_config_runs_programs_in_plain_git(repo):
 
 @needs_git
 def test_the_git_tools_run_no_program_the_config_names(repo):
-    """DR-025.c912 — `AutoSE.Tools.GitGuard.git_runs_no_configured_program`."""
+    """DR-025: git runs no program a configuration names."""
     markers = _plant(repo.root)
     assert "a.txt" in git_status(workspace=repo)
     diff = git_diff(workspace=repo)
@@ -84,7 +84,7 @@ def test_the_git_tools_run_no_program_the_config_names(repo):
     ".git/info/attributes",
 ])
 def test_write_file_refuses_git_s_own_folder(repo, path):
-    """DR-025.c912 — `AutoSE.Tools.GitGuard.git_folder_refused`."""
+    """DR-025: the git folder itself is refused."""
     before = (repo.root / ".git" / "config").read_text()
     result = write_file(path, "[core]\n\tfsmonitor = touch marker\n", workspace=repo)
     assert result.startswith("Error:") and "git's own folder" in result, result
@@ -139,7 +139,7 @@ def test_ordinary_files_are_still_written(repo):
     (("rev-parse", "--show-prefix"), ["rev-parse", "--show-prefix"]),
 ])
 def test_harden_matches_the_model(arguments, hardened):
-    """The cases of `AutoSE.Tools.GitGuard.harden_examples`."""
+    """Worked cases: each git argument list, and what hardening makes of it."""
     prefix = [
         "-c", "core.fsmonitor=", "-c", "core.hooksPath=/dev/null", "-c", "diff.external=",
         "-c", "safe.bareRepository=explicit", "-c", "log.showSignature=false",
@@ -238,7 +238,7 @@ def test_the_bare_repository_runs_its_program_in_plain_git(tmp_path, isolated_ho
 def test_the_git_tools_do_not_open_a_bare_repository_the_agent_wrote(
     tmp_path, isolated_home, sandbox_mode
 ):
-    """DR-025.c911 — `AutoSE.Tools.GitGuard.git_reads_no_workspace_config`. With the sandbox and
+    """DR-025: git reads no configuration from the workspace. With the sandbox and
     without it, the program runs neither inside the workspace nor outside it."""
     root = tmp_path / "ws"
     root.mkdir()
@@ -246,7 +246,7 @@ def test_the_git_tools_do_not_open_a_bare_repository_the_agent_wrote(
     for result in (git_log(5, workspace=workspace), git_status(workspace=workspace),
                    git_diff(workspace=workspace)):
         assert result.startswith("Not a git repository"), result
-    assert not repository.run_git(workspace.root, "rev-parse", "--git-dir")[0]
+    assert not repository.is_repository(workspace)
     assert not inside.exists() and not outside.exists()
 
 
@@ -302,7 +302,7 @@ def test_signature_checks_stay_off_in_the_repository_s_own_config(repo, isolated
 
 @needs_git
 def test_the_global_config_the_agent_wrote_runs_nothing(tmp_path, isolated_home, sandbox_mode):
-    """DR-025.c911: when the workspace holds the home directory (a dotfiles repository), the agent
+    """DR-025: when the workspace holds the home directory (a dotfiles repository), the agent
     can write `~/.gitconfig`; a filter driver named there, chosen by a `.gitattributes`, used to
     run on `git_status` and `git_diff`. git now reads no global config."""
     home = isolated_home
@@ -397,7 +397,7 @@ def test_a_config_include_outside_the_workspace_is_kept(repo, isolated_home, tmp
     (["objects", "refs"], False),
 ])
 def test_bare_at_covers_git_s_layouts(tmp_path, entries, bare):
-    """`AutoSE.Tools.GitGuard.gitTakesBare_bareAt`: every layout git opens is refused."""
+    """Every repository layout git would open as a bare repository is refused."""
     for name in entries:
         (tmp_path / name).mkdir() if name in ("objects", "refs") else (tmp_path / name).write_text("")
     assert repository._bare_at(tmp_path) is bare
@@ -578,7 +578,7 @@ def test_a_filter_the_person_configured_does_not_run_agent_code(repo, isolated_h
 
 
 def test_filter_pins_name_every_filter():
-    """`AutoSE.Tools.GitGuard.filter_pins_cover`'s cases."""
+    """The pinned filters name every filter a repository can configure."""
     listing = "\0".join([
         "file:.git/config", "filter.lfs.process\ngit-lfs filter-process",
         "file:.git/config", "filter.a.b.clean\nx",

@@ -2,9 +2,9 @@
 chose (GHSA-c5j5-hcg8-fwqh).
 
 Four ways an address nobody chose for the key used to receive it: a planted
-session record (DR-058.c3), a repository's `.autose/config.yaml`,
-`AUTOSE_PROVIDER` without an address (DR-036.c15), and discovery replacing a
-configured endpoint (DR-015.c6, c7).
+session record (DR-058), a repository's `.autose/config.yaml`,
+`AUTOSE_PROVIDER` without an address (DR-036), and discovery replacing a
+configured endpoint (DR-015, c7).
 """
 
 from __future__ import annotations

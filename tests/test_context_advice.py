@@ -223,7 +223,7 @@ def test_the_choices_reach_the_model_maximum(maximum):
 
 def test_a_minimum_that_is_no_power_of_two_is_offered_then_the_powers_above_it():
     """#30: the powers of two start at the first one at or above the minimum passed. Since #180
-    (DR-035.c16) the minimum itself is offered too when it is not a power of two."""
+    (DR-035) the minimum itself is offered too when it is not a power of two."""
     from logic.inference.context_advice import window_choices
 
     offered = [c.tokens for c in window_choices(_model(32_768, maximum=131_072), min_usable=4_096)]
@@ -247,7 +247,7 @@ def test_an_unknown_maximum_still_stops_at_131072():
     (65_536, "AutoSE's minimum, as configured — no run here goes ahead in less"),
 ])
 def test_the_floor_s_row_is_the_minimum_and_the_rows_above_it_are_not(floor, note):
-    """#197 (DR-035.c18): the floor's own row is the minimum whatever its size; a window above
+    """#197 (DR-035): the floor's own row is the minimum whatever its size; a window above
     it is tight, room or more room against 32,768, never the minimum."""
     from logic.inference.context_advice import window_choices
 
@@ -275,7 +275,7 @@ def test_with_the_floor_off_the_default_minimum_is_the_minimum():
     (6_000, 2_048, 0, 8_192),  # floor off: the maximum is below the default minimum
 ])
 def test_the_suggested_window_is_offered_and_marked(maximum, served, floor, lowest):
-    """#198 (DR-035.c16): a maximum below 32,768 that is not a power of two is the suggested
+    """#198 (DR-035): a maximum below 32,768 that is not a power of two is the suggested
     window, and it is offered and marked, with the verdict suggesting the same."""
     from logic.inference.context_advice import advise_context, window_choices
 
