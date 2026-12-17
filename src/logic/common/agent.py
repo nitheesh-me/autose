@@ -41,6 +41,7 @@ from .tool_output import BoundedToolOutput, FileToolOutputStore
 from .toolcalls import parse_text_tool_call
 from .tools import BACKGROUND_TOOL_NAMES, READ_ONLY_TOOL_NAMES
 from .tools.background import NO_BACKGROUND_PROCESSES, STILL_WORKING
+from .tools.shell import read_only_refusal
 from .workspace import Workspace
 
 __all__ = ["AgentResult", "AgentStream", "BaseAgent", "DEFAULT_MAX_TOOL_ROUNDS"]
@@ -87,6 +88,209 @@ _NUDGE_NO_CHANGES = (
     "You have not changed any file yet, so nothing has been implemented. Stop "
     "investigating: make the changes the plan calls for now, with write_file "
     "and edit_file, starting with the first one."
+)
+
+#: Times a stage that changed code is sent back, over one call, to test its
+#: work, to fix what a test showed, or to look for what its tests miss
+#: (DR-087). Each is a whole round or more, so this bounds the loop; it
+#: normally ends sooner, when the model has nothing left to change.
+_MAX_SELF_CHECK_ROUNDS = 6
+_NUDGE_UNCHECKED_WORK = (
+    "You changed {files} and have run nothing since, so you do not know that it "
+    "works. Test it now. If the project has tests that cover this, run them with "
+    "run_command. If not, write your own in a test file: go through the request "
+    "statement by statement and, for each, call your code the way a user would "
+    "and assert the result the request describes, including the edge cases. "
+    "Work out each expected result from the request first, by hand, before you "
+    "run anything: a test that prints whatever came out, or calls it passed "
+    "because nothing was raised, tests nothing. "
+    "A failed test must make the command exit with an error, not just print. "
+    "Running a file that only defines things tests nothing. Fix what fails and "
+    "run it again. If nothing here can be run, say so and why in your final "
+    "response."
+)
+_NUDGE_FAILED_CHECK = (
+    "The last command you ran on your changes failed:\n{command}\n{output}\n"
+    "Decide from the request, not from your plan, whether the code or the test is "
+    "wrong: a result the request's own example shows is always right. Fix that one "
+    "and run the command again. If your change did not cause this, say in your "
+    "final response what failed and why."
+)
+_NUDGE_SATISFIED = (
+    "Your last check passed: {command}\nBefore you finish, read the original "
+    "request again, below, and compare it with your code and your tests:\n"
+    "{request}\n\nIs there a statement no test of yours calls your code for, or an "
+    "input a user could send that you did not try? Does your code handle every "
+    "input of a kind, or only the examples the request names? Try some that are "
+    "not in the request. Does every example in the request, copied exactly, give "
+    "exactly the result shown there? Does each test compare the result with a "
+    "value you worked out from the request, counting what it says to count? "
+    "If something is missing, add that test, run it and fix "
+    "what fails. If you are satisfied that every statement is tested and "
+    "holds, change nothing and write your final response."
+)
+#: Added to the write of a test that had just failed, when the code it tests
+#: was not changed (DR-087).
+_TEST_CHANGED_NOTICE = (
+    "\n\nThis test had failed, and you changed the test, not the code. What a "
+    "test expects has to come from the request, never from what your code "
+    "printed. For each expected value you changed, find the example or sentence "
+    "in the request that gives it, and compare them character by character, "
+    "spaces included. Where the request gives another value, put that value back "
+    "and fix the code."
+)
+#: Added when the code offers names the request never gave (DR-087).
+_INVENTED_NAMES_NOTICE = (
+    "\n\nYou added names the request does not mention: {names}. Someone who has "
+    "only read the request does not know them and will not call them. Test your "
+    "code the way that person would use it, with none of these names. If it then "
+    "does not do what the request says, change the code so that it does. "
+    "Where the request leaves a name open, use its own plain words: a thing that "
+    "has a name gets `name`, and to reset it is `reset`, not a longer name of "
+    "your own."
+)
+#: Added when the request quotes text that nothing written or run holds.
+_UNUSED_TEXTS_NOTICE = (
+    "\n\nThe request gives these exact texts, and they are in neither your code "
+    "nor any test you ran: {texts}. For each one, find what the request says "
+    "about it, test that case, and fix your code if it does not do it."
+)
+#: A quoted text in the request: an exact message, key or input.
+_QUOTED = re.compile(r"\"([^\"\n]{3,100})\"")
+_SHOWN_TEXTS = 10
+_PUBLIC_NAME = re.compile(
+    r"^[ \t]*(?:export[ \t]+)?(?:default[ \t]+)?(?:async[ \t]+)?"
+    r"(?:def|class|function|func(?:[ \t]*\([^)]*\))?)[ \t]+([A-Za-z]\w*)",
+    re.MULTILINE,
+)
+#: Names listed in it.
+_SHOWN_INVENTED = 8
+#: How much of the request that reminder repeats.
+_REQUEST_REPEATED = 4000
+#: Sent when the last reminder was answered in words: the same words again
+#: would get the same answer (DR-087).
+_NUDGE_ACT = (
+    "You answered without calling a tool, so nothing changed and this is still "
+    "open:\n{open}\nReply with a tool call now. If the command itself is what "
+    "fails, not your code, test another way: write a short test script to a file "
+    "with write_file, then run that file with run_command."
+)
+#: Reminders answered in words, in a row, before the stage is let finish.
+_MAX_IDLE_REMINDERS = 2
+
+#: A shell refusing the command's own text, before any code of the model ran.
+_SHELL_REFUSED = re.compile(
+    r"(?:/bin/)?(?:ba|da|z)?sh: (?:line )?(?:-c: line )?\d+: .*"
+    r"(?:[Ss]yntax error|unexpected|[Uu]nterminated)"
+)
+_SHELL_REFUSED_NOTICE = (
+    "\n\nThe shell could not read this command; your code was not run. Long "
+    "scripts and quotes inside `-c \"...\"` cause this. Do not send it again: "
+    "write the script to a file with write_file and run the file."
+)
+
+#: Put above an answer whose code was never shown to work, and the ledger
+#: status it may not claim (DR-087).
+_UNPROVEN_NOTICE = (
+    "AutoSE: {why}, so no requirement below is counted as implemented.\n\n"
+)
+_CLAIMED = re.compile(r"\[\s*(?:Implemented|Verified)\s*\]", re.IGNORECASE)
+
+#: Which of the two wins, with the request itself: the plan is the model's own
+#: summary, and one had turned a rule of the request into its opposite.
+_REQUEST_WINS = (
+    "\n\nThe plan and its requirements are your own summary and can be wrong. "
+    "Where they and the request disagree, the request is right, its examples "
+    "above all. The request says:\n{request}"
+)
+
+#: Said from the third time on, when the advice above has not helped.
+_SUSPECT_TEST_LIMIT = 3
+_SUSPECT_TEST_NOTICE = (
+    "\n\nThis has now failed the same way {count} times, whatever you changed. "
+    "The code may be right and the test wrong. Leave the code alone and check the "
+    "failing test itself: run a short command that prints its exact input, how "
+    "long it is, and each value your code works out from it. Then read the "
+    "request: does that input really lead to the result the test expects? If the "
+    "input is not what the test says it is, correct the input. If the test is "
+    "right, the printed values show which line is wrong."
+)
+
+#: The lines of a test run that name a failed test or its error: pytest,
+#: unittest, go, jest, and a plain traceback's last line.
+_FAILURE_LINES = re.compile(
+    r"^(?:(?:FAILED|ERROR|FAIL)[ :].*|\s*--- FAIL: .*|\s*\u25cf .*"
+    r"|(?:E\s+)?[\w.]*(?:Error|Exception)\b.*)$",
+    re.MULTILINE,
+)
+
+#: Failures alike, with the code changed in between, before the model is told
+#: its changes are in the wrong place (DR-087).
+_SAME_FAILURE_LIMIT = 2
+_SAME_FAILURE_NOTICE = (
+    "\n\nThis has now failed the same way {count} times, though you changed the "
+    "code in between: the code you are changing is not what decides this result. "
+    "The test environment is not at fault. Do not rewrite the file again yet. "
+    "Run your code on just the failing input and find the line it really goes "
+    "through: print a different word before every return and raise it could "
+    "reach, starting at the top of the function. An earlier return or check that "
+    "also matches this input is the usual cause. Then fix that line. If several "
+    "tests fail, work on the simplest one only: run just that test, with short "
+    "output, and go on to the next when it passes."
+)
+#: How much of the end of a failed command's output the nudge repeats.
+_FAILED_CHECK_TAIL = 1500
+
+#: Files a command cannot check: a change to one asks for no run (DR-087).
+_PROSE_SUFFIXES = frozenset({".md", ".markdown", ".rst", ".txt", ".adoc"})
+
+#: Commands that arrange files or history and say nothing about whether the
+#: work is right. One does not count as having checked it (DR-087).
+_NOT_A_CHECK = frozenset(
+    {"git", "cd", "mkdir", "cp", "mv", "rm", "touch", "echo", "printf", "chmod", "export", "true"}
+)
+#: What common test runners print when a test failed. A script a model writes
+#: itself often ends with exit code 0 all the same: `unittest.main(exit=False)`,
+#: a runner whose result is dropped, an error it catches and prints (DR-087).
+_FAILED_OUTPUT = re.compile(
+    r"^FAILED \((?:failures|errors|unexpected)"  # unittest
+    r"|^(?:=+ )?(?:\d+ \w+, )*[1-9]\d* (?:failed|errors?)\b"  # pytest
+    r"|^(?:FAILED|ERROR) \S+(?:::|\.py)"  # pytest's summary lines
+    r"|^\s*--- FAIL: |^FAIL(?:\s|$)"  # go test; jest
+    r"|^Tests?:\s+[1-9]\d* failed"  # jest, vitest
+    r"|^test result: FAILED"  # cargo test
+    r"|^Traceback \(most recent call last\):"
+    # A script's own report: "R5: FAIL - ...", "Some tests failed."
+    r"|(?<!\b0 )\bFAIL(?:ED|URE|URES)?\b(?!\s*[:=]\s*0\b)"
+    r"|\b[Ff]ailed:(?!\s*0\b)"  # "Test 1 Failed: 'FF'"
+    r"|\b[Ff]ailed (?:due to|with|because)\b|^\s*Failed\.|[\u274c\u2717\u2718]"
+    r"|\b(?:[Ss]ome|[1-9]\d*) (?:tests?|checks?|cases?) failed\b",
+    re.MULTILINE,
+)
+#: What shows that a run compares a result with something: an assertion, or a
+#: test runner, build, type checker or linter, which do it themselves.
+_COMPARES = re.compile(
+    r"\bassert|\bexpect\(|\bunittest\b|\bpytest\b|\b(?:self|t)\.(?:fail|Error|Fatal)"
+    r"|\braise SystemExit\b|\bsys\.exit\(|\bprocess\.exit\("
+    r"|\b(?:jest|vitest|mocha|ava|tox|nox|rspec|phpunit|ctest|tsc|mypy|pyright|ruff|eslint)\b"
+    r"|\b(?:npm|pnpm|yarn|bun|go|cargo|dotnet|mvn|gradle|gradlew|make|lake|zig|swift|mix)\b"
+    r"|\bexit [1-9]"
+)
+_NO_COMPARISON_NOTICE = (
+    "\n\nThis ran without an error, but it compares nothing with an expected "
+    "result, so it does not count as a test. Write assertions: the result the "
+    "request gives for an input, worked out from the request, against what your "
+    "code returns."
+)
+_EXIT_CODE = re.compile(r"(?:^|\n)Exit code: (-?\d+)$")
+
+#: Files named, and told apart, when a new file has neighbours of its kind
+#: the stage never opened (DR-087). 0 in the setting turns the reminder off.
+_SIMILAR_FILES_SHOWN = 3
+_SIMILAR_FILES_NOTICE = (
+    "\n\nThis folder already holds {count} other {suffix} files (such as {names}) "
+    "and you have opened none of them. Open one now and make {path} match how "
+    "they import, export and register themselves."
 )
 
 _CUT_OFF_WRITE_NOTICE = (
@@ -244,6 +448,34 @@ _REPEATED_CALL_NOTICE = (
 _MAX_SENDS_OF_A_FAILED_WRITE = 3
 
 
+def _is_test_file(path: str) -> bool:
+    """Whether *path* is named as a test: test_x.py, x.test.ts, x_test.go, tests/x."""
+    return re.search(r"(?:^|[/_.-])(?:tests?|specs?)(?:[/_.-]|$)", path.lower()) is not None
+
+
+def _failure_signature(output: str) -> str:
+    """What failed and how, without what differs between two runs of the same
+    failure: times, line numbers, addresses, and the traceback's code, which
+    changes with every edit that does not help (DR-087)."""
+    named = _FAILURE_LINES.findall(output)
+    text = "\n".join(dict.fromkeys(named)) if named else output
+    return re.sub(r"0x[0-9a-fA-F]+|\d+", "#", text)
+
+
+def _is_check(command: str) -> bool:
+    """Whether running *command* can show that changed code works (DR-087).
+
+    Looking at files or arranging them cannot; anything else is taken to.
+    """
+    if read_only_refusal(command) is None:
+        return False
+    for segment in re.split(r"&&|\|\||[;|\n]", command):
+        words = [w for w in segment.split() if not re.match(r"\w+=", w)]
+        if words and words[0] not in _NOT_A_CHECK and read_only_refusal(segment) is not None:
+            return True
+    return False
+
+
 def _may_have_changed_files(call: ToolCall, result: ToolResult) -> bool:
     """Whether a call that is neither a read nor a write may have changed files.
 
@@ -381,6 +613,8 @@ class BaseAgent:
     #: Whether finishing without one successful write_file/edit_file is a
     #: failure to do the job (the execute stage), not a valid answer.
     requires_changes: bool = False
+    #: The person's own words, when the prompt wraps them in a plan (DR-087).
+    original_request: str = ""
     #: What a stalled agent is told when asked to answer with tools removed.
     forced_answer_notice: str = _NUDGE_AFTER_TOOLS
     #: Whether a stopped call's text is kept as the answer. A stage's is not:
@@ -606,6 +840,33 @@ class BaseAgent:
         # no call in between, so a resend is refused only while the file still
         # holds this (#120).
         failed_on: dict[tuple[str, str], str] = {}
+        # Code files changed since a command last checked them, and the last
+        # check that failed, as (command, output) (DR-087).
+        unchecked: list[str] = []
+        failed_check: tuple[str, str] | None = None
+        last_check = ""
+        # The last failed check with its numbers taken out, and how often it
+        # has come back after the code changed.
+        failure_seen = ""
+        same_failures = 0
+        changed_since_check = False
+        check_rounds = 0
+        code_changed = False
+        # Whether code other than tests was written since the last check.
+        code_since_failure = False
+        # What each code file held before this call first wrote it.
+        originals: dict[str, str] = {}
+        # The commands run, whose text holds the tests written inside them.
+        tried: list[str] = []
+        # Asked what its tests miss, and no code changed since.
+        satisfied = False
+        check_denied = False
+        # Tool calls made when the last reminder was sent, and how many
+        # reminders in a row were answered without one.
+        calls_at_reminder = -1
+        idle_reminders = 0
+        opened: set[str] = set()
+        reminded: set[str] = set()
         stalled_rounds = 0
         patient_waits = 0
         # How many of the current no-progress rounds were also rounds the
@@ -804,15 +1065,87 @@ class BaseAgent:
                     )
                     continue
 
+                if (
+                    self.requires_changes
+                    and not out_of_room
+                    and not completion.is_empty
+                    and code_changed
+                    and not (satisfied and not unchecked and not failed_check)
+                    and not check_denied
+                    and self.has_tool("run_command")
+                    and not (
+                        idle_reminders >= _MAX_IDLE_REMINDERS
+                        and memory.tool_call_count == calls_at_reminder
+                    )
+                    and check_rounds
+                    < setting("agent.max_self_check_rounds", _MAX_SELF_CHECK_ROUNDS)
+                ):
+                    # Code is not done because the model says so: it has to
+                    # have been run, the run has to have passed, and the model
+                    # has to have looked for what that run missed and changed
+                    # nothing since (DR-087).
+                    check_rounds += 1
+                    memory.add_assistant(completion.to_message())
+                    if unchecked:
+                        cause, said = "unchecked", "asked to test what it changed"
+                        ask = _NUDGE_UNCHECKED_WORK.format(files=", ".join(unchecked[:5]))
+                    elif failed_check is not None:
+                        cause, said = "failed_check", "asked to fix what its test showed"
+                        ask = _NUDGE_FAILED_CHECK.format(
+                            command=failed_check[0],
+                            output=failed_check[1][-_FAILED_CHECK_TAIL:],
+                        )
+                    else:
+                        satisfied = True
+                        cause, said = "satisfied", "asked whether its tests miss anything"
+                        ask = _NUDGE_SATISFIED.format(
+                            command=last_check,
+                            request=(self.original_request or prompt)[:_REQUEST_REPEATED],
+                        )
+                        invented = self._invented_names(
+                            originals, self.original_request or prompt
+                        )
+                        unused = self._unused_texts(
+                            originals, tried, self.original_request or prompt
+                        )
+                        if unused:
+                            ask += _UNUSED_TEXTS_NOTICE.format(
+                                texts="; ".join(f'"{text}"' for text in unused)
+                            )
+                        if invented:
+                            ask += _INVENTED_NAMES_NOTICE.format(
+                                names=", ".join(invented[:_SHOWN_INVENTED])
+                            )
+                    if cause == "satisfied":
+                        idle_reminders = 0
+                    elif memory.tool_call_count == calls_at_reminder:
+                        idle_reminders += 1
+                        ask = _NUDGE_ACT.format(open=ask)
+                    else:
+                        idle_reminders = 0
+                    calls_at_reminder = memory.tool_call_count
+                    memory.add_user(ask)
+                    self._emit(
+                        "agent_nudged",
+                        said,
+                        stage=self.name,
+                        cause=cause,
+                        attempt=check_rounds,
+                    )
+                    continue
+
+                # Blank means empty here, as in is_empty and last_content:
+                # a turn of just "\n" after a draft answers with the draft,
+                # not with "\n" reported as a successful answer (DR-016, #19).
+                final = (
+                    completion.content
+                    if completion.content.strip()
+                    else memory.last_content
+                )
+                if check_rounds and not check_denied:
+                    final = self._without_unproven_claims(final, unchecked, failed_check)
                 holder["result"] = AgentResult(
-                    # Blank means empty here, as in is_empty and last_content:
-                    # a turn of just "\n" after a draft answers with the draft,
-                    # not with "\n" reported as a successful answer (DR-016, #19).
-                    content=(
-                        completion.content
-                        if completion.content.strip()
-                        else memory.last_content
-                    ),
+                    content=final,
                     stop_reason=self._final_stop_reason(completion, memory),
                     rounds=round_number,
                     tool_calls=memory.tool_call_count,
@@ -879,7 +1212,67 @@ class BaseAgent:
                         memory.add_tool_result(call.id, repeated)
                         continue
                     result = self._executor.execute(call)
-                    memory.add_tool_result(call.id, result.content)
+                    command = str(call.arguments.get("command") or "")
+                    notice = ""
+                    if result.started:
+                        tried.append(command)
+                    if call.name == "run_command" and _SHELL_REFUSED.search(result.content):
+                        notice = _SHELL_REFUSED_NOTICE
+                    if (
+                        call.name == "run_command"
+                        and not result.approved
+                        and _is_check(command)
+                    ):
+                        # The person said no to running it: not asked again.
+                        check_denied = True
+                    elif (
+                        call.name == "run_command"
+                        and result.started
+                        and _is_check(command)
+                    ):
+                        # One still running, or stopped at its time limit, has
+                        # no exit code; it was run, so it is not asked for again.
+                        compared = self._compares(command, originals)
+                        if compared:
+                            unchecked.clear()
+                            last_check = command
+                        code_since_failure = False
+                        code = _EXIT_CODE.search(result.content)
+                        failed = code is not None and (
+                            code.group(1) != "0"
+                            or _FAILED_OUTPUT.search(result.content) is not None
+                        )
+                        if failed:
+                            # Run and seen to fail: that is what is open now.
+                            unchecked.clear()
+                        elif not compared and code is not None:
+                            notice = _NO_COMPARISON_NOTICE
+                        if failed or compared:
+                            failed_check = (command, result.content) if failed else None
+                        failure = _failure_signature(result.content) if failed else ""
+                        if failure and failure == failure_seen:
+                            same_failures += changed_since_check
+                        else:
+                            same_failures = 1 if failed else 0
+                        failure_seen, changed_since_check = failure, False
+                        if self.requires_changes and same_failures >= _SAME_FAILURE_LIMIT:
+                            notice = (
+                                _SUSPECT_TEST_NOTICE
+                                if same_failures >= _SUSPECT_TEST_LIMIT
+                                else _SAME_FAILURE_NOTICE
+                            ).format(count=same_failures) + _REQUEST_WINS.format(
+                                request=(self.original_request or prompt)[
+                                    :_REQUEST_REPEATED
+                                ]
+                            )
+                            self._emit(
+                                "agent_nudged",
+                                "told its changes are not where this failure comes from",
+                                stage=self.name,
+                                cause="same_failure",
+                                attempt=same_failures,
+                            )
+                    memory.add_tool_result(call.id, result.content + notice)
                     # A command may have changed the files a failed write
                     # targets, so the same write could now succeed.
                     if _may_have_changed_files(call, result):
@@ -945,6 +1338,9 @@ class BaseAgent:
                     # rewrites while it runs is not taken for the one it
                     # failed against (#120).
                     state = self._file_state(call)
+                    written = posixpath.normpath(str(call.arguments.get("path") or ""))
+                    if self.requires_changes and written not in originals:
+                        originals[written] = self._text_of(written)
                     result = self._executor.execute(call)
                     if (
                         result.executed
@@ -963,10 +1359,29 @@ class BaseAgent:
                             ),
                         )
                         changes_made += 1
+                        if self._note_unchecked(call, unchecked):
+                            code_changed, satisfied = True, False
+                            changed_since_check = True
                         failed_writes.clear()
                         failed_on.clear()
                         continue
-                    memory.add_tool_result(call.id, result.content)
+                    wrote = result.executed and not _is_error_result(result.content)
+                    notice = self._similar_files_notice(
+                        call, result, state, opened, reminded
+                    )
+                    if self.requires_changes and wrote:
+                        if not _is_test_file(written):
+                            code_since_failure = True
+                        elif failed_check is not None and not code_since_failure:
+                            notice += _TEST_CHANGED_NOTICE
+                            self._emit(
+                                "agent_nudged",
+                                f"told to check {written} against the request, not the code",
+                                stage=self.name,
+                                cause="test_changed",
+                                attempt=1,
+                            )
+                    memory.add_tool_result(call.id, result.content + notice)
                     if not result.executed or _is_error_result(result.content):
                         # Nothing changed, so the tallies stand, and the same
                         # failure again is no progress. Clearing them on every
@@ -991,6 +1406,9 @@ class BaseAgent:
                             progressed = True
                         continue
                     changes_made += 1
+                    if self._note_unchecked(call, unchecked):
+                        code_changed, satisfied = True, False
+                        changed_since_check = True
                     failed_writes.clear()
                     failed_on.clear()
                     # State may just have changed under whatever a read-only
@@ -1002,6 +1420,8 @@ class BaseAgent:
                     one_line_streak = 0
                     progressed = True
                     continue
+                if call.name == "read_file":
+                    opened.add(posixpath.normpath(str(call.arguments.get("path") or "")))
                 repeated = self._check_repeated_call(call, repeat_counts)
                 if repeated is not None:
                     memory.add_tool_result(call.id, repeated)
@@ -1250,6 +1670,129 @@ class BaseAgent:
             return int(end) == int(start)
         except (TypeError, ValueError):
             return False
+
+    def _text_of(self, path: str) -> str:
+        """A workspace file's text; "" when there is none to read."""
+        try:
+            target = self._workspace.resolve(path)
+            if not target.is_file() or target.stat().st_size > DEFAULT_MAX_SNAPSHOT_BYTES:
+                return ""
+            return target.read_text(encoding="utf-8", errors="replace")
+        except Exception:  # noqa: BLE001 - only a reminder depends on it
+            return ""
+
+    def _compares(self, command: str, written: Mapping[str, str]) -> bool:
+        """Whether *command*, or a file of this call's that it names, compares
+        a result with an expected one (DR-087)."""
+        if _COMPARES.search(command):
+            return True
+        stems = {
+            path: posixpath.splitext(posixpath.basename(path))[0] for path in written
+        }
+        named = [
+            path for path, stem in stems.items()
+            if stem and re.search(rf"\b{re.escape(stem)}\b", command)
+        ]
+        if not named:
+            # A script of the project's own: what it does is not known here.
+            return not re.search(r"(?:^|\s)-c\s", command)
+        return any(_COMPARES.search(self._text_of(path)) for path in named)
+
+    def _unused_texts(
+        self, originals: Mapping[str, str], tried: Sequence[str], request: str
+    ) -> list[str]:
+        """Texts the request quotes that no file this call wrote, and no
+        command it ran, contains (DR-087)."""
+        seen = "\n".join([*(self._text_of(path) for path in originals), *tried])
+        # Not in a comment: one run wrote the right result there and tested
+        # for another.
+        seen = re.sub(r"(?:#|//).*", "", seen)
+        quoted = dict.fromkeys(text.strip() for text in _QUOTED.findall(request))
+        return [text for text in quoted if text and text not in seen][:_SHOWN_TEXTS]
+
+    def _invented_names(self, originals: Mapping[str, str], request: str) -> list[str]:
+        """Public functions and classes this call added to non-test files that
+        neither the request nor the file it started from mentions (DR-087)."""
+        found: dict[str, None] = {}
+        for path, before in originals.items():
+            if _is_test_file(path):
+                continue
+            known = set(re.findall(r"\w+", request + " " + before))
+            for name in _PUBLIC_NAME.findall(self._text_of(path)):
+                if name not in known:
+                    found.setdefault(name)
+        return list(found)
+
+    @staticmethod
+    def _without_unproven_claims(
+        answer: str, unchecked: list[str], failed_check: tuple[str, str] | None
+    ) -> str:
+        """*answer* with no requirement claimed done when its code was not run
+        since it last changed, or its last check failed (DR-087)."""
+        if unchecked:
+            why = f"{', '.join(unchecked[:5])} changed after the last check"
+        elif failed_check is not None:
+            why = f"the last check failed (`{failed_check[0].splitlines()[0][:120]}`)"
+        else:
+            return answer
+        if not _CLAIMED.search(answer):
+            return answer
+        return _UNPROVEN_NOTICE.format(why=why) + _CLAIMED.sub("[In Progress]", answer)
+
+    @staticmethod
+    def _note_unchecked(call: ToolCall, unchecked: list[str]) -> bool:
+        """Add a changed code file to *unchecked*, and say whether it was one;
+        prose needs no run (DR-087)."""
+        path = posixpath.normpath(str(call.arguments.get("path") or ""))
+        if posixpath.splitext(path)[1].lower() in _PROSE_SUFFIXES:
+            return False
+        if path not in unchecked:
+            unchecked.append(path)
+        return True
+
+    def _similar_files_notice(
+        self,
+        call: ToolCall,
+        result: ToolResult,
+        before: str,
+        opened: set[str],
+        reminded: set[str],
+    ) -> str:
+        """What to add to the result of creating a file beside others of its
+        kind when the stage opened none of them, else "" (DR-087).
+
+        *before* is what the file held before the call (`_file_state`). Said
+        once per folder and file type.
+        """
+        if (
+            not self.requires_changes
+            or before != "absent"
+            or not result.executed
+            or _is_error_result(result.content)
+            or not setting("agent.similar_files_shown", _SIMILAR_FILES_SHOWN)
+        ):
+            return ""
+        path = posixpath.normpath(str(call.arguments.get("path") or ""))
+        folder, suffix = posixpath.dirname(path), posixpath.splitext(path)[1]
+        if not suffix or suffix.lower() in _PROSE_SUFFIXES or f"{folder}*{suffix}" in reminded:
+            return ""
+        try:
+            names = sorted(
+                entry.name
+                for entry in self._workspace.resolve(folder or ".").iterdir()
+                if entry.suffix == suffix
+                and entry.name != posixpath.basename(path)
+                and entry.is_file()
+            )
+        except Exception:  # noqa: BLE001 - a reminder must never fail a write
+            return ""
+        if len(names) < 2 or any(posixpath.join(folder, name) in opened for name in names):
+            return ""
+        reminded.add(f"{folder}*{suffix}")
+        shown = names[: setting("agent.similar_files_shown", _SIMILAR_FILES_SHOWN)]
+        return _SIMILAR_FILES_NOTICE.format(
+            count=len(names), suffix=suffix, names=", ".join(shown), path=path
+        )
 
     def _file_state(self, call: ToolCall) -> str:
         """What a write call's target file holds now, as a digest.

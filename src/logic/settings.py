@@ -193,6 +193,14 @@ SETTINGS: Mapping[str, Setting] = {
     "agent.max_no_change_nudges": _s(f"{_AGENT}:_MAX_NO_CHANGE_NUDGES", 3,
                                      "times Execute is nudged when it answers without a change",
                                      minimum=0),
+    "agent.max_self_check_rounds": _s(
+        f"{_AGENT}:_MAX_SELF_CHECK_ROUNDS", 6,
+        "times Execute is sent back to test its code, fix it, or look for what it missed",
+        minimum=0),
+    "agent.similar_files_shown": _s(
+        f"{_AGENT}:_SIMILAR_FILES_SHOWN", 3,
+        "similar files named when a new file is written without opening one (0: never)",
+        minimum=0),
     "agent.max_malformed_tool_calls": _s(f"{_AGENT}:_MAX_MALFORMED_TOOL_CALLS", 3,
                                          "malformed tool calls in a row before the round stops"),
     "agent.max_identical_read_only_calls": _s(

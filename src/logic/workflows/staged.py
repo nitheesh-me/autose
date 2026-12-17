@@ -1134,6 +1134,7 @@ class StagedWorkflow:
             ),
             processes=request.processes,
         )
+        agent.original_request = request.prompt
         if agent.requires_changes and asks_for_no_changes(request.prompt):
             # "Explain it; do not change any files" routed to craft: telling
             # Execute it has changed nothing yet made qwen3.5-4b edit the file
