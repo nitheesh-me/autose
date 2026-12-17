@@ -201,10 +201,10 @@ def Py.«logic».«common».«tools».«shell».«own_timeout» [Py.Funcs] («co
 def Py.«logic».«common».«trace».«_Kept».«last» [Py.Funcs] («self» : Py.Value) («match» : Py.Value) : Py.M Py.Value := do
   for «item» in (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "tail"; Py.ext "collections.deque.__reversed__" [__v1]); (Py.fromValue __v2 : Py.M (List (Py.Dict String Py.Value))))) do
     if (← (do let __v3 ← Py.callValue «match» [(Py.toValue («item» : (Py.Dict String Py.Value)))]; (Py.fromValue __v3 : Py.M Bool))) then
-      return (← Py.boxAs (.dict .leaf) (Py.toValue («item» : (Py.Dict String Py.Value))))
+      return (← Py.boxAs (.dict .leaf) (← (do let __v4 ← (Py.fromValue (Py.toValue («item» : (Py.Dict String Py.Value))) : Py.M (Py.Dict String Py.Value)); pure ((Py.toValue (__v4 : (Py.Dict String Py.Value)))))))
   for __item in Py.PyIter.mk (← Py.reversed (← Py.fieldRef «self» "head" (.list (.dict .leaf)))) do
     let «item» := __item
-    if (← (do let __v6 ← (do let __v5 ← (do let __v4 ← (do let __v ← Py.deref «item»; (Py.fromValue __v : Py.M (Py.Dict String Py.Value))); pure ((Py.toValue (__v4 : (Py.Dict String Py.Value))))); Py.callValue «match» [__v5]); (Py.fromValue __v6 : Py.M Bool))) then
+    if (← (do let __v7 ← (do let __v6 ← (do let __v5 ← (do let __v ← Py.deref «item»; (Py.fromValue __v : Py.M (Py.Dict String Py.Value))); pure ((Py.toValue (__v5 : (Py.Dict String Py.Value))))); Py.callValue «match» [__v6]); (Py.fromValue __v7 : Py.M Bool))) then
       return «item»
   return Py.Value.none
 

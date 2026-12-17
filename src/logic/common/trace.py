@@ -32,7 +32,7 @@ import time
 from collections import deque
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
-from typing import Any
+from typing import Any, cast
 
 from .events import Event
 
@@ -259,13 +259,13 @@ class _Kept:
             self.tail.append(item)
 
     def last(self, match: Callable[[dict[str, Any]], bool]) -> dict[str, Any] | None:
-        item: dict[str, Any]
+        # (`cast`: some versions of the stubs type reversed() over a deque as Any)
         for item in reversed(self.tail):
             if match(item):
-                return item
+                return cast("dict[str, Any]", item)
         for item in reversed(self.head):
             if match(item):
-                return item
+                return cast("dict[str, Any]", item)
         return None
 
     def items(self) -> list[dict[str, Any]]:

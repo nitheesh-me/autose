@@ -805,8 +805,8 @@ class Translator:
                             uses(lv, True)
                     uses(st_.rvalue, False)
                 elif isinstance(st_, N.ReturnStmt):
-                    returns.append(st_.expr)
-                    if st_.expr is not None and not isinstance(st_.expr, N.NameExpr):
+                    returns.append(_uncast(st_.expr))
+                    if st_.expr is not None and not isinstance(_uncast(st_.expr), N.NameExpr):
                         uses(st_.expr, False)
                 elif isinstance(st_, N.ExpressionStmt):
                     uses(st_.expr, True)
@@ -3572,6 +3572,9 @@ class FnTranslator:
         name holds; None; an item an outside iterator gave, or a fresh container, on the heap now
         (nothing else in the model holds it); for a list of references, `list(field)` is the
         field's own items, `list(outside)` each item boxed, `a + b` both in order."""
+        if isinstance(e, N.CallExpr) and isinstance(e.callee, (N.NameExpr, N.MemberExpr)) and \
+                e.callee.fullname == "typing.cast" and len(e.args) == 2:
+            return self.ref_result(e.args[1])  # (`cast(T, x)` is `x` itself)
         ret = self.ret
         if ret.kind == "cref":
             if isinstance(e, N.NameExpr) and e.fullname == "builtins.None":
@@ -7834,10 +7837,18 @@ def _walk_ty(t: LTy) -> list[LTy]:
     return [t] + [x for a in t.args for x in _walk_ty(a)]
 
 
+def _uncast(e: N.Expression | None) -> N.Expression | None:
+    """`cast(T, x)` is `x` itself (to the analyses of what a function returns)."""
+    while isinstance(e, N.CallExpr) and isinstance(e.callee, (N.NameExpr, N.MemberExpr)) and \
+            e.callee.fullname == "typing.cast" and len(e.args) == 2:
+        e = e.args[1]
+    return e
+
+
 def _returns_name(ss: list[N.Statement], name: str) -> bool:
-    """Some `return name` among these statements."""
-    return any(isinstance(st_, N.ReturnStmt) and isinstance(st_.expr, N.NameExpr) and st_.expr.name == name
-               for st_ in _all_stmts(ss))
+    """Some `return name` (or `return cast(T, name)`) among these statements."""
+    return any(isinstance(st_, N.ReturnStmt) and isinstance(_uncast(st_.expr), N.NameExpr) and
+               _uncast(st_.expr).name == name for st_ in _all_stmts(ss))
 
 
 def _loop_bound(ss: list[N.Statement]) -> set[str]:
