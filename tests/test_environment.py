@@ -15,7 +15,6 @@ variable finds it unset, while *this* process still has it set.
 from __future__ import annotations
 
 import os
-import sys
 
 import pytest
 
@@ -179,10 +178,11 @@ def test_git_and_its_hooks_do_not_inherit_autose_s_settings(tmp_path):
 
     seen = tmp_path / "seen.txt"
     hook = tmp_path / ".git" / "hooks" / "pre-commit"
+    # A shell script: git runs in the sandbox (DR-086) when bubblewrap can make one, and the
+    # sandbox hides the home directory, where the test's Python may live.
     hook.write_text(
-        f"#!{sys.executable}\n"
-        "import os\n"
-        f"open({str(seen)!r}, 'w').write(os.environ.get({_SETTING!r}, 'unset'))\n",
+        "#!/bin/sh\n"
+        f"printf '%s' \"${{{_SETTING}-unset}}\" > '{seen}'\n",
         encoding="utf-8",
     )
     hook.chmod(0o755)
@@ -190,6 +190,10 @@ def test_git_and_its_hooks_do_not_inherit_autose_s_settings(tmp_path):
     assert run_git(tmp_path, "add", "a.txt")[0]
     ok, message = run_git(
         tmp_path,
+        # run_git switches hooks off (DR-025); a later -c wins, so this one call turns
+        # them back on to see what a hook would be given.
+        "-c",
+        f"core.hooksPath={tmp_path / '.git' / 'hooks'}",
         "-c",
         "user.name=Test",
         "-c",

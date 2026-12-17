@@ -1,6 +1,6 @@
 # DR-054: `forge` Ships in the Free Edition, Without the Decision Record
 
-- **Status:** Accepted
+- **Status:** Accepted; its `forge` stage list (Design → Plan → Execute → Validate) is partly superseded by [DR-083](DR-083-craft-and-forge-have-no-validate-stage.md), which removes Validate from `forge`
 - **Date:** 2026-10-19
 - **Decision owners:** AutoSE maintainers
 - **Scope:** Product edition strategy. **Partly supersedes DR-032**: the `forge` tier moves out of the Pro-only list. The Design stage's decision record (DR-018) and the knowledge layer (DR-028) stay Pro-only.
@@ -43,3 +43,11 @@ edition. A Pro config that sets them works unchanged.
 - DR-032's "built by deletion" rule is relaxed for the Design stage: the free
   tree's stage has no guard and no write tools where Pro's has both. Carrying a
   Pro change to `stages.py` has to keep that difference.
+
+## Alternatives considered
+
+### Keep the whole `forge` tier Pro-only (DR-032)
+
+Partly superseded here: only the Design stage's decision record is what an organisation pays for,
+and without `forge` architecture-level requests were classified `craft` and started to plan with no
+design step at all. The decision record (DR-018) and the knowledge layer (DR-028) stay Pro-only.

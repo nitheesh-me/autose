@@ -473,11 +473,78 @@ def test_a_malformed_tool_call_is_retried_with_what_was_wrong(workspace):
     assert "could not parse" in retried["content"]
 
 
+def test_the_retry_event_carries_the_reason_in_words_for_the_person(workspace):
+    """The event carries the error's words for the person, apart from the message the
+    model is told; empty when the runtime's error is all there is."""
+    from logic.errors import MalformedToolCallError
+
+    events = RecordingEventSink()
+    stopped = MalformedToolCallError(
+        "the reply was stopped because it kept repeating itself (x). Keep commands short",
+        reason="it kept repeating itself",
+    )
+    model = ScriptedChatModel([stopped, _malformed(), answer("done")])
+    agent = _Stage(model=model, tools=catalog_subset("read_file"), workspace=workspace, events=events)
+
+    agent.run("read something")
+
+    first, second = events.of_type("tool_call_malformed")
+    assert first.data["reason"] == "it kept repeating itself"
+    assert "Keep commands short" in first.message
+    assert second.data["reason"] == ""
+
+
 def test_a_model_that_keeps_writing_malformed_calls_fails_the_stage(workspace):
     from logic.errors import MalformedToolCallError
 
     model = ScriptedChatModel([_malformed() for _ in range(4)])
     agent = _Stage(model=model, tools=catalog_subset("read_file"), workspace=workspace)
+
+    with pytest.raises(MalformedToolCallError):
+        agent.run("read something")
+    assert model.call_count == 4
+
+
+def test_a_malformed_round_does_not_count_against_the_round_limit(workspace):
+    """DR-039: with `max_tool_rounds: 2`, the second round's reply is malformed; the model is
+    asked again and that round answers, rather than the cap ending the call."""
+    events = RecordingEventSink()
+    model = ScriptedChatModel(
+        [calls(tool_call("read_file", path="a.txt")), _malformed(), answer("done")]
+    )
+    agent = _Stage(model=model, tools=catalog_subset("read_file"), workspace=workspace,
+                   events=events, max_tool_rounds=2)
+
+    result = agent.run("read something")
+
+    assert (result.stop_reason, result.content) == ("answered", "done")
+    assert model.call_count == 3
+    assert not events.of_type("agent_round_cap_reached")
+
+
+def test_the_round_limit_still_counts_every_round_that_came_back(workspace):
+    """Only the malformed round is taken back. Rounds whose reply came back whole still count,
+    so a limit of 1 ends the call after the one tool round that follows the retry."""
+    model = ScriptedChatModel(
+        [_malformed(), calls(tool_call("read_file", path="a.txt")), answer("done")]
+    )
+    agent = _Stage(model=model, tools=catalog_subset("read_file"), workspace=workspace,
+                   max_tool_rounds=1)
+
+    result = agent.run("read something")
+
+    assert result.stop_reason == "round_cap"
+    assert model.call_count == 2
+
+
+def test_malformed_retries_under_a_round_limit_are_still_bounded(workspace):
+    """Not counting a malformed round cannot loop: the fourth malformed reply in a call
+    re-raises whatever the round limit (DR-039)."""
+    from logic.errors import MalformedToolCallError
+
+    model = ScriptedChatModel([_malformed() for _ in range(4)])
+    agent = _Stage(model=model, tools=catalog_subset("read_file"), workspace=workspace,
+                   max_tool_rounds=1)
 
     with pytest.raises(MalformedToolCallError):
         agent.run("read something")
@@ -558,3 +625,63 @@ def test_endless_waiting_is_still_stopped(workspace):
     )
     agent.run("wait for it")
     assert events.of_type("agent_stalled")
+
+
+def test_a_follow_up_with_history_keeps_this_calls_newest_round(workspace):
+    """With session history in front, fitting drops the history first and keeps
+    the current request and the round the model just asked for."""
+    (workspace.root / "big.txt").write_text("B" * 9000, encoding="utf-8")
+    (workspace.root / "small.txt").write_text("small file body", encoding="utf-8")
+    model = ScriptedChatModel(
+        [
+            calls(tool_call("read_file", call_id="c1", path="big.txt")),
+            calls(tool_call("read_file", call_id="c2", path="small.txt")),
+            answer("done"),
+        ]
+    )
+    history = [
+        {"role": "user", "content": "old question"},
+        {"role": "assistant", "content": "old answer " + "A" * 6000},
+    ]
+    _Stage(
+        model=model,
+        tools=catalog_subset("read_file"),
+        workspace=workspace,
+        budget=ContextBudget(context_limit=3000, reserved_output_tokens=0, safety_factor=1.0),
+    ).run("current request", session_context=history)
+
+    last = " ".join(str(m.get("content")) for m in model.requests[-1]["messages"])
+    assert "current request" in last
+    assert "small file body" in last
+    assert "old answer" not in last
+
+
+# -- a silent model in a stage that must change files (DR-019) -------------------
+
+
+@pytest.mark.parametrize("requires_changes", [False, True])
+@pytest.mark.parametrize("silent_turns", [3, 4, 8])
+def test_a_silent_model_is_nudged_twice_in_every_stage(workspace, requires_changes,
+                                                       silent_turns):
+    """DR-019's two nudges, then `empty_answer`, in Execute as anywhere else."""
+    events = RecordingEventSink()
+    model = ScriptedChatModel([CompletionResult()] * silent_turns)
+    agent = _Stage(model=model, tools=catalog_subset("read_file"), workspace=workspace,
+                   events=events)
+    agent.requires_changes = requires_changes
+    result = agent.run("q")
+    assert result.stop_reason == "empty_answer"
+    assert len(events.of_type("agent_nudged")) == 2
+    assert len(model.requests) == 3
+
+
+def test_a_text_answer_that_changed_nothing_is_still_asked_to_make_the_changes(workspace):
+    """In Execute, an answer in words with no change still gets the nudge."""
+    events = RecordingEventSink()
+    model = ScriptedChatModel([CompletionResult(content="Done.")] * 5)
+    agent = _Stage(model=model, tools=catalog_subset("read_file"), workspace=workspace,
+                   events=events)
+    agent.requires_changes = True
+    agent.run("q")
+    causes = [e.data.get("cause") for e in events.of_type("agent_nudged")]
+    assert causes == ["no_changes"] * 3

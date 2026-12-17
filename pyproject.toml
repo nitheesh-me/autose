@@ -30,7 +30,7 @@ dependencies = [
 # stays empty: DR-029 makes the dashboard standard-library only, so
 # `python -m gui` needs nothing installed that the CLI does not.
 gui = []
-dev = ["pytest>=8.0", "ruff>=0.6", "mypy>=1.11", "types-PyYAML"]
+dev = ["pytest>=8.0", "ruff>=0.6", "mypy>=1.11", "types-PyYAML", "hypothesis>=6.100"]
 
 [project.scripts]
 autose = "tui.cli:main"

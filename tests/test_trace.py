@@ -79,6 +79,61 @@ def test_a_tool_call_is_kept_with_its_arguments_result_and_timing():
     assert trace.stages[1]["title"] == "Execute"
 
 
+def test_a_command_sent_to_the_background_marks_its_step():
+    """DR-062 and DR-055: the `run_command` that started a background process
+    keeps its id and start time, so a reloaded Steps tab says it went to the
+    background and can link to its terminal, as the watched run did."""
+    recorder = _recorder()
+    recorder.emit(_event("tool_called", tool="run_command", call_id="c1", arguments={"command": "ls"}))
+    recorder.emit(_event("tool_completed", tool="run_command", call_id="c1", preview="a.py"))
+    recorder.emit(_event("tool_called", tool="run_command", call_id="c2",
+                         arguments={"command": "sleep 9", "background": True}))
+    recorder.emit(_event("process_started", "sleep 9", id="p3", command="sleep 9",
+                         started_at=1234.5, origin={"by": "run", "run": 1}))
+    recorder.emit(_event("tool_completed", tool="run_command", call_id="c2", preview="Started …"))
+    # A process_started with no run_command running marks no other step.
+    recorder.emit(_event("tool_called", tool="read_file", call_id="c3", arguments={"path": "a.py"}))
+    recorder.emit(_event("process_started", "make", id="p4", command="make", started_at=1.0))
+
+    trace = recorder.finish()
+
+    assert trace is not None
+    assert [step.get("background") for step in trace.steps] == [None, "p3", None]
+    assert trace.steps[1]["background_at"] == 1234.5
+    stored = RunTrace.from_dict(json.loads(json.dumps(trace.to_dict())))
+    assert [step.get("background") for step in stored.steps] == [None, "p3", None]
+    assert stored.steps[1]["background_at"] == 1234.5
+    assert "background_at" not in stored.steps[0]
+
+
+def test_a_command_the_person_started_marks_no_step():
+    """A command started from Terminals during a turn is no step's, even while a
+    foreground `run_command` is running."""
+    recorder = _recorder()
+    recorder.emit(_event("tool_called", tool="run_command", call_id="c1", arguments={"command": "pytest"}))
+    recorder.emit(_event("process_started", "npm run dev", id="p1", command="npm run dev",
+                         started_at=5.0, origin={"by": "person"}))
+    recorder.emit(_event("tool_completed", tool="run_command", call_id="c1", preview="1 passed"))
+
+    trace = recorder.finish()
+
+    assert trace is not None
+    assert "background" not in trace.steps[0]
+
+
+def test_a_stored_background_mark_is_read_back_as_the_recorder_wrote_it():
+    """A session file sits in the workspace (DR-055): a `background` that is
+    not text is no mark, and text is cut at the recorder's 40 characters."""
+    document = {"steps": [{"type": "tool", "tool": "run_command", "status": "done",
+                           "background": {"x": 1}, "background_at": 3.0},
+                          {"type": "tool", "tool": "run_command", "status": "done",
+                           "background": "p" * 500, "background_at": "soon"}]}
+    steps = RunTrace.from_dict(document).steps
+    assert "background" not in steps[0] and "background_at" not in steps[0]
+    assert len(steps[1]["background"]) <= 41
+    assert steps[1]["background_at"] == 0.0
+
+
 def test_a_failed_and_a_refused_call_say_so():
     recorder = _recorder()
     recorder.emit(_event("tool_called", tool="run_command", call_id="c1", arguments={"command": "pytest"}))
@@ -198,6 +253,29 @@ def _sample() -> RunTrace:
     recorder.emit(_event("round_usage", stage="execute", prompt_tokens=10, completion_tokens=2))
     recorder.emit(_event("stage_finished", "Execute", at=2.0, stage="execute", requirements=[{"id": "R1", "status": "Implemented"}]))
     return recorder.finish()
+
+
+def test_a_stop_note_keeps_whether_a_reply_was_kept_when_stored():
+    """`kept` reads back as a boolean, so a reopened session's Steps say "no finished reply to
+    keep" as the live run did (steps.js tests `note.kept === false`)."""
+    recorder = _recorder()
+    recorder.emit(_event("agent_cancelled", "ctrl-c", stage="spark", rounds=1, kept=False))
+    trace = recorder.finish()
+    stored = RunTrace.from_dict(json.loads(json.dumps(trace.to_dict())))
+    assert stored == trace
+    (note,) = [step for step in stored.to_dict()["steps"] if step.get("kind") == "agent_cancelled"]
+    assert note["kept"] is False and note["rounds"] == 1
+
+
+def test_a_resent_stream_is_kept_in_the_stored_steps():
+    """`stream_resent` is a note of the run's steps, with its words, read back as stored."""
+    recorder = _recorder()
+    recorder.emit(_event("stream_resent", "the connection dropped part-way; the text above was "
+                         "cut off, and the answer below replaces it", stage="spark"))
+    trace = recorder.finish()
+    stored = RunTrace.from_dict(json.loads(json.dumps(trace.to_dict())))
+    (note,) = [step for step in stored.to_dict()["steps"] if step.get("kind") == "stream_resent"]
+    assert "cut off" in note["message"]
 
 
 def test_a_trace_round_trips_through_its_stored_form():
@@ -448,3 +526,17 @@ def test_numbers_json_cannot_carry_are_read_as_nothing(tmp_path):
     (record,) = FileSessionStore(root).list()
     assert record.prompt_tokens == 0
     assert record.turns[0].trace.dropped_steps == 0
+
+
+def test_a_stage_the_time_budget_stopped_keeps_its_reason_and_cause():
+    """The stored note for `agent_cancelled` keeps `reason` and `cause`, so a reloaded run words
+    a budget stop as the live view did; read back from the file shape too."""
+    recorder = _recorder()
+    recorder.emit(_event("agent_cancelled", "the time budget ran out", stage="execute", rounds=3,
+                         kept=False, reason="the time budget ran out", cause="time_budget"))
+    trace = recorder.finish()
+    assert trace is not None
+    (note,) = RunTrace.from_dict(json.loads(json.dumps(trace.to_dict()))).steps
+    assert (note["kind"], note["agent"], note["rounds"]) == ("agent_cancelled", "execute", 3)
+    assert note["kept"] is False
+    assert (note["reason"], note["cause"]) == ("the time budget ran out", "time_budget")

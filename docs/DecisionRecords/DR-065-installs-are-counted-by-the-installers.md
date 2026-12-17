@@ -45,3 +45,18 @@ Counting must not break that.
   download count from GitHub. Nothing shows them.
 - The `install-counter` release is a GitHub prerelease. It has no code, and is
   not offered as "Latest".
+
+## Alternatives considered
+
+### GitHub's release download counts
+
+Rejected: the installers clone this repository, so those counts never move.
+
+### GitHub's clone count
+
+Rejected: it is kept for 14 days only and includes our own machines and CI.
+
+### Counting inside AutoSE
+
+Rejected: AutoSE's promise is local-first, and counting must not break that. The installers count;
+AutoSE does not.

@@ -88,3 +88,15 @@ different thing, as long as it is bounded and never read back into a prompt.
   (`steps.js` beside `handleEvent`); a new note kind has to be worded in both.
 - A refused call shows as a step in a stored trace but only as a note in the
   live view, which never had a step for it.
+
+## Alternatives considered
+
+### Follow DR-026's "never a raw tool transcript" for the step record
+
+Not taken as written: that rule is about what can reach a model again. A record of the steps for a
+person to read is a different thing, as long as it is bounded and never read back into a prompt.
+
+### Send every turn's full record in each state frame
+
+Rejected: every change of state would resend a long session's history. The record is read on
+demand through `GET /api/steps`.

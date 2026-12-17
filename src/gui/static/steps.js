@@ -12,8 +12,8 @@
  * new run starting, goes back to the latest.
  *
  * Loaded after app.js, whose helpers and state it uses (desk, focusId, state,
- * api, dom, escapeHtml, humanize, renderInspector, setInspectorOpen). Nothing
- * here writes.
+ * api, dom, cancelledLine, escapeHtml, humanize, malformedLine, renderInspector,
+ * setInspectorOpen). Nothing here writes.
  */
 
 /* Traces fetched so far, by session and turn: { loaded, failed, run }. A
@@ -169,6 +169,12 @@ function savedToolStep(step, index) {
     preview: refused ? `Not run: ${step.reason || "refused"}` : step.preview,
     truncated: Boolean(step.truncated),
     artifact: step.artifact || "",
+    // DR-062: a command sent to the background says so after a reload
+    // too. Ids start again at p1 with each AutoSE, so `toolStepMarkup`
+    // links it only while Terminals lists that id with this start time.
+    background: typeof step.background === "string" && step.background ? step.background : undefined,
+    backgroundAt: typeof step.background_at === "number" ? step.background_at : 0,
+    saved: true,
   };
 }
 
@@ -230,10 +236,13 @@ function savedNoteLine(note) {
     case "tool_call_repeated":
       return { kind: "fail", icon: "⊘", html: message || "Refused a repeated call" };
     case "tool_call_malformed":
+      return { kind: "fail", icon: "△", html: malformedLine(note.reason, note.attempt) };
+    // DR-014 (amended): a dropped stream sent again.
+    case "stream_resent":
       return {
         kind: "fail",
         icon: "△",
-        html: `The model wrote a tool call the runtime could not parse; asked it to write it again (${escapeHtml(String(note.attempt || 1))}/3)`,
+        html: message || "The connection dropped part-way; the text shown was cut off, and the answer after it replaced it",
       };
     case "agent_stalled":
       return { kind: "fail", icon: "△", html: message || "Stopped going in circles" };
@@ -247,7 +256,7 @@ function savedNoteLine(note) {
       return {
         kind: "fail",
         icon: "△",
-        html: escapeHtml(`${note.agent || "It"} stopped after ${note.rounds || 0} round(s) — keeping what it had`),
+        html: escapeHtml(cancelledLine(note.agent, note.rounds, note.kept, note.cause, note.reason)),
       };
     case "context_truncated_by_runtime":
       return { kind: "fail", icon: "△", html: "The runtime is serving a smaller context window than it reported" };

@@ -13,20 +13,23 @@ guidance rather than enforcement.
 
 from __future__ import annotations
 
+import os
+import stat
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from functools import partial
+from pathlib import Path
 
 from ..common.agent import BaseAgent
 from ..common.processes import ProcessManager
-from ..common.tool import ToolHandler
+from ..common.tool import NothingStarted, ToolHandler
 from ..common.tools import BACKGROUND_TOOL_NAMES, READ_ONLY_TOOL_NAMES, catalog_subset
 from ..common.tools.background import process_output as _process_output
 from ..common.tools.background import stop_process as _stop_process
 from ..common.tools.editing import MAX_EDITS_PER_CALL
 from ..common.tools.editing import edit_file as _edit
 from ..common.tools.filesystem import write_file as _write
-from ..common.tools.shell import COMMAND_TIMEOUT_SECONDS, changes_files
+from ..common.tools.shell import COMMAND_TIMEOUT_SECONDS, changes_files, read_only_refusal
 from ..common.tools.shell import run_command as _run_command
 from ..common.workspace import Workspace
 from ..errors import WorkspaceEscapeError
@@ -36,6 +39,7 @@ from ..requirements import (
     PLAN_STATUSES,
     VALIDATE_STATUSES,
 )
+from ..settings import setting
 from .prompts import (
     DESIGN_PROMPT,
     EXECUTE_PROMPT,
@@ -54,6 +58,7 @@ __all__ = [
     "StageAgent",
     "validate_scratch_guard",
     "VALIDATE_SCRATCH_DIRECTORY",
+    "scratch_is_link",
 ]
 
 DESIGN = "design"
@@ -129,6 +134,23 @@ def _read_only() -> tuple[str, ...]:
 #: when the stage ends, so nothing in it reaches the result.
 VALIDATE_SCRATCH_DIRECTORY = ".autose-scratch"
 
+
+
+def scratch_is_link(workspace: Workspace) -> bool:
+    """Whether the workspace's `.autose-scratch` is a link (or a junction).
+
+    A link there is not the validate stage's scratch directory: a repository
+    can commit one, and a command run during Execute can make one (`ln -s
+    src .autose-scratch`). Writing check scripts through it would put them in
+    the target, and removing it as scratch would delete the target, files the
+    change journal never saw. So the scratch directory is used only when it
+    is a real directory or not there yet.
+    """
+    entry = workspace.root / VALIDATE_SCRATCH_DIRECTORY
+    is_junction = getattr(entry, "is_junction", None)
+    return entry.is_symlink() or bool(is_junction and is_junction())
+
+
 #: A rewrite that repeats at least this many characters of the script it
 #: replaces, from its start, is reported as an append sent the expensive way.
 _RESENT_SCRIPT_CHARS = 1500
@@ -154,7 +176,9 @@ def validate_scratch_guard(
     by name keeps that text out of the command. DR-008 still holds: the
     validator cannot touch the code it is judging.
     """
-    root = workspace.resolve(VALIDATE_SCRATCH_DIRECTORY)
+    # Not `workspace.resolve`: that follows a link, and the entry is checked
+    # to be no link before every write instead.
+    root = workspace.root / VALIDATE_SCRATCH_DIRECTORY
 
     def guarded_write(
         path: str, content: str, *, workspace: Workspace, **kwargs
@@ -163,12 +187,23 @@ def validate_scratch_guard(
             resolved = workspace.resolve(path)
         except (WorkspaceEscapeError, OSError, ValueError):
             resolved = None
+        if scratch_is_link(workspace):
+            return (
+                f"Error: {VALIDATE_SCRATCH_DIRECTORY} is a link, not a directory, "
+                "so the validate stage writes nothing through it. Report what "
+                "you would have checked instead."
+            )
         if resolved is None or root not in resolved.parents:
             return (
                 "Error: the validate stage may only write check scripts inside "
                 f"{VALIDATE_SCRATCH_DIRECTORY}/, e.g. "
                 f"{VALIDATE_SCRATCH_DIRECTORY}/check_x.py. '{path}' is outside "
                 "it. Report what is wrong instead of fixing it."
+            )
+        if _shares_its_file(resolved):
+            return (
+                f"Error: '{path}' is a hard link to another file, so writing it "
+                "would change that file too. Write the check under a new name."
             )
         root.mkdir(parents=True, exist_ok=True)
         append = bool(kwargs.get("append"))
@@ -178,18 +213,58 @@ def validate_scratch_guard(
             before = ""
         result = _write(path, content, append, workspace=workspace)
         repeated = len(_common_prefix(before, content))
-        if repeated >= _RESENT_SCRIPT_CHARS and not result.startswith("Error"):
+        if repeated >= setting(
+            "workflow.resent_script_chars", _RESENT_SCRIPT_CHARS
+        ) and not result.startswith("Error"):
             result += _RESENT_SCRIPT_NOTICE.format(chars=repeated, path=path)
         return result
 
     return {"write_file": guarded_write}
 
 
+def _shares_its_file(path: Path) -> bool:
+    """Whether *path* is a file with another name elsewhere (a hard link).
+
+    `resolve` sees symbolic links but not hard links, and `write_file`
+    rewrites a file in place, so a hard link made in the scratch directory
+    during Execute would let Validate change the file it shares, such as a
+    source file under review.
+    """
+    try:
+        info = os.lstat(path)
+    except OSError:
+        return False
+    return stat.S_ISREG(info.st_mode) and info.st_nlink > 1
+
+
+#: Why a read-only stage runs no command where the shell is not POSIX sh.
+NOT_POSIX = (
+    "cannot run commands on Windows: cmd.exe quotes differently, "
+    "so the reading check only runs on POSIX shells"
+)
+
+
+def _posix_shell() -> bool:
+    """Whether `run_command`'s shell is POSIX sh (it is cmd.exe on Windows)."""
+    return os.name != "nt"
+
+
+#: What a read-only stage is told it may run (`read_only_refusal`).
+READ_ONLY_HINT = (
+    "It may run ls, cat, head, tail, wc, grep, find, pwd, tree, file, stat, "
+    "git log/show/ls-files/grep and python --version, joined with |, ||, && or ;, "
+    "with no redirection, wildcard or $. For git status and git diff, use the git_status and git_diff tools."
+)
+
+
 def _reading_shell(run: ToolHandler, stage: str) -> ToolHandler:
-    """*run* for a stage that reads only: a command that writes is refused.
+    """*run* for a stage that reads only: only read-only commands run.
 
     Plan once rewrote agent.py with `cat > agent.py << EOF` and `sed -i`
-    before Execute started, and then stalled on its own edits (DR-085).
+    before Execute started, and then stalled on its own edits (DR-085). A
+    list of commands that write could only catch the writes someone thought
+    of (`python3 tool.py`, `make` and `npm install` were not on it), so the
+    stage runs only what `read_only_refusal` allows (DR-008).
     """
 
     # Design was told to "produce a design note" and kept writing it to
@@ -200,10 +275,21 @@ def _reading_shell(run: ToolHandler, stage: str) -> ToolHandler:
         else "Read and decide here; put the change in the plan and the next stage will make it."
     )
 
-    def guarded(command: str = "", *args, **kwargs) -> str:
-        found = changes_files(command)
-        if found:
-            return f"Refused: {stage} does not change files ({found}). {where}"
+    # No default for `command`: a call without one then fails to bind, and the
+    # executor knows nothing started.
+    def guarded(command: str, *args, **kwargs) -> str:
+        # Text only: anything else is for `run_command` to refuse.
+        if isinstance(command, str):
+            if not _posix_shell():
+                return NothingStarted(f"Refused: {stage} {NOT_POSIX}. {where}")
+            found = changes_files(command)
+            if found:
+                return NothingStarted(f"Refused: {stage} does not change files ({found}). {where}")
+            why = read_only_refusal(command)
+            if why:
+                return NothingStarted(
+                    f"Refused: {stage} runs only commands that read ({why}). {READ_ONLY_HINT} {where}"
+                )
         return run(command, *args, **kwargs)
 
     return guarded
@@ -255,9 +341,9 @@ STAGES: Mapping[str, StageSpec] = {
         name=VALIDATE,
         title="Validate",
         label="Checking the result",
-        # No write or edit tool in the schema at all (DR-008). This stage
-        # reports gaps and routes them back; it never papers over its own
-        # findings.
+        # No edit tool, and `write_file` only inside `.autose-scratch/`
+        # (DR-008, as amended): this stage reports gaps and routes them back;
+        # it never papers over its own findings.
         system_prompt=VALIDATE_PROMPT,
         # `write_file` is confined to throwaway scripts (see
         # validate_scratch_guard), so it cannot change the work under review.
@@ -271,6 +357,10 @@ STAGES: Mapping[str, StageSpec] = {
 
 class StageAgent(BaseAgent):
     """One stage's agent: a ``BaseAgent`` configured entirely by its spec."""
+
+    #: A stopped stage's text is dropped: `StagedWorkflow` raises
+    #: `RunCancelled` and keeps only the finished stages' artifacts.
+    keeps_a_stopped_reply = False
 
     def __init__(
         self,

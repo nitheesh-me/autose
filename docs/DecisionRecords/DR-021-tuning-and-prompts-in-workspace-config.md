@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-08-29
 - **Decision owners:** AutoSE maintainers
-- **Scope:** Every numeric/behavioural constant and built-in prompt across `src/logic`; config loading precedence
+- **Scope:** Every numeric/behavioural constant and built-in prompt across `src/logic`; config loading precedence. **Amended 2026-12-12: the `session` section gains `max_exchange_chars` (#26); the tool-output floor (#57).** Amended: a workspace-chosen address gets no key of the user's (GHSA-c5j5-hcg8-fwqh). Amended 2026-12-17: the `settings:` section and the dashboard's Settings panel.
 
 ## Context
 
@@ -22,6 +22,24 @@ Both live in **one file**: the repo's own `.autose/config.yaml`, alongside the r
 Threading follows the existing seams rather than adding new ones: `WorkflowRequest` (already the per-turn object `Session` builds) gains `tuning: Tuning` and `prompt_overrides: Mapping[str, str]` fields; `SparkWorkflow`/`StagedWorkflow` read them when constructing their `ContextBudget`, `BoundedToolOutput`, tool overrides (`run_command`'s timeout, `edit_file`'s cap, bound via `functools.partial` rather than module-level constants), and system prompt. `TaskClassifier` and `SessionMemory` take the same `Tuning`/prompt-overrides objects directly.
 
 Network-tool bounds (`web_search`/`fetch_url`'s timeouts, byte caps, and SSRF-relevant address checks) are deliberately **not** exposed here: those are security constraints, not preferences, and a config field that could weaken them is a footgun this decision does not introduce.
+
+**Amended (2026-12-12, #17 pair 15):** Since DR-030 every bound defaults to unlimited. `craft` and `forge` still keep separate sections, so bounding one leaves the other as it was, but the 30/40 tool rounds and 3600/7200 s figures are no longer the defaults.
+
+**Amended (2026-12-12, #26, decided in #147):** The `session` section gains `max_exchange_chars` (default 100,000), the size each stored prompt and answer in session memory is cut to (DR-004).
+
+**Amended (2026-12-12, #57, decision #170):** `tuning.tool_output.max_chars` has a floor of 300 characters (DR-011): a smaller value is raised to it, as a count below 1 is raised to 1. `-1` still sends every result whole.
+
+**Amended (2026-12-12, GHSA-v27j-fmjv-gc5w):** one exception to "the repo-local file's values winning on any key": a workspace's own `.autose/config.yaml` cannot turn on auto-approval or name who authorized it (DR-012, as amended). Its `approval.auto_approve: true` and `approval.authorized_by` are ignored, with a warning.
+
+**Amended (2026-12-12, GHSA-c5j5-hcg8-fwqh):** a repository's `.autose/config.yaml` could name `inference.base_url`, and the user's stored key, `AUTOSE_API_KEY` or the key in their own file then went to that address. Now when the address in use comes only from a workspace's own `.autose/config.yaml` and is not the provider's usual address, no key of the user's is sent to it: only a key that file itself gives, and otherwise none, with a warning. An address from the user's own config file or `AUTOSE_BASE_URL` gets the key as before.
+
+**Amended (2026-12-17):** the fixed limits that were left in code (timeouts, output and history caps, retry and nudge counts, process, disk and dashboard bounds, the shell check's parser bounds, the web tools' timeout and byte cap, and the web tools' User-Agent) are settings too, in a new `settings:` section, grouped by what they limit (`settings.git.timeout_seconds`). Each keeps its default, so a config file that does not name one behaves as before. Each has bounds: a number below its minimum, a fraction above 1, a number too large to be exact, a value of the wrong type, a key that is no setting, or a string that is not printable ASCII on one line is refused when the user's own file is loaded. A setting's value is read where it is used, so a change applies to what starts after it.
+
+Unlike `tuning:`, a workspace's own `.autose/config.yaml` may set only the settings that shape what is shown or sent to the model (how many lines `read_file` returns, how much of a stage's output is kept), and each to at most ten times its default. Settings for time, processes, disk, memory, the network or the shell check are read only from the user's own config file; in a workspace's file they are ignored, with a warning, as `sandbox:` is (DR-086), because the agent can write that file. Nothing in a workspace's file stops AutoSE from starting: an unknown key or a bad value there is ignored with a warning too.
+
+The dashboard's Settings panel lists every setting and every built-in prompt, with what each does, its default, its value and which file set it, and saves a change to the user's own config file. It does not write a config file inside the workspace: with no file of the user's own yet, it creates the per-user one.
+
+This reverses part of the alternative rejected below: the network tools' timeout and byte cap can now be raised or lowered, but only by the user, never by a repository. The address checks stay out of reach of any config file.
 
 ## Consequences
 
@@ -54,4 +72,4 @@ Rejected. `craft` and `forge` already have deliberately different defaults (DR-0
 
 ### Expose the network tools' timeouts/byte caps/SSRF checks as tuning too
 
-Rejected. These bound a security property (DR-012's approval gate assumes what it is approving cannot itself be redirected to a local/private address), not a preference; making them configurable would let a config file weaken a safety boundary it should not be able to touch.
+Rejected. These bound a security property (DR-012's approval gate assumes what it is approving cannot itself be redirected to a local/private address), not a preference; making them configurable would let a config file weaken a safety boundary it should not be able to touch. (Amended 2026-12-17: the timeout and byte cap are now settings read only from the user's own config file; the address checks are still not configurable.)

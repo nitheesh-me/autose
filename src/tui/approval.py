@@ -29,12 +29,13 @@ from .theme import THEME
 
 __all__ = ["TerminalApprovalGate"]
 
-#: Answers taken as "run this one call". Empty input means the same: the
-#: prompt's default is shown on the panel, so a bare Enter is an informed yes.
+#: Answers taken as "run this one call". An empty line is not one of them: a
+#: bare Enter, or a newline typed ahead while the model was still streaming,
+#: refuses the call.
 _ALLOW_ONCE: frozenset[str] = frozenset({"y", "yes", "ok", "okay", "sure", "run", "allow"})
 
 #: Answers taken as "run calls like this unasked for the rest of the session":
-#: the same command words, the same host, or the same tool (DR-048).
+#: exactly the same command, the same host, or the same tool (DR-048).
 _ALLOW_ALWAYS: frozenset[str] = frozenset({"a", "always", "all"})
 
 #: Answers taken as a bare refusal, with nothing to pass back to the model.
@@ -67,7 +68,7 @@ class TerminalApprovalGate:
 
     @property
     def always_allowed(self) -> tuple[str, ...]:
-        """What runs unasked, as phrases: "pytest … commands"."""
+        """What runs unasked, as phrases: "exactly pytest -q"."""
         return tuple(item.label for item in self._always_allow.values())
 
     @property
@@ -108,17 +109,7 @@ class TerminalApprovalGate:
             # Deny rather than prompt, and say why: a standing "always allow"
             # must not run a command either, since the user has asked the run
             # to stop and this call has not started yet.
-            self._console.print()
-            self._console.print(
-                Text(
-                    f"  {THEME.warn_glyph} not running {request.tool_name} — "
-                    "you asked this run to stop",
-                    style=THEME.warning,
-                )
-            )
-            return ApprovalDecision.deny(
-                "the user stopped this run before the call was made"
-            )
+            return self._refuse_stopped(request)
 
         standing = standing_for(request, [*self._always_allow.values(), *self._workspace()])
         if standing is not None:
@@ -127,15 +118,13 @@ class TerminalApprovalGate:
                 if standing.key in self._always_allow
                 else "for every session in this workspace"
             )
-            return ApprovalDecision.allow(f"{standing.label} were allowed {where}")
+            return ApprovalDecision.allow(f"the user allowed {standing.label} {where}")
 
         self._console.print()
         self._console.print(approval_panel(request))
         try:
             answer = Prompt.ask(
                 f"  [{THEME.warning}]allow?[/] [{THEME.muted}](y/n/a or a reason)[/]",
-                default="y",
-                show_default=False,
                 console=self._console,
             )
         except (EOFError, KeyboardInterrupt):
@@ -143,13 +132,38 @@ class TerminalApprovalGate:
             self._console.print()
             return ApprovalDecision.deny("the user interrupted the approval prompt")
 
+        if self._stop_requested():
+            # A ctrl-c while the prompt was up asks the run to stop and leaves
+            # the prompt reading (`stop_on_interrupt`): whatever is typed after
+            # it, a bare Enter or a `y`, must not run the call (DR-044,
+            # DR-030).
+            return self._refuse_stopped(request)
         return self._decide(request, answer)
+
+    def _refuse_stopped(self, request: ApprovalRequest) -> ApprovalDecision:
+        """Refuse *request* because the person asked the run to stop, and say so."""
+        self._console.print()
+        self._console.print(
+            Text(
+                f"  {THEME.warn_glyph} not running {request.tool_name} — "
+                "you asked this run to stop",
+                style=THEME.warning,
+            )
+        )
+        return ApprovalDecision.deny("the user stopped this run before the call was made")
 
     def _decide(self, request: ApprovalRequest, answer: str | None) -> ApprovalDecision:
         reply = (answer or "").strip()
         keyword = reply.lower().rstrip(".!,")
 
-        if not reply or keyword in _ALLOW_ONCE:
+        if not reply:
+            # No answer is not a yes: Enter pressed by habit, or typed ahead
+            # before the panel appeared, must not run the call shown.
+            self._console.print(
+                Text(f"  {THEME.bullet} no answer given, so it was not run", style=THEME.muted)
+            )
+            return ApprovalDecision.deny("the user pressed Enter without answering")
+        if keyword in _ALLOW_ONCE:
             return ApprovalDecision.allow("the user approved this call")
         if keyword in _ALLOW_ALWAYS:
             offer = offer_for(request)
@@ -164,9 +178,7 @@ class TerminalApprovalGate:
                     )
                 )
                 return ApprovalDecision.allow("the user approved this call")
-            # DR-052: a chain's yes is a yes for each of its parts.
-            for part in offer.every:
-                self._always_allow[part.key] = part
+            self._always_allow[offer.allowance.key] = offer.allowance
             self._save()
             self._console.print(
                 Text(
@@ -201,6 +213,6 @@ class TerminalApprovalGate:
     @staticmethod
     def prompt_hint() -> str:
         return (
-            "y = run once   n = skip   a = allow calls like this all session   "
+            "y = run once   n = skip   a = allow this again all session   "
             "anything else = decline with a reason the model will see"
         )

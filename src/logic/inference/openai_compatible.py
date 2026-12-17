@@ -8,6 +8,7 @@ opinion about which vendor's client library is present.
 
 from __future__ import annotations
 
+import bisect
 import errno
 import http.client
 import json
@@ -25,7 +26,9 @@ from ..errors import (
     InferenceTimeoutError,
     MalformedToolCallError,
     ProviderContextLengthError,
+    ProviderRateLimitError,
 )
+from ..settings import setting
 from .settings import InferenceSettings
 from .types import CompletionResult, StreamChunk, ToolCall, Usage
 
@@ -57,7 +60,9 @@ class _ControlTokenFilter:
     """
 
     #: Longest held-back fragment before we conclude the ``<|`` was literal
-    #: text rather than an unterminated marker, and release it.
+    #: text rather than an unterminated marker, and release it. Also the
+    #: longest marker: a ``<|`` whose ``>`` comes later than this is literal
+    #: text too, so a whole reply loses no more than a stream would.
     _MAX_HELD = 64
 
     def __init__(self) -> None:
@@ -67,30 +72,111 @@ class _ControlTokenFilter:
         buffer = self._held + text
         self._held = ""
         emitted: list[str] = []
-        while buffer:
-            start = buffer.find("<|")
+        # Indexes into one buffer, never its rest copied: a delta with many
+        # `<|` in it cost time quadratic in its length. Whether any `>`
+        # follows is known from the last one; where a marker ends is looked
+        # for only as far as a marker can reach.
+        last_close = buffer.rfind(">")
+        position = 0
+        while position < len(buffer):
+            start = buffer.find("<|", position)
             if start < 0:
                 # A trailing lone "<" could begin a marker in the next delta.
                 if buffer.endswith("<"):
                     self._held = "<"
-                    buffer = buffer[:-1]
-                emitted.append(buffer)
-                break
-            emitted.append(buffer[:start])
-            remainder = buffer[start:]
-            end = remainder.find(">")
-            if end < 0:
-                if len(remainder) > self._MAX_HELD:
-                    emitted.append(remainder)
+                    emitted.append(buffer[position:-1])
                 else:
-                    self._held = remainder
+                    emitted.append(buffer[position:])
                 break
-            buffer = remainder[end + 1 :]
+            emitted.append(buffer[position:start])
+            if last_close < start:
+                remainder = buffer[start:]
+                if len(remainder) <= self._MAX_HELD:
+                    self._held = remainder
+                else:
+                    self._release(remainder, emitted)
+                break
+            end = buffer.find(">", start, start + self._MAX_HELD)
+            if end < 0:
+                # Longer than any marker: the `<|` is prose ("x <|y ... a > b").
+                emitted.append("<|")
+                position = start + 2
+                continue
+            position = end + 1
         return "".join(emitted)
+
+    def _release(self, remainder: str, emitted: list[str]) -> None:
+        """Let out an over-long fragment that has no ``>`` in it.
+
+        Its opening ``<|`` was literal text. A later ``<|`` in it can still
+        open a marker that the next delta closes, so the fragment is released
+        only up to its last ``<|``, which is held. Likewise a trailing lone
+        ``<``. Nothing held is ever longer than ``_MAX_HELD``.
+        """
+        last = remainder.rfind("<|")
+        if last > 0 and len(remainder) - last <= self._MAX_HELD:
+            emitted.append(remainder[:last])
+            self._held = remainder[last:]
+        elif remainder.endswith("<"):
+            emitted.append(remainder[:-1])
+            self._held = "<"
+        else:
+            emitted.append(remainder)
 
     def flush(self) -> str:
         held, self._held = self._held, ""
         return held
+
+
+def _strip_markers(text: str) -> str:
+    """*text* with template markers removed, as one whole reasoning field."""
+    markers = _ControlTokenFilter()
+    return markers.feed(text) + markers.flush()
+
+
+#: The error code (or type) a provider gives a request over its rate limit.
+_RATE_LIMIT_CODE = "rate_limit_exceeded"
+
+
+def _error_fields(body: str) -> tuple[str, str, str]:
+    """The ``code``, ``type`` and ``message`` of a JSON error body, else empty.
+
+    Both shapes in use are read: ``{"error": {"code": …}}`` (OpenAI, Groq) and
+    the same fields at the top level.
+    """
+    try:
+        decoded = json.loads(body)
+    except Exception:  # noqa: BLE001 - best-effort: a body nested too deep raises RecursionError
+        return "", "", ""
+    if not isinstance(decoded, dict):
+        return "", "", ""
+    error = decoded.get("error")
+    fields = error if isinstance(error, dict) else decoded
+    return tuple(  # type: ignore[return-value]
+        str(fields.get(name) or "") for name in ("code", "type", "message")
+    )
+
+
+def _raise_for_per_minute_limit(status: int, body: str) -> None:
+    """Raise :class:`ProviderRateLimitError` for a 413 the provider marks as a rate limit.
+
+    Groq refuses a request larger than its tokens-per-minute budget with 413,
+    a refusal status, and a body whose ``code`` is ``rate_limit_exceeded``.
+    The field is the provider's own word for the error, not its prose, so it
+    is read before the context hints (DR-079). Waiting does not let that
+    request pass, so it is not retried.
+    """
+    if status != 413:
+        return
+    code, kind, message = _error_fields(body)
+    if _RATE_LIMIT_CODE not in (code, kind):
+        return
+    raise ProviderRateLimitError(
+        "the provider refused the request as larger than its per-minute token limit "
+        "(HTTP 413). Send less (a narrower request, or a smaller context window), "
+        "or raise the limit with the provider."
+        + (f" The provider said: {message}" if message else "")
+    )
 
 
 def _reasoning_of(payload: dict) -> str:
@@ -105,8 +191,14 @@ def _reasoning_of(payload: dict) -> str:
 #: is briefly unreachable, plus 429: a rate limit (a hosted free tier's, say)
 #: clears by itself, and giving up on it would end a long run on a blip.
 _TRANSIENT_HTTP_CODES = frozenset({429, 502, 503, 504})
+#: Put on the reasoning channel between a chain of thought a dropped stream cut
+#: off and the re-sent request's own (DR-014, amended).
+_RESENT_REASONING = (
+    "\n\n[the connection dropped part-way; the reasoning above was cut off, "
+    "and the re-sent request's reasoning follows]\n\n"
+)
 #: Seconds to wait before each retry of a transient failure (about 15 minutes
-#: in all), after which the last error is raised as before.
+#: in all), after which the last error is raised.
 _TRANSIENT_RETRY_DELAYS = (5, 10, 20, 40, 60, 60, 60, 60, 120, 120, 120, 120, 120)
 
 #: OS errors that mean this machine's own network changed under an open
@@ -135,6 +227,17 @@ class _TransientInferenceError(Exception):
         self.final = final
 
 
+def _unwrap(exc: BaseException) -> BaseException | str:
+    """The error to classify: a ``URLError``'s ``.reason``, else *exc* itself.
+
+    Only a ``URLError`` wraps another error. An ``ssl.SSLError`` the ``ssl``
+    module raised has a ``.reason`` of its own, the OpenSSL reason code (such
+    as ``"UNEXPECTED_EOF_WHILE_READING"``); reading that instead of the
+    exception hid a raw TLS drop from every check below.
+    """
+    return exc.reason if isinstance(exc, urllib.error.URLError) else exc
+
+
 def _is_connection_failure(exc: BaseException) -> bool:
     """A refused, reset, dropped or unreachable connection, not a slow response.
 
@@ -146,13 +249,16 @@ def _is_connection_failure(exc: BaseException) -> bool:
     certificate that fails verification, are not: retrying them would only
     hide a configuration problem for the length of the backoff.
 
+    A server that closed the connection before sending the whole body it
+    announced (``http.client.IncompleteRead``) dropped it too.
+
     A read timeout is not retried: the request already waited the full
     configured timeout, and repeating it would double a long stall.
     """
-    reason = getattr(exc, "reason", exc)
+    reason = _unwrap(exc)
     if isinstance(
         reason,
-        (ConnectionError, ssl.SSLEOFError),
+        (ConnectionError, ssl.SSLEOFError, http.client.IncompleteRead),
     ):
         return True
     text = str(reason).lower()
@@ -166,13 +272,13 @@ def _is_connection_failure(exc: BaseException) -> bool:
 
 def _is_name_lookup_failure(exc: BaseException) -> bool:
     """The endpoint's host name could not be resolved (DNS), however wrapped."""
-    reason = getattr(exc, "reason", exc)
+    reason = _unwrap(exc)
     return isinstance(reason, socket.gaierror)
 
 
 def _is_network_change(exc: BaseException) -> bool:
     """This machine's network changed under the connection, however wrapped."""
-    reason = getattr(exc, "reason", exc)
+    reason = _unwrap(exc)
     return isinstance(reason, OSError) and reason.errno in _NETWORK_CHANGED_ERRNOS
 
 
@@ -254,6 +360,9 @@ class OpenAICompatibleChatModel:
         request = self._build_request(payload)
         accumulator = _StreamAccumulator()
         streamed = False
+        # Whether reasoning was streamed: the re-sent answer's reasoning is
+        # then marked off from the cut-off chain, not run into it.
+        reasoned = False
         try:
             # S310: the URL is the operator's own configured endpoint, not
             # anything a model supplied.
@@ -266,19 +375,12 @@ class OpenAICompatibleChatModel:
                     if chunk is None:
                         continue
                     content, reasoning = accumulator.absorb(chunk)
-                    loop = accumulator.repeating()
-                    if loop:
-                        # Stopped here, not at the output cap: the agent
-                        # loop asks again through DR-039's malformed-call
-                        # retry instead of waiting minutes for 8K tokens of
-                        # the same line (DR-084).
-                        raise MalformedToolCallError(
-                            "the reply was stopped because it kept repeating "
-                            f"itself ({loop}). Keep commands short: generate "
-                            "many cases with a loop instead of writing each one out"
-                        )
+                    _stop_if_repeating(accumulator)
                     if content or reasoning:
-                        streamed = True
+                        # Whether answer text reached the screen: reasoning
+                        # alone is not "the text above" a re-send marks.
+                        streamed = streamed or bool(content)
+                        reasoned = reasoned or bool(reasoning)
                         yield StreamChunk(content=content, reasoning=reasoning)
         except urllib.error.HTTPError as exc:
             # A rate limit or a gateway error is retried with backoff by the
@@ -288,41 +390,73 @@ class OpenAICompatibleChatModel:
             # usable.
             if exc.code not in _TRANSIENT_HTTP_CODES:
                 self._raise_for_http_error(exc)
-            result = self.complete(
-                messages,
-                tools=tools,
-                max_output_tokens=max_output_tokens,
-                reasoning_effort=reasoning_effort,
+            yield from self._fall_back_to_complete(
+                messages, streamed, tools, max_output_tokens, reasoning_effort,
+                reasoned=reasoned,
             )
-            if result.content:
-                yield StreamChunk(content=result.content)
-            yield StreamChunk(result=result)
             return
-        # Any OSError (URLError, a timeout, a dropped connection and a TLS
-        # error are all OSErrors): a failure part-way through the body arrives
-        # unwrapped, a TLS drop (DR-078) or the machine's address vanishing on
-        # wake (DR-082). One not worth retrying still ends the run with
-        # AutoSE's own error, not a traceback.
+        # Any other network error: an OSError (URLError, a timeout, a dropped
+        # connection and a TLS error are all OSErrors) or an HTTP protocol
+        # error (http.client.HTTPException, such as a body cut short). A
+        # failure part-way through the body arrives unwrapped: a TLS drop
+        # (DR-078) or the machine's address vanishing on wake (DR-082). An
+        # OSError not worth retrying ends the run with AutoSE's own error. A
+        # protocol error falls back like a dropped connection: the retried
+        # request either recovers or ends with AutoSE's own error, never a
+        # traceback.
         except (OSError, http.client.HTTPException) as exc:
             if not self._is_transient(exc) and not isinstance(
                 exc, http.client.HTTPException
             ):
                 raise InferenceTimeoutError(self._unreachable_message(exc)) from exc
-            # A dropped connection, at the start or part-way through. Streaming
-            # has no retry of its own, so repeat the request the way a
-            # non-streaming one is repeated (with backoff). Anything already
-            # shown stays shown; the final result below is authoritative.
-            result = self.complete(
-                messages,
-                tools=tools,
-                max_output_tokens=max_output_tokens,
-                reasoning_effort=reasoning_effort,
+            yield from self._fall_back_to_complete(
+                messages, streamed, tools, max_output_tokens, reasoning_effort,
+                reasoned=reasoned,
             )
-            if result.content and not streamed:
-                yield StreamChunk(content=result.content)
-            yield StreamChunk(result=result)
             return
         yield StreamChunk(result=accumulator.finish())
+
+    def _fall_back_to_complete(
+        self,
+        messages: list[dict],
+        streamed: bool,
+        tools: list[dict] | None,
+        max_output_tokens: int | None,
+        reasoning_effort: str | None,
+        *,
+        reasoned: bool = False,
+    ) -> Iterator[StreamChunk]:
+        """Finish a failed stream with the retried non-streaming request.
+
+        Streaming has no retry of its own, so the request is repeated the way
+        a non-streaming one is (with backoff). Text already shown cannot be
+        taken back, and the re-sent request is a new answer that can say
+        something else: so first a `resent` chunk, which an Adapter shows as
+        "the text above was cut off", then the new answer's text, which is the
+        one the loop acts on (DR-014, amended). Sent before the request, so
+        the wait for it is explained while it lasts. *streamed* is whether
+        answer text was shown; reasoning alone is not marked.
+
+        The new answer's reasoning is yielded too, on its own channel, so the
+        answer that replaces the text above does not lose its thinking. When
+        reasoning had streamed (*reasoned*), a line on that channel comes
+        first, so the cut-off chain and the new one do not read as one.
+        """
+        if streamed:
+            yield StreamChunk(resent=True)
+        result = self.complete(
+            messages,
+            tools=tools,
+            max_output_tokens=max_output_tokens,
+            reasoning_effort=reasoning_effort,
+        )
+        if result.reasoning:
+            if reasoned:
+                yield StreamChunk(reasoning=_RESENT_REASONING)
+            yield StreamChunk(reasoning=result.reasoning)
+        if result.content:
+            yield StreamChunk(content=result.content)
+        yield StreamChunk(result=result)
 
     # -- request construction ------------------------------------------
 
@@ -421,8 +555,10 @@ class OpenAICompatibleChatModel:
                 ) from exc
             raise InferenceError(f"inference backend returned HTTP {exc.code}") from exc
         # Any OSError: a connection dropped while the body was being read
-        # arrives unwrapped, not as a URLError (DR-078, DR-082).
-        except OSError as exc:
+        # arrives unwrapped, not as a URLError (DR-078, DR-082). An HTTP
+        # protocol error is not an OSError, and is classified the same way:
+        # a body cut short is a dropped connection.
+        except (OSError, http.client.HTTPException) as exc:
             final = InferenceTimeoutError(self._unreachable_message(exc))
             if self._is_transient(exc):
                 raise _TransientInferenceError(final) from exc
@@ -451,6 +587,7 @@ class OpenAICompatibleChatModel:
             body = exc.read().decode("utf-8", errors="replace")
         except Exception:  # noqa: BLE001 - body is best-effort diagnostics
             body = ""
+        _raise_for_per_minute_limit(exc.code, body)
         lowered = body.lower()
         if any(hint in lowered for hint in _CONTEXT_ERROR_HINTS):
             raise ProviderContextLengthError(body or f"HTTP {exc.code}") from exc
@@ -475,7 +612,8 @@ class OpenAICompatibleChatModel:
             tool_calls=calls,
             usage=Usage.from_payload(response.get("usage")),
             finish_reason=str(choice.get("finish_reason") or ""),
-            reasoning=_reasoning_of(message),
+            # The same filter a stream's reasoning goes through (DR-016).
+            reasoning=_strip_markers(_reasoning_of(message)),
         )
 
     @staticmethod
@@ -505,7 +643,166 @@ _REPEAT_CHECK_EVERY = 300
 _REPEAT_RATIO = 0.12
 
 
-class _StreamAccumulator:
+class _Tail:
+    """How much of one part of a reply has been written, and its last characters.
+
+    Holds at least the last `_REPEAT_WINDOW` characters (all of them while
+    the part is shorter) and at most twice that, so adding a piece costs the
+    piece and a bounded copy, never the whole part. *order* is the part's
+    place in the reply as the check reads it: the text first, then each tool
+    call's arguments in the order the calls appeared.
+    """
+
+    __slots__ = ("length", "text", "order", "state")
+
+    #: `state`: not yet written to, among the recent tails, or left behind
+    #: (later parts already hold a whole window, so it is never read again).
+    NEW, RECENT, PAST = 0, 1, 2
+
+    def __init__(self, order: int) -> None:
+        self.length = 0
+        self.text = ""
+        self.order = order
+        self.state = _Tail.NEW
+
+    def add(self, piece: str) -> None:
+        repeat_window_chars = setting("inference.repeat_window_chars", _REPEAT_WINDOW)
+        self.length += len(piece)
+        text = self.text + piece
+        self.text = (
+            text[-repeat_window_chars:] if len(text) > 2 * repeat_window_chars else text
+        )
+
+    def held(self) -> int:
+        """How much of the window this part can give: at most a whole window."""
+        return min(self.length, setting("inference.repeat_window_chars", _REPEAT_WINDOW))
+
+
+def _last_chars(tails: list[_Tail], count: int) -> str:
+    """The last *count* characters of the parts *tails* end, joined in order.
+
+    Each tail holds at least the last *count* characters of its part, which
+    is all that the end of the joined text can need from it. Walked from the
+    end, it stops as soon as it has enough.
+    """
+    picked: list[str] = []
+    have = 0
+    for tail in reversed(tails):
+        if have >= count:
+            break
+        picked.append(tail.text)
+        have += len(tail.text)
+    return "".join(reversed(picked))[-count:]
+
+
+class _RepetitionCheck:
+    """DR-084's runaway check, shared by both streaming readers.
+
+    `_StreamAccumulator` (SSE) and Ollama's `_NativeAccumulator` (NDJSON)
+    each say what the reply has written so far; the check itself, and the
+    error that stops the reply, are the same for both.
+
+    It runs after every chunk, so it must not read the whole reply: the
+    readers count what they write as they go (`_wrote`) and keep the end of
+    each part (`_Tail`). Only the parts that can still reach the window are
+    kept in order (`_recent`): the last ones that have been written to, until
+    they hold a whole window between them. A part before those is never read
+    again, since the parts after it only grow. So a chunk costs at most a
+    window's worth of work, however long the reply and however many tool calls
+    it opens.
+    """
+
+    def __init__(self) -> None:
+        self._checked_at = 0
+        self._written = 0
+        self._recent: list[_Tail] = []
+        self._recent_held = 0
+
+    def _wrote(self, tail: _Tail, piece: str) -> None:
+        """Add *piece* to the part *tail* ends, and to the running count."""
+        repeat_window_chars = setting("inference.repeat_window_chars", _REPEAT_WINDOW)
+        if not piece:
+            return
+        held = tail.held()
+        tail.add(piece)
+        self._written += len(piece)
+        if tail.state == _Tail.RECENT:
+            self._recent_held += tail.held() - held
+        elif tail.state == _Tail.NEW:
+            recent = self._recent
+            if (
+                recent
+                and tail.order < recent[0].order
+                and self._recent_held >= repeat_window_chars
+            ):
+                tail.state = _Tail.PAST
+                return
+            # At most a window's worth of tails (each holds a character).
+            bisect.insort(recent, tail, key=lambda t: t.order)
+            tail.state = _Tail.RECENT
+            self._recent_held += tail.held()
+        else:
+            return
+        recent = self._recent
+        while (
+            len(recent) > 1
+            and self._recent_held - recent[0].held() >= repeat_window_chars
+        ):
+            past = recent.pop(0)
+            past.state = _Tail.PAST
+            self._recent_held -= past.held()
+
+    def repeating(self) -> str:
+        """A short sample of the reply when it has started repeating itself.
+
+        Returns "" when it has not, or when it is too soon to tell. Reasoning
+        is left out: it is not run, and the cap still bounds it.
+        """
+        repeat_window_chars = setting("inference.repeat_window_chars", _REPEAT_WINDOW)
+        written = self._written
+        if written < repeat_window_chars or written - self._checked_at < setting(
+            "inference.repeat_check_every_chars", _REPEAT_CHECK_EVERY
+        ):
+            return ""
+        self._checked_at = written
+        recent = _last_chars(self._recent, repeat_window_chars).encode("utf-8", "replace")
+        if len(zlib.compress(recent, 6)) >= setting(
+            "inference.repeat_ratio", _REPEAT_RATIO
+        ) * len(recent):
+            return ""
+        return " ".join(recent[-120:].decode("utf-8", "replace").split())
+
+
+def _stop_if_repeating(accumulator: _RepetitionCheck) -> None:
+    """Stop a streamed reply that has started repeating itself (DR-084).
+
+    Stopped here, not at the output cap: the agent loop asks again through
+    DR-039's malformed-call retry instead of waiting minutes for 8K tokens of
+    the same line.
+    """
+    loop = accumulator.repeating()
+    if loop:
+        raise MalformedToolCallError(
+            "the reply was stopped because it kept repeating "
+            f"itself ({loop}). Keep commands short: generate "
+            "many cases with a loop instead of writing each one out",
+            reason="it kept repeating itself",
+        )
+
+
+class _CallSlot:
+    """One streamed tool call as its deltas arrive: id, name and argument pieces."""
+
+    __slots__ = ("id", "name", "arguments", "tail")
+
+    def __init__(self, order: int) -> None:
+        self.id = ""
+        self.name = ""
+        self.arguments: list[str] = []
+        self.tail = _Tail(order)
+
+
+class _StreamAccumulator(_RepetitionCheck):
     """Reassembles a streamed turn — content and tool calls — from SSE deltas.
 
     Tool-call arguments arrive split across arbitrarily many chunks and are
@@ -515,33 +812,14 @@ class _StreamAccumulator:
     """
 
     def __init__(self) -> None:
+        super().__init__()
         self._content: list[str] = []
+        self._content_tail = _Tail(-1)
         self._reasoning: list[str] = []
         self._reasoning_filter = _ControlTokenFilter()
-        self._calls: dict[int, dict[str, str]] = {}
+        self._calls: dict[int, _CallSlot] = {}
         self._finish_reason = ""
         self._usage = Usage()
-        self._checked_at = 0
-
-    def repeating(self) -> str:
-        """A short sample of the reply when it has started repeating itself.
-
-        Returns "" when it has not, or when it is too soon to tell. Reasoning
-        is left out: it is not run, and the cap still bounds it.
-        """
-        written = sum(len(part) for part in self._content) + sum(
-            len(slot["arguments"]) for slot in self._calls.values()
-        )
-        if written < _REPEAT_WINDOW or written - self._checked_at < _REPEAT_CHECK_EVERY:
-            return ""
-        self._checked_at = written
-        recent = (
-            "".join(self._content)
-            + "".join(slot["arguments"] for slot in self._calls.values())
-        )[-_REPEAT_WINDOW:].encode("utf-8", "replace")
-        if len(zlib.compress(recent, 6)) >= _REPEAT_RATIO * len(recent):
-            return ""
-        return " ".join(recent[-120:].decode("utf-8", "replace").split())
 
     def absorb(self, payload: dict) -> tuple[str, str]:
         """Fold one chunk in, returning its ``(content, reasoning)`` deltas."""
@@ -568,6 +846,7 @@ class _StreamAccumulator:
         content = content if isinstance(content, str) else ""
         if content:
             self._content.append(content)
+            self._wrote(self._content_tail, content)
 
         reasoning = self._reasoning_filter.feed(_reasoning_of(delta))
         if reasoning:
@@ -577,20 +856,24 @@ class _StreamAccumulator:
 
     def _absorb_tool_call(self, entry: dict) -> None:
         index = entry.get("index")
-        slot = self._calls.setdefault(
-            int(index) if isinstance(index, int) else len(self._calls),
-            {"id": "", "name": "", "arguments": ""},
-        )
+        key = int(index) if isinstance(index, int) else len(self._calls)
+        slot = self._calls.get(key)
+        if slot is None:
+            # Ordered as the calls appeared, as the check has always read them.
+            slot = self._calls[key] = _CallSlot(len(self._calls))
         if entry.get("id"):
-            slot["id"] = str(entry["id"])
+            slot.id = str(entry["id"])
         function = entry.get("function") or {}
         if not isinstance(function, dict):
             return
         if function.get("name"):
-            slot["name"] = str(function["name"])
+            slot.name = str(function["name"])
         arguments = function.get("arguments")
-        if isinstance(arguments, str):
-            slot["arguments"] += arguments
+        if isinstance(arguments, str) and arguments:
+            # Kept as pieces and joined once: `+=` on a string held in a
+            # container copies it every time.
+            slot.arguments.append(arguments)
+            self._wrote(slot.tail, arguments)
 
     def finish(self) -> CompletionResult:
         trailing = self._reasoning_filter.flush()
@@ -599,16 +882,19 @@ class _StreamAccumulator:
         calls = tuple(
             ToolCall.from_payload(
                 {
-                    "id": slot["id"],
+                    "id": slot.id,
                     "function": {
-                        "name": slot["name"],
-                        "arguments": slot["arguments"],
+                        "name": slot.name,
+                        "arguments": "".join(slot.arguments),
                     },
                 },
                 fallback_index=index,
             )
+            # Every call, as `_normalise` keeps every call object: one with
+            # no name is run like any other and answered with an unknown-tool
+            # error the model can correct, rather than vanishing from a
+            # streamed round only (DR-014).
             for index, slot in sorted(self._calls.items())
-            if slot["name"]
         )
         return CompletionResult(
             content="".join(self._content),

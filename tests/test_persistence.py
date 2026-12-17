@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import json
+import os
 import time
 
 import pytest
+from rich.console import Console
 
+from gui.payloads import change_payload, record_payload
 from logic.common.changes import FileChange
 from logic.common.events import RecordingEventSink
 from logic.common.workspace import Workspace
@@ -25,6 +28,7 @@ from logic.persistence import (
 from logic.session import Session
 from logic.tiers import CRAFT, SPARK
 from tests.support.fakes import ScriptedChatModel, answer, calls, tool_call
+from tui.render import session_table
 
 _MODEL = ModelInfo(name="gemma4:12b", context_length=262144, supports_tools=True)
 
@@ -52,6 +56,20 @@ def test_ids_sort_chronologically():
     first = new_session_id()
     time.sleep(0.01)
     assert first < new_session_id() or first[:15] == new_session_id()[:15]
+
+
+def test_an_id_is_stamped_in_utc_whatever_the_local_zone(monkeypatch):
+    """Local time repeats an hour when clocks fall back; UTC does not."""
+    monkeypatch.setenv("TZ", "America/New_York")
+    time.tzset()
+    try:
+        instant = 1_793_511_000  # 2026-11-01 05:30:00 UTC, 01:30 EDT
+        real = time.gmtime
+        monkeypatch.setattr(time, "gmtime", lambda *a: real(instant))
+        assert new_session_id().startswith("20261101-053000-")
+    finally:
+        monkeypatch.undo()
+        time.tzset()
 
 
 def test_two_ids_in_the_same_second_do_not_collide():
@@ -82,6 +100,23 @@ def test_change_content_survives_including_bytes_that_are_not_text(store):
 
     assert restored.before == b"\xff\xfe\x00"
     assert restored.after == b"\x00\x01"
+
+
+def test_a_change_edited_during_its_run_stays_flagged_after_a_reload(store):
+    """DR-024: undo after a restart still skips a file edited mid-turn."""
+    change = FileChange(path="u.txt", before=b"X", after=b"Z", edited_outside=True)
+    plain = FileChange(path="m.py", before=b"a", after=b"b")
+    store.save(
+        _record(
+            "s1",
+            turns=(TurnRecord(prompt="p", answer="a", tier=SPARK, changes=(change, plain)),),
+        )
+    )
+
+    flagged, unflagged = store.load("s1").turns[0].changes
+
+    assert flagged.edited_outside
+    assert not unflagged.edited_outside
 
 
 def test_saving_twice_replaces_rather_than_appends(store):
@@ -158,6 +193,120 @@ def test_a_corrupt_file_is_skipped_rather_than_crashing_the_listing(store):
     assert any("could not be read" in problem for problem in store.problems)
 
 
+# DR-026, "a corrupt or unreadable session costs that session and nothing
+# else". Each of these used to raise out of list() and fail the whole listing.
+_UNREADABLE_FILES = {
+    "a turn that is not an object": json.dumps({"version": 1, "id": "bad", "turns": [1]}).encode(),
+    "a list field that is a number": json.dumps(
+        {"version": 1, "id": "bad", "turns": [{"files_changed": 3}]}
+    ).encode(),
+    "verbatim that is a number": json.dumps({"version": 1, "id": "bad", "verbatim": 5}).encode(),
+    "bytes that are not UTF-8": b'{"version": 1, "id": "\xff"}',
+    "a number too long to read (5000 digits)": b'{"version": 1, "id": "bad", "x": '
+    + b"9" * 5000
+    + b"}",
+    "a lone surrogate in a string": b'{"version": 1, "id": "bad", "name": "\\udfff"}',
+    "JSON nested past the recursion limit": b'{"version": 1, "id": "bad", "x": '
+    + b"[" * 100_000
+    + b"]" * 100_000
+    + b"}",
+}
+
+
+@pytest.mark.parametrize("contents", _UNREADABLE_FILES.values(), ids=_UNREADABLE_FILES.keys())
+def test_a_malformed_file_costs_only_itself(store, contents):
+    store.save(_record("good"))
+    (store.root / "bad.json").write_bytes(contents)
+
+    listing = store.list()
+
+    assert [record.id for record in listing] == ["good"]
+    assert any(
+        problem.startswith("bad.json") and problem.endswith("skipping it")
+        for problem in store.problems
+    )
+
+
+@pytest.mark.parametrize("field", ["created_at", "updated_at"])
+def test_a_time_too_large_for_a_float_reads_as_unknown(store, field):
+    store.save(_record("good"))
+    document = {"version": 1, "id": "big", field: int("1" + "0" * 400)}
+    (store.root / "big.json").write_text(json.dumps(document), encoding="utf-8")
+
+    listing = {record.id: record for record in store.list()}
+
+    assert set(listing) == {"good", "big"}
+    assert getattr(listing["big"], field) == 0.0
+
+
+def test_an_emoji_written_as_an_escaped_pair_still_reads(store):
+    (store.root).mkdir(parents=True, exist_ok=True)
+    (store.root / "emoji.json").write_text(
+        '{"version": 1, "id": "emoji", "name": "ship it \\ud83d\\ude80"}', encoding="utf-8"
+    )
+
+    [record] = store.list()
+
+    assert record.name == "ship it \U0001f680"
+    assert not store.problems
+
+
+def test_counts_too_large_to_be_real_read_as_unknown(store):
+    nines = int("9" * 4300)
+    document = {"version": 1, "id": "tok", "prompt_tokens": nines, "completion_tokens": nines}
+    (store.root).mkdir(parents=True, exist_ok=True)
+    (store.root / "tok.json").write_text(json.dumps(document), encoding="utf-8")
+
+    [record] = store.list()
+
+    assert (record.prompt_tokens, record.completion_tokens) == (0, 0)
+    json.dumps(record_payload(record), allow_nan=False)
+
+
+def test_a_file_name_that_is_not_utf8_is_named_safely(store):
+    store.save(_record("good"))
+    (store.root / os.fsdecode(b"\xff.json")).write_text("{not json", encoding="utf-8")
+
+    assert [record.id for record in store.list()] == ["good"]
+    [problem] = store.problems
+    problem.encode("utf-8")
+    assert problem.startswith("\\udcff.json")
+
+
+@pytest.mark.parametrize("field", ["id", "model"])
+def test_markup_in_a_stored_field_is_shown_as_text(store, field):
+    store.save(_record("good"))
+    document = {"version": 1, "id": "odd", "model": "m"} | {field: "[/x]"}
+    # In the file its id names, as a save would put it: `[/x]` is stored as `x.json`.
+    store._path(document["id"]).write_text(json.dumps(document), encoding="utf-8")
+
+    console = Console(width=120, record=True)
+    console.print(session_table(store.list()))
+
+    assert "[/x]" in console.export_text()
+
+
+def test_listing_again_does_not_repeat_the_note(store):
+    store.save(_record("good"))
+    (store.root / "bad.json").write_bytes(_UNREADABLE_FILES["a turn that is not an object"])
+
+    store.list()
+    store.list()
+
+    assert len([p for p in store.problems if p.startswith("bad.json")]) == 1
+
+
+@pytest.mark.parametrize("contents", _UNREADABLE_FILES.values(), ids=_UNREADABLE_FILES.keys())
+def test_resuming_a_malformed_session_finds_nothing_rather_than_crashing(store, contents):
+    store.root.mkdir(parents=True, exist_ok=True)
+    (store.root / "bad.json").write_bytes(contents)
+
+    assert store.load("bad") is None
+    assert store.resolve("bad") is None
+    assert store.latest() is None
+    assert store.problems
+
+
 def test_a_session_from_a_newer_autose_is_refused_with_an_explanation(store):
     store.root.mkdir(parents=True, exist_ok=True)
     (store.root / "future.json").write_text(
@@ -172,6 +321,107 @@ def test_a_session_from_a_newer_autose_is_refused_with_an_explanation(store):
 def test_a_record_without_an_id_is_refused():
     with pytest.raises(SessionStoreError):
         SessionRecord.from_dict({"version": 1})
+
+
+_NO_VERSION = object()
+
+
+@pytest.mark.parametrize(
+    "version", ["2.0", "1", 0, -3, None, True, 1.0, 1.5, [1], _NO_VERSION]
+)
+def test_a_version_this_build_does_not_understand_is_refused(store, version):
+    """DR-026: only the integer the format names is parsed."""
+    document = {"id": "odd", "model": "m"}
+    if version is not _NO_VERSION:
+        document["version"] = version
+    store.root.mkdir(parents=True, exist_ok=True)
+    (store.root / "odd.json").write_text(json.dumps(document), encoding="utf-8")
+
+    assert store.list() == ()
+    assert store.load("odd") is None
+    [problem] = store.problems
+    assert problem.startswith("odd.json: this session has ")
+    assert "does not understand" in problem and "format 1" in problem
+
+
+def test_the_format_this_build_writes_is_still_read(store):
+    store.save(_record("current"))
+    document = json.loads((store.root / "current.json").read_text(encoding="utf-8"))
+
+    assert document["version"] == SESSION_FORMAT_VERSION == 1
+    assert store.load("current").id == "current"
+
+
+# -- one file per session -----------------------------------------------
+
+
+def test_a_copy_of_a_session_file_is_not_listed_as_a_second_session(store):
+    store.save(_record("20261208-101500-a1b2c3", updated_at=2.0, model="m1"))
+    original = store.root / "20261208-101500-a1b2c3.json"
+    copy = store.root / "20261208-101500-a1b2c3 (copy).json"
+    copy.write_bytes(original.read_bytes())
+
+    assert [record.id for record in store.list()] == ["20261208-101500-a1b2c3"]
+    assert store.resolve("20261208-101500-a1b2c3").model == "m1"
+    assert store.problems == [
+        "20261208-101500-a1b2c3 (copy).json holds session 20261208-101500-a1b2c3, "
+        "which is stored as 20261208-101500-a1b2c3.json; skipping it"
+    ]
+
+
+def test_deleting_a_session_does_not_leave_its_copy_answering_to_the_id(store):
+    store.save(_record("s1"))
+    (store.root / "backup.json").write_bytes((store.root / "s1.json").read_bytes())
+
+    assert store.delete("s1")
+
+    assert store.list() == ()
+    assert store.resolve("s1") is None
+    assert any(problem.startswith("backup.json holds session s1") for problem in store.problems)
+
+
+@pytest.mark.parametrize("copy_name", ["{id} (copy).json", "backup.json"])
+def test_a_newer_copy_does_not_take_its_sessions_place_at_the_cap(tmp_path, copy_name):
+    """Pruning counts only files named like a session id, so a copy of a session, newer than it,
+    neither takes its slot nor is removed."""
+    first, second = "20261208-101500-a1b2c3", "20261208-101600-d4e5f6"
+    store = FileSessionStore(tmp_path / "sessions", max_sessions=2)
+    store.save(_record(first, updated_at=1.0))
+    os.utime(store.root / f"{first}.json", (1, 1))
+    copy = store.root / copy_name.format(id=first)
+    copy.write_bytes((store.root / f"{first}.json").read_bytes())
+    store.save(_record(second, updated_at=2.0))
+
+    assert (store.root / f"{first}.json").exists() and copy.exists()
+    assert sorted(record.id for record in store.list()) == [first, second]
+
+
+def test_only_files_named_like_a_session_id_are_pruned(tmp_path):
+    """DR-026: any other file is left where it is, and does not count."""
+    store = FileSessionStore(tmp_path / "sessions", max_sessions=2)
+    store.root.mkdir(parents=True)
+    for name in ("notes.json", "s1.json", "20261208-101500-A1B2C3.json"):
+        (store.root / name).write_text("{}", encoding="utf-8")
+        os.utime(store.root / name, (1, 1))
+    ids = [f"20261208-10150{index}-a1b2c3" for index in range(4)]
+    for index, identifier in enumerate(ids):
+        store.save(_record(identifier, updated_at=float(index)))
+        os.utime(store.root / f"{identifier}.json", (10 + index, 10 + index))
+    store.save(_record(ids[-1], updated_at=9.0))
+
+    left = sorted(path.name for path in store.root.glob("*.json"))
+    assert left == sorted(
+        ["notes.json", "s1.json", "20261208-101500-A1B2C3.json"] + [f"{i}.json" for i in ids[2:]]
+    )
+
+
+def test_a_file_renamed_away_from_its_id_is_skipped_with_a_note(store):
+    store.save(_record("s1"))
+    (store.root / "s1.json").rename(store.root / "renamed.json")
+
+    assert store.list() == ()
+    assert store.load("s1") is None
+    assert any(problem.startswith("renamed.json holds session s1") for problem in store.problems)
 
 
 def test_an_unwritable_store_records_the_problem_instead_of_raising(tmp_path):
@@ -194,7 +444,7 @@ def test_an_id_cannot_escape_the_sessions_directory(store):
 def test_old_sessions_are_pruned_past_the_cap(tmp_path):
     store = FileSessionStore(tmp_path / "sessions", max_sessions=3)
     for index in range(6):
-        store.save(_record(f"s{index}"))
+        store.save(_record(f"20261208-10150{index}-a1b2c3"))
         time.sleep(0.01)
 
     assert len(store.list()) == 3
@@ -216,6 +466,52 @@ def test_an_oversized_change_is_stored_as_unrestorable_rather_than_dropped(store
     assert "too large" in change.reason
 
 
+@pytest.mark.parametrize(
+    ("before", "after", "kind"),
+    [(b"x" * 5000, b"y" * 5000, "modified"), (b"x" * 5000, None, "deleted"),
+     (None, b"y" * 5000, "created")],
+)
+def test_a_change_past_the_cap_keeps_its_kind_through_a_reload(store, before, after, kind):
+    """DR-026: the content goes, the kind stays, in the file and on the page."""
+    change = FileChange(path="big.py", before=before, after=after)
+    record = _record("s1", turns=(TurnRecord(prompt="p", answer="a", tier=SPARK,
+                                             changes=(change,)),))
+    store.save(record.bounded(max_change_bytes=100))
+
+    (loaded,) = store.load("s1").turns[0].changes
+    assert (loaded.kind, loaded.restorable) == (kind, False)
+    assert loaded.before is None and loaded.after is None
+    assert loaded.original == change.original and loaded.result == change.result
+    assert change_payload(loaded)["kind"] == kind
+
+
+def test_a_session_file_from_before_fingerprints_still_loads(store):
+    """A session file written before changes kept fingerprints loads as it did."""
+    old = {
+        "version": 1, "id": "old", "workspace": "/work", "model": "m", "tier": SPARK,
+        "turns": [{
+            "prompt": "p", "answer": "a", "tier": SPARK,
+            "changes": [
+                {"path": "kept.py", "before": "YQ==", "after": "Yg==", "tool": "write_file",
+                 "restorable": True, "reason": "", "edited_outside": False},
+                {"path": "big.js", "before": None, "after": None, "tool": "write_file",
+                 "restorable": False, "reason": "it is larger than the 2048 KiB AutoSE keeps "
+                 "for undo", "edited_outside": False},
+            ],
+        }],
+    }
+    store.root.mkdir(parents=True, exist_ok=True)
+    (store.root / "old.json").write_text(json.dumps(old), encoding="utf-8")
+
+    kept, big = store.load("old").turns[0].changes
+
+    assert (kept.before, kept.after, kept.kind, kept.restorable) == (b"a", b"b", "modified", True)
+    # Nothing in the old file says what the dropped change was: its kind comes
+    # from its halves, as it did when the file was written.
+    assert (big.kind, big.restorable, big.before_print, big.after_print) == (
+        "created", False, "", "")
+
+
 def test_the_session_budget_keeps_the_most_recent_turns_intact(store):
     def turn(name: str) -> TurnRecord:
         return TurnRecord(
@@ -231,6 +527,86 @@ def test_the_session_budget_keeps_the_most_recent_turns_intact(store):
 
     assert record.turns[1].changes[0].restorable is True, "newest turn lost its content"
     assert record.turns[0].changes[0].restorable is False
+
+
+def _undone_turn(name: str, size: int, *, changes: tuple[FileChange, ...] = ()) -> TurnRecord:
+    return TurnRecord(
+        prompt=name,
+        answer="",
+        tier=SPARK,
+        changes=changes,
+        undone=(FileChange(path=f"{name}.py", before=b"a" * size, after=b"b" * size),),
+    )
+
+
+def test_an_undone_change_past_the_file_cap_loses_its_content():
+    """What an undo put back is held to the per-file cap too (DR-026)."""
+    record = _record("s1", turns=(_undone_turn("big", 5000),)).bounded(max_change_bytes=100)
+
+    (change,) = record.turns[0].undone
+    assert change.path == "big.py"
+    assert change.restorable is False
+    assert change.before is None and change.after is None
+    assert "too large" in change.reason
+
+
+def test_undone_content_is_charged_to_the_session_budget():
+    """Newest first, like the changes, from the same 8 MiB-style budget."""
+    record = _record("s1", turns=(_undone_turn("first", 400), _undone_turn("second", 400))).bounded(
+        max_change_bytes=10_000, max_session_bytes=900
+    )
+
+    assert record.turns[1].undone[0].restorable is True, "newest undone lost its content"
+    assert record.turns[0].undone[0].restorable is False
+    assert record.turns[0].undone[0].before is None
+
+
+def test_undone_content_never_costs_a_change_that_can_still_be_undone():
+    """The changes are charged first, whichever turn the undone content is in."""
+    older = TurnRecord(
+        prompt="older",
+        answer="",
+        tier=SPARK,
+        changes=(FileChange(path="keep.py", before=b"a" * 400, after=b"b" * 400),),
+    )
+    record = _record("s1", turns=(older, _undone_turn("newer", 400))).bounded(
+        max_change_bytes=10_000, max_session_bytes=900
+    )
+
+    assert record.turns[0].changes[0].restorable is True, "an undoable change lost its content"
+    assert record.turns[0].changes[0].before == b"a" * 400
+    assert record.turns[1].undone[0].restorable is False
+
+
+def test_a_saved_session_holds_no_undone_content_past_the_cap(make_session, tmp_path):
+    """End to end: write a file, undo it, and read the session file itself."""
+    store = FileSessionStore(tmp_path / ".autose" / "sessions", max_change_bytes=1000)
+    target = tmp_path / "bundle.js"
+    target.write_text("value = 1\n" + "// padding\n" * 300, encoding="utf-8")
+    session = make_session(
+        [
+            calls(
+                tool_call(
+                    "edit_file",
+                    path="bundle.js",
+                    edits=[{"old_str": "value = 1", "new_str": "value = 2"}],
+                )
+            ),
+            answer("Done."),
+        ],
+        store=store,
+    )
+    session.run("rewrite the bundle")
+    report = session.undo_last_change()
+    assert report is not None and report.restored == ("bundle.js",)
+
+    document = json.loads(
+        (tmp_path / ".autose" / "sessions" / f"{session.session_id}.json").read_text("utf-8")
+    )
+    (undone,) = document["turns"][0]["undone"]
+    assert undone["path"] == "bundle.js"
+    assert undone["before"] is None and undone["after"] is None
+    assert undone["restorable"] is False
 
 
 # -- session integration --------------------------------------------------------
@@ -638,7 +1014,7 @@ def test_a_session_s_rules_are_saved_and_restored_on_reopening(make_session, sto
 
     second = make_session([answer("later")], store=store)
     second.restore(saved)
-    assert [item.label for item in second.allowances] == ["pytest … commands", "pages on docs.python.org"]
+    assert [item.label for item in second.allowances] == ["exactly pytest", "pages on docs.python.org"]
     assert second.dropped_allowances == ()
 
 
@@ -657,15 +1033,18 @@ def test_a_saved_rule_today_s_rules_refuse_is_dropped_on_reopening(make_session,
     from logic.saved_allowances import AllowanceFile
 
     # Saved when the rules were looser: sealed by this machine, refused today.
-    rm = Allowance("run_command", "rm")
+    rm = Allowance("run_command", "rm *")
     seal = AllowanceFile.for_workspace(tmp_path).seal("s1", (Allowance("run_command", "pytest"), rm))
-    record = _record("s1", allowances=(("run_command", "pytest"), ("run_command", "rm")), allowances_seal=seal)
+    record = _record("s1", allowances=(("run_command", "pytest"), ("run_command", "rm *")), allowances_seal=seal)
 
     session = make_session([answer("x")], store=store)
     session.restore(record)
 
     assert [item.pattern for item in session.allowances] == ["pytest"]
-    assert session.dropped_allowances == ("rm … commands: rm can only be allowed one call at a time",)
+    assert session.dropped_allowances == (
+        "exactly rm *: rm * can only be allowed one call at a time: it expands * (a file-name "
+        "pattern), whose result is not in the command's text and can change from one run to the next",
+    )
 
 
 def test_rules_in_a_session_file_this_machine_did_not_seal_are_dropped(make_session, store):

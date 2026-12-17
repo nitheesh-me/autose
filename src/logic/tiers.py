@@ -60,6 +60,12 @@ class TierSpec:
     stages: tuple[str, ...]
     #: One-line guidance the classifier is given for choosing this tier.
     classifier_hint: str
+    #: Example requests for this tier, in the classifier's guidance
+    #: ("<examples> -> <name>."); a line break is followed by two spaces.
+    classifier_examples: str = ""
+    #: Regexes that, in a classifier reply written as prose, point at this
+    #: tier, tried in order after the tier names themselves.
+    text_hints: tuple[str, ...] = ()
 
     @property
     def rank(self) -> int:
@@ -79,6 +85,10 @@ TIER_SPECS: Mapping[str, TierSpec] = {
             "a question about the code, or a change small enough to need no write "
             "or only a trivial one (a single line, one value or config change, a comment)"
         ),
+        classifier_examples=(
+            '"How does X work?", "what does this file do?", "fix this typo"'
+        ),
+        text_hints=(r"\btrivial\b|\bsimple question\b|\bone[- ]line\b",),
     ),
     CRAFT: TierSpec(
         name=CRAFT,
@@ -87,6 +97,8 @@ TIER_SPECS: Mapping[str, TierSpec] = {
         classifier_hint=(
             "implement a feature or fix a bug, typically touching a handful of files"
         ),
+        classifier_examples='"Add feature X", "fix this bug", "write tests for Y"',
+        text_hints=(r"\bimplement\b|\bfeature\b|\bbug\b",),
     ),
     FORGE: TierSpec(
         name=FORGE,
@@ -95,6 +107,15 @@ TIER_SPECS: Mapping[str, TierSpec] = {
         classifier_hint=(
             "architecture or workflow-level work, a change spanning many files, or a "
             "task requiring significant independent design decisions"
+        ),
+        classifier_examples=(
+            '"Restructure X", "design Y", "change how the system does Z", anything\n'
+            "  spanning many files or requiring you to make significant design decisions\n"
+            "  yourself"
+        ),
+        text_hints=(
+            r"\barchitect\w*\b",
+            r"\bredesign\b|\brefactor\b|\brestructure\b",
         ),
     ),
 }

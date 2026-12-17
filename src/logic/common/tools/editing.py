@@ -69,6 +69,12 @@ def edit_file(
         target = workspace.resolve(path)
     except WorkspaceEscapeError as exc:
         return f"Error: {exc}"
+    refusal = workspace.settings_refusal(target)
+    if refusal:
+        return refusal
+    refusal = workspace.git_refusal(target)
+    if refusal:
+        return refusal
     if not target.exists():
         from .filesystem import not_found
 
@@ -197,21 +203,29 @@ def _undecodable(text: str) -> str:
     """Say where JSON text sent as `edits` stops parsing (DR-085).
 
     The 4B's JSON breaks on a quote or backslash inside a long regex; told
-    only "must be an array", it resent the same text.
+    only "must be an array", it resent the same text. Text whose array is
+    whole but has more after it is told where that starts.
     """
+    doc = text.strip()
     try:
-        json.JSONDecoder().raw_decode(text.strip())
+        _, end = json.JSONDecoder().raw_decode(doc)
     except ValueError as err:
         pos = getattr(err, "pos", 0) or 0
-        doc = text.strip()
         where = f" ({getattr(err, 'msg', err)} at character {pos}, right after {doc[max(0, pos - 40) : pos]!r})"
+        hint = "A quote or backslash inside a string is probably not escaped."
     else:
-        where = ""
+        if end < len(doc):
+            start = len(doc) - len(doc[end:].lstrip())
+            where = f" (at character {start}, after the JSON, comes {doc[start : start + 40]!r})"
+            hint = "Leave out what comes after the JSON."
+        else:
+            where = ""
+            hint = "A quote or backslash inside a string is probably not escaped."
     return (
         "Error: 'edits' was sent as text, and that text is not a JSON array of "
-        f"{{old_str, new_str}} objects{where}. A quote or backslash inside a string "
-        "is probably not escaped. Send 'edits' itself as an array, not a string "
-        "holding one; a long replacement is easier as several smaller edits."
+        f"{{old_str, new_str}} objects{where}. {hint} Send 'edits' itself as an "
+        "array, not a string holding one; a long replacement is easier as several "
+        "smaller edits."
     )
 
 
@@ -261,18 +275,27 @@ def _plan_replacement(
     if old == new:
         return _NO_OP
 
-    count = content.count(old)
-    if count == 0:
+    start = content.find(old)
+    if start == -1:
         return (
             f"Error: edits[{index}].old_str was not found in {path}. "
             "Re-read the file — it may have changed since you last read it."
         )
-    if count > 1:
+    # A second start, even one inside the first match, makes it ambiguous:
+    # str.count alone skips overlaps ("}\n}" is in "}\n}\n}" twice, but count
+    # says once; DR-007). One more find, not every start: a long run of one
+    # character would make listing them all slow.
+    if content.find(old, start + 1) != -1:
+        count = content.count(old)
+        where = (
+            f"{count} times in {path}"
+            if count > 1
+            else f"more than once in {path} (the matches overlap)"
+        )
         return (
-            f"Error: edits[{index}].old_str appears {count} times in {path}; "
+            f"Error: edits[{index}].old_str appears {where}; "
             "include more surrounding context to make it unique."
         )
-    start = content.index(old)
     return _Replacement(start=start, end=start + len(old), new=new, index=index)
 
 

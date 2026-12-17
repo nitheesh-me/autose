@@ -96,7 +96,7 @@ function providerCardMarkup(connection, current) {
     name === "openai-compatible"
       ? `<div class="server-row">` +
         `<input type="text" spellcheck="false" placeholder="Server address, e.g. 10.0.0.5:8000/v1" aria-label="Server address" value="${escapeHtml(connection.base_url || "")}" data-url-input />` +
-        `<input type="password" autocomplete="off" spellcheck="false" placeholder="${connection.has_key ? `Key ${escapeHtml(connection.masked_key)} saved` : "Key (optional)"}" aria-label="API key, optional" data-key-input />` +
+        `<input type="password" autocomplete="off" spellcheck="false" placeholder="${connection.has_key ? `Key ${escapeHtml(connection.masked_key)} ${connection.key_source && connection.key_source !== "stored" ? `from ${escapeHtml(connection.key_source)}` : "saved"}` : "Key (optional)"}" aria-label="API key, optional" data-key-input />` +
         `<button type="button" class="primary-button small" data-provider-action="connect" data-provider="${escapeHtml(name)}">Connect</button>` +
         `</div>`
       : "";
@@ -110,6 +110,17 @@ function providerCardMarkup(connection, current) {
         `<button type="button" class="ghost-button small" data-provider-action="save_key" data-provider="${escapeHtml(name)}">Save key</button>` +
         (connection.has_key && connection.key_source === "stored"
           ? `<button type="button" class="ghost-button small" data-provider-action="delete_key" data-provider="${escapeHtml(name)}">Remove</button>`
+          : "") +
+        // A saved key that is not the one in use: say so, and keep it removable.
+        (connection.saved_key
+          ? `<div class="provider-saved-key"><span class="provider-hint">${
+              connection.saved_is_shown
+                ? "The same key is also saved in the credentials file."
+                : `A saved key ${escapeHtml(connection.saved_key)} is not in use: ${
+                    connection.key_source === "environment" ? "AUTOSE_API_KEY overrides it" : "the key above is used instead"
+                  }.`
+            }</span>` +
+            `<button type="button" class="ghost-button small" data-provider-action="delete_key" data-provider="${escapeHtml(name)}">Remove</button></div>`
           : "") +
         (KEY_SOURCES[name] ? `<div class="provider-hint">Create a key at <span class="mono">${escapeHtml(KEY_SOURCES[name])}</span></div>` : "") +
         `</div>`
@@ -173,4 +184,96 @@ function modelPickerMarkup(payload, current) {
         `</optgroup>`
     )
     .join("");
+}
+
+/* Every setting in the config file's `settings:` section, and every prompt
+ * (DR-021), drawn from `/api/settings`. The server says what each setting does,
+ * its default, its bounds and which file set it; nothing here knows a setting
+ * by name. A change is saved to your own config file. */
+
+function settingLabel(key) {
+  return key.split(".").slice(1).join(".").replace(/_/g, " ");
+}
+
+function settingSourceMarkup(item) {
+  if (item.source === "workspace") return `<span class="setting-source workspace">this workspace's file</span>`;
+  if (item.source === "yours") return `<span class="setting-source yours">your file</span>`;
+  return `<span class="setting-source">default</span>`;
+}
+
+function settingInputMarkup(item, locked) {
+  const id = `setting-${item.key.replace(/[^a-z0-9]/gi, "-")}`;
+  const shared = `id="${id}" data-setting-input="${escapeHtml(item.key)}" aria-label="${escapeHtml(item.key)}"${locked ? " disabled" : ""}`;
+  if (item.kind === "str") {
+    return `<input type="text" spellcheck="false" ${shared} value="${escapeHtml(String(item.value))}" />`;
+  }
+  const step = item.kind === "int" ? "1" : "any";
+  const bounds = `min="${item.minimum}"${item.maximum !== null ? ` max="${item.maximum}"` : ""}`;
+  return `<input type="number" step="${step}" ${bounds} ${shared} value="${escapeHtml(String(item.value))}" />`;
+}
+
+function settingRowMarkup(item, locked) {
+  const changed = item.source !== "default";
+  return (
+    `<div class="setting-row" data-setting-row="${escapeHtml(item.key)}">` +
+    `<div class="setting-text"><span class="setting-name mono">${escapeHtml(settingLabel(item.key))}</span>` +
+    `<span class="setting-help">${escapeHtml(item.help.charAt(0).toUpperCase() + item.help.slice(1))}. Default ${escapeHtml(String(item.default))}.` +
+    `${item.workspace ? "" : " Only your own config file can set it."}</span></div>` +
+    settingInputMarkup(item, locked || item.source === "workspace") +
+    settingSourceMarkup(item) +
+    (changed && item.source === "yours" && !locked
+      ? `<button type="button" class="ghost-button small" data-setting-reset="${escapeHtml(item.key)}">Reset</button>`
+      : `<span></span>`) +
+    `</div>`
+  );
+}
+
+function promptMarkup(prompt, locked) {
+  return (
+    `<details class="setting-prompt" data-prompt="${escapeHtml(prompt.name)}">` +
+    `<summary><span class="setting-name mono">${escapeHtml(prompt.name)}</span>` +
+    `<span class="setting-source${prompt.changed ? " yours" : ""}">${prompt.changed ? "changed" : "built in"}</span></summary>` +
+    `<textarea rows="12" spellcheck="false" data-prompt-input="${escapeHtml(prompt.name)}"${locked ? " disabled" : ""}>${escapeHtml(prompt.value)}</textarea>` +
+    `<div class="setting-prompt-actions">` +
+    (locked ? "" : `<button type="button" class="primary-button small" data-prompt-save="${escapeHtml(prompt.name)}">Save</button>`) +
+    (prompt.changed && !locked
+      ? `<button type="button" class="ghost-button small" data-prompt-reset="${escapeHtml(prompt.name)}">Use the built-in prompt</button>`
+      : "") +
+    `</div></details>`
+  );
+}
+
+function allSettingsMarkup(view, filter) {
+  if (!view) return `<p class="panel-note">Reading settings…</p>`;
+  const locked = Boolean(view.refused);
+  const words = (filter || "").trim().toLowerCase();
+  const matches = (item) =>
+    !words || item.key.toLowerCase().includes(words) || item.help.toLowerCase().includes(words);
+  const groups = view.groups
+    .map((group) => {
+      const items = group.settings.filter(matches);
+      if (!items.length) return "";
+      const changed = items.filter((item) => item.source !== "default").length;
+      return (
+        `<details class="setting-group"${words ? " open" : ""}>` +
+        `<summary>${escapeHtml(group.title)}<span class="setting-count">${items.length}` +
+        `${changed ? ` · ${changed} changed` : ""}</span></summary>` +
+        items.map((item) => settingRowMarkup(item, locked)).join("") +
+        `</details>`
+      );
+    })
+    .join("");
+  const prompts = view.prompts.filter((prompt) => !words || prompt.name.includes(words));
+  return (
+    (locked
+      ? `<p class="panel-note">${escapeHtml(view.refused)}</p>`
+      : `<p class="panel-note">Saved to <span class="mono">${escapeHtml(view.file)}</span>. ` +
+        `A change applies to what starts after it; a prompt, to sessions opened after it.</p>`) +
+    (groups || `<p class="panel-note">No setting matches.</p>`) +
+    (prompts.length
+      ? `<details class="setting-group"${words ? " open" : ""}><summary>Prompts<span class="setting-count">${prompts.length}</span></summary>` +
+        prompts.map((prompt) => promptMarkup(prompt, locked)).join("") +
+        `</details>`
+      : "")
+  );
 }

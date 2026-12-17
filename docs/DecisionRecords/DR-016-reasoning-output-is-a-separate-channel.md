@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-08-29
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `src/logic/inference/` response normalisation, the shared agent loop, and what Adapters receive
+- **Scope:** `src/logic/inference/` response normalisation, the shared agent loop, and what Adapters receive; the marker filter in Ollama's native reader (`_NativeAccumulator` in `src/logic/inference/ollama_chat.py`) and in `OpenAICompatibleChatModel._normalise` (amended for #24)
 
 ## Context
 
@@ -40,6 +40,8 @@ A turn with no answer text and no tool call gets the distinct stop reason `empty
 ### Control tokens are filtered with a hold-back buffer
 
 Template markers are stripped from the reasoning channel by a filter that holds text back from an opening `<|` until its closing `>` arrives, so a marker split across deltas is still caught. A held-back fragment that never closes is released after a bounded length, so literal `<` in prose is not swallowed. Only the reasoning channel is filtered: the answer channel is passed through untouched, because a legitimate answer may contain those characters.
+
+**Amended (2026-12-11, #24):** Every reasoning text goes through the filter: Ollama's `thinking`, read by its native `/api/chat` reader, as much as the OpenAI-compatible fields, and the reasoning of a non-streamed reply as much as a streamed one. An over-long fragment is released only up to its last `<|`, which stays held when what follows it fits the bound, so a marker that opens at the end of a long fragment and closes in the next delta is still caught. A `<|` whose `>` comes 64 or more characters later is literal text, so prose between it and a far `>` is not swallowed.
 
 ## Consequences
 

@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-10-17
 - **Decision owners:** AutoSE maintainers
-- **Scope:** new `src/logic/credentials.py`, `src/logic/user_config.py`, `src/logic/connections.py` and `src/logic/inference/ollama_cloud.py`; `Provider.requires_api_key` and `Provider.api_key_env` in `src/logic/inference/registry.py`; key and base-URL resolution in `src/logic/config.py`; `Session.select_model(…, provider=, base_url=)`, `Session.use_provider` and `setup_for_provider` in `src/logic/session.py`; the dashboard's `GET/POST /api/providers` and the extended `POST /api/model`. **Refines DR-006, DR-015 and DR-035; inherits DR-029's local-trust rules.** Supersedes none.
+- **Scope:** new `src/logic/credentials.py`, `src/logic/user_config.py`, `src/logic/connections.py` and `src/logic/inference/ollama_cloud.py`; `Provider.requires_api_key` and `Provider.api_key_env` in `src/logic/inference/registry.py`; key and base-URL resolution in `src/logic/config.py`; `Session.select_model(…, provider=, base_url=)`, `Session.use_provider` and `setup_for_provider` in `src/logic/session.py`; the dashboard's `GET/POST /api/providers` and the extended `POST /api/model`. **Refines DR-006, DR-015 and DR-035; inherits DR-029's local-trust rules.** Supersedes none. Amended for GHSA-m4wq-v2vg-x428: `load_config(environment_key_for=)` and `SessionBridge.reload` apply `AUTOSE_API_KEY` only to the provider and address configured at start-up. Amended for `AUTOSE_PROVIDER` without an address (GHSA-c5j5-hcg8-fwqh). Amended again for the dashboard's own paths (GHSA-c5j5-hcg8-fwqh, review): `allowed_key` in `src/logic/connections.py`, `Session.use_provider`, and `providers`, `_adopt_key`, `_pick_up_keys`, `set_default` and the connect form in `src/gui/bridge.py`.
 
 ## Context
 
@@ -55,6 +55,8 @@ provider's own conventional variable, declared as `Provider.api_key_env`
 (`OLLAMA_API_KEY` for Ollama Cloud); a legacy `inference.api_key`. No generic
 variable such as `OPENAI_API_KEY` is assumed for an arbitrary endpoint, since
 that would send one service's key to another.
+
+**Amended (2026-12-12, GHSA-m4wq-v2vg-x428):** "At start-up" now holds for the dashboard's later loads too. Its Reload, and Connect, which ends in a reload, called `load_config` again, and that gave `AUTOSE_API_KEY` to whatever provider the file named by then: connecting to your own server sent it the variable's key, meant for another provider, instead of the key typed for it. Now `SessionBridge` keeps the provider and address configured at start-up and passes them to `load_config` as `environment_key_for`; a reload applies the variable only while the configuration still names that provider at that address (`_same_target`, with `same_address`: scheme and host compared without case, the path as written, a trailing `/` aside), and otherwise the key comes from the credentials file and the rest of the order above. A key written into the file by hand (`inference.api_key`) is treated the same way: it was for the provider configured when it was read, and a reload onto another provider or address does not use it (the file is left as it is). The same holds wherever a key from outside the credentials file could be carried to another server of the same provider: the key a removed stored key falls back to (DR-058, `key_from_elsewhere`, and a session's own fallback) is only for the address the provider was configured at then (`key_elsewhere_at`), a switch or a new default at another address does not carry the current key there (`provider_settings`), and Connect with no key typed reuses the current one only at the same address (`same_address`), and never writes a key from outside the credentials file into it. Keys saved in the credentials file are per provider, not per address, as before.
 
 ### Ollama Cloud is a registered provider
 
@@ -112,8 +114,9 @@ session is running, as it refuses a model change today.
 (`setup_for_provider`), then `logic.user_config.save_default_inference` writes
 `inference.provider`, `inference.base_url` and `inference.model` into the
 user's `config.yaml`, keeping every other key. It never writes a key; one the
-user put there by hand is left as it was. The round trip is
-`yaml.safe_load`/`safe_dump`, so **comments in that file are lost**. It writes
+user put there by hand is left as it was. The keys are edited in place
+(`update_yaml_scalars`, DR-059), so comments in that file are kept; a file the
+line editor cannot vouch for is rewritten whole, and then its comments are lost. It writes
 only the user file, never a repository's committed `.autose/config.yaml`.
 
 Configuration naming a provider without a base URL now gets that provider's
@@ -131,6 +134,20 @@ rather than inheriting the local Ollama default.
 - `POST /api/model` also accepts `provider` and `base_url`.
 - `/api/state` gains `default`; `provider` and `base_url` describe the focused
   session, and `models` lists its current provider's models.
+
+**Amended (2026-12-12, #60):** Since DR-059 the default is saved by editing the keys in place, which keeps comments. The sentence above now says so; before, it said the `safe_load`/`safe_dump` round trip lost them (Discussion #140).
+
+**Amended (2026-12-12, GHSA-c5j5-hcg8-fwqh):** the conventional address was decided from the configuration file's provider before `AUTOSE_PROVIDER` replaced it, so `AUTOSE_PROVIDER=ollama-cloud` alone kept the local Ollama address and the stored Ollama Cloud key went to `localhost:11434`. Now `AUTOSE_PROVIDER` naming a provider, with no address from the file or `AUTOSE_BASE_URL`, gets that provider's conventional address too.
+
+**Amended (2026-12-12, GHSA-c5j5-hcg8-fwqh, review):** withholding the key when the
+configuration was loaded was not enough, since the dashboard attaches a key in other places. An
+address a workspace file chose is decided by the address, not by whether a key was there at
+start-up, and gets only that file's own key, or none, from every path that attaches one: the
+provider list's probe, a switch of provider or model, the connect form, the default's key, and a
+key saved or changed later. An address followed from a session record that is not its provider's
+usual one gets no key, now or later. "Make default" refuses (409) to save an address a workspace file chose as
+the user's own, and so does the connect form unless the person types a key for it: their key
+would go there from the next start on.
 
 ## Consequences
 

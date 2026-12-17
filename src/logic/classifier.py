@@ -38,7 +38,7 @@ from .tuning import ClassifierTuning
 
 __all__ = ["Classification", "TaskClassifier"]
 
-_SYSTEM_PROMPT = """\
+SYSTEM_PROMPT = """\
 You classify a software engineering request by how much work it needs.
 
 Answer with JSON and nothing else: {{"tier": "<name>"}}
@@ -48,18 +48,14 @@ Tiers, from least to most effort:
 
 Guidance:
 - Judge the work the request implies, not how politely or briefly it is worded.
-- "How does X work?", "what does this file do?", "fix this typo" -> spark.
-- "Add feature X", "fix this bug", "write tests for Y" -> craft.
-- "Restructure X", "design Y", "change how the system does Z", anything
-  spanning many files or requiring you to make significant design decisions
-  yourself -> forge.
+{guidance}
 - A short follow-up inside an ongoing task ("yes, do that", "use the other
   approach") is part of that task. Judge it by the work it continues.
 
 Answer with the JSON object only.
 """
 
-_USER_PROMPT = """\
+USER_PROMPT = """\
 Classify this request:
 
 <request>
@@ -71,14 +67,14 @@ Reply with {{"tier": "..."}} and nothing else.
 
 #: Words that, when a model writes prose instead of JSON, point at a tier.
 #: Ordered most-specific first so "not a simple change" does not read as spark.
-_TEXT_HINTS: tuple[tuple[str, str], ...] = (
-    (r"\bforge\b", "forge"),
-    (r"\bcraft\b", "craft"),
-    (r"\bspark\b", "spark"),
-    (r"\barchitect\w*\b", "forge"),
-    (r"\bredesign\b|\brefactor\b|\brestructure\b", "forge"),
-    (r"\bimplement\b|\bfeature\b|\bbug\b", "craft"),
-    (r"\btrivial\b|\bsimple question\b|\bone[- ]line\b", "spark"),
+#: The tier names come first, then each tier's own `TierSpec.text_hints`; both
+#: run from the last tier in `TIERS` to the first (DR-003).
+_TEXT_HINTS: tuple[tuple[str, str], ...] = tuple(
+    (rf"\b{re.escape(tier)}\b", tier) for tier in reversed(TIERS)
+) + tuple(
+    (pattern, tier)
+    for tier in reversed(TIERS)
+    for pattern in TIER_SPECS[tier].text_hints
 )
 
 
@@ -119,7 +115,10 @@ class TaskClassifier:
             reserved_output_tokens=self._max_output_tokens,
         )
         self._reasoning_effort = tuning.reasoning_effort or None
-        self._max_history_messages = max(0, tuning.max_history_messages)
+        # DR-030: -1 sends the whole history; 0 sends none.
+        self._max_history_messages = count_limit(
+            tuning.max_history_messages, minimum=0
+        )
         self._prompt_overrides = prompt_overrides
 
     def classify(
@@ -131,7 +130,9 @@ class TaskClassifier:
 
         try:
             messages = [{"role": "system", "content": self._system_prompt()}]
-            if history:
+            if history and self._max_history_messages is None:
+                messages.extend(history)
+            elif history and self._max_history_messages:
                 messages.extend(history[-self._max_history_messages :])
             messages.append(
                 {
@@ -139,7 +140,9 @@ class TaskClassifier:
                     "content": format_prompt(self._user_prompt(), prompt=prompt),
                 }
             )
-            prepared = self._budget.prepare(messages)
+            prepared = self._budget.prepare(
+                messages, request_index=len(messages) - 1
+            )
             result = self._model.complete(
                 prepared.messages,
                 max_output_tokens=self._max_output_tokens,
@@ -158,13 +161,18 @@ class TaskClassifier:
         tiers = "\n".join(
             f"- {name}: {TIER_SPECS[name].classifier_hint}" for name in TIERS
         )
-        template = resolve_prompt(
-            "classifier_system", _SYSTEM_PROMPT, self._prompt_overrides
+        guidance = "\n".join(
+            f"- {TIER_SPECS[name].classifier_examples} -> {name}."
+            for name in TIERS
+            if TIER_SPECS[name].classifier_examples
         )
-        return format_prompt(template, tiers=tiers)
+        template = resolve_prompt(
+            "classifier_system", SYSTEM_PROMPT, self._prompt_overrides
+        )
+        return format_prompt(template, tiers=tiers, guidance=guidance)
 
     def _user_prompt(self) -> str:
-        return resolve_prompt("classifier_user", _USER_PROMPT, self._prompt_overrides)
+        return resolve_prompt("classifier_user", USER_PROMPT, self._prompt_overrides)
 
     def _read(self, content: str, *, reasoning: str = "") -> Classification:
         text = (content or "").strip()
@@ -214,13 +222,43 @@ class TaskClassifier:
         return None
 
 
+_SPACES = re.compile(r"\s*")
+
+
+def _fenced(text: str) -> str | None:
+    """What ``re.search(r"```(?:json)?\\s*(.+?)```", text, re.DOTALL)`` captured.
+
+    Found with `str.find` in linear time: the pattern, tried at every fence,
+    backed off one space at a time from a long run of spaces with no closing
+    fence after it, quadratic in the run. The lazy `(.+?)` ends at the first
+    fence at least one character after where the spaces stop; the only
+    shorter way out is a fence right after the spaces, which leaves the last
+    space as the capture.
+    """
+    fence = text.find("```")
+    while fence != -1:
+        after = fence + 3
+        for start in (after + 4, after) if text.startswith("json", after) else (after,):
+            end = _SPACES.match(text, start).end()  # type: ignore[union-attr]
+            close = text.find("```", end + 1)
+            if close != -1:
+                return text[end:close]
+            if end > start and text.startswith("```", end):
+                return text[end - 1 : end]
+        fence = text.find("```", fence + 1)
+    return None
+
+
 def _json_candidates(text: str) -> list[str]:
     """Every plausible JSON object in *text*, outermost first."""
     candidates = [text]
-    fenced = re.search(r"```(?:json)?\s*(.+?)```", text, re.DOTALL)
-    if fenced:
-        candidates.append(fenced.group(1).strip())
-    brace = re.search(r"\{.*\}", text, re.DOTALL)
-    if brace:
-        candidates.append(brace.group(0))
+    fenced = _fenced(text)
+    if fenced is not None:
+        candidates.append(fenced.strip())
+    # From the first "{" to the last "}" after it: what `\{.*\}` with DOTALL
+    # matched, found in one pass. The pattern tried every "{" against the
+    # rest of the text, quadratic on a reply with many "{" and no "}".
+    first, last = text.find("{"), text.rfind("}")
+    if first != -1 and last > first:
+        candidates.append(text[first : last + 1])
     return candidates
