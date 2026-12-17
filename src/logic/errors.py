@@ -17,6 +17,7 @@ __all__ = [
     "InferenceError",
     "InferenceTimeoutError",
     "ProviderContextLengthError",
+    "ProviderRateLimitError",
     "ContextBudgetError",
     "StageExecutionError",
     "WorkflowBoundExhausted",
@@ -52,7 +53,15 @@ class MalformedToolCallError(InferenceError):
     A property of one generation, not of the connection: the same request can
     succeed when the model writes the call again, so the agent loop retries
     the round rather than failing the stage.
+
+    The message is what the model is told. *reason*, when given, is the same
+    thing in a few words for the person watching (#110): a message that tells
+    the model what to write instead is advice for the model, not news for them.
     """
+
+    def __init__(self, message: str = "", *, reason: str = "") -> None:
+        super().__init__(message)
+        self.reason = reason
 
 
 class ProviderContextLengthError(InferenceError):
@@ -60,6 +69,15 @@ class ProviderContextLengthError(InferenceError):
 
     Distinct from :class:`ContextBudgetError`, which is AutoSE's own local
     budget refusing to send a request it predicts will not fit (DR-010).
+    """
+
+
+class ProviderRateLimitError(InferenceError):
+    """The *provider* refused a request as larger than its per-minute limit.
+
+    Groq answers a request over its tokens-per-minute budget with HTTP 413 and
+    ``"code": "rate_limit_exceeded"``: waiting does not let that request pass,
+    so it is neither retried nor read as a context overflow (DR-079, #43).
     """
 
 

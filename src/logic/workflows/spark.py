@@ -20,18 +20,27 @@ from functools import partial
 from ..common.agent import BaseAgent
 from ..common.changes import track_changes
 from ..common.context import ContextBudget
+from ..common.tool import NothingStarted
 from ..common.tool_output import BoundedToolOutput, FileToolOutputStore
 from ..common.tools import BACKGROUND_TOOL_NAMES, READ_ONLY_TOOL_NAMES, catalog_subset
 from ..common.tools.background import process_output as _process_output
 from ..common.tools.background import stop_process as _stop_process
 from ..common.tools.editing import edit_file as _edit
 from ..common.tools.shell import run_command as _run_command
+from ..common.workspace import Workspace
+from ..errors import WorkspaceEscapeError
 from ..inference.types import Usage
 from ..prompt_overrides import format_prompt, resolve_prompt
-from ..tiers import SPARK
+from ..tiers import CRAFT, SPARK
 from .base import WorkflowOutcome, WorkflowRequest, register_workflow
 
-__all__ = ["SparkAgent", "SparkWorkflow", "SPARK_TOOL_NAMES"]
+__all__ = ["SparkAgent", "SparkWorkflow", "SPARK_TOOL_NAMES", "SPARK_MAX_FILES"]
+
+#: Files one spark turn may change through `edit_file` (DR-003, #36).
+SPARK_MAX_FILES = 1
+
+#: What an edit to one more file is told (DR-003, decision #142).
+MORE_THAN_ONE_FILE = f"this needs more than one file; switch to {CRAFT}"
 
 #: Read, search, check — plus the one trivial edit the tier allows.
 SPARK_TOOL_NAMES: tuple[str, ...] = READ_ONLY_TOOL_NAMES + (
@@ -40,7 +49,7 @@ SPARK_TOOL_NAMES: tuple[str, ...] = READ_ONLY_TOOL_NAMES + (
 ) + BACKGROUND_TOOL_NAMES
 
 _SYSTEM_PROMPT = """\
-You are AutoSE running in `spark` mode: the fast, lightweight tier.
+You are AutoSE running in `{tier}` mode: the fast, lightweight tier.
 
 You are working inside this workspace:
   {workspace}
@@ -65,7 +74,7 @@ How to work:
 
 If the request turns out to need real planning — several files, a new module,
 a design decision, anything you cannot finish in one pass — do not attempt it.
-Say plainly that it needs the `craft` tier and why, in one or two
+Say plainly that it needs the `{next_tier}` tier and why, in one or two
 sentences, and stop.
 """
 
@@ -80,7 +89,61 @@ class SparkAgent(BaseAgent):
         super().__init__(**kwargs)
 
     def system_prompt(self) -> str:
-        return format_prompt(self._system_prompt_template, workspace=self.workspace.root)
+        return format_prompt(
+            self._system_prompt_template,
+            workspace=self.workspace.root,
+            tier=SPARK,
+            next_tier=CRAFT,
+        )
+
+
+class OneFileEdits:
+    """Spark's `edit_file`: one file per turn (DR-003, #36).
+
+    An edit to the file this turn already changed, or the turn's first, goes
+    through; an edit to any other file is refused before it runs, with the
+    reason and the tier that can do it. A file counts as changed once an edit
+    to it succeeds. Writes through an approved `run_command` are not counted
+    (decision #142).
+
+    The executor asks :meth:`precheck` before the approval gate, so with edit
+    approval on, the person is not asked about an edit that would be refused
+    whatever they answer (#200). The call checks again, for a caller that
+    runs the handler directly.
+    """
+
+    def __init__(self, edit) -> None:
+        self._edit = edit
+        self.changed: list[str] = []
+
+    def precheck(self, path="", edits=None, *, workspace: Workspace, **kwargs):
+        """The refusal of an edit to one more file, or ``None``. Changes nothing."""
+        key = _file_key(path, workspace)
+        if len(self.changed) >= SPARK_MAX_FILES and key not in self.changed:
+            return NothingStarted(
+                f"Error: {MORE_THAN_ONE_FILE}. This spark turn has already changed "
+                f"{self.changed[0]}, and a spark turn changes one file. Say in your answer "
+                f"that the request needs the {CRAFT} tier, and stop."
+            )
+        return None
+
+    def __call__(self, path, edits=None, *, workspace: Workspace, **kwargs):
+        refusal = self.precheck(path, edits, workspace=workspace)
+        if refusal is not None:
+            return refusal
+        key = _file_key(path, workspace)
+        result = self._edit(path, edits, workspace=workspace, **kwargs)
+        if key not in self.changed and not str(result).lstrip().startswith("Error"):
+            self.changed.append(key)
+        return result
+
+
+def _file_key(path, workspace: Workspace) -> str:
+    """The file *path* names, as the workspace shows it, so `./a.py` is `a.py`."""
+    try:
+        return workspace.display(workspace.resolve(str(path)))
+    except (WorkspaceEscapeError, OSError, ValueError, TypeError):
+        return str(path)
 
 
 class SparkWorkflow:
@@ -122,7 +185,7 @@ class SparkWorkflow:
             approval_gate=request.approval_gate,
             approval_policy=request.approval_policy,
             events=request.events,
-            max_tool_rounds=tuning.spark.max_tool_rounds,
+            max_tool_rounds=tuning.bounds(SPARK).max_tool_rounds,
             cancel=request.cancel,
             bounded_output=BoundedToolOutput(
                 FileToolOutputStore(
@@ -139,8 +202,9 @@ class SparkWorkflow:
                 # DR-062: the session's background commands, and only those.
                 "process_output": partial(_process_output, processes=request.processes),
                 "stop_process": partial(_stop_process, processes=request.processes),
-                "edit_file": partial(
-                    _edit, max_edits_per_call=tuning.editing.max_edits_per_call
+                # DR-003: one file per turn, counted afresh for each turn (#36).
+                "edit_file": OneFileEdits(
+                    partial(_edit, max_edits_per_call=tuning.editing.max_edits_per_call)
                 ),
             },
             system_prompt_template=resolve_prompt(
@@ -166,12 +230,19 @@ class SparkWorkflow:
                 files_changed=paths,
                 changes=changes,
             )
+        stop_reason = "completed" if result.complete else result.stop_reason
+        if request.cancel.requested:
+            # The stop came during a call that does not look at the token (the
+            # answer, or the forced answer after a stall). What the model wrote
+            # is kept, but the run is reported as the stop it is, never as
+            # completed or as the agent's own reason (DR-030, #5).
+            stop_reason = "cancelled"
         return WorkflowOutcome(
             tier=SPARK,
             answer=result.content,
             # DR-009: an exhausted round budget is not a success, and must not
             # be rendered as one.
-            stop_reason="completed" if result.complete else result.stop_reason,
+            stop_reason=stop_reason,
             usage=result.usage,
             files_changed=paths,
             changes=changes,

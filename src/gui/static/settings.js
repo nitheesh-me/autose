@@ -96,7 +96,7 @@ function providerCardMarkup(connection, current) {
     name === "openai-compatible"
       ? `<div class="server-row">` +
         `<input type="text" spellcheck="false" placeholder="Server address, e.g. 10.0.0.5:8000/v1" aria-label="Server address" value="${escapeHtml(connection.base_url || "")}" data-url-input />` +
-        `<input type="password" autocomplete="off" spellcheck="false" placeholder="${connection.has_key ? `Key ${escapeHtml(connection.masked_key)} saved` : "Key (optional)"}" aria-label="API key, optional" data-key-input />` +
+        `<input type="password" autocomplete="off" spellcheck="false" placeholder="${connection.has_key ? `Key ${escapeHtml(connection.masked_key)} ${connection.key_source && connection.key_source !== "stored" ? `from ${escapeHtml(connection.key_source)}` : "saved"}` : "Key (optional)"}" aria-label="API key, optional" data-key-input />` +
         `<button type="button" class="primary-button small" data-provider-action="connect" data-provider="${escapeHtml(name)}">Connect</button>` +
         `</div>`
       : "";
@@ -110,6 +110,17 @@ function providerCardMarkup(connection, current) {
         `<button type="button" class="ghost-button small" data-provider-action="save_key" data-provider="${escapeHtml(name)}">Save key</button>` +
         (connection.has_key && connection.key_source === "stored"
           ? `<button type="button" class="ghost-button small" data-provider-action="delete_key" data-provider="${escapeHtml(name)}">Remove</button>`
+          : "") +
+        // A saved key that is not the one in use (#183): say so, and keep it removable.
+        (connection.saved_key
+          ? `<div class="provider-saved-key"><span class="provider-hint">${
+              connection.saved_is_shown
+                ? "The same key is also saved in the credentials file."
+                : `A saved key ${escapeHtml(connection.saved_key)} is not in use: ${
+                    connection.key_source === "environment" ? "AUTOSE_API_KEY overrides it" : "the key above is used instead"
+                  }.`
+            }</span>` +
+            `<button type="button" class="ghost-button small" data-provider-action="delete_key" data-provider="${escapeHtml(name)}">Remove</button></div>`
           : "") +
         (KEY_SOURCES[name] ? `<div class="provider-hint">Create a key at <span class="mono">${escapeHtml(KEY_SOURCES[name])}</span></div>` : "") +
         `</div>`

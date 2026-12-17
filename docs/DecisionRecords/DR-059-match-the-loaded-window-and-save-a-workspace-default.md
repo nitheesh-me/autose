@@ -111,3 +111,19 @@ DR-036's default model both use it. No YAML dependency beyond PyYAML is added.
 - `AUTOSE_CONTEXT_LIMIT`, when set, still overrides the saved default for the
   shell it is set in.
 - A file the line editor will not touch still loses its comments, as before.
+
+## Alternatives considered
+
+### Keep the window DR-035 decided when the session started
+
+Set aside when nobody chose it: nobody had asked for 32k; it was only the default.
+
+### Save the default with a `safe_load`/`safe_dump` round trip
+
+Rejected as the main path because it drops every comment; a line editor that keeps them is used,
+with the round trip only as its fallback.
+
+### Write through a `.autose` that is a link
+
+Rejected: replacing it would copy whatever it points at, perhaps a private file outside the
+workspace, into the repository.

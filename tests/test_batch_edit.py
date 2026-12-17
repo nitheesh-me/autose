@@ -70,6 +70,44 @@ def test_ambiguous_match_rejects_the_whole_batch(workspace):
     assert path.read_text() == "dup\ndup\nkeep\n"
 
 
+def test_overlapping_matches_count_as_ambiguous(workspace):
+    """DR-007, #15: "}\n}" starts twice in "}\n}\n}" though str.count says once,
+    so which closing braces the model meant is not known and nothing is written."""
+    path = _write(workspace, "b.txt", "}\n}\n}")
+    result = edit_file(
+        "b.txt",
+        [
+            {"old_str": "}\n}", "new_str": "X"},
+        ],
+        workspace=workspace,
+    )
+    assert result.startswith("Error")
+    assert "appears more than once in b.txt (the matches overlap)" in result
+    assert path.read_text() == "}\n}\n}"
+
+
+def test_a_match_that_overlaps_nothing_else_is_still_unique(workspace):
+    path = _write(workspace, "c.txt", "aXa bYb")
+    result = edit_file("c.txt", [{"old_str": "aXa", "new_str": "A"}], workspace=workspace)
+    assert result.startswith("Edited 1 block(s)")
+    assert path.read_text() == "A bYb"
+
+
+def test_a_long_run_of_one_character_is_refused_quickly(workspace):
+    """Ambiguity needs one more match, not all of them: listing every start of a
+    long old_str in a long run took seconds (#15 review)."""
+    import time
+
+    path = _write(workspace, "pad.txt", "a" * 1_000_000)
+    started = time.perf_counter()
+    result = edit_file(
+        "pad.txt", [{"old_str": "a" * 10_000, "new_str": "b"}], workspace=workspace
+    )
+    assert time.perf_counter() - started < 2.0
+    assert "appears 100 times" in result
+    assert path.read_text() == "a" * 1_000_000
+
+
 def test_missing_match_rejects_the_whole_batch(workspace):
     path = _write(workspace, "m.txt", "hello\n")
     result = edit_file(

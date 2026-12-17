@@ -11,6 +11,7 @@ from logic.requirements import (
     Requirement,
     RequirementsFormatError,
     format_requirements,
+    keep_planned_text,
     parse_requirements,
     require_same_ids,
     strip_requirements_section,
@@ -261,3 +262,38 @@ def test_an_execute_line_without_its_status_is_still_an_error():
     text = "Done.\n\n## REQUIREMENTS STATUS\n- R1 — Parse both formats\n"
     with pytest.raises(RequirementsFormatError):
         parse_requirements(text, allowed_statuses=EXECUTE_STATUSES)
+
+
+# -- #6: a downstream stage cannot rewrite a requirement ---------------------------
+
+
+def test_a_downstream_ledger_keeps_the_planned_text():
+    """DR-005.c5 (#6): only the status and evidence are taken from a later stage."""
+    planned = [Requirement("R1", "divide() raises ValueError on zero", "Not Started"),
+               Requirement("R2", "a test covers the zero case", "Not Started")]
+    executed = [Requirement("R2", "a test covers the zero case", "Implemented", "tests/t.py"),
+                Requirement("R1", "documented that divide() may fail", "Implemented", "div.py")]
+    kept, changed = keep_planned_text(planned, executed)
+    assert kept == [
+        Requirement("R2", "a test covers the zero case", "Implemented", "tests/t.py"),
+        Requirement("R1", "divide() raises ValueError on zero", "Implemented", "div.py"),
+    ]
+    assert changed == ["R1"]
+
+
+def test_whitespace_alone_is_not_a_different_text():
+    planned = [Requirement("R1", "divide()  raises\tValueError", "Not Started")]
+    kept, changed = keep_planned_text(
+        planned, [Requirement("R1", " divide() raises ValueError ", "Implemented")]
+    )
+    assert kept[0].description == "divide()  raises\tValueError"
+    assert changed == []
+
+
+def test_a_requirement_the_plan_lacks_keeps_its_own_text():
+    """`require_same_ids` refuses an invented ID; this function leaves it alone."""
+    kept, changed = keep_planned_text(
+        [Requirement("R1", "a", "Not Started")], [Requirement("R9", "b", "Implemented")]
+    )
+    assert kept == [Requirement("R9", "b", "Implemented")]
+    assert changed == []

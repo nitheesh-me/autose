@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from .common.context import MIN_USABLE_CONTEXT_TOKENS
 from .config import AutoSEConfig, load_config
 from .errors import AutoSEError
 from .inference.context_advice import advise_context
@@ -94,7 +93,7 @@ def diagnose(config: AutoSEConfig | None = None) -> Diagnosis:
         runtimes=runtimes,
         implemented_tiers=available_tiers(),
         problems=tuple(problems),
-        advisories=_context_advisories(runtimes),
+        advisories=_context_advisories(runtimes, floor=config.tuning.context.usable_floor()),
         configured_url=configured.base_url if configured is not None else "",
     )
 
@@ -126,8 +125,13 @@ def _probe_configured(config: AutoSEConfig) -> DetectedRuntime | None:
     )
 
 
-def _context_advisories(runtimes: tuple[DetectedRuntime, ...]) -> tuple[str, ...]:
+def _context_advisories(
+    runtimes: tuple[DetectedRuntime, ...], *, floor: int
+) -> tuple[str, ...]:
     """Report every model being served in less room than it supports (DR-022).
+
+    *floor* is the configured one a turn is refused below
+    (`ContextTuning.usable_floor`), so the advice and the refusal agree (#180).
 
     Reported per runtime rather than per model: the cap is a property of how
     the runtime was started, so naming each affected model separately would
@@ -145,7 +149,7 @@ def _context_advisories(runtimes: tuple[DetectedRuntime, ...]) -> tuple[str, ...
             model
             for model in runtime.models
             if model.context_length
-            and model.context_length < MIN_USABLE_CONTEXT_TOKENS
+            and model.context_length < floor
         ]
         if too_small:
             smallest = min(model.context_length or 0 for model in too_small)
@@ -157,7 +161,7 @@ def _context_advisories(runtimes: tuple[DetectedRuntime, ...]) -> tuple[str, ...
                         advise_context(
                             model,
                             provider=runtime.provider,
-                            min_usable=MIN_USABLE_CONTEXT_TOKENS,
+                            min_usable=floor,
                         )
                         for model in too_small
                     )
@@ -167,7 +171,7 @@ def _context_advisories(runtimes: tuple[DetectedRuntime, ...]) -> tuple[str, ...
             )
             advisories.append(
                 f"{runtime.provider} is serving {smallest:,} tokens, below the "
-                f"{MIN_USABLE_CONTEXT_TOKENS:,} AutoSE needs to work usefully — "
+                f"{floor:,} AutoSE needs to work usefully — "
                 "tool schemas and the stage prompt consume most of that before "
                 "your request is counted."
                 + (
@@ -184,12 +188,12 @@ def _context_advisories(runtimes: tuple[DetectedRuntime, ...]) -> tuple[str, ...
             (model, advice)
             for model in runtime.models
             if model.context_length
-            and model.context_length >= MIN_USABLE_CONTEXT_TOKENS
+            and model.context_length >= floor
             for advice in (
                 advise_context(
                     model,
                     provider=runtime.provider,
-                    min_usable=MIN_USABLE_CONTEXT_TOKENS,
+                    min_usable=floor,
                 ),
             )
             if advice.level == "warning"

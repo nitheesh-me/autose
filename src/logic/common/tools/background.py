@@ -17,7 +17,9 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
+from .. import sandbox
 from ..processes import BackgroundProcess, ProcessError, ProcessManager
+from ..tool import NothingStarted
 from ..workspace import Workspace
 
 __all__ = [
@@ -30,6 +32,7 @@ __all__ = [
     "WAIT_DEFAULT_SECONDS",
     "WAIT_MAX_SECONDS",
     "STILL_WORKING",
+    "NO_BACKGROUND_PROCESSES",
 ]
 
 #: How long ``run_command`` watches a command it started in the background
@@ -55,6 +58,11 @@ WAIT_MAX_SECONDS = 600.0
 #: How often that wait looks for new output.
 _WAIT_STEP_SECONDS = 0.5
 
+#: What `process_output` says when this session has started no background
+#: command. The agent loop reads it: there is nothing that could have changed
+#: a file (DR-070).
+NO_BACKGROUND_PROCESSES = "No command has been started in the background in this session."
+
 _NO_MANAGER = (
     "Error: nothing in this run can keep a command running in the background, "
     "so there is no background process to read or stop."
@@ -68,18 +76,26 @@ def start_in_background(
     cwd: Path,
     shown_cwd: str = ".",
     settle: float | None = None,
+    root: Path | None = None,
 ) -> str:
     """Start *command* through the manager and report its first moments.
 
-    *settle* defaults to :data:`FIRST_LOOK_SECONDS`, read when called.
+    *settle* defaults to :data:`FIRST_LOOK_SECONDS`, read when called. With the
+    workspace *root*, the command runs in its sandbox when there is one
+    (DR-086).
     """
     settle = FIRST_LOOK_SECONDS if settle is None else settle
+    argv = (
+        sandbox.shell(command, root=root, cwd=cwd, die_with_parent=False)
+        if root is not None
+        else None
+    )
     try:
-        process = processes.start(command, cwd=cwd, shown_cwd=shown_cwd)
+        process = processes.start(command, cwd=cwd, shown_cwd=shown_cwd, argv=argv)
     except ProcessError as exc:
-        return f"Error: {exc}"
-    except OSError as exc:
-        return f"Error: could not start the command: {exc}"
+        return NothingStarted(f"Error: {exc}")
+    except (OSError, ValueError) as exc:
+        return NothingStarted(f"Error: could not start the command: {exc}")
     exited = process.wait(settle)
     seen = process.tail(_FIRST_LOOK_LINES)
     process.shown_lines = process.line_count
@@ -193,7 +209,7 @@ def stop_process(
 def _listing(processes: ProcessManager) -> str:
     listed = processes.processes()
     if not listed:
-        return "No command has been started in the background in this session."
+        return NO_BACKGROUND_PROCESSES
     rows = [
         f"- {process.id} · {_said(process)} · {process.command}" for process in listed
     ]

@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-08-31
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `src/logic/limits.py`, `src/logic/common/cancel.py`, `src/logic/tuning.py`, the agent loop, the staged runner, and every Adapter. **Amends DR-009 — the mechanism stands, the defaults invert. Does not supersede it.**
+- **Scope:** `src/logic/limits.py`, `src/logic/common/cancel.py`, `src/logic/tuning.py`, the agent loop, the staged runner, and every Adapter. **Amends DR-009 — the mechanism stands, the defaults invert. Does not supersede it.** **Amended 2026-12-02: session memory's two counts take `0` literally (§1).** **Amended 2026-12-07: a stop asked for during a call that does not look at the token is seen when it returns, and a stopped run is never reported as completed (§4, #5).** **Amended 2026-12-11: a stage that fails for the same reason five times in a row stops, and retries after the first are paced (Negative consequences, #130).** **Amended 2026-12-11: `search_files` matches in a child process with time limits (§3, GHSA-p6jh-83vx-6xxf).** **Amended 2026-12-12: what varies with the model's output in a complaint does not make a new reason (Negative consequences, #161).** **Amended 2026-12-12: a model argument cannot set a configured cap (§3, GHSA-r238-5fvh-pr53); scope adds `src/logic/common/execution.py`.**
 
 ## Context
 
@@ -56,7 +56,13 @@ stops at a count or never stops, so a caller writes one `for` either way.
 
 Zero is treated as unlimited for a *duration* (a budget of no seconds is not a
 budget, it is a run that could never start) and clamped up to the minimum for a
-*count* (a stage allowed no attempts cannot answer).
+*count* (a stage allowed no attempts cannot answer). **Amended (2026-12-02):**
+Session memory's two counts, `max_history_exchanges` and `max_summary_chars`,
+are the exception: their minimum is zero, since a session that remembers no
+exchange still works, and only leaving them unset picks the default.
+**Amended (2026-12-07, #10):** The classifier's `max_history_messages` is a third
+such count: `0` sends no history at all, since a classification needs only the
+request, and `-1` sends the whole history.
 
 ### 2. The caps that decide *how long AutoSE works* default to unlimited
 
@@ -88,8 +94,18 @@ says so where it is set:
   *unknown*. With nothing to measure against, a runtime that silently
   truncates from the front takes the system prompt with it (DR-022), and this
   cap is the only thing in the way.
-- `shell.command_timeout_seconds` is the one place a stop cannot reach:
+- `shell.command_timeout_seconds` is one place a stop cannot reach:
   nothing checks the cancel token while a subprocess blocks.
+  **Amended (2026-12-11, GHSA-p6jh-83vx-6xxf):** `search_files` was another,
+  with no limit at all. It ran the model's pattern in AutoSE's own process,
+  and Python's `re` holds every thread while a pattern backtracks, for hours
+  on an unlucky line. It now matches in a child process, which is killed
+  after `SEARCH_STALL_SECONDS` (5 s) without progress, or after
+  `SEARCH_TIMEOUT_SECONDS` (60 s) in all. Like the shell's timeout, these limits
+  bound a wait that a stop cannot cut short: a stop asked for while a search
+  matches is seen within 60 s. Listing the files first is not limited.
+
+**Amended (2026-12-12, GHSA-r238-5fvh-pr53):** The caps were bound to the handlers with `functools.partial`, whose keywords a call's own override, and the executor passed every argument the model sent but `workspace` and `processes`: `run_command{"timeout": -1}` lifted the timeout and `edit_file{"max_edits_per_call": -1}` the batch limit, and the approval prompt did not show either. A configured cap holds against the model's arguments: the executor refuses, before the approval gate, any argument a tool's schema does not offer, so a call cannot set `run_command`'s `timeout`, `edit_file`'s `max_edits_per_call`, `read_file`'s `max_chars` or `process_output`'s `wait` for itself. A bound a tool's schema does offer (`fetch_url`'s `max_chars`) stays the model's to choose, within the output bound (DR-011). A command's own `timeout N` (up to 600 s) is DR-085's decision, unchanged, and a command run in the background (DR-062) has no time limit, as before (`start_in_background` is given none).
 
 ### 4. A cooperative stop, held by whoever is driving
 
@@ -99,6 +115,17 @@ of every turn. The agent loop checks it before each round and between tool
 calls; the staged runner checks it between stages and between stage attempts.
 Every check is at a point where no inference is in flight, so stopping costs
 nothing and everything already produced is intact.
+
+**Amended (2026-12-07, #5):** Some model calls block without looking at the
+token: a reply that is not streamed, the one reply the agent loop asks for with
+tools removed after a stall, and a format repair. A stop asked for during one of
+them is seen when it returns. The agent loop does not ask for the reply without
+tools once a stop is asked for, and the staged runner does not start a format
+repair. A reply that did arrive is the stage's output and is kept like any
+finished stage's. The staged runner checks the token before it retries a stage
+whose reply was unusable, and once more before it reports a run as completed;
+`spark` checks it before it reports how its run ended. A run the person stopped
+is never reported as completed, and a stopped stage is not retried.
 
 Stopping unwinds through `logic.errors.RunCancelled` and produces a
 `stop_reason` of `"cancelled"` carrying the partial answer, the artifacts each
@@ -159,6 +186,37 @@ dashboard's request reaches a turn already running on a worker.
   ledger forever — now loops until someone stops it, where before it failed on
   its own. The nudge cap (DR-019) stays bounded at 2 for this reason, but it
   only covers silence, not a persistently wrong format.
+
+  **Amended (2026-12-11, #130):** Left like that, a model that answers at once
+  and never writes the ledger was asked thousands of times a second until
+  someone pressed Stop. With `max_format_retries` unset, a stage whose attempt
+  fails for the same reason five times in a row fails as a typed stage failure
+  (DR-009), and the message names the reason. An attempt fails when its reply
+  is refused or when it ends incomplete, as an empty turn does. An attempt cut
+  off by a configured `max_tool_rounds` is not counted, since it may still be
+  making progress, and the count starts again after it. Two failures have the
+  same reason when the complaint is the same once case is ignored, runs of
+  whitespace count as one space and whitespace at either end is dropped, or
+  when both name the same missing section. A model whose failures change
+  reason from one attempt to the next is not stopped: it still loops until
+  someone stops it. Every retry after the first waits one second first, so a
+  model that answers at once gets about one attempt a second, and a stop
+  during the wait ends the run without waiting it out. The first retry is not
+  delayed, and five attempts still leave room for the fourth attempt at a
+  ledger this decision was made for. A configured `max_format_retries` allows
+  the same number of attempts and gives the same message as before, and the
+  same-reason stop does not apply to it.
+
+  **Amended (2026-12-12, #161):** A model whose ledger line was malformed a
+  little differently each time was never stopped, since the complaint quotes
+  the line. What varies with the model's output in a complaint does not count:
+  two complaints of the same kind have the same reason whatever they quote,
+  when the kind is a malformed ledger line, a duplicate requirement ID or
+  changed requirement IDs; two that an artifact is over the size limit have
+  the same reason when they name the same artifact, whatever its length; and
+  two that refuse a requirement's status have the same reason when they name
+  the same requirement and the same allowed statuses, whatever status they
+  quote.
 - Every enforcement site now branches on `int | None` instead of `int`. The
   normalising helpers keep that in one shape, but it is more type surface than
   a plain integer cap.

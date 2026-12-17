@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-08-29
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `src/logic/common/` memory management and knowledge retrieval, all tiers and stages
+- **Scope:** `src/logic/common/` memory management and knowledge retrieval, all tiers and stages. **Amended 2026-12-02: session memory's caps follow DR-030 (`-1` lifts them, `0` is taken literally). Amended 2026-12-07: what an agent call drops when it must fit the context window (#10). Amended 2026-12-12: the size of one stored exchange (#26, decided in #147). Amended 2026-12-12: history fills what is left when a round does not fit (#81). Amended 2026-12-12: how command output and the run's diff are fenced in Validate's input (GHSA-7gg8-mr46-3jw5).**
 
 ## Context
 
@@ -34,11 +34,19 @@ flowchart LR
 
 - **`OrgKnowledgeBase`** — company/team standards, read from a recognized local directory or configured pointer, kept separate from runtime inference config. Read-only at runtime: updated only by humans, out-of-band.
 - **`RepositoryKnowledgeBase`** — this repository's own store. Holds curated knowledge (decision records, architecture docs — human-authored via normal contribution per DR-001) and agent-maintained **operational entries** (a verified command, a confirmed convention, a documented pitfall), writable by the harness/model only under human approval. A notable operational entry should be promoted into a proper Decision Record instead of staying only here.
-- **`SessionMemory`** — created once per session. Holds a rolling, bounded conversation history. Never sees raw tool-call transcripts or full per-stage artifacts.
+- **`SessionMemory`** — created once per session. Holds a rolling, bounded conversation history: each turn's prompt and the answer the person saw. Never sees raw tool-call transcripts, and no per-stage artifact except a staged turn's answer, which is Execute's summary (or the plan).
 - **`RequestMemory`** — created once per prompt, discarded on completion. Holds canonical artifacts (e.g. `artifacts["design_doc"]`), the request's evidence bundle, and any per-request budgets/ledger.
 - **`AgentMemory`** — created fresh per agent `run()` call, discarded on return, even across a loopback re-invocation. Holds that call's live messages and tool-round bookkeeping only.
 
 **Bounds and overflow.** Every scope has a hard cap and fails explicitly on overflow rather than growing unbounded. `SessionMemory` keeps the last few raw `(prompt, answer)` exchanges verbatim plus one rolling, LLM-compressed summary capped at a fixed size; if compression fails, the oldest raw exchange is dropped (logged, not silent) rather than retried indefinitely. `RequestMemory` artifact slots and its evidence bundle are size-capped per each stage's prompt contract (see DR-003): an oversized artifact is a **stage failure** (loopback, per a fail-closed validation pattern), never silently truncated, and a full evidence bundle rejects further follow-up retrieval rather than evicting already-cited items. `AgentMemory` is bounded by the existing per-call context budget and tool-output caps.
+
+**Amended (2026-12-02):** for `SessionMemory`, the caps above are the defaults, set by `max_history_exchanges` and `max_summary_chars`. Per DR-030 §3 a repo may lift either one with `-1`, and session history then grows without a cap. Per DR-030 §1, `0` is taken literally: history `0` keeps no exchange verbatim (each is folded into the summary at once), summary `0` keeps no summary, and both at `0` keep nothing.
+
+**Amended (2026-12-07, #10):** When an agent call's messages do not fit the context window, the oldest optional context is dropped first. The session history projected in front of the request is older than anything the call itself has done, so it goes first, one whole exchange at a time; then the call's own oldest rounds. The system prompt, the request being answered and the latest user turn are always kept, and so are the newest rounds that fit, including rounds after a follow-up turn such as a nudge. `AgentMemory` records where the request sits, since the first user message is the oldest projected exchange, not the request.
+
+**Amended (2026-12-12, #81, decided in #141):** One exception to that order: when a round of this call does not fit beside the newer rounds kept, the rounds stop there, and the session history in front of the request still fills the room that is left, newest exchange first, for as long as exchanges fit. What is kept is then a newest run of the history and a newest run of this call's rounds, with the rounds older than the one that did not fit left out. When there was session history and every exchange of it is kept, the request's notice says only that earlier tool exploration was omitted.
+
+**Amended (2026-12-12, #26, decided in #147):** `SessionMemory` also caps the size of one exchange. Each of its prompt and answer is stored cut to `max_exchange_chars` characters (100,000 by default), followed by a marker saying it was cut from the stored copy, both when it is recorded and when a saved session is restored. The answer the person was shown is not cut. Per DR-030 a repo may lift the cap with `-1`; `0` is raised to `1`, as for any count (DR-030 §1), unlike the two counts above.
 
 **Artifact ownership.** An artifact has exactly one canonical owner at a time — `RequestMemory`, until explicitly promoted. Rendering an artifact into a prompt for an agent call is an ephemeral projection that lives only in that call's `AgentMemory`; it is never written back as a second canonical copy.
 
@@ -46,7 +54,11 @@ flowchart LR
 
 **Evidence.** An evidence item's ID is derived from its content hash and the repository revision/org-pack version it came from, not just its source path, so the same path at a different revision yields a different ID. Follow-up search results are appended to the same request-scoped bundle the verification stage later reads, never a separate structure. Relevance score and other retrieval-time metadata are kept separate from, and never used to invalidate, an item's stable identity. Retrieved knowledge and tool output are evidence, not instructions: rendered as clearly delimited, untrusted material that can never alter tool permissions, stage routing, or approval requirements. Any claim asserting an Org/Repo-grounded origin must cite its evidence ID; `src/logic/` checks the citation resolves to a real bundle item the same way a requirements ledger's IDs are checked, and an unresolved or malformed citation is a stage failure. When Org and Repo evidence conflict on a governance/compliance matter, Org wins outright; otherwise Repo wins but the design must cite and flag both rather than picking one silently.
 
+**Amended (2026-12-12, GHSA-7gg8-mr46-3jw5):** Command output and the run's diff given to Validate are fenced with more backticks than any run of backticks in them, and at least three, so no line of them can close the fence. A plain three-backtick fence let a test that printed a line of three backticks end the evidence early, and whatever it printed after that reached Validate as if AutoSE had written it. A file too large to show in the diff is named after the fence on one line, each character of its name that is not printable written as its escape, and a fence longer than three backticks counts against the diff's 12,000 characters.
+
 **Promotion.** Adjacent-scope only, final-state only: `AgentMemory` → `RequestMemory` overwrites its artifact slot (last write wins) but keeps a small, bounded retry digest (attempt count plus a short feedback summary per recent attempt) instead of the discarded prior artifact, so a retried stage has precise recent context without a full intermediate copy. `RequestMemory` → `SessionMemory` distills to the final `(prompt, answer)` pair; intermediate loop state is never promoted. `SessionMemory` → `RepositoryKnowledgeBase` is the one non-automatic hop, gated by the approval protocol above.
+
+**Amended (2026-12-12, #25):** A staged turn's answer is Execute's summary (or the plan), which is the answer the person saw, and that is what session memory records. The `SessionMemory` line above now says so; before, it said session memory never saw a full per-stage artifact (Discussion #146).
 
 ## Consequences
 

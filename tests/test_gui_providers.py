@@ -22,7 +22,7 @@ pytest.importorskip("gui", reason="the GUI adapter is a Pro-edition build")
 
 from gui.bridge import BridgeError, SessionBridge
 from gui.server import create_dashboard
-from logic.config import AutoSEConfig
+from logic.config import AutoSEConfig, load_config
 from logic.credentials import CredentialStore
 from logic.errors import InferenceTimeoutError
 from logic.inference import ollama_cloud
@@ -547,6 +547,89 @@ def test_a_session_opened_after_a_hand_edit_follows_the_file(tmp_path, world):
     assert session.inference.api_key == ""
 
 
+def test_a_removed_key_leaves_the_default_on_the_same_autose_api_key(
+    tmp_path, world, monkeypatch
+):
+    """#49: `AUTOSE_API_KEY` holds the very key saved in Settings. Removing the
+    saved one leaves the default and its session on the variable's key."""
+    CredentialStore().save("ollama-cloud", _KEY)
+    monkeypatch.setenv("AUTOSE_API_KEY", _KEY)
+    path = tmp_path / "c.yaml"
+    path.write_text("inference:\n  provider: ollama-cloud\n  model: gpt-oss:120b\n")
+    bridge = SessionBridge(load_config(path, workspace_root=tmp_path), default_tier="spark")
+    session = bridge._open[bridge.snapshot()["focus"]].session
+
+    bridge.delete_key("ollama-cloud")
+
+    assert bridge._setup.inference.api_key == _KEY
+    assert session.inference.api_key == _KEY
+    assert world["built"][-1].api_key == _KEY
+
+
+def test_autose_api_key_never_follows_the_default_to_another_provider(
+    tmp_path, world, monkeypatch
+):
+    """#49: `AUTOSE_API_KEY` was for the provider configured at start-up. After
+    the default moves to Ollama Cloud, removing its saved key leaves it with
+    none, even when the two keys are the same."""
+    monkeypatch.setenv("AUTOSE_API_KEY", _KEY)
+    path = tmp_path / "c.yaml"
+    path.write_text("inference:\n  provider: test-settings\n  model: local-model\n")
+    bridge = SessionBridge(load_config(path, workspace_root=tmp_path), default_tier="spark")
+    bridge.save_key("ollama-cloud", _KEY)
+    bridge.set_default("ollama-cloud", "gpt-oss:120b")
+    assert bridge._setup.inference.api_key == _KEY
+
+    bridge.delete_key("ollama-cloud")
+
+    assert bridge._setup.inference.api_key == ""
+
+
+def test_a_reload_keeps_the_start_up_record_of_keys_from_elsewhere(
+    tmp_path, world, monkeypatch
+):
+    """#49: which provider a key from elsewhere is for is decided at start-up;
+    re-reading the configuration does not change it."""
+    monkeypatch.setenv("AUTOSE_API_KEY", _KEY)
+    path = tmp_path / "c.yaml"
+    path.write_text("inference:\n  provider: test-settings\n  model: local-model\n")
+    bridge = SessionBridge(
+        load_config(path, workspace_root=tmp_path), default_tier="spark", config_path=path
+    )
+    assert bridge._config.key_elsewhere_for == "test-settings"
+    path.write_text("inference:\n  provider: ollama-cloud\n  model: gpt-oss:120b\n")
+
+    bridge.reload()
+
+    assert bridge._config.key_elsewhere_for == "test-settings"
+
+
+@pytest.mark.parametrize(
+    "line", ["", "  api_key: sk-test-000-legacy-new\n"], ids=["removed", "edited"]
+)
+def test_a_reload_takes_the_legacy_key_as_the_file_now_has_it(
+    tmp_path, world, monkeypatch, line
+):
+    """#49: after a reload, a removed stored key falls back to the legacy key the
+    file holds now, not to one deleted or replaced since start-up."""
+    monkeypatch.delenv("AUTOSE_API_KEY", raising=False)
+    CredentialStore().save("ollama-cloud", _KEY)
+    path = tmp_path / "c.yaml"
+    head = "inference:\n  provider: ollama-cloud\n  model: gpt-oss:120b\n"
+    path.write_text(head + "  api_key: sk-test-000-legacy-old\n")
+    bridge = SessionBridge(
+        load_config(path, workspace_root=tmp_path), default_tier="spark", config_path=path
+    )
+    path.write_text(head + line)
+    bridge.reload()
+
+    bridge.delete_key("ollama-cloud")
+
+    assert bridge._setup.inference.api_key == (
+        "sk-test-000-legacy-new" if line else ""
+    )
+
+
 def test_an_unattended_session_starts_on_a_key_edited_by_hand(tmp_path, world):
     bridge = _on_a_cloud_default(tmp_path)
     CredentialStore().save("ollama-cloud", _ROTATED)
@@ -602,3 +685,201 @@ def test_a_notice_is_dropped_once_the_session_is_moved_by_hand(world):
 
     entry = next(e for e in bridge.snapshot()["open"] if e["session_id"] == stored)
     assert entry["notice"] == ""
+
+
+def _key_row(tmp_path, monkeypatch, *, env: str = "", legacy: str = "", stored: str = ""):
+    if env:
+        monkeypatch.setenv("AUTOSE_API_KEY", env)
+    else:
+        monkeypatch.delenv("AUTOSE_API_KEY", raising=False)
+    monkeypatch.delenv("OLLAMA_API_KEY", raising=False)
+    if stored:
+        CredentialStore().save("ollama-cloud", stored)
+    inference = "inference:\n  provider: ollama-cloud\n  model: gpt-oss:120b\n"
+    path = tmp_path / "c.yaml"
+    path.write_text(inference + (f"  api_key: {legacy}\n" if legacy else ""))
+    bridge = SessionBridge(load_config(path, workspace_root=tmp_path), default_tier="spark")
+    rows = {row["provider"]: row for row in bridge.providers()["providers"]}
+    return rows["ollama-cloud"]
+
+
+def test_a_key_from_autose_api_key_says_environment(tmp_path, world, monkeypatch):
+    """#158: no config key and nothing saved, so the key is the variable's."""
+    row = _key_row(tmp_path, monkeypatch, env="sk-test-000-env-abcd")
+    assert (row["has_key"], row["masked_key"], row["key_source"]) == (True, "••••abcd", "environment")
+
+
+def test_a_legacy_config_key_still_says_config(tmp_path, world, monkeypatch):
+    """#158 changes only `AUTOSE_API_KEY`'s label; a legacy key is still `config`."""
+    row = _key_row(tmp_path, monkeypatch, legacy="sk-test-000-cfg-wxyz")
+    assert (row["masked_key"], row["key_source"]) == ("••••wxyz", "config")
+
+
+def test_a_saved_key_still_says_stored(tmp_path, world, monkeypatch):
+    """A saved key with nothing overriding it is labelled `stored`, as before (#158, #183)."""
+    row = _key_row(tmp_path, monkeypatch, stored=_KEY)
+    assert (row["masked_key"], row["key_source"], row["saved_key"]) == ("••••wxyz", "stored", "")
+
+
+def test_the_card_shows_autose_api_key_over_a_saved_key(tmp_path, world, monkeypatch):
+    """#183 (option 2 of #185): start-up uses `AUTOSE_API_KEY` (DR-036.c5), so the card shows
+    it, labelled `environment`, and the overridden saved key's tail beside it."""
+    row = _key_row(tmp_path, monkeypatch, env="sk-test-000-env-abcd", stored=_KEY)
+    assert (row["masked_key"], row["key_source"], row["saved_key"]) == (
+        "••••abcd", "environment", "••••wxyz")
+    assert _KEY not in json.dumps(row) and "sk-test-000-env-abcd" not in json.dumps(row)
+
+
+def test_the_same_key_saved_and_in_the_variable_is_still_removable(tmp_path, world, monkeypatch):
+    """#183: the variable's key is shown; the saved copy is still listed, so Remove stays."""
+    row = _key_row(tmp_path, monkeypatch, env=_KEY, stored=_KEY)
+    assert (row["masked_key"], row["key_source"], row["saved_key"], row["saved_is_shown"]) == (
+        "••••wxyz", "environment", "••••wxyz", True)
+
+
+def test_a_different_saved_key_with_the_same_tail_is_not_called_the_same(
+    tmp_path, world, monkeypatch
+):
+    """Review of #186: whether the saved key is the one shown is decided on the keys, not on
+    their masked tails."""
+    row = _key_row(tmp_path, monkeypatch, env="sk-test-000-env-wxyz", stored=_KEY)
+    assert (row["masked_key"], row["saved_key"], row["saved_is_shown"]) == (
+        "••••wxyz", "••••wxyz", False)
+
+
+def test_a_key_edited_in_the_file_is_shown_at_once(tmp_path, world, monkeypatch):
+    """Review of #186 (DR-058): a key written to the file outside the dashboard is the key in
+    use from now on, and the card shows it without waiting for a turn."""
+    monkeypatch.delenv("AUTOSE_API_KEY", raising=False)
+    monkeypatch.delenv("OLLAMA_API_KEY", raising=False)
+    CredentialStore().save("ollama-cloud", _KEY)
+    path = tmp_path / "c.yaml"
+    path.write_text("inference:\n  provider: ollama-cloud\n  model: gpt-oss:120b\n")
+    bridge = SessionBridge(load_config(path, workspace_root=tmp_path), default_tier="spark")
+    CredentialStore().save("ollama-cloud", "sk-test-000-other-qrst")  # a second dashboard
+    row = _cloud_row(bridge.providers())
+    assert (row["masked_key"], row["key_source"], row["saved_key"]) == ("••••qrst", "stored", "")
+
+
+def _overridden_bridge(tmp_path, monkeypatch) -> SessionBridge:
+    monkeypatch.setenv("AUTOSE_API_KEY", "sk-test-000-env-abcd")
+    monkeypatch.delenv("OLLAMA_API_KEY", raising=False)
+    CredentialStore().save("ollama-cloud", _KEY)
+    path = tmp_path / "c.yaml"
+    path.write_text("inference:\n  provider: ollama-cloud\n  model: gpt-oss:120b\n")
+    return SessionBridge(load_config(path, workspace_root=tmp_path), default_tier="spark")
+
+
+def _cloud_row(payload: dict) -> dict:
+    return next(row for row in payload["providers"] if row["provider"] == "ollama-cloud")
+
+
+def test_removing_the_overridden_saved_key_changes_only_the_file(tmp_path, world, monkeypatch):
+    """#183: Remove beside the overridden saved key does what it did: the entry goes, and the
+    default keeps the variable's key, so the card shows no saved key any more."""
+    bridge = _overridden_bridge(tmp_path, monkeypatch)
+    row = _cloud_row(bridge.delete_key("ollama-cloud"))
+    assert (row["masked_key"], row["key_source"], row["saved_key"]) == (
+        "••••abcd", "environment", "")
+    assert CredentialStore().stored("ollama-cloud") == ""
+    assert bridge._setup.inference.api_key == "sk-test-000-env-abcd"
+
+
+def test_a_key_saved_after_start_up_is_the_key_in_use(tmp_path, world, monkeypatch):
+    """#183: a key saved from the dashboard replaces the variable's for the default (DR-058),
+    so the card shows it as `stored`, with no overridden line."""
+    bridge = _overridden_bridge(tmp_path, monkeypatch)
+    row = _cloud_row(bridge.save_key("ollama-cloud", _ROTATED))
+    assert (row["masked_key"], row["key_source"], row["saved_key"]) == (
+        "••••" + _ROTATED[-4:], "stored", "")
+    assert bridge._setup.inference.api_key == _ROTATED
+
+
+_CARD = r"""
+const vm = require("vm");
+const [source, connection] = JSON.parse(require("fs").readFileSync(0, "utf8"));
+const context = { escapeHtml: (v) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;") };
+vm.createContext(context);
+vm.runInContext(source, context);
+process.stdout.write(vm.runInContext("providerCardMarkup", context)(connection, null));
+"""
+
+
+def test_the_card_offers_remove_beside_an_overridden_saved_key():
+    """#183 in the page: the chip shows the key in use, a line names the saved key, and Remove
+    sits beside that line."""
+    import shutil
+    import subprocess
+
+    from gui.server import STATIC_ROOT
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    connection = {"provider": "vllm", "description": "", "is_local": True,
+                  "requires_api_key": False, "has_key": True, "masked_key": "••••abcd",
+                  "key_source": "environment", "saved_key": "••••wxyz", "saved_is_shown": False,
+                  "base_url": "http://h:1/v1",
+                  "reachable": True, "usable": True, "error": "", "models": []}
+    result = subprocess.run(
+        [node, "-e", _CARD],
+        input=json.dumps([(STATIC_ROOT / "settings.js").read_text(encoding="utf-8"), connection]),
+        capture_output=True, text=True, encoding="utf-8", timeout=30, check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    html = result.stdout
+    assert "key ••••abcd · from environment" in html
+    line = html.split('class="provider-saved-key"', 1)[1]
+    assert "A saved key ••••wxyz is not in use: AUTOSE_API_KEY overrides it." in line
+    assert 'data-provider-action="delete_key"' in line.split("</div>", 1)[0]
+    assert html.count('data-provider-action="delete_key"') == 1
+
+
+def test_a_bad_hand_edited_key_refuses_only_its_own_sessions_turns(world):
+    """Review of #171: a stored key no header can carry stops the session on that
+    provider, never a turn on a session that does not use it."""
+    import yaml
+
+    bridge: SessionBridge = world["bridge"]
+    cloud = _on_the_cloud(bridge)
+    other = bridge.new_session()["focus"]
+    assert bridge._open[other].session.inference.provider != "ollama-cloud"
+    CredentialStore().path.write_text(
+        yaml.safe_dump({"providers": {"ollama-cloud": {"api_key": "sk-test-000​-abcd"}}})
+    )
+    subscriber = bridge.subscribe()
+
+    bridge.submit("hello", session_id=other)
+    assert _drain(subscriber, "turn")["turn"]["succeeded"]
+
+    sent = len(world["built"])
+    bridge.submit("hello", session_id=cloud)
+    frame = _drain(subscriber, "failed")
+    assert frame["session"] == cloud
+    assert "is not a usable API key" in json.dumps(frame)
+    assert "sk-test" not in json.dumps(frame)
+    assert len(world["built"]) == sent  # no model was built over the bad key
+
+
+def test_a_new_session_never_starts_on_a_key_replaced_by_an_unusable_one(tmp_path, world):
+    """Review of #171 (DR-058: a new session never starts on a key that was replaced): the
+    default's key edited by hand to one no header can carry leaves the default with none,
+    so a new session's turn is refused instead of running on the old key."""
+    import yaml
+
+    bridge = _on_a_cloud_default(tmp_path)
+    CredentialStore().path.write_text(
+        yaml.safe_dump({"providers": {"ollama-cloud": {"api_key": "sk-test-000​-abcd"}}})
+    )
+    state = bridge.new_session()
+    session = bridge._open[state["focus"]].session
+    assert session.inference.api_key != _KEY
+    subscriber = bridge.subscribe()
+    built = len(world["built"])
+    bridge.submit("hello", session_id=state["focus"])
+    frame = _drain(subscriber, "failed")
+    assert frame["session"] == state["focus"]
+    assert all(settings.api_key != _KEY for settings in world["built"][built:])
+
+    CredentialStore().save("ollama-cloud", _ROTATED)  # fixed: the next session uses it
+    assert bridge._open[bridge.new_session()["focus"]].session.inference.api_key == _ROTATED

@@ -14,10 +14,22 @@ check on **every hop**: the opener below re-validates each ``Location`` before
 following it, and refuses the redirect otherwise. Without that, a public page
 answering 302 with ``http://169.254.169.254/`` reaches cloud metadata through
 a guard that already said yes.
+
+Checking a name is not checking the address that is used. urllib parses the
+URL again (it unquotes the host) and resolves the name again when it
+connects, so a name server that answers the check with a public address and
+the connection with ``127.0.0.1`` (DNS rebinding), or a host the two parsers
+read differently, got past the check. So the opener's own connections do the
+check (GHSA-p87p-2c7r-f56j): each one resolves the host it is about to
+connect to once, refuses if any address is non-global, and connects only to
+the addresses it checked. The checks before a request and before a redirect
+stay, so a refusal still names the URL and the hop.
 """
 
 from __future__ import annotations
 
+import functools
+import http.client
 import ipaddress
 import re
 import socket
@@ -29,7 +41,7 @@ from typing import Final
 
 from ..workspace import Workspace
 
-__all__ = ["fetch_url", "web_search", "BlockedRedirectError"]
+__all__ = ["fetch_url", "web_search", "BlockedRedirectError", "NonPublicAddressError"]
 
 _REQUEST_TIMEOUT: Final[int] = 15
 _USER_AGENT: Final[str] = (
@@ -81,6 +93,27 @@ class _TextExtractor(HTMLParser):
         return re.sub(r"[ \t]+", " ", re.sub(r"\n\s*", "\n", joined)).strip()
 
 
+#: IPv6 prefixes whose last 32 bits are an IPv4 address that a translator
+#: (NAT64, SIIT) or a dual-stack host may deliver to. `ipaddress` calls
+#: `64:ff9b::7f00:1` global, but a NAT64 gateway forwards it to 127.0.0.1.
+#: The well-known NAT64 prefix (RFC 6052), IPv4-mapped, SIIT's IPv4-translated
+#: and the old IPv4-compatible form. A NAT64 prefix an operator chose for their
+#: own network cannot be known here.
+_WRAPS_IPV4 = tuple(
+    ipaddress.ip_network(prefix)
+    for prefix in ("64:ff9b::/96", "::ffff:0:0/96", "::ffff:0:0:0/96", "::/96")
+)
+
+
+def _is_public(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    """Whether *ip* is global, and so is any IPv4 address it stands for."""
+    if not ip.is_global:
+        return False
+    if isinstance(ip, ipaddress.IPv6Address) and any(ip in net for net in _WRAPS_IPV4):
+        return ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF).is_global
+    return True
+
+
 def _refuse_non_public_url(url: str) -> str | None:
     """Return an error string unless *url* is an http(s) URL on a global address."""
     match = _URL_PREFIX.match(url.strip())
@@ -89,19 +122,126 @@ def _refuse_non_public_url(url: str) -> str | None:
     host = match.group(2)
     try:
         addresses = {info[4][0] for info in socket.getaddrinfo(host, None)}
-    except socket.gaierror as exc:
+    except (socket.gaierror, UnicodeError) as exc:
+        # UnicodeError: a label IDNA cannot encode (longer than 63 characters, say).
         return f"Error: could not resolve host '{host}': {exc}"
     for address in addresses:
         try:
             ip = ipaddress.ip_address(address)
         except ValueError:
             continue
-        if not ip.is_global:
-            return (
-                f"Error: '{host}' resolves to a non-public address ({address}); "
-                "fetching internal or private network locations is not allowed."
-            )
+        if not _is_public(ip):
+            return "Error: " + _non_public_reason(host, str(address))
     return None
+
+
+def _non_public_reason(host: str, address: str) -> str:
+    return (
+        f"'{host}' resolves to a non-public address ({address}); "
+        "fetching internal or private network locations is not allowed."
+    )
+
+
+class NonPublicAddressError(OSError):
+    """A connection refused because its host resolved to a non-global address."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.blocked_reason = reason
+
+
+def _public_addresses(host: str, port: int) -> list[tuple[str, int]]:
+    """Resolve *host* once and return where to connect, all of it checked.
+
+    Raises :class:`NonPublicAddressError` if any address is not public
+    (:func:`_is_public`), the same rule as :func:`_refuse_non_public_url`. An
+    answer that is not an IP address is never connected to.
+    """
+    infos = socket.getaddrinfo(host, port, 0, socket.SOCK_STREAM)
+    targets: list[tuple[str, int]] = []
+    for info in infos:
+        address = str(info[4][0])
+        try:
+            ip = ipaddress.ip_address(address)
+        except ValueError:
+            continue
+        if not _is_public(ip):
+            raise NonPublicAddressError(_non_public_reason(host, address))
+        targets.append((address, port))
+    if not targets:
+        raise OSError(f"getaddrinfo returned no usable address for '{host}'")
+    return targets
+
+
+def _connect_checked(
+    address: tuple[str, int],
+    timeout: float | None,
+    source_address: tuple[str, int] | None = None,
+) -> socket.socket:
+    """``socket.create_connection`` to an address :func:`_public_addresses` checked.
+
+    ``http.client`` calls it as ``_create_connection((host, port), timeout,
+    source_address)``, *timeout* possibly being socket's "no timeout given"
+    default, passed through as is. The host name is resolved here and nowhere
+    else: what is connected to is an IP literal from that one answer, so the
+    name cannot be asked again.
+    """
+    host, port = address
+    error: OSError | None = None
+    for target in _public_addresses(host, port):
+        try:
+            return socket.create_connection(target, timeout, source_address)
+        except OSError as exc:
+            error = exc
+    assert error is not None
+    raise error
+
+
+class _CheckedHTTPConnection(http.client.HTTPConnection):
+    """An ``HTTPConnection`` that connects only to checked, global addresses.
+
+    ``Host`` and, for HTTPS, the TLS server name are still the URL's host:
+    only the lookup is replaced.
+    """
+
+    def __init__(self, *args, checked: bool = True, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        if checked:
+            self._create_connection = _connect_checked
+
+
+class _CheckedHTTPSConnection(http.client.HTTPSConnection):
+    """The HTTPS form of :class:`_CheckedHTTPConnection`."""
+
+    def __init__(self, *args, checked: bool = True, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        if checked:
+            self._create_connection = _connect_checked
+
+
+def _through_proxy(req: urllib.request.Request) -> bool:
+    """Whether urllib sends *req* to a proxy the user configured.
+
+    The connection then goes to the proxy, which resolves the URL's host
+    itself: only the checks before the request and each redirect apply.
+    """
+    return bool(getattr(req, "_tunnel_host", None)) or req.has_proxy()
+
+
+class _CheckedHTTPHandler(urllib.request.HTTPHandler):
+    def http_open(self, req):  # Protocol implementation.
+        return self.do_open(
+            functools.partial(_CheckedHTTPConnection, checked=not _through_proxy(req)), req
+        )
+
+
+class _CheckedHTTPSHandler(urllib.request.HTTPSHandler):
+    def https_open(self, req):  # Protocol implementation.
+        return self.do_open(
+            functools.partial(_CheckedHTTPSConnection, checked=not _through_proxy(req)),
+            req,
+            context=self._context,  # type: ignore[attr-defined]  # set by HTTPSHandler
+        )
 
 
 class BlockedRedirectError(urllib.error.HTTPError):
@@ -122,13 +262,21 @@ class _GuardedRedirectHandler(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):  # Protocol implementation.
         refusal = _refuse_non_public_url(newurl)
         if refusal:
-            raise BlockedRedirectError(newurl, refusal)
+            raise BlockedRedirectError(newurl, refusal.removeprefix("Error: "))
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 def _guarded_opener() -> urllib.request.OpenerDirector:
-    """An opener that validates redirect targets and nothing else special."""
-    return urllib.request.build_opener(_GuardedRedirectHandler)
+    """An opener that validates redirect targets and connects only to checked addresses."""
+    return urllib.request.build_opener(
+        _GuardedRedirectHandler, _CheckedHTTPHandler, _CheckedHTTPSHandler
+    )
+
+
+def _refused_connection(exc: BaseException) -> str:
+    """The refusal a checked connection raised under *exc*, or ``""``."""
+    reason = getattr(exc, "reason", None)
+    return reason.blocked_reason if isinstance(reason, NonPublicAddressError) else ""
 
 
 def fetch_url(
@@ -167,7 +315,17 @@ def fetch_url(
         )
     except urllib.error.HTTPError as exc:
         return f"Error: HTTP {exc.code} fetching {url}"
-    except (urllib.error.URLError, TimeoutError) as exc:
+    except (urllib.error.URLError, OSError, ValueError, http.client.HTTPException) as exc:
+        # OSError: a timeout, or the connection reset while the body is read.
+        # ValueError: a label IDNA cannot encode (`UnicodeError`).
+        # HTTPException: a host http.client refuses (`InvalidURL`, on the
+        # first URL or a redirect's), or a malformed or cut-off response.
+        refused = _refused_connection(exc)
+        if refused:
+            return (
+                f"Error: fetching {url} reached a non-public address when connecting, "
+                f"which was refused. {refused}"
+            )
         return f"Error: could not fetch {url}: {exc}"
     raw = raw[:_MAX_FETCH_BYTES]
 
@@ -226,7 +384,13 @@ def web_search(
         )
     except urllib.error.HTTPError as exc:
         return f"Error: search backend returned HTTP {exc.code}"
-    except (urllib.error.URLError, TimeoutError) as exc:
+    except (urllib.error.URLError, OSError, ValueError, http.client.HTTPException) as exc:
+        refused = _refused_connection(exc)
+        if refused:
+            return (
+                "Error: the search backend reached a non-public address when "
+                f"connecting, which was refused. {refused}"
+            )
         return f"Error: could not reach search backend: {exc}"
 
     results = _parse_results(body, count)

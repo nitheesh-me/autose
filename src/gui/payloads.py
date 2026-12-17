@@ -134,6 +134,10 @@ def revert_payload(report: RevertReport) -> dict[str, Any]:
     return {
         "restored": list(report.restored),
         "skipped": [{"path": path, "reason": reason} for path, reason in report.skipped],
+        "passed_over": [
+            {"path": path, "reason": reason} for path, reason in report.passed_over
+        ],
+        "turn": report.turn,
         "complete": report.complete,
         "empty": report.empty,
     }
@@ -183,6 +187,8 @@ def connection_payload(connection: Connection) -> dict[str, Any]:
         "has_key": connection.key.has_key,
         "masked_key": connection.key.masked,
         "key_source": connection.key.source,
+        "saved_key": connection.key.saved,
+        "saved_is_shown": connection.key.saved_is_shown,
         "base_url": connection.base_url,
         "reachable": connection.reachable,
         "usable": connection.usable,

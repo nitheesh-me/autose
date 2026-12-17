@@ -13,14 +13,16 @@ from collections import Counter
 
 __all__ = ["invisible_note"]
 
-# Spaces that look like U+0020 but are not; everything in category Cf (marks,
-# joiners, zero-width characters, the BOM) is caught by category.
-_LOOKALIKE_SPACES = {" ", " ", " ", "　"}
-_MAX_NAMED = 3
-
 
 def _is_invisible(ch: str) -> bool:
-    return ch in _LOOKALIKE_SPACES or (ord(ch) > 127 and unicodedata.category(ch) == "Cf")
+    """A space other than U+0020, or a format character (DR-085, #71).
+
+    Every space of category Zs but U+0020 shows as a plain space (the no-break,
+    en, em, thin and hair spaces among them); everything in category Cf
+    (marks, joiners, zero-width characters, the BOM) shows as nothing.
+    """
+    category = unicodedata.category(ch)
+    return (category == "Zs" and ch != " ") or (ord(ch) > 127 and category == "Cf")
 
 
 def invisible_note(text: str, first_line: int = 1) -> str:
@@ -34,7 +36,8 @@ def invisible_note(text: str, first_line: int = 1) -> str:
         return ""
     names = ", ".join(
         f"U+{ord(ch):04X} {unicodedata.name(ch, 'unnamed').lower()} ({n}x)"
-        for ch, n in counts.most_common(_MAX_NAMED)
+        # Every kind is named, so the note says which (DR-085, #71).
+        for ch, n in counts.most_common()
     )
     first = min(text.find(ch) for ch in counts)
     line = first_line + text.count("\n", 0, first)

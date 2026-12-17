@@ -81,7 +81,7 @@ def test_a_session_s_rules_come_back_when_it_reopens(scripted, tmp_path):
     bridge = _bridge(
         scripted,
         tmp_path,
-        [ECHO, answer("done"), calls(tool_call("run_command", command="echo two")), answer("again")],
+        [ECHO, answer("done"), calls(tool_call("run_command", command="echo one")), answer("again")],
     )
     subscriber = bridge.subscribe()
     bridge.submit("run it")
@@ -94,7 +94,7 @@ def test_a_session_s_rules_come_back_when_it_reopens(scripted, tmp_path):
     assert bridge.snapshot()["allowances"] == []
     reopened = bridge.resume(session)
 
-    assert [item["label"] for item in reopened["allowances"]] == ["echo … commands"]
+    assert [item["label"] for item in reopened["allowances"]] == ["exactly echo one"]
     assert reopened["dropped_allowances"] == []
     bridge.submit("run it again")
     assert _drain(subscriber, "turn")["turn"]["answer"] == "again"
@@ -108,8 +108,8 @@ def test_a_saved_rule_today_s_rules_refuse_is_dropped_on_reopening(scripted, tmp
     _drain(subscriber, "turn")
     session = bridge.snapshot()["session_id"]
     bridge.close_session(session)
-    # Saved and sealed here when the rules were looser; `rm` is once-only now.
-    rules = (Allowance("run_command", "echo"), Allowance("run_command", "rm"))
+    # Saved and sealed here when the rules were looser; `rm *` is once-only now.
+    rules = (Allowance("run_command", "echo"), Allowance("run_command", "rm *"))
     record = bridge._store.load(session)
     bridge._store.save(
         replace(
@@ -123,7 +123,8 @@ def test_a_saved_rule_today_s_rules_refuse_is_dropped_on_reopening(scripted, tmp
 
     assert [item["pattern"] for item in reopened["allowances"]] == ["echo"]
     assert reopened["dropped_allowances"] == [
-        "rm … commands: rm can only be allowed one call at a time"
+        "exactly rm *: rm * can only be allowed one call at a time: it expands * (a file-name "
+        "pattern), whose result is not in the command's text and can change from one run to the next"
     ]
     frame = _drain(subscriber, "allowances", session=session)
     assert frame["dropped"] == reopened["dropped_allowances"]
@@ -153,8 +154,8 @@ def test_rules_in_a_session_file_nobody_here_saved_are_not_restored(scripted, tm
 
 def test_a_workspace_rule_applies_in_every_session(scripted, tmp_path):
     bridge = _bridge(scripted, tmp_path, [ECHO, answer("ran unasked")])
-    added = bridge.add_allowance("run_command", "echo", scope="workspace")
-    assert [item["label"] for item in added["workspace_allowances"]] == ["echo … commands"]
+    added = bridge.add_allowance("run_command", "echo one", scope="workspace")
+    assert [item["label"] for item in added["workspace_allowances"]] == ["exactly echo one"]
     # Not a rule of the asking session's.
     assert added["allowances"] == []
 
@@ -166,7 +167,7 @@ def test_a_workspace_rule_applies_in_every_session(scripted, tmp_path):
     assert _asked(bridge) == 0
     state = bridge.snapshot()
     assert state["allowances"] == []
-    assert [item["id"] for item in state["workspace_allowances"]] == ["run_command:echo"]
+    assert [item["id"] for item in state["workspace_allowances"]] == ["run_command:echo one"]
 
 
 def test_a_workspace_rule_answers_a_call_waiting_in_another_session(scripted, tmp_path):
@@ -177,7 +178,7 @@ def test_a_workspace_rule_answers_a_call_waiting_in_another_session(scripted, tm
     _drain(subscriber, "approval")
     other = bridge.new_session()["focus"]
 
-    bridge.add_allowance("run_command", "echo", session_id=other, scope="workspace")
+    bridge.add_allowance("run_command", "echo one", session_id=other, scope="workspace")
 
     closed = _drain(subscriber, "approval_closed", session=waiting)
     assert closed["approved"] is True
@@ -187,13 +188,26 @@ def test_a_workspace_rule_answers_a_call_waiting_in_another_session(scripted, tm
 
 def test_keeping_a_session_rule_for_the_workspace_moves_it(scripted, tmp_path):
     bridge = _bridge(scripted, tmp_path, [answer("x")])
-    bridge.add_allowance("run_command", "echo")
-    assert [item["id"] for item in bridge.snapshot()["allowances"]] == ["run_command:echo"]
+    bridge.add_allowance("run_command", "echo one")
+    assert [item["id"] for item in bridge.snapshot()["allowances"]] == ["run_command:echo one"]
 
-    moved = bridge.add_allowance("run_command", "echo", scope="workspace")
+    moved = bridge.add_allowance("run_command", "echo one", scope="workspace")
 
     assert moved["allowances"] == []
-    assert [item["id"] for item in moved["workspace_allowances"]] == ["run_command:echo"]
+    assert [item["id"] for item in moved["workspace_allowances"]] == ["run_command:echo one"]
+
+
+def test_keeping_a_session_rule_for_the_workspace_keeps_the_same_command(scripted, tmp_path):
+    """Review of 9231cdb: a session rule whose command ends in `\r` was saved for the
+    workspace without it, as a different command."""
+    bridge = _bridge(scripted, tmp_path, [answer("x")])
+    bridge.add_allowance("run_command", "rm -rf build\r")
+    [held] = bridge.snapshot()["allowances"]
+    assert held["pattern"] == "rm -rf build\r"
+
+    moved = bridge.add_allowance("run_command", held["pattern"], scope="workspace")
+
+    assert [item["pattern"] for item in moved["workspace_allowances"]] == ["rm -rf build\r"]
 
 
 def test_a_workspace_rule_can_be_taken_back(scripted, tmp_path):
@@ -212,7 +226,7 @@ def test_a_workspace_rule_can_be_taken_back(scripted, tmp_path):
 def test_a_workspace_rule_is_checked_like_any_other(scripted, tmp_path):
     bridge = _bridge(scripted, tmp_path, [answer("x")])
     with pytest.raises(BridgeError):
-        bridge.add_allowance("run_command", "rm", scope="workspace")
+        bridge.add_allowance("run_command", "rm *", scope="workspace")
     with pytest.raises(BridgeError):
         bridge.add_allowance("run_command", "echo", scope="everywhere")
     assert bridge.snapshot()["workspace_allowances"] == []
@@ -241,13 +255,16 @@ def test_a_workspace_rule_today_s_rules_refuse_is_shown_as_asking_again(scripted
     bridge.add_allowance("run_command", "echo", scope="workspace")
     saved = user_config_dir() / ALLOWANCES_FILENAME
     document = json.loads(saved.read_text(encoding="utf-8"))
-    document["workspaces"][str(tmp_path.resolve())].append({"tool": "run_command", "pattern": "rm"})
+    document["workspaces"][str(tmp_path.resolve())].append({"tool": "run_command", "pattern": "rm *"})
     saved.write_text(json.dumps(document), encoding="utf-8")
 
     state = bridge.snapshot()
 
     assert [item["pattern"] for item in state["workspace_allowances"]] == ["echo"]
-    assert state["dropped_allowances"] == ["rm … commands: rm can only be allowed one call at a time"]
+    assert state["dropped_allowances"] == [
+        "exactly rm *: rm * can only be allowed one call at a time: it expands * (a file-name "
+        "pattern), whose result is not in the command's text and can change from one run to the next"
+    ]
 
 
 def test_an_unattended_run_is_not_answered_by_a_workspace_rule(scripted, tmp_path):
@@ -255,7 +272,7 @@ def test_an_unattended_run_is_not_answered_by_a_workspace_rule(scripted, tmp_pat
     bridge = _bridge(scripted, tmp_path, [answer("x")])
     bridge.add_allowance("run_command", "echo", scope="workspace")
     live = next(iter(bridge._open.values()))
-    request = ApprovalRequest("run_command", {"command": "echo hi"})
+    request = ApprovalRequest("run_command", {"command": "echo"})
 
     assert bridge._ask(live, request).approved is True
     live.unattended = True

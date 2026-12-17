@@ -6,7 +6,8 @@ good" against a plan it may not remember precisely is not a quality gate. So
 the planning stage emits a small, strictly formatted section of uniquely IDed
 requirements, and every downstream stage echoes back **exactly those IDs** —
 never inventing, dropping, splitting, or renaming one — updating only the
-status and attaching evidence.
+status and attaching evidence. A downstream stage that gives a requirement other
+text does not change it: the plan's text is kept (#6).
 
 This module parses that section with deterministic code. No extra model call:
 a fixed format is something a parser handles reliably, and an LLM extraction
@@ -20,7 +21,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 __all__ = [
     "Requirement",
@@ -33,6 +34,8 @@ __all__ = [
     "VALIDATE_LEDGER_INSTRUCTION",
     "parse_requirements",
     "require_same_ids",
+    "keep_planned_text",
+    "REQUIREMENT_TEXT_FIXED",
     "as_payload",
     "format_requirements",
     "strip_requirements_section",
@@ -210,6 +213,37 @@ def require_same_ids(
         + "; ".join(problems)
         + ". Echo back exactly the IDs you were given, updating only status and evidence."
     )
+
+
+#: What a stage is told when its ledger gave a requirement other text (#6).
+REQUIREMENT_TEXT_FIXED = "requirement text is fixed by the plan"
+
+
+def keep_planned_text(
+    planned: Sequence[Requirement], downstream: Sequence[Requirement]
+) -> tuple[list[Requirement], list[str]]:
+    """*downstream*'s ledger with each requirement's text as the plan wrote it.
+
+    A downstream stage updates only the status and evidence (DR-005): what a
+    requirement promises is the plan's, so Execute cannot weaken R1 into
+    something easier to meet and have Validate check the weaker promise (#6).
+    Returns the ledger, in *downstream*'s order with its statuses and
+    evidence, and the IDs whose text differed from the plan's other than in
+    whitespace. A requirement the plan does not have keeps its own text;
+    `require_same_ids` is what refuses one.
+    """
+    planned_text = {item.id: item.description for item in planned}
+    kept: list[Requirement] = []
+    changed: list[str] = []
+    for item in downstream:
+        text = planned_text.get(item.id)
+        if text is None:
+            kept.append(item)
+            continue
+        if text.split() != item.description.split():
+            changed.append(item.id)
+        kept.append(replace(item, description=text))
+    return kept, changed
 
 
 def format_requirements(requirements: Sequence[Requirement]) -> str:

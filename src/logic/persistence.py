@@ -40,6 +40,7 @@ import base64
 import json
 import math
 import os
+import re
 import time
 import uuid
 from collections.abc import Iterable, Mapping
@@ -61,6 +62,7 @@ __all__ = [
     "NullSessionStore",
     "SESSIONS_DIRECTORY",
     "new_session_id",
+    "same_session_file",
 ]
 
 #: Bumped whenever the stored shape changes incompatibly. A record naming a
@@ -99,9 +101,11 @@ def new_session_id() -> str:
 
     Time-ordered so a directory listing is chronological and "the latest
     session" needs no index, with a random suffix so two sessions started in
-    the same second do not overwrite each other.
+    the same second do not overwrite each other. The stamp is UTC: local time
+    repeats an hour when clocks fall back, and an id from the second 01:10
+    would sort before one from the first 01:30 (#52).
     """
-    stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime())
+    stamp = time.strftime("%Y%m%d-%H%M%S", time.gmtime())
     return f"{stamp}-{uuid.uuid4().hex[:6]}"
 
 
@@ -320,13 +324,9 @@ class SessionRecord:
 
     @classmethod
     def from_dict(cls, document: Mapping[str, Any]) -> SessionRecord:
-        version = _int(document.get("version"))
-        if version > SESSION_FORMAT_VERSION:
-            raise SessionStoreError(
-                f"this session was written by a newer AutoSE (format {version}; "
-                f"this build understands {SESSION_FORMAT_VERSION}). Upgrade, or "
-                "start a new session."
-            )
+        version = document.get("version")
+        if not _is_format(version):
+            raise SessionStoreError(_version_refusal(version))
         identifier = str(document.get("id") or "")
         if not identifier:
             raise SessionStoreError("stored session has no id")
@@ -385,6 +385,11 @@ class SessionRecord:
         either lying about it or holding a 40 MB blob in a JSON file. A trace
         past the session's trace budget keeps its stage times and says how
         many steps and rounds it no longer holds (DR-055).
+
+        Changes an undo put back (``undone``) are held to the same two caps
+        (#54). They are charged only after every turn's ``changes``, so
+        content kept for the record never costs a change that can still be
+        undone its content.
         """
         budget = max_session_bytes
         trace_budget = max_trace_bytes
@@ -393,23 +398,7 @@ class SessionRecord:
         # the ones a user might actually undo — are the ones that keep their
         # content.
         for turn in reversed(self.turns):
-            trimmed: list[FileChange] = []
-            for change in turn.changes:
-                size = len(change.before or b"") + len(change.after or b"")
-                if not change.restorable or size > max_change_bytes or size > budget:
-                    trimmed.append(
-                        replace(
-                            change,
-                            before=None,
-                            after=None,
-                            restorable=False,
-                            reason=change.reason
-                            or "its contents were too large to store with the session",
-                        )
-                    )
-                    continue
-                budget -= size
-                trimmed.append(change)
+            changes, budget = _bound_changes(turn.changes, max_change_bytes, budget)
             trace = turn.trace
             if trace is not None and trace.has_steps:
                 # The same newest-first rule: the runs a person is most likely
@@ -419,7 +408,11 @@ class SessionRecord:
                     trace = trace.without_detail()
                 else:
                     trace_budget -= size
-            turns.append(replace(turn, changes=tuple(trimmed), trace=trace))
+            turns.append(replace(turn, changes=changes, trace=trace))
+        # Then what was undone, newest first, from what the changes left.
+        for index, turn in enumerate(turns):
+            undone, budget = _bound_changes(turn.undone, max_change_bytes, budget)
+            turns[index] = replace(turn, undone=undone)
         return replace(self, turns=tuple(reversed(turns)))
 
 
@@ -561,25 +554,72 @@ class FileSessionStore:
         return self._root / f"{_safe_id(session_id)}.json"
 
     def _read(self, path: Path) -> SessionRecord | None:
+        """One stored session, or ``None`` with a note saying why it was skipped.
+
+        DR-026: a corrupt or unreadable session costs that session and nothing
+        else. So nothing a file holds may raise out of here (#11): not text that
+        is not UTF-8 (``UnicodeDecodeError`` is a ``ValueError``), not JSON
+        nested past the recursion limit, not a number too long for Python to
+        read (over 4300 digits), not a lone surrogate escape that nothing can
+        print, and not a record of the wrong shape
+        (``"turns": [1]``), which ``from_dict`` meets as an ``AttributeError``
+        or ``TypeError`` deep inside.
+        """
         try:
-            document = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
+            text = path.read_text(encoding="utf-8")
+            document = json.loads(text)
+            if "\\ud" in text.lower():
+                # A lone surrogate (`"\\udfff"`) decodes, but no page or terminal
+                # can write it out: check the escapes pair up (#11 review).
+                json.dumps(document, ensure_ascii=False).encode("utf-8")
+        except (OSError, ValueError, RecursionError) as exc:
             self._note(f"{path.name} could not be read ({exc}); skipping it")
             return None
         if not isinstance(document, dict):
             self._note(f"{path.name} is not a stored session; skipping it")
             return None
         try:
-            return SessionRecord.from_dict(document)
+            record = SessionRecord.from_dict(document)
         except SessionStoreError as exc:
             self._note(f"{path.name}: {exc}")
             return None
+        except (
+            AttributeError,
+            TypeError,
+            ValueError,
+            KeyError,
+            IndexError,
+            ArithmeticError,
+            RecursionError,
+        ) as exc:
+            self._note(
+                f"{path.name} is not a stored session this build can read "
+                f"({type(exc).__name__}: {exc}); skipping it"
+            )
+            return None
+        if path.name != self._path(record.id).name:
+            # A copy saved under another name (a backup, a sync conflict) would
+            # list as a second session with the same id that neither --resume
+            # nor delete can reach, which go by the file name (#89).
+            self._note(
+                f"{path.name} holds session {record.id}, which is stored as "
+                f"{self._path(record.id).name}; skipping it"
+            )
+            return None
+        return record
 
     def _prune(self) -> None:
-        """Drop the oldest sessions past the cap. Best effort, never fatal."""
+        """Drop the oldest sessions past the cap. Best effort, never fatal.
+
+        Only files named as a session id names them are counted and removed. Any
+        other file, such as a copy saved under another name that listing skips, is
+        left alone, so it cannot take a session's place (#176).
+        """
         try:
             paths = sorted(
-                self._files(), key=lambda path: path.stat().st_mtime, reverse=True
+                (path for path in self._files() if _is_session_name(path.stem)),
+                key=lambda path: path.stat().st_mtime,
+                reverse=True,
             )
         except OSError:
             return
@@ -605,8 +645,42 @@ class FileSessionStore:
             return
 
     def _note(self, problem: str) -> None:
+        # Once each: listing again reads the same bad file again, and the
+        # dashboard lists on every refresh, so repeats would fill the list.
+        # A file name that is not UTF-8 comes back from the OS holding lone
+        # surrogates, in the name and in an OSError's message; no terminal or
+        # page can write those, so escape them (#11).
+        problem = problem.encode("utf-8", "backslashreplace").decode("utf-8")
+        if problem in self.problems:
+            return
         self.problems.append(problem)
         del self.problems[:-10]
+
+
+def _bound_changes(
+    changes: tuple[FileChange, ...], max_change_bytes: int, budget: int
+) -> tuple[tuple[FileChange, ...], int]:
+    """*changes* with the content past either cap dropped, and the budget left.
+
+    A change keeps its content when it is restorable, no larger than
+    *max_change_bytes*, and no larger than what is left of *budget*, which it
+    then spends; otherwise it keeps its path and is marked unrestorable with
+    the reason (DR-026). It keeps its kind too: :meth:`FileChange.without_content`
+    keeps the size and SHA-256 of each side in place of the content (#101).
+    """
+    kept: list[FileChange] = []
+    for change in changes:
+        size = len(change.before or b"") + len(change.after or b"")
+        if not change.restorable or size > max_change_bytes or size > budget:
+            kept.append(
+                change.without_content(
+                    "its contents were too large to store with the session"
+                )
+            )
+            continue
+        budget -= size
+        kept.append(change)
+    return tuple(kept), budget
 
 
 # -- serialisation helpers -----------------------------------------------------
@@ -620,6 +694,9 @@ def _change_to_dict(change: FileChange) -> dict[str, Any]:
         "tool": change.tool,
         "restorable": change.restorable,
         "reason": change.reason,
+        "edited_outside": change.edited_outside,
+        "before_print": change.before_print,
+        "after_print": change.after_print,
     }
 
 
@@ -633,7 +710,16 @@ def _change_from_dict(document: Any) -> FileChange:
         tool=str(document.get("tool", "")),
         restorable=bool(document.get("restorable", True)),
         reason=str(document.get("reason", "")),
+        edited_outside=bool(document.get("edited_outside", False)),
+        # Absent from a session file written before they were kept (#101): the
+        # change's kind then comes from its halves, as it did then.
+        before_print=_text(document.get("before_print")),
+        after_print=_text(document.get("after_print")),
     )
+
+
+def _text(value: Any) -> str:
+    return value if isinstance(value, str) else ""
 
 
 #: How deep a turn's trace sits in a session file (the record, its turns, the
@@ -666,6 +752,64 @@ def _decode(value: Any) -> bytes | None:
         return None
 
 
+def _is_format(version: Any) -> bool:
+    """Whether *version* is the format this build reads: exactly the integer.
+
+    Every AutoSE has written ``version`` as an integer, so anything else (a
+    string, a fraction, ``true``, ``null``, no key at all) is a file this build
+    does not understand, and is refused rather than parsed as format 1 (#53).
+    """
+    return (
+        isinstance(version, int)
+        and not isinstance(version, bool)
+        and version == SESSION_FORMAT_VERSION
+    )
+
+
+def _version_refusal(version: Any) -> str:
+    """Why a record with *version* is refused (DR-026)."""
+    if (
+        isinstance(version, int)
+        and not isinstance(version, bool)
+        and version > SESSION_FORMAT_VERSION
+    ):
+        return (
+            f"this session was written by a newer AutoSE (format {version}; "
+            f"this build understands {SESSION_FORMAT_VERSION}). Upgrade, or "
+            "start a new session."
+        )
+    shown = "no format version" if version is None else (
+        f"format version {json.dumps(version, default=str)[:40]}"
+    )
+    return (
+        f"this session has {shown}, which this build does not understand "
+        f"(it reads format {SESSION_FORMAT_VERSION}); start a new session."
+    )
+
+
+#: The file name `new_session_id` gives a session: `YYYYMMDD-HHMMSS-` and six hex digits.
+_SESSION_NAME = re.compile(r"[0-9]{8}-[0-9]{6}-[0-9a-f]{6}")
+
+
+def _is_session_name(stem: str) -> bool:
+    """Whether *stem* is shaped like an id AutoSE makes, so pruning counts it (#176)."""
+    return _SESSION_NAME.fullmatch(stem) is not None
+
+
+def same_session_file(left: str, right: str, *, fold_case: bool = True) -> bool:
+    """Whether two session ids may name one file in the sessions directory.
+
+    `_safe_id` drops characters, so `x`, `x.` and `x/` are one file
+    (GHSA-h38m-xqhp-7jx9), and on a case-insensitive file system (macOS,
+    Windows) so are `x` and `X`: a check on an id must use this, not `==`.
+    Compared case-folded unless *fold_case* is false (then: one file on
+    every file system), so a guard errs towards refusing.
+    """
+    if not fold_case:
+        return _safe_id(left) == _safe_id(right)
+    return _safe_id(left).casefold() == _safe_id(right).casefold()
+
+
 def _safe_id(session_id: str) -> str:
     """Reduce an id to characters that cannot escape the sessions directory."""
     cleaned = "".join(
@@ -681,12 +825,18 @@ def _list(value: Any) -> list[Any]:
     return value if isinstance(value, list) else []
 
 
+#: Past any real count. A bigger number is a hand edit, and two of them summed
+#: can pass the 4300 digits Python will write out, which stops a page loading.
+_INT_LIMIT = 2**63 - 1
+
+
 def _int(value: Any) -> int:
     try:
-        return int(value)
+        number = int(value)
     except (TypeError, ValueError, OverflowError):
         # OverflowError: JSON reads 1e999 as infinity, which has no int.
         return 0
+    return number if -_INT_LIMIT <= number <= _INT_LIMIT else 0
 
 
 def _float(value: Any) -> float:
@@ -694,6 +844,8 @@ def _float(value: Any) -> float:
     # but the page cannot: one such time in a payload stops it loading.
     try:
         number = float(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
+        # OverflowError: a whole number past float's range (309+ digits), as
+        # _int above and trace.py's _float already allow for (#11 review).
         return 0.0
     return number if math.isfinite(number) else 0.0

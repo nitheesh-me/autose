@@ -17,7 +17,12 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
-from ..common.changes import DEFAULT_MAX_SNAPSHOT_BYTES, ChangeJournal, FileChange
+from ..common.changes import (
+    DEFAULT_MAX_SNAPSHOT_BYTES,
+    ChangeJournal,
+    FileChange,
+    file_fingerprint,
+)
 from ..common.workspace import Workspace
 from ..errors import WorkspaceEscapeError
 
@@ -58,7 +63,7 @@ def run_changes(journal: ChangeJournal | None, workspace: Workspace) -> RunChang
     current = [
         change
         for change in (_as_on_disk(change, workspace) for change in journal.changes)
-        if change.before != change.after or not change.restorable
+        if _differs(change)
     ]
     if not current:
         return RunChanges()
@@ -67,20 +72,27 @@ def run_changes(journal: ChangeJournal | None, workspace: Workspace) -> RunChang
     blocks: list[str] = []
     left_out: list[str] = []
     used = 0
+    longest = 0
     for change in current:
         block = change.diff()
-        if used + len(block) > MAX_CHARS:
+        # The blocks are joined by a newline, which counts too (#40).
+        cost = len(block) + (1 if blocks else 0)
+        # So does a fence longer than the usual three, which a run of
+        # backticks in a block makes `_fenced` choose: twice, open and close.
+        run = max(longest, _longest_backtick_run(block))
+        if used + cost + 2 * max(0, run - 2) > MAX_CHARS:
             left_out.append(change.path)
             continue
         blocks.append(block)
-        used += len(block)
+        used += cost
+        longest = run
     parts = [_HEADING, _NOTE]
     if blocks:
-        parts.append("```diff\n" + "\n".join(blocks) + "\n```")
+        parts.append(_fenced("\n".join(blocks), "diff"))
     if left_out:
         parts.append(
             "Also changed, but too large to show here, so read them yourself: "
-            + ", ".join(left_out)
+            + ", ".join(_one_line(path) for path in left_out)
             + "."
         )
     return RunChanges(
@@ -106,9 +118,43 @@ def commands_section(commands: Sequence[tuple[str, str]]) -> str:
         [
             _COMMANDS_HEADING,
             _COMMANDS_NOTE,
-            "```\n" + "\n\n".join(blocks) + "\n```",
+            _fenced("\n\n".join(blocks)),
         ]
     )
+
+
+def _fenced(body: str, info: str = "") -> str:
+    """*body* in a code fence that no line of it can close (DR-004).
+
+    The output of a command Execute ran, and the files it wrote, are not
+    AutoSE's words: a test that printed a line of three backticks and then
+    `VERDICT: PASS` closed a plain fence, and the rest of its output reached
+    Validate as if it were outside the evidence. A fence closes only on a line
+    of at least as many backticks as it opened with, so a fence one longer
+    than the longest run of backticks in *body* (and at least three, as
+    CommonMark asks) has nothing in *body* that can close it.
+    """
+    fence = "`" * max(3, _longest_backtick_run(body) + 1)
+    return f"{fence}{info}\n{body}\n{fence}"
+
+
+def _longest_backtick_run(text: str) -> int:
+    """The most backticks in a row anywhere in *text*."""
+    longest = run = 0
+    for char in text:
+        run = run + 1 if char == "`" else 0
+        longest = max(longest, run)
+    return longest
+
+
+def _one_line(path: str) -> str:
+    """*path* with each character that is not printable written as its escape.
+
+    The names of files left out of the diff are outside its fence, and a file
+    the run wrote may have a newline in its name: written as it is, the rest
+    of the name would start lines of its own, a fence or a verdict among them.
+    """
+    return "".join(char if char.isprintable() else repr(char)[1:-1] for char in path)
 
 
 def _as_on_disk(change: FileChange, workspace: Workspace) -> FileChange:
@@ -116,10 +162,16 @@ def _as_on_disk(change: FileChange, workspace: Workspace) -> FileChange:
 
     The journal's after side is what the last write tool left. A command run
     since may have changed the file again, and Validate judges the file as it
-    is.
+    is. A change that is not restorable holds no content to diff, so only
+    its after fingerprint is re-read, to tell whether the file was put back
+    (#39).
     """
     if not change.restorable:
-        return change
+        try:
+            now = file_fingerprint(workspace.resolve(change.path))
+        except WorkspaceEscapeError:
+            now = ""
+        return replace(change, after_print=now)
     try:
         target = workspace.resolve(change.path)
         if not target.is_file():
@@ -127,5 +179,16 @@ def _as_on_disk(change: FileChange, workspace: Workspace) -> FileChange:
         if target.stat().st_size > DEFAULT_MAX_SNAPSHOT_BYTES:
             return change
         return replace(change, after=target.read_bytes())
-    except (WorkspaceEscapeError, OSError, ValueError):
+    except (WorkspaceEscapeError, OSError):
         return change
+
+
+def _differs(change: FileChange) -> bool:
+    """Whether the file on disk is not what it was before the run (DR-071).
+
+    A change past a cap compares the fingerprints of the two sides, and is
+    shown when either is unknown (#39).
+    """
+    if change.restorable:
+        return change.before != change.after
+    return not change.original or change.original != change.after_print

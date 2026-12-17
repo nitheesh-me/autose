@@ -30,17 +30,28 @@ from .common.approval import (
     DenyingApprovalGate,
 )
 from .common.cancel import CancelToken
-from .common.changes import CHANGED_SINCE, ChangeJournal, FileChange, RevertReport
+from .common.changes import (
+    CHANGED_SINCE,
+    ChangeJournal,
+    FileChange,
+    RevertReport,
+    never_restorable,
+)
 from .common.context import MIN_USABLE_CONTEXT_TOKENS
 from .common.events import CompositeEventSink, Event, EventSink, NullEventSink
 from .common.memory import SessionMemory
 from .common.processes import BY_RUN, ProcessManager
 from .common.trace import RunTrace, TraceRecorder
 from .common.workspace import Workspace
-from .config import AutoSEConfig
-from .connections import provider_settings
+from .config import AutoSEConfig, key_from_elsewhere
+from .connections import allowed_key, missing_key_message, provider_settings
 from .credentials import CredentialStore, ProviderKey, mask_key
-from .errors import ConfigurationError
+from .errors import (
+    AutoSEError,
+    ConfigurationError,
+    InferenceError,
+    MalformedToolCallError,
+)
 from .inference.base import ChatModel
 from .inference.catalog import LoadedWindow, LoadedWindowReader, ModelInfo
 from .inference.context_advice import (
@@ -56,7 +67,7 @@ from .inference.registry import (
     get_provider,
     local_providers,
 )
-from .inference.settings import InferenceSettings
+from .inference.settings import DEFAULT_PROVIDER, InferenceSettings, same_address
 from .inference.types import Usage
 from .limits import count_limit
 from .persistence import (
@@ -67,11 +78,13 @@ from .persistence import (
     TurnRecord,
     new_session_id,
 )
-from .prompt_overrides import PromptOverrides
+from .prompt_overrides import PromptOverrides, format_prompt, resolve_prompt
 from .saved_allowances import AllowanceFile
 from .tiers import SPARK, TIER_SPECS, normalise_tier, ratchet
 from .tuning import Tuning
 from .workflows import (
+    TERMINAL_REVIEW_CHANGES,
+    ReviewChanges,
     UnavailableTierError,
     WorkflowOutcome,
     WorkflowRequest,
@@ -212,12 +225,20 @@ class SessionSetup:
             self,
             inference=inference,
             model_info=info,
-            warnings=_capability_warnings(info, inference.provider),
+            warnings=_capability_warnings(
+                info, inference.provider, floor=self.config.tuning.context.usable_floor()
+            ),
         )
 
 
 def _raise_it(advice: ContextAdvice) -> str:
     """The remedy as a sentence: AutoSE's own setting, or the runtime's (DR-035)."""
+    if advice.level == "blocking" and advice.recommended is None and advice.maximum:
+        # No window this model supports is enough (#29).
+        return (
+            f" The model supports at most {advice.maximum:,} tokens: pick a model "
+            "with a larger window."
+        )
     if not advice.remedy or advice.recommended is None:
         return ""
     if advice.adjustable:
@@ -316,7 +337,9 @@ def setup_from_config(config: AutoSEConfig, *, discover: bool = True) -> Session
             runtimes=(runtime,) if runtime else (),
             inference=inference,
             model_info=info,
-            warnings=_capability_warnings(info, inference.provider),
+            warnings=_capability_warnings(
+                info, inference.provider, floor=config.tuning.context.usable_floor()
+            ),
         )
 
     if not discover:
@@ -325,6 +348,14 @@ def setup_from_config(config: AutoSEConfig, *, discover: bool = True) -> Session
             inference=configured,
             warnings=("no model selected, and discovery was disabled",),
         )
+
+    if _names_an_endpoint(configured):
+        # DR-015: explicit configuration bypasses probing. A configured
+        # provider or address with no model is asked what it serves; the
+        # session never moves to some other local runtime, which would run the
+        # work elsewhere and hand it the key configured for this endpoint
+        # (GHSA-c5j5-hcg8-fwqh).
+        return _setup_on_named_endpoint(config, configured)
 
     runtimes = discover_local_runtimes(timeout=configured.discovery_timeout)
     # A shared server is never picked on the user's behalf: it sends their
@@ -345,7 +376,10 @@ def setup_from_config(config: AutoSEConfig, *, discover: bool = True) -> Session
 
     inference = replace(
         usable.settings(),
-        api_key=configured.api_key,
+        # A key is for the provider it was configured for, never another.
+        api_key=configured.api_key
+        if usable.provider == configured.provider.strip().lower()
+        else "",
         temperature=configured.temperature,
         timeout=configured.timeout,
         discovery_timeout=configured.discovery_timeout,
@@ -359,7 +393,50 @@ def setup_from_config(config: AutoSEConfig, *, discover: bool = True) -> Session
         runtimes=runtimes,
         inference=inference,
         model_info=info,
-        warnings=_capability_warnings(info, inference.provider),
+        warnings=_capability_warnings(
+            info, inference.provider, floor=config.tuning.context.usable_floor()
+        ),
+    )
+
+
+def _names_an_endpoint(configured: InferenceSettings) -> bool:
+    """Whether configuration named a provider or address of its own, rather
+    than leaving both at the local default discovery starts from."""
+    default = InferenceSettings()
+    return (configured.provider or "").strip().lower() != DEFAULT_PROVIDER or (
+        configured.base_url or ""
+    ).strip().rstrip("/") != default.base_url.rstrip("/")
+
+
+def _setup_on_named_endpoint(
+    config: AutoSEConfig, configured: InferenceSettings
+) -> SessionSetup:
+    """The configured endpoint and the first model it lists; if it lists
+    none, the endpoint with no model and a warning saying where it looked."""
+    runtime = _enumerate(configured)
+    if runtime is None or not runtime.models:
+        return SessionSetup(
+            config=config,
+            runtimes=(runtime,) if runtime is not None else (),
+            inference=configured,
+            warnings=(
+                f"no model selected, and {configured.provider} at "
+                f"{configured.base_url} listed none"
+                + ("" if runtime is not None else " (nothing answered)")
+                + "; set inference.model, or pick one once it answers",
+            ),
+        )
+    chosen = configured.with_model(runtime.models[0].name)
+    info = runtime.model(chosen.model)
+    inference, info = adopt_context_window(chosen, info, explicit=configured.context_limit)
+    return SessionSetup(
+        config=config,
+        runtimes=(runtime,),
+        inference=inference,
+        model_info=info,
+        warnings=_capability_warnings(
+            info, inference.provider, floor=config.tuning.context.usable_floor()
+        ),
     )
 
 
@@ -384,6 +461,7 @@ def setup_for_provider(
         model,
         base_url=base_url,
         credentials=credentials,
+        keyless=config.keyless_addresses(),
     )
     runtime = _enumerate(inference)
     info = runtime.model(model) if runtime else None
@@ -403,8 +481,35 @@ def setup_for_provider(
         runtimes=(runtime,) if runtime else (),
         inference=inference,
         model_info=info,
-        warnings=_capability_warnings(info, inference.provider),
+        warnings=_capability_warnings(
+            info, inference.provider, floor=config.tuning.context.usable_floor()
+        ),
     )
+
+
+def failure_message(exc: BaseException) -> str:
+    """What a turn that raised shows as its answer (#9).
+
+    AutoSE's own errors are written for the user; anything else is a bug, where
+    the type name (``KeyError: 'stage'``) is often the only useful clue.
+
+    A reply the runtime could not use is the exception: its message is what
+    the model is told, advice for the model, so its words for the person are
+    shown when it has them (#123).
+    """
+    if isinstance(exc, MalformedToolCallError) and exc.reason.strip():
+        return f"The model's reply was stopped: {exc.reason.strip()}."
+    return str(exc) if isinstance(exc, AutoSEError) else f"{type(exc).__name__}: {exc}"
+
+
+def failure_stop_reason(exc: BaseException) -> str:
+    """The stop reason a turn that raised is recorded with (#9).
+
+    ``inference_failed`` for a model call that kept failing (DR-082: every
+    network failure is an :class:`InferenceError` by the time it gets here),
+    ``error`` for anything else. Neither is a success (DR-009).
+    """
+    return "inference_failed" if isinstance(exc, InferenceError) else "error"
 
 
 class Session:
@@ -427,13 +532,29 @@ class Session:
         session_id: str = "",
         credentials: CredentialStore | None = None,
         configured_window: int | None = None,
+        key_elsewhere: str = "",
+        key_withheld: bool = False,
+        keyless: Mapping[str, str] | None = None,
     ) -> None:
         self._inference = inference.require_model()
+        #: Addresses a workspace file chose, each with the only key that may
+        #: go to it; an address followed from a session record that is not
+        #: its provider's usual one joins them (GHSA-c5j5-hcg8-fwqh).
+        self._keyless: dict[str, str] = dict(keyless or {})
         #: Where a key for a provider switched to mid-session comes from (DR-036).
         self._credentials = credentials or CredentialStore()
+        #: The start-up provider's key from outside the credentials file
+        #: (``AUTOSE_API_KEY``), what a removed key falls back to (DR-058).
+        #: Never logged or displayed.
+        self._key_elsewhere = key_elsewhere
         #: The key in use, followed as the credentials file changes (DR-058).
         self._key = ProviderKey(
-            self._credentials, self._inference.provider, self._inference.api_key
+            self._credentials,
+            self._inference.provider,
+            self._inference.api_key,
+            elsewhere=key_elsewhere,
+            pinned=key_withheld
+            or allowed_key(self._inference.base_url, self._keyless) is not None,
         )
         self._workspace = workspace
         # DR-055: every event of a turn also reaches the turn's trace, so what
@@ -450,6 +571,9 @@ class Session:
         self._model_info = model_info
         #: Asked to approve the plan before Execute (DR-045); ``None`` skips it.
         self._plan_review: PlanReviewGate | None = None
+        #: How a stop says to review or revert the files it changed, in the
+        #: driving Adapter's words (DR-045, #105).
+        self._review_changes: ReviewChanges = TERMINAL_REVIEW_CHANGES
         #: A window the user picked this session (DR-035), kept across a
         #: model switch; ``None`` lets each model get the chosen default.
         self._chosen_window: int | None = None
@@ -459,6 +583,8 @@ class Session:
         #: The provider that window was configured for: the one this session
         #: starts on. Another provider switched to starts from its own window.
         self._configured_provider = inference.provider
+        #: Its address: the server the key from elsewhere was given for.
+        self._configured_base_url = inference.base_url
         #: Whether the window in use was matched to the one the runtime already
         #: had the model loaded with, rather than chosen (DR-059).
         self._window_matched = False
@@ -473,6 +599,7 @@ class Session:
             compress=self._compress_history,
             max_verbatim=self._tuning.session.max_history_exchanges,
             max_summary_chars=self._tuning.session.max_summary_chars,
+            max_exchange_chars=self._tuning.session.max_exchange_chars,
         )
         self._tier: str = normalise_tier(default_tier, fallback=SPARK)
         self._usage = Usage()
@@ -561,6 +688,13 @@ class Session:
             session_id=resume.id if resume is not None else "",
             credentials=credentials,
             configured_window=_configured_window(setup),
+            key_elsewhere=key_from_elsewhere(
+                setup.config, setup.inference.provider, setup.inference.base_url
+            ),
+            key_withheld=setup.config.key_withheld
+            and setup.inference.provider == setup.config.inference.provider
+            and setup.inference.base_url == setup.config.inference.base_url,
+            keyless=setup.config.keyless_addresses(),
         )
         if resume is not None:
             session.restore(resume)
@@ -597,6 +731,17 @@ class Session:
     @property
     def stop_requested(self) -> bool:
         return self._cancel.requested
+
+    def clear_stop(self) -> None:
+        """Clear the stop token now, for a turn about to start (DR-030).
+
+        For an Adapter that installs a stop handler around the turn: it
+        clears first, then installs the handler, then starts the turn with
+        ``stop_armed=True``. A stop asked between the handler going in and the
+        turn starting then stands, where ``stream``'s own clear would wipe it
+        after the handler had already said it was stopping (#96).
+        """
+        self._cancel.clear()
 
     def request_stop(self, reason: str = "") -> bool:
         """Ask the running turn to stop at its next safe point (DR-030).
@@ -830,13 +975,27 @@ class Session:
 
     @property
     def last_changes(self) -> tuple[FileChange, ...]:
-        """What the most recent turn that changed anything actually wrote."""
-        turn = self._last_changing_turn()
-        return turn.changes if turn is not None else ()
+        """What the turn ``/undo`` would revert still holds: the most recent
+        turn with a change undo could put back, else the most recent that wrote."""
+        index = self._turn_to_undo()
+        return self._turns[index].changes if index is not None else ()
+
+    @property
+    def undo_turn(self) -> int | None:
+        """The run ``/undo`` would revert, as an index into the history (#102)."""
+        return self._turn_to_undo()
 
     @property
     def implemented_tiers(self) -> tuple[str, ...]:
         return available_tiers()
+
+    @property
+    def context_floor(self) -> int:
+        """The window a turn is refused below; ``0`` when the floor is off.
+
+        Every verdict shown about the window is judged against it (#180).
+        """
+        return self._tuning.context.usable_floor()
 
     def context_limit(self) -> int | None:
         if self._inference.context_limit:
@@ -898,6 +1057,7 @@ class Session:
         *,
         base_url: str | None = None,
         listed: Sequence[ModelInfo] | None = None,
+        recorded: bool = False,
     ) -> None:
         """Run this session's next request on *model* at *provider* (DR-036).
 
@@ -910,15 +1070,21 @@ class Session:
         Refuses with :class:`ConfigurationError`, changing nothing, when the
         provider is unknown, has no address, or needs a key and has none.
         *listed* is the provider's models when the caller has just listed them,
-        so they are not asked for twice.
+        so they are not asked for twice. *recorded* says *base_url* came from a
+        session record: unless it is the provider's usual address, no key goes
+        to it, now or later (GHSA-c5j5-hcg8-fwqh).
         """
         previous = self._inference
+        keyless = dict(self._keyless)
+        if recorded and base_url and not _usual_address(provider, base_url):
+            keyless.setdefault(base_url.strip().rstrip("/").lower(), "")
         settings = provider_settings(
             previous,
             provider,
             model,
             base_url=base_url,
             credentials=self._credentials,
+            keyless=keyless,
         ).require_model()
         if listed is None:
             try:
@@ -935,7 +1101,24 @@ class Session:
         )
         self._inference = inference
         self._model_info = info
-        self._key = ProviderKey(self._credentials, inference.provider, inference.api_key)
+        self._keyless = keyless
+        pinned = allowed_key(inference.base_url, keyless) is not None
+        self._key = ProviderKey(
+            self._credentials,
+            inference.provider,
+            inference.api_key,
+            # Back on the start-up provider at its address, a removed key
+            # still falls back to the one from elsewhere (DR-058); at another
+            # address it is not that server's (GHSA-m4wq-v2vg-x428).
+            elsewhere=self._key_elsewhere
+            if inference.provider.lower() == self._configured_provider.lower()
+            and same_address(inference.base_url, self._configured_base_url)
+            and not pinned
+            else "",
+            # At an address a workspace file or record chose, a key saved
+            # later is not picked up either.
+            pinned=pinned,
+        )
         self._window_matched = False
         self._rebuild_model()
         self._emit(
@@ -973,8 +1156,15 @@ class Session:
                 current,
                 provider,
                 model,
-                base_url=None if same else _recorded_address(provider, record.base_url),
+                base_url=None
+                if same
+                else _recorded_address(
+                    provider,
+                    record.base_url,
+                    keyed=bool(self._credentials.usable(provider)),
+                ),
                 credentials=self._credentials,
+                keyless=self._keyless,
             )
         except ConfigurationError as exc:
             return self._stay(
@@ -989,7 +1179,9 @@ class Session:
         if same:
             self.select_model(model)
         else:
-            self.use_provider(provider, model, base_url=settings.base_url, listed=listed)
+            self.use_provider(
+                provider, model, base_url=settings.base_url, listed=listed, recorded=True
+            )
         return RecordedModel(provider, model, restored=True, models=listed)
 
     def _stay(self, provider: str, model: str, reason: str) -> RecordedModel:
@@ -1010,6 +1202,12 @@ class Session:
         return RecordedModel(
             provider, model, restored=False, reason=reason, notice=notice
         )
+
+    @property
+    def keyless_addresses(self) -> dict[str, str]:
+        """Addresses no stored key goes to from this session, each with the
+        only key that may (GHSA-c5j5-hcg8-fwqh)."""
+        return dict(self._keyless)
 
     def refresh_api_key(self) -> bool:
         """Use the provider's current key from the next request on (DR-058).
@@ -1179,6 +1377,18 @@ class Session:
         """
         self._plan_review = gate
 
+    def review_changes_with(self, words: ReviewChanges) -> None:
+        """Have a later stop say *words* about the files it changed (DR-045).
+
+        A stopped run names the files it already changed and how to review or
+        revert them. The default is the terminal's `/diff` and `/undo`; an
+        Adapter without them (the dashboard) names its own controls, and an
+        empty string says nothing past the file list (#105). *words* may be a
+        function of the stopped run's recorded changes, so the dashboard names
+        only the controls it shows for that run (#102).
+        """
+        self._review_changes = words
+
     @property
     def reviews_plans(self) -> bool:
         return self._plan_review is not None
@@ -1239,21 +1449,41 @@ class Session:
         ``None`` means there is nothing to undo. Otherwise the report names
         what was restored and — importantly — what was deliberately left
         alone because it had changed since AutoSE wrote it.
+
+        A newer turn whose every change undo can never put back is passed
+        over, and named in the report's ``passed_over`` (#102): otherwise it
+        would stay "the last turn that wrote" for good, and no earlier turn
+        could be undone. A file such a turn also changed is left alone, with
+        a reason naming it, since putting it back would throw that change away.
         """
-        turn = self._last_changing_turn()
-        if turn is None:
+        index = self._turn_to_undo()
+        if index is None:
             return None
-        journal = ChangeJournal.from_changes(self._workspace, turn.changes)
-        report = journal.revert()
+        turn = self._turns[index]
+        blocked = tuple(
+            (change.path, reason)
+            for change in reversed(turn.changes)
+            if (reason := self._later_reason(index, change.path)) is not None
+        )
+        held = {path for path, _ in blocked}
+        journal = ChangeJournal.from_changes(
+            self._workspace,
+            tuple(change for change in turn.changes if change.path not in held),
+        )
+        reverted_report = journal.revert()
+        report = RevertReport(
+            restored=reverted_report.restored,
+            skipped=reverted_report.skipped + blocked,
+            passed_over=self._passed_over(index),
+            turn=index,
+        )
         # The turn's record is replaced by what survives, so a second undo
         # retries only what the first one could not restore rather than
         # re-reverting files already put back.
         restored = set(report.restored)
         remaining = tuple(change for change in turn.changes if change.path not in restored)
         reverted = tuple(change for change in turn.changes if change.path in restored)
-        self._turns[self._turns.index(turn)] = replace(
-            turn, changes=remaining, undone=turn.undone + reverted
-        )
+        self._turns[index] = replace(turn, changes=remaining, undone=turn.undone + reverted)
         self._emit(
             "changes_reverted",
             f"restored {len(report.restored)} file(s)",
@@ -1271,7 +1501,9 @@ class Session:
         wrote, so a later run's edit or the person's own is never overwritten.
         A later run whose record still holds a change to the file comes
         first, even if the bytes match again: the refusal names that run,
-        since undoing its change first is what makes this one possible.
+        since undoing its change first is what makes this one possible. When
+        a later run's change to it can never be undone, the refusal says so
+        instead, rather than ask for a step that cannot succeed (#102).
 
         Raises ``LookupError`` when there is no such run or it never wrote
         *path*. A file that cannot be put back — already undone, changed
@@ -1290,11 +1522,9 @@ class Session:
         # when the bytes happen to match this run's again (it wrote them back
         # after an earlier run undid them): putting the file back then would
         # throw that run's change away while its record still claimed it.
-        later = self._later_change(turn, path)
+        later = self._later_reason(turn, path)
         if later is not None:
-            number = later + 1
-            reason = f"run {number} changed it afterwards; undo run {number}'s change to it first"
-            return RevertReport(skipped=((path, reason),))
+            return RevertReport(skipped=((path, later),))
         report = ChangeJournal.from_changes(self._workspace, (change,)).revert()
         if not report.restored:
             reason = report.skipped[0][1] if report.skipped else CHANGED_SINCE
@@ -1327,9 +1557,66 @@ class Session:
             None,
         )
 
-    def _last_changing_turn(self) -> Turn | None:
+    def _blocker(self, turn: int, path: str) -> tuple[int, str] | None:
+        """The newest run after *turn* whose change to *path* undo can never
+        put back, and why; ``None`` when there is none (#102)."""
+        for index in range(len(self._turns) - 1, turn, -1):
+            change = next(
+                (item for item in self._turns[index].changes if item.path == path), None
+            )
+            if change is not None and (why := never_restorable(change)) is not None:
+                return index, why
+        return None
+
+    def _later_reason(self, turn: int, path: str) -> str | None:
+        """Why a later run's change to *path* keeps run *turn*'s from being
+        put back, or ``None`` when no later run holds one (DR-061).
+
+        The advice to undo the later change first is given only when every
+        later change to the file could be undone; otherwise the reason names
+        the one that never can be (#102).
+        """
+        blocker = self._blocker(turn, path)
+        if blocker is not None:
+            number, why = blocker[0] + 1, blocker[1]
+            return f"run {number} changed it afterwards, and that change cannot be undone: {why}"
+        later = self._later_change(turn, path)
+        if later is None:
+            return None
+        number = later + 1
+        return f"run {number} changed it afterwards; undo run {number}'s change to it first"
+
+    def _turn_to_undo(self) -> int | None:
+        """The run ``/undo`` reverts: the newest that still holds a change undo
+        could put back, passing over newer runs whose changes never can be
+        (DR-024, #102). A change can be put back when its content is held and
+        clean and no later run holds a change to the file that never can be.
+        When no run holds such a change, the newest run that still holds any,
+        so ``/undo`` says why each file stays."""
+        # Files a newer run holds a change to that undo can never put back.
+        stuck: set[str] = set()
+        for index in range(len(self._turns) - 1, -1, -1):
+            changes = self._turns[index].changes
+            if any(never_restorable(c) is None and c.path not in stuck for c in changes):
+                return index
+            stuck.update(c.path for c in changes if never_restorable(c) is not None)
         return next(
-            (turn for turn in reversed(self._turns) if turn.changes), None
+            (index for index in range(len(self._turns) - 1, -1, -1) if self._turns[index].changes),
+            None,
+        )
+
+    def _passed_over(self, turn: int) -> tuple[tuple[str, str], ...]:
+        """Each file of a run after *turn* that still holds a change, with why
+        undo can never put it back; the whole-run undo of *turn* passed these
+        runs over (#102)."""
+        return tuple(
+            (
+                change.path,
+                f"run {index + 1}'s change to it cannot be undone: "
+                + (never_restorable(change) or self._later_reason(index, change.path) or ""),
+            )
+            for index in range(len(self._turns) - 1, turn, -1)
+            for change in self._turns[index].changes
         )
 
     def classify(self, prompt: str) -> Classification:
@@ -1338,25 +1625,34 @@ class Session:
 
     # -- running ------------------------------------------------------------
 
-    def run(self, prompt: str, *, tier: str | None = None) -> Turn:
+    def run(
+        self, prompt: str, *, tier: str | None = None, stop_armed: bool = False
+    ) -> Turn:
         """Run one prompt to completion."""
-        stream = self.stream(prompt, tier=tier)
+        stream = self.stream(prompt, tier=tier, stop_armed=stop_armed)
         for _ in stream:
             pass
         assert stream.turn is not None
         return stream.turn
 
-    def stream(self, prompt: str, *, tier: str | None = None) -> TurnStream:
+    def stream(
+        self, prompt: str, *, tier: str | None = None, stop_armed: bool = False
+    ) -> TurnStream:
         """Run one prompt, yielding answer text as it is produced.
 
         With no explicit *tier*, the prompt is classified and the result fed
         through the session ratchet — so a classification lower than the tier
         the session has already reached is ignored (DR-003).
+
+        *stop_armed* says the Adapter already cleared the stop token for this
+        turn (`clear_stop`) and has since installed its stop handler: a stop
+        asked since then is this turn's, and stands.
         """
         # DR-030: a stop asked for while the session was idle — a stray
         # ctrl-c, a Stop clicked as the last turn finished — must not cancel
         # the turn the user is asking for now.
-        self._cancel.clear()
+        if not stop_armed:
+            self._cancel.clear()
         # DR-058: a key rotated since the last turn — even by hand, in the
         # credentials file — is used from this one on, never mid-request.
         self.refresh_api_key()
@@ -1428,6 +1724,7 @@ class Session:
             prompt_overrides=self._prompt_overrides or {},
             plan_review=self._plan_review,
             processes=self._processes,
+            review_changes=self._review_changes,
         )
         self._emit("turn_started", prompt, tier=tier, prompt_text=prompt)
         # What this run sends to the background is listed as started by it,
@@ -1435,13 +1732,47 @@ class Session:
         self._processes.started_by(
             {"by": BY_RUN, "run": len(self._turns) + 1, "request": prompt}
         )
+        failure: Exception | None = None
         try:
             outcome: WorkflowOutcome = yield from workflow.stream(request)
+        except Exception as exc:  # noqa: BLE001 - recorded below, then raised again
+            failure = exc
         finally:
             self._processes.started_by(None)
             # Ended here even when the workflow raises, so nothing after the
             # turn is recorded into it (DR-055).
             trace = self._trace.finish()
+        if failure is not None:
+            # DR-024/DR-009 (#9): a run that fails part-way, typically a model
+            # call that keeps failing, may already have written files. Its turn
+            # is recorded anyway, with what the journal holds and a stop reason
+            # that is never a success, so `/undo` reaches those writes and a
+            # resumed session shows the run. The error then reaches the
+            # adapter as before, which reports it the way it always has.
+            changes = journal.changes
+            failed = Turn(
+                prompt=prompt,
+                answer=failure_message(failure),
+                tier=tier,
+                stop_reason=failure_stop_reason(failure),
+                usage=Usage(),
+                classification=classification,
+                files_changed=tuple(change.path for change in changes),
+                changes=changes,
+                trace=trace,
+            )
+            self._record(failed)
+            holder["turn"] = failed
+            self._emit(
+                "turn_finished",
+                failed.stop_reason,
+                tier=tier,
+                stop_reason=failed.stop_reason,
+                succeeded=False,
+                total_tokens=0,
+                files_changed=list(failed.files_changed),
+            )
+            raise failure
         turn = Turn(
             prompt=prompt,
             answer=outcome.answer,
@@ -1484,9 +1815,9 @@ class Session:
         then changes model, prompt and tier in turn, none of which is the
         problem.
         """
-        floor = count_limit(self._tuning.context.min_usable_context_tokens)
+        floor = self.context_floor
         limit = self.context_limit()
-        if floor is None or limit is None or limit >= floor:
+        if not floor or limit is None or limit >= floor:
             return
         info = self._model_info
         if info is not None and not info.context_length_measured:
@@ -1520,7 +1851,12 @@ class Session:
                 if advice and advice.recommended
                 else ""
             )
-            if capped and info is not None and info.max_context_length
+            if capped
+            and info is not None
+            and info.max_context_length
+            # No window the model supports clears the floor (#29): the
+            # runtime is not what to change.
+            and not (advice and advice.recommended is None and advice.level == "blocking")
             else "Pick a model served in a larger window."
         )
         raise ConfigurationError(
@@ -1549,30 +1885,59 @@ class Session:
         into carrying an abandoned line of reasoning into an unrelated next
         prompt.
         """
-        self._turns.append(turn)
-        if turn.succeeded:
-            self._memory.record(turn.prompt, turn.answer)
         self._usage = Usage(
             prompt_tokens=self._usage.prompt_tokens + turn.usage.prompt_tokens,
             completion_tokens=self._usage.completion_tokens
             + turn.usage.completion_tokens,
         )
-        # After every turn, so an interrupted session loses at most the turn
-        # that was still running (DR-026).
-        self.persist()
+        failures = self._memory.compression_failures
+        # Nothing between the append and the `finally`, so a turn in the
+        # history is always saved (#129).
+        self._turns.append(turn)
+        try:
+            if turn.succeeded:
+                self._memory.record(turn.prompt, turn.answer)
+        finally:
+            # Also when a second ctrl-c ends the history summary request
+            # (#129): `_absorb` counts that as a failed summary, so the drop
+            # is reported, and the turn, already in `self._turns`, is saved.
+            lost = self._memory.compression_failures - failures
+            if lost:
+                # DR-004 (#27): a summary that fails drops the oldest exchange
+                # rather than retrying, and the drop is reported, not silent.
+                error = _one_line(self._memory.last_compression_error, 200)
+                self._emit(
+                    "history_dropped",
+                    f"Could not summarise older history ({error}); dropped "
+                    f"{lost} exchange{'s' if lost != 1 else ''} from this "
+                    "session's memory.",
+                    exchanges=lost,
+                    error=error,
+                )
+            # After every turn, so an interrupted session loses at most the
+            # turn that was still running (DR-026).
+            self.persist()
 
     def _compress_history(self, existing_summary: str, exchange: str) -> str:
         """Roll an overflowing exchange into the session summary (DR-004).
 
         A failure here is not retried: :class:`SessionMemory` drops the oldest
         exchange and records that it did, rather than looping on a summariser
-        that is not working.
+        that is not working, and :meth:`_record` emits ``history_dropped``.
+
+        A reply with no text (a reasoning model that spent the whole budget
+        thinking) is a failure too: taken as the summary, it would erase the
+        summary already held along with the exchange, and say nothing.
         """
         history = "\n\n".join(part for part in (existing_summary, exchange) if part)
+        # Named, so a `prompts:` entry can replace it like any other (DR-021, #44).
+        template = resolve_prompt("session_summary", _SUMMARY_PROMPT, self._prompt_overrides)
         result = self._model.complete(
-            [{"role": "user", "content": _SUMMARY_PROMPT.format(history=history)}],
+            [{"role": "user", "content": format_prompt(template, history=history)}],
             max_output_tokens=_SUMMARY_MAX_TOKENS,
         )
+        if not (result.content or "").strip():
+            raise InferenceError("the model returned an empty summary")
         return result.content
 
     def _emit(self, event_type: str, message: str = "", **data) -> None:
@@ -1597,6 +1962,20 @@ class TurnStream:
 # -- helpers ------------------------------------------------------------------
 
 
+def _one_line(text: str, limit: int) -> str:
+    """*text* on one line, cut at a word to at most *limit* characters.
+
+    A provider's error can be a whole response body over several lines; the
+    message it goes into is one warning line (#27).
+    """
+    text = " ".join(text.split())
+    if len(text) <= limit:
+        return text
+    cut = text[: limit - 1]
+    space = cut.rfind(" ")
+    return (cut[:space] if space > limit // 2 else cut).rstrip() + "…"
+
+
 def _enumerate(settings: InferenceSettings) -> DetectedRuntime | None:
     """Best-effort enumeration of an explicitly configured endpoint."""
     try:
@@ -1612,9 +1991,13 @@ def _enumerate(settings: InferenceSettings) -> DetectedRuntime | None:
 
 
 def _capability_warnings(
-    info: ModelInfo | None, provider: str = ""
+    info: ModelInfo | None, provider: str = "", *, floor: int
 ) -> tuple[str, ...]:
-    """Pre-flight checks DR-015 wants surfaced before work starts."""
+    """Pre-flight checks DR-015 wants surfaced before work starts.
+
+    *floor* is the configured one a turn is refused below
+    (`ContextTuning.usable_floor`), so the warning and the refusal agree (#180).
+    """
     if info is None:
         return ()
     warnings: list[str] = []
@@ -1631,7 +2014,7 @@ def _capability_warnings(
     advice = advise_context(
         info,
         provider=provider,
-        min_usable=MIN_USABLE_CONTEXT_TOKENS,
+        min_usable=floor,
         adjustable=serves_requested_window(provider),
     )
     if advice.level == "warning":
@@ -1639,19 +2022,21 @@ def _capability_warnings(
             f"'{info.name}': {advice.summary} {advice.detail}"
             + _raise_it(advice)
         )
-    if info.context_length and info.context_length < MIN_USABLE_CONTEXT_TOKENS:
+    if info.context_length and info.context_length < floor:
         # Not "requests get trimmed" — with a truthful budget they fail closed
         # (DR-010), and the user deserves the number that makes that make sense.
         warnings.append(
             f"a {info.context_length:,}-token window is below the "
-            f"{MIN_USABLE_CONTEXT_TOKENS:,} AutoSE needs to work usefully. Tool "
+            f"{floor:,} AutoSE needs to work usefully. Tool "
             "schemas and the stage prompt take most of it before your request is "
             "counted, so reading even one file may exceed the budget and stop the "
             "stage rather than silently truncating it."
             + (
                 f" The model supports {info.max_context_length:,}; the runtime "
                 "is what caps it."
-                if info.is_context_capped and info.max_context_length
+                if info.is_context_capped
+                and info.max_context_length
+                and advice.recommended is not None
                 else ""
             )
             + _raise_it(advice)
@@ -1663,11 +2048,8 @@ def _missing_key_warning(settings: InferenceSettings) -> str:
     registered = available_providers().get((settings.provider or "").strip().lower())
     if registered is None or not registered.requires_api_key or settings.api_key:
         return ""
-    return (
-        f"{registered.name} needs an API key. Add one in the dashboard's settings"
-        + (f", or set {registered.api_key_env}" if registered.api_key_env else "")
-        + "."
-    )
+    # The same text a switch gives (`provider_settings`), DR-058.
+    return missing_key_message(registered)
 
 
 def _unusable_reason(
@@ -1719,13 +2101,27 @@ def _no_runtime_message(runtimes: tuple[DetectedRuntime, ...]) -> str:
     )
 
 
-def _recorded_address(provider: str, recorded: str | None) -> str | None:
+def _usual_address(provider: str, url: str) -> bool:
+    """Whether *url* is *provider*'s conventional address."""
+    try:
+        usual = get_provider(provider).default_base_url
+    except ConfigurationError:
+        return False
+    return bool(usual) and usual.rstrip("/").lower() == url.strip().rstrip("/").lower()
+
+
+def _recorded_address(
+    provider: str, recorded: str | None, *, keyed: bool = False
+) -> str | None:
     """The address in a session record, when it is safe to follow (DR-058).
 
     Session files live in the workspace, so a repository can plant one. Its
     address is followed only when it is http(s) and, for a provider that needs
-    a key, only when it is that provider's usual address: otherwise the stored
-    key would go wherever the file says. ``None`` means the usual address.
+    a key or has a stored one (*keyed*), only when it is that provider's usual
+    address: otherwise the stored key would go wherever the file says
+    (GHSA-c5j5-hcg8-fwqh: `openai-compatible` needs no key, has no usual
+    address, and still sends a stored one). ``None`` means the usual address,
+    which for a provider with none means the session stays where it is.
     """
     url = (recorded or "").strip()
     if not url or urlsplit(url).scheme not in ("http", "https"):
@@ -1734,7 +2130,7 @@ def _recorded_address(provider: str, recorded: str | None) -> str | None:
         registered = get_provider(provider)
     except ConfigurationError:
         return None
-    if registered.requires_api_key and url.rstrip("/") != (
+    if (registered.requires_api_key or keyed) and url.rstrip("/") != (
         registered.default_base_url.rstrip("/")
     ):
         return None
