@@ -144,6 +144,13 @@ class Desugar(ast.NodeTransformer):
                     if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
             if (bound_inner & read) - outer_targets:
                 continue
+            # Nor may the inner one read a name these loops bind: it reads its own scope's (the
+            # function's, for the first iterable), where the spliced form would read the loop's.
+            inner_parts: list[ast.AST] = [inner.elt, *(x for c in inner.generators for x in (c.iter, *c.ifs))]
+            inner_read = {n.id for part in inner_parts for n in ast.walk(part)
+                          if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)} - bound_inner
+            if inner_read & outer_targets:
+                continue
             spliced = ast.comprehension(target=g.target, iter=ast.Tuple([inner.elt], ast.Load()),
                                         ifs=g.ifs, is_async=0)
             node.generators = gens[:i] + list(inner.generators) + [spliced] + gens[i + 1:]  # type: ignore[attr-defined]

@@ -31,9 +31,13 @@ unsafe def main : IO Unit := do
     let isTheorem := match env.find? e.decl with
       | some (.thmInfo _) => true
       | _ => false
+    -- The constants its statement names (a bridge must name both sides: scripts/trace.py).
+    let consts : Array String := match env.find? e.decl with
+      | some ci => ci.type.getUsedConstants.map toString
+      | none => #[]
     out := out.push <| Json.mkObj [
       ("decl", toString e.decl), ("module", module), ("theorem", isTheorem),
       ("tag", tagJson e.tag),
       ("axioms", toJson (axs.map toString)),
-      ("sorry", axs.contains ``sorryAx)]
+      ("sorry", axs.contains ``sorryAx), ("consts", toJson consts)]
   IO.println (Json.pretty (Json.arr out))

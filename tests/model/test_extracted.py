@@ -786,6 +786,8 @@ class World:
             elif args and isinstance(args[0], Live):
                 got = getattr(target, attr)
                 value = got if site["kind"] == "attr" else got(*real[1:], **kw)
+            elif site["kind"] == "attr":
+                value = getattr(target, attr)  # a PURE class's own attribute (`datetime.max`)
             else:
                 value = getattr(target, attr)(*real, **kw)  # a PURE class's own method
         except Exception as exc:  # the real call's exception is the answer
@@ -898,7 +900,11 @@ def _computable(name: str, args: list[Any]) -> tuple[Any, str] | None:
     """The real thing a call on pure values acts on (a Live's value, or a PURE class) and its
     attribute; None for any other call (answered by drawing)."""
     owner, attr = name.rsplit(".", 1)
-    if any(isinstance(a, Handle) and not isinstance(a, Live) for a in args):
+    if attr in CLOCK or any(isinstance(a, Handle) and not isinstance(a, Live) for a in args):
+        return None
+    if any(callable(a) and not isinstance(a, (type, Handle)) for a in args[1:]):
+        # (a function handed to the real call, `pattern.sub(fn, s)`, would be called with real
+        # values, its calls unrecorded: such a call is answered by drawing)
         return None
     if args and isinstance(args[0], Live):
         return args[0].real, attr
@@ -1068,7 +1074,13 @@ class Live(Handle):
 #: Classes whose values the outside world computes rather than draws: pure, deterministic,
 #: and stdlib (no clock is read through them but `fromtimestamp`'s given instant).
 PURE = {"datetime.datetime", "datetime.timedelta", "datetime.date", "datetime.time", "re.Pattern", "re.Match"}
+# (CPython 3.11's: the model's sort makes that version's comparisons, Py.cpythonSort; the project
+# declares 3.11, pyproject.toml. Another version's sort can compare outside objects differently.)
 
+
+#: A PURE class's methods that read the clock (`datetime.now()`): answered by drawing, as the clock
+#: is outside; computing them would make an example's outcome depend on when it runs.
+CLOCK = {"now", "today", "utcnow"}
 
 #: How a real value of each PURE class is drawn (an argument or field of that type). Naive
 #: datetimes, as the sources make them (`fromtimestamp` without a zone), in years Python can

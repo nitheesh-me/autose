@@ -231,13 +231,23 @@ def build(allow_unfiled: bool, tags: list[dict] | None = None) -> tuple[dict, li
         fn_rows.append({"python": fn, "lean": sorted(mirrors[fn]),
                         "status": "mirrored+diff-tested" if tested[fn] else "mirrored"})
 
-    extracted = {k for k, v in json.loads((SPEC / "PyExtracted" / "manifest.json").read_text())
-                 ["functions"].items() if v.get("ok")}
-    for py in bridges:
+    manifest = json.loads((SPEC / "PyExtracted" / "manifest.json").read_text())["functions"]
+    extracted = {k for k, v in manifest.items() if v.get("ok")}
+    consts = {t["decl"]: {c.replace("«", "").replace("»", "") for c in t.get("consts", [])} for t in tags}
+    for py in list(bridges):
         if py not in mirrors:
             problems.append(f"{', '.join(bridges[py])}: bridges {py}, which has no @[py_mirror]")
         if py not in extracted:
             problems.append(f"{', '.join(bridges[py])}: bridges {py}, which is not extracted")
+            continue
+        # A bridge relates the two: its statement names the translated definition and a mirror of
+        # it (a theorem about only one of them, or neither, bridges nothing).
+        lean = (manifest[py].get("lean") or "").replace("«", "").replace("»", "")
+        for decl in bridges[py]:
+            named = consts.get(decl, set())
+            if lean not in named or not any(m in named for m in mirrors.get(py, [])):
+                problems.append(f"{decl}: bridges {py}, but its statement does not name both "
+                                f"{lean or 'the translation'} and a mirror of it")
     for r in fn_rows:
         r["bridged"] = sorted(bridges.get(r["python"], []))
     bridgeable = sorted(py for py in mirrors if py in extracted)
