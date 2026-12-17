@@ -31,7 +31,7 @@ def c1 : Prop := type_of% @AutoSE.AgentLoop.parse_error_recognised
 /-- "`BaseAgent` catches it around the model call. It adds a user message saying what the runtime could not parse and asking for the call again, emits `tool_call_malformed` (stage, round, attempt, the error)" (DR-039.c2) -/
 def c2 : Prop := type_of% @AutoSE.AgentLoop.malformed_retried
 
-/-- "At most three retries per stage call (`_MAX_MALFORMED_TOOL_CALLS`). A fourth malformed call re-raises" (DR-039.c3) -/
+/-- "At most three retries in a row (`_MAX_MALFORMED_TOOL_CALLS`). A fourth malformed call in a row re-raises" (DR-039.c3) -/
 def c3 : Prop := type_of% @AutoSE.AgentLoop.malformed_bounded
 
 /-- "An unreachable server or a rejected key fails identically on every retry; retrying it only delays the report" (DR-039.c4) -/
@@ -56,17 +56,23 @@ theorem c10_holds : c10 := fun width message =>
   AgentLoop.Clip.reasonRow_fits _ AgentLoop.Clip.richCells_mono AgentLoop.Clip.richCells_ell
     AgentLoop.Clip.richCells_nil AgentLoop.Clip.richCells_indent width _
 
+/-- "Both clients now share one list of phrases, in `openai_compatible.py`, and it includes the wording for Gemma 4" (DR-039.c15) -/
+def c15 : Prop := type_of% @AutoSE.Retry.unparsed_call_read_alike
+
+/-- "a reply the runtime could read starts the count again." (DR-039.c16) -/
+def c16 : Prop := type_of% @AutoSE.AgentLoop.readable_reply_resets_malformed
+
 /-- DR-039 decides: a tool call the runtime cannot parse is recognised as its own error and
 retried in the same stage call, keeping what the stage gathered and not counting the round, with a
 message to the model and a `tool_call_malformed` event carrying the reason for the person (the
-runtime's own words, cut at a word to fit the line), up to three times; any other inference error,
+runtime's own words, cut at a word to fit the line), up to three times in a row; both clients recognise it alike; any other inference error,
 such as an unreachable server or a rejected key, is not retried. -/
-def spec : Prop := (c1 ∧ c2 ∧ c3 ∧ c14) ∧ c4 ∧ (c12 ∧ c10)
+def spec : Prop := (c1 ∧ c2 ∧ c3 ∧ c14) ∧ c4 ∧ (c12 ∧ c10) ∧ c15 ∧ c16
 
 /-- **DR-039**, the headline. -/
 @[dr_claim "DR-039"]
 theorem holds : spec :=
-  ⟨⟨@AutoSE.AgentLoop.parse_error_recognised, @AutoSE.AgentLoop.malformed_retried, @AutoSE.AgentLoop.malformed_bounded, @AutoSE.AgentLoop.malformed_round_not_counted⟩, @AutoSE.AgentLoop.other_error_not_retried, @AutoSE.AgentLoop.Malformed.malformed_event_carries_reason, c10_holds⟩
+  ⟨⟨@AutoSE.AgentLoop.parse_error_recognised, @AutoSE.AgentLoop.malformed_retried, @AutoSE.AgentLoop.malformed_bounded, @AutoSE.AgentLoop.malformed_round_not_counted⟩, @AutoSE.AgentLoop.other_error_not_retried, ⟨@AutoSE.AgentLoop.Malformed.malformed_event_carries_reason, c10_holds⟩, @AutoSE.Retry.unparsed_call_read_alike, @AutoSE.AgentLoop.readable_reply_resets_malformed⟩
 
 end AutoSE.DR.DR_039
 

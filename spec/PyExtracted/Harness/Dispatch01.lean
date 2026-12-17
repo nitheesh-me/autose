@@ -8,7 +8,6 @@ namespace Py.Harness
 def part01 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : List Py.Obj)
     (globals : List (String × Py.Value)) : Option (Except String Json) :=
   match fn with
-  | "gui.bridge.__all__" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«gui».«bridge».«__all__»), ("trace", Json.arr #[])]))
   | "gui.bridge._allowances_payload" => some (do let a0 ← arg args 0; pure (runM (Py.«gui».«bridge».«_allowances_payload» a0) oracle heap globals))
   | "gui.bridge._apply_overrides" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«gui».«bridge».«_apply_overrides» a0 a1) oracle heap globals))
   | "gui.bridge._context_payload" => some (do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; pure (runM (Py.«gui».«bridge».«_context_payload» a0 a1 a2) oracle heap globals))
@@ -158,6 +157,7 @@ def part01 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : L
   | "logic.automation.Due.__bool__" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«automation».«Due».«__bool__» a0) oracle heap globals))
   | "logic.automation.IntervalCadence.describe" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«automation».«IntervalCadence».«describe» a0) oracle heap globals))
   | "logic.automation.IntervalCadence.next_after" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«logic».«automation».«IntervalCadence».«next_after» a0 a1) oracle heap globals))
+  | "logic.automation.IntervalCadence.spec" => some (do let a0 ← arg args 0; pure (runM (Py.«logic».«automation».«IntervalCadence».«spec» a0) oracle heap globals))
   | _ => none
 
 end Py.Harness

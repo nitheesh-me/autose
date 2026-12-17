@@ -205,6 +205,8 @@ def step (cfg : Cfg) (r : Reply) (s : St) : Step :=
                    iters := if cfg.malformedCounts then s.iters else s.iters - 1,
                    events := s.events ++ [.toolCallMalformed s.mem.rounds k] }
   | .ok c =>
+    -- The limit is on malformed replies in a row: one the runtime could read starts it again.
+    let s := { s with malformed := 0 }
     let s := if c.reasoning != "" && !cfg.stream
       then { s with events := s.events ++ [.reasoning c.reasoning] } else s
     if c.calls.isEmpty then
@@ -465,7 +467,20 @@ theorem malformed_retried (cfg : Cfg) (s : St) (h : s.malformed < maxMalformed) 
                          events := s.events ++ [.toolCallMalformed s.mem.rounds (s.malformed + 1)] } := by
   simp [step, Nat.not_le.mpr h]
 
-/-- DR-039: at most three retries per call; the fourth malformed call re-raises. -/
+/-- DR-039 (amended): "a reply the runtime could read starts the count again": whatever such a
+reply leads to, the next round has all three retries. -/
+@[dr_claim "DR-039.c16"]
+theorem readable_reply_resets_malformed (cfg : Cfg) (c : Completion) (s s' : St)
+    (h : step cfg (.ok c) s = .next s') : s'.malformed = 0 := by
+  unfold step at h
+  simp only at h
+  repeat' split at h
+  all_goals first
+    | (cases h; rfl)
+    | (simp at h; done)
+    | (simp only [Step.next.injEq] at h; subst h; rfl)
+
+/-- DR-039: at most three retries in a row; the fourth malformed call in a row re-raises. -/
 @[dr_claim "DR-039.c3"]
 theorem malformed_bounded (cfg : Cfg) (s s' : St) :
     (step cfg .malformed s = .next s' → s.malformed < maxMalformed ∧ s'.malformed = s.malformed + 1)

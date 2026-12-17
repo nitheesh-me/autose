@@ -2,11 +2,8 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
-import PyExtracted.Src.Gui.Automation
 import PyExtracted.Src.Logic
 import PyExtracted.Src.Logic.Tiers
-import PyExtracted.Src.Tui.Doctor
-import PyExtracted.Src.Tui.Headless
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
@@ -79,25 +76,3 @@ def Py.«tui».«cli».«parse_args» («argv» : (Option (List String))) : Py.M
   let _ ← Py.ext "argparse.ArgumentParser.add_argument" [«parser», (Py.toValue ("--install-service" : String)), (Py.Value.dict [(Py.Value.str "dest", (Py.toValue ("install_service" : String))), (Py.Value.str "action", (Py.toValue ("store_true" : String))), (Py.Value.str "help", (Py.toValue ("write a systemd user unit that runs the dashboard as a service (for --workspace, on --port), print how to enable it, and exit. Linux only; it never starts anything itself." : String)))])]
   let _ ← Py.ext "argparse.ArgumentParser.add_argument" [«parser», (Py.toValue ("--version" : String)), (Py.Value.dict [(Py.Value.str "action", (Py.toValue ("version" : String))), (Py.Value.str "version", (Py.toValue (("autose " ++ Py.«logic».«__version__») : String)))])]
   return (← Py.ext "argparse.ArgumentParser.parse_args" [«parser», (Py.toValue («argv» : (Option (List String))))])
-
-def Py.«tui».«cli».«main» [Py.Funcs] («argv» : (Option (List String))) : Py.M Int := do
-  let mut «args» : Py.Value := default
-  let mut «prompt» : String := default
-  «args» := (← Py.«tui».«cli».«parse_args» «argv»)
-  if (← (do let __v1 ← Py.ext "argparse.Namespace.doctor" [«args»]; Py.__bool__ __v1)) then
-    pure ()
-    return (← (do let __c2 ← Py.ext "argparse.Namespace.config" [«args»]; let __c3 ← Py.ext "argparse.Namespace.workspace" [«args»]; (do let __v4 ← (Py.fromValue __c2 : Py.M (Option String)); let __v5 ← (Py.fromValue __c3 : Py.M (Option String)); Py.«tui».«doctor».«print_report» Py.Value.none __v4 __v5) : Py.M Int))
-  if (← (do let __v6 ← Py.ext "argparse.Namespace.sessions" [«args»]; Py.__bool__ __v6)) then
-    pure ()
-    return (← (do let __v7 ← Py.ext "argparse.Namespace.workspace" [«args»]; Py.«tui».«app».«print_sessions» __v7))
-  «prompt» := (← (do let __v9 ← (do let __v8 ← Py.ext "argparse.Namespace.prompt" [«args»]; Py.Value.iter __v8); Py.Str.joinValues " " __v9))
-  if (← (do if (← (do let __v10 ← Py.ext "argparse.Namespace.web" [«args»]; Py.__bool__ __v10)) then pure true else (do if (← (do let __v11 ← Py.ext "argparse.Namespace.service" [«args»]; Py.__bool__ __v11)) then pure true else (do let __v12 ← Py.ext "argparse.Namespace.install_service" [«args»]; Py.__bool__ __v12)))) then
-    if (← Py.__bool__ «prompt») then
-      let _ ← (do let __v14 ← (do let __v13 ← (Py.readGlobal "sys.stderr"); Py.ext "builtins.print" [(Py.toValue (("--web opens the dashboard, which takes its requests in the browser. Drop the prompt, or run: autose \"" ++ «prompt» ++ "\"") : String)), (Py.Value.dict [(Py.Value.str "file", __v13)])]); (Py.fromValue __v14 : Py.M Unit))
-      return 2
-    return (← Py.«tui».«cli».«_run_dashboard» «args»)
-  if (← (do let __v15 ← Py.ext "argparse.Namespace.as_json" [«args»]; Py.__bool__ __v15)) then
-    pure ()
-    return (← (do let __c16 ← Py.ext "argparse.Namespace.config" [«args»]; let __c17 ← Py.ext "argparse.Namespace.workspace" [«args»]; let __c18 ← Py.ext "argparse.Namespace.auto_approve" [«args»]; let __c19 ← Py.«tui».«cli».«_invoking_user»; let __c20 ← Py.ext "argparse.Namespace.tier" [«args»]; let __c21 ← Py.ext "argparse.Namespace.resume" [«args»]; (do let __v22 ← (Py.fromValue __c18 : Py.M Bool); let __v23 ← (Py.fromValue __c20 : Py.M (Option String)); let __v24 ← (Py.fromValue __c21 : Py.M (Option String)); Py.«tui».«headless».«run_headless» «prompt» __c16 __c17 __v22 __c19 __v23 __v24 Py.Value.none) : Py.M Int))
-  pure ()
-  return (← (do let __c25 ← Py.ext "argparse.Namespace.config" [«args»]; let __c26 ← Py.ext "argparse.Namespace.workspace" [«args»]; let __c27 ← Py.ext "argparse.Namespace.auto_approve" [«args»]; let __c28 ← Py.ext "argparse.Namespace.tier" [«args»]; let __c29 ← Py.ext "argparse.Namespace.resume" [«args»]; (do let __v30 ← (Py.fromValue __c27 : Py.M Bool); let __v31 ← (Py.fromValue __c28 : Py.M (Option String)); let __v32 ← (Py.fromValue __c29 : Py.M (Option String)); Py.«tui».«app».«run» __c25 __c26 «prompt» __v30 __v31 __v32 Py.Value.none) : Py.M Int))

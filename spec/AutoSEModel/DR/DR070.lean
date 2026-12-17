@@ -7,6 +7,7 @@ the rules are independent decisions, each already conditional or universal in it
 
 -/
 import AutoSEModel.Tools.FailedWrite
+import AutoSEModel.AgentLoop.SelfCheck
 import AutoSEModel.DR.DR070Py
 
 namespace AutoSE.DR.DR_070
@@ -38,15 +39,18 @@ def c8 : Prop := type_of% @AutoSE.Tools.FailedWrite.refusal_states_checked_facts
 /-- "The record also keeps what the failed write's file held when it failed, and a later send is refused only while the file still holds it." (DR-070.c9) -/
 def c9 : Prop := type_of% @AutoSE.Tools.FailedWrite.resend_refused_only_while_file_same
 
+/-- "It is asked once to send the whole file with `write_file` instead" (DR-070.c10) -/
+def c10 : Prop := type_of% @AutoSE.AgentLoop.SelfCheck.rewrite_offered_once
+
 /-- DR-070 decides: a failed write sent again unchanged, while the file still holds what it held
-then and nothing has run or written since, is not run; a third send ends the call as a stall;
-the refusal states only what the loop checked, and a denied write is never recorded. -/
-def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8 ∧ c9
+then and nothing has run or written since, is not run; a third send ends the call as a stall,
+except that a stage that must change files is first offered a full rewrite, once; the refusal states only what the loop checked, and a denied write is never recorded. -/
+def spec : Prop := c1 ∧ c2 ∧ c3 ∧ c4 ∧ c5 ∧ c6 ∧ c7 ∧ c8 ∧ c9 ∧ c10
 
 /-- **DR-070**, the headline. -/
 @[dr_claim "DR-070"]
 theorem holds : spec :=
-  ⟨@AutoSE.Tools.FailedWrite.recorded_under_repeat_key, @AutoSE.Tools.FailedWrite.first_send_runs, @AutoSE.Tools.FailedWrite.second_send_refused, @AutoSE.Tools.FailedWrite.third_send_ends, @AutoSE.Tools.FailedWrite.record_cleared_only_by_what_can_change_files, @AutoSE.Tools.FailedWrite.denial_not_recorded, @AutoSE.Tools.FailedWrite.varied_write_caught_by_stall_guard, @AutoSE.Tools.FailedWrite.refusal_states_checked_facts, @AutoSE.Tools.FailedWrite.resend_refused_only_while_file_same⟩
+  ⟨@AutoSE.Tools.FailedWrite.recorded_under_repeat_key, @AutoSE.Tools.FailedWrite.first_send_runs, @AutoSE.Tools.FailedWrite.second_send_refused, @AutoSE.Tools.FailedWrite.third_send_ends, @AutoSE.Tools.FailedWrite.record_cleared_only_by_what_can_change_files, @AutoSE.Tools.FailedWrite.denial_not_recorded, @AutoSE.Tools.FailedWrite.varied_write_caught_by_stall_guard, @AutoSE.Tools.FailedWrite.refusal_states_checked_facts, @AutoSE.Tools.FailedWrite.resend_refused_only_while_file_same, @AutoSE.AgentLoop.SelfCheck.rewrite_offered_once⟩
 
 end AutoSE.DR.DR_070
 

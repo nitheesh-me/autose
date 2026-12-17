@@ -42,6 +42,13 @@ def classifyOpenAI (code : Nat) (body : List String) : Classified :=
     .contextOverflow
   else .other
 
+/-- `raise_for_unparsed_tool_call`: a runtime's parser refusing the call the model wrote, read
+from its words. One list for both clients (DR-039, amended 2026-12-17); "in call to tool" is how
+Ollama words it for Gemma 4. -/
+@[py_mirror "logic.inference.openai_compatible.raise_for_unparsed_tool_call"]
+def unparsedToolCall (body : List String) : Bool :=
+  contains body ["xml syntax error", "tool call", "parsing tool", "parse tool", "in call to tool"]
+
 /-- `_raise_for_http_error` before #43: a 413 rate limit holding "token" was an overflow. -/
 def classifyOpenAIBefore (code : Nat) (body : List String) : Classified :=
   if code ∉ contextCodes then .other
@@ -55,7 +62,7 @@ request (`_CONTEXT_ERROR_CODES`), the context hints (`"context", "num_ctx", "too
 @[py_mirror "logic.inference.ollama_chat.OllamaChatModel._raise_for_http_error"
   "logic.inference.ollama_chat._raise_for_error_text"]
 def classifyOllama (code : Nat) (body : List String) : Classified :=
-  if contains body ["xml syntax error", "tool call", "parsing tool", "parse tool"] then
+  if unparsedToolCall body then
     .malformedToolCall
   else if perMinute code body then .perMinuteLimit
   else if code ∈ contextCodes ∧ contains body ["context", "num_ctx", "too long", "exceed"] then
@@ -67,7 +74,7 @@ def classifyOllama (code : Nat) (body : List String) : Classified :=
 first, then "rate limit" (retried like a 429, #43), then the context hints. -/
 @[py_mirror "logic.inference.ollama_chat._NativeAccumulator.absorb"]
 def classifyInStream (body : List String) : Classified :=
-  if contains body ["xml syntax error", "tool call", "parsing tool", "parse tool"] then
+  if unparsedToolCall body then
     .malformedToolCall
   else if body.contains "rate limit" then .rateLimited
   else if contains body ["context", "num_ctx", "too long", "exceed"] then .contextOverflow
@@ -75,7 +82,7 @@ def classifyInStream (body : List String) : Classified :=
 
 /-- The in-stream reading before #43: the refusal branch of `classifyOllama`, with no 413 rule. -/
 def classifyInStreamBefore (body : List String) : Classified :=
-  if contains body ["xml syntax error", "tool call", "parsing tool", "parse tool"] then
+  if unparsedToolCall body then
     .malformedToolCall
   else if contains body ["context", "num_ctx", "too long", "exceed"] then .contextOverflow
   else .other
@@ -96,7 +103,7 @@ holds; on Ollama's, unless the body names a tool-call parse error. -/
 @[dr_claim "DR-079.c10"]
 theorem tpm_413_is_per_minute (body : List String) (h : body.contains "rate_limit_exceeded") :
     classifyOpenAI 413 body = .perMinuteLimit ∧
-    (contains body ["xml syntax error", "tool call", "parsing tool", "parse tool"] = false →
+    (unparsedToolCall body = false →
       classifyOllama 413 body = .perMinuteLimit) := by
   have hm : "rate_limit_exceeded" ∈ body := by simpa using h
   refine ⟨by simp [classifyOpenAI, contextCodes, perMinute, hm], fun ht => ?_⟩
@@ -107,7 +114,7 @@ theorem tpm_413_is_per_minute (body : List String) (h : body.contains "rate_limi
 NDJSON stream is outside the network model), unless it names a tool-call parse error. One without
 it, such as "context length exceeded", is read as before (`in_stream_otherwise_unchanged`). -/
 theorem in_stream_rate_limit_retried (body : List String) (h : body.contains "rate limit")
-    (ht : contains body ["xml syntax error", "tool call", "parsing tool", "parse tool"] = false) :
+    (ht : unparsedToolCall body = false) :
     classifyInStream body = .rateLimited := by
   have hm : "rate limit" ∈ body := by simpa using h
   simp [classifyInStream, ht, hm]
@@ -156,5 +163,14 @@ theorem ollama_refusal_still_overflow :
     classifyOllama 400 ["exceed"] = .contextOverflow ∧
     classifyOllama 429 ["exceed"] = .other ∧
     classifyOllama 500 ["tool call"] = .malformedToolCall := by decide
+
+/-- DR-039 (amended): both clients read a runtime's parse error the same way, at any status and
+inside a stream, Gemma's wording included, and never as a rate limit or a context overflow. -/
+@[dr_claim "DR-039.c15"]
+theorem unparsed_call_read_alike (code : Nat) (body : List String) :
+    (unparsedToolCall body = true →
+      classifyOllama code body = .malformedToolCall ∧ classifyInStream body = .malformedToolCall) ∧
+    unparsedToolCall ["in call to tool"] = true := by
+  refine ⟨fun h => ⟨by simp [classifyOllama, h], by simp [classifyInStream, h]⟩, by decide⟩
 
 end AutoSE.Retry

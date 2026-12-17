@@ -2,121 +2,16 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
-import PyExtracted.Src.Logic.Common.Allowances
-import PyExtracted.Src.Logic.Common.Approval
-import PyExtracted.Src.Logic.Saved_allowances
-import PyExtracted.Src.Gui.Automation.Part00
-import PyExtracted.Src.Gui.Automation.Part01
-import PyExtracted.Src.Gui.Automation.Part05
-import PyExtracted.Src.Gui.Automation.Part14
-import PyExtracted.Src.Gui.Automation.Part15
-import PyExtracted.Src.Gui.Automation.Part17
-import PyExtracted.Src.Gui.Automation.Part26
-import PyExtracted.Src.Gui.Automation.Part28
-import PyExtracted.Src.Gui.Automation.Part29
-import PyExtracted.Src.Gui.Automation.Part31
-import PyExtracted.Src.Gui.Automation.Part36
-import PyExtracted.Src.Gui.Automation.Part37
-import PyExtracted.Src.Gui.Automation.Part38
-import PyExtracted.Src.Gui.Automation.Part39
-import PyExtracted.Src.Gui.Automation.Part44
-import PyExtracted.Src.Gui.Automation.Part49
-import PyExtracted.Src.Gui.Automation.Part50
-import PyExtracted.Src.Gui.Automation.Part54
-import PyExtracted.Src.Gui.Automation.Part58
-import PyExtracted.Src.Gui.Automation.Part71
+import PyExtracted.Src.Gui.Automation.Part09
+import PyExtracted.Src.Gui.Automation.Part18
+import PyExtracted.Src.Gui.Automation.Part40
+import PyExtracted.Src.Gui.Automation.Part51
 import PyExtracted.Src.Gui.Automation.Part72
-import PyExtracted.Src.Gui.Automation.Part73
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
--- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.prompt_overrides, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
-def Py.«gui».«bridge».«SessionBridge».«_add_workspace_allowance» [Py.Funcs] («self» : Py.Value) («standing» : Py.«logic».«common».«allowances».«Allowance») («session_id» : (Option String)) : Py.M (Py.Dict String Py.Value) := do
-  let mut «live» : Py.Value := default
-  let mut «workspace» : (List Py.«logic».«common».«allowances».«Allowance») := default
-  let mut «moved» : Bool := default
-  let mut «allowances» : (List (Py.Dict String String)) := default
-  let mut «rules» : (List (Py.Dict String String)) := default
-  let __cm1 ← Py.getAttr «self» "_lock"
-  let _ ← Py.ext "_thread.RLock.__enter__" [__cm1]
-  let __tok1 ← Py.token
-  try
-    «live» := (← (do if (← Py.__bool__ «session_id») then Py.«gui».«bridge».«SessionBridge».«_target» «self» (some (Py.narrow «session_id»)) else (do let __v4 ← (do let __v2 ← Py.getAttr «self» "_open"; (Py.fromValue __v2 : Py.M (Py.Dict String Py.Value))); let __v5 ← (do let __v3 ← Py.getAttr «self» "_focus"; (Py.fromValue __v3 : Py.M String)); pure ((__v4.getD __v5 Py.Value.none)))))
-    pure ()
-  catch __e1 =>
-    Py.markExited __tok1
-    if !(Py.truthy (← Py.ext "_thread.RLock.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
-      throw __e1
-  finally
-    if !(← Py.exitedQ __tok1) then
-      let _ ← Py.ext "_thread.RLock.__exit__" [__cm1, Py.Value.none]
-  try
-    «workspace» := (← (do let __v7 ← Py.«gui».«bridge».«SessionBridge».«_workspace_rules» «self»; Py.«logic».«saved_allowances».«AllowanceFile».«add» __v7 «standing»))
-  catch __e6 =>
-    if __e6.isa "ValueError" then
-      let «error» := __e6
-      (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := «error».msg; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 400; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
-    else if __e6.isa "OSError" then
-      let «error» := __e6
-      (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := ("could not save the rule: " ++ «error».msg); let __k0 := 500; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 __k0; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
-    else
-      throw __e6
-  let __cm8 ← Py.getAttr «self» "_lock"
-  let _ ← Py.ext "_thread.RLock.__enter__" [__cm8]
-  let __tok8 ← Py.token
-  try
-    «moved» := false
-    if (← (do if (!«live».isNone) then (do let __v13 ← (do let __c ← Py.fieldRef «live» "allowances" (.dict .leaf); (do let __v12 ← (do let __v11 ← (do let __v10 ← (do let __v9 ← Py.«logic».«common».«allowances».«Allowance».«key» «standing»; pure ((Py.toValue (__v9 : String)))); Py.cPop __c (some __v10) (some (Py.toValue (() : Unit)))); Py.deref __v11); (Py.fromValue __v12 : Py.M (Option Py.«logic».«common».«allowances».«Allowance»)))); pure (__v13.isSome)) else pure false)) then
-      «moved» := true
-      let _ ← Py.«gui».«bridge».«SessionBridge».«_keep_allowances» «self» «live»
-    for «one» in (← (do let __v15 ← (do let __v14 ← Py.getAttr «self» "_open"; (Py.fromValue __v14 : Py.M (Py.Dict String Py.Value))); pure ((__v15.values)))) do
-      for «pending» in (← (do let __v18 ← (do let __v17 ← (do let __v16 ← Py.getAttr «one» "pending"; Py.deref __v16); (Py.fromValue __v17 : Py.M (Py.Dict String Py.Value))); pure ((__v18.values)))) do
-        if (← (do if (← (do let __v20 ← (do let __v19 ← Py.getAttr «pending» "decision"; (Py.fromValue __v19 : Py.M (Option Py.«logic».«common».«approval».«ApprovalDecision»))); pure (__v20.isNone))) then (do let __v24 ← (do let __c22 ← (do let __v21 ← Py.getAttr «pending» "request"; (Py.fromValue __v21 : Py.M Py.«logic».«common».«approval».«ApprovalRequest»)); let __c23 ← Py.«gui».«bridge».«SessionBridge».«_rules_for» «self» «one» (some «workspace»); Py.«logic».«common».«allowances».«standing_for» __c22 __c23 none : Py.M (Option Py.«logic».«common».«allowances».«Allowance»)); pure (__v24.isSome)) else pure false)) then
-          let _ ← (do let __v29 ← (do let __v28 ← (do let __v27 ← (do let __v26 ← (do let __v25 ← Py.«logic».«common».«allowances».«Allowance».«label» «standing»; pure (("the user allowed " ++ __v25 ++ " for every session in this workspace"))); Py.«logic».«common».«approval».«ApprovalDecision».«allow» __v26); pure ((some __v27))); pure ((Py.toValue (__v28 : (Option Py.«logic».«common».«approval».«ApprovalDecision»))))); Py.setAttr «pending» "decision" __v29)
-          let _ ← (do let __v31 ← (do let __v30 ← Py.getAttr «pending» "answered"; Py.ext "threading.Event.set" [__v30]); (Py.fromValue __v31 : Py.M Unit))
-    «allowances» := (← (do if !«live».isNone then Py.«gui».«bridge».«_allowances_payload» «live» else pure []))
-    pure ()
-  catch __e8 =>
-    Py.markExited __tok8
-    if !(Py.truthy (← Py.ext "_thread.RLock.__exit__" [__cm8, (Py.Value.str __e8.cls)])) then
-      throw __e8
-  finally
-    if !(← Py.exitedQ __tok8) then
-      let _ ← Py.ext "_thread.RLock.__exit__" [__cm8, Py.Value.none]
-  if («moved» && (!«live».isNone)) then
-    let _ ← Py.«gui».«bridge».«SessionBridge».«_publish_for» «self» «live» (Py.Dict.ofList [("kind", (Py.toValue ("allowances" : String))), ("allowances", (Py.toValue («allowances» : (List (Py.Dict String String)))))])
-  «rules» := (← Py.«gui».«bridge».«SessionBridge».«_workspace_allowances_payload» «self»)
-  let _ ← Py.«gui».«bridge».«SessionBridge».«_publish» «self» (Py.Dict.ofList [("kind", (Py.toValue ("workspace_allowances" : String))), ("allowances", (Py.toValue («rules» : (List (Py.Dict String String)))))])
-  return (← (do let __v34 ← (do let __v32 ← (do if !«live».isNone then Py.«gui».«bridge».«_Live».«id» «live» else pure ""); pure ((Py.toValue (__v32 : String)))); let __v35 ← (do let __v33 ← Py.«logic».«common».«allowances».«Allowance».«to_dict» «standing»; pure ((Py.toValue (__v33 : (Py.Dict String String))))); pure ((Py.Dict.ofList [("session", __v34), ("scope", (Py.toValue ("workspace" : String))), ("allowances", (Py.toValue («allowances» : (List (Py.Dict String String))))), ("workspace_allowances", (Py.toValue («rules» : (List (Py.Dict String String))))), ("added", __v35)]))))
-
-def Py.«gui».«bridge».«SessionBridge».«_delete_schedule» [Py.Funcs] («self» : Py.Value) («fields» : (Py.Dict String Py.Value)) : Py.M (Py.Dict String Py.Value) := do
-  let mut «identifier» : String := default
-  «identifier» := (← Py.«gui».«bridge».«_id_of» «fields»)
-  let _ ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_automation"; Py.Value.asObject __v1 ["logic.automation.AutomationStore"]); Py.«logic».«automation».«AutomationStore».«delete_schedule» __v2 «identifier»)
-  return (Py.Dict.ofList [("deleted", (Py.toValue («identifier» : String)))])
-
-def Py.«gui».«bridge».«SessionBridge».«_delete_watcher» [Py.Funcs] («self» : Py.Value) («fields» : (Py.Dict String Py.Value)) : Py.M (Py.Dict String Py.Value) := do
-  let mut «identifier» : String := default
-  «identifier» := (← Py.«gui».«bridge».«_id_of» «fields»)
-  let _ ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_automation"; Py.Value.asObject __v1 ["logic.automation.AutomationStore"]); Py.«logic».«automation».«AutomationStore».«delete_watcher» __v2 «identifier»)
-  return (Py.Dict.ofList [("deleted", (Py.toValue («identifier» : String)))])
-
-def Py.«gui».«bridge».«SessionBridge».«_update_schedule» [Py.Funcs] («self» : Py.Value) («fields» : (Py.Dict String Py.Value)) : Py.M (Py.Dict String Py.Value) := do
-  let mut «schedule» : Py.Value := default
-  «schedule» := (← (do let __p6 ← (do let __v1 ← Py.getAttr «self» "_automation"; Py.Value.asObject __v1 ["logic.automation.AutomationStore"]); let __c2 ← Py.«gui».«bridge».«_id_of» «fields»; let __c5 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_clock"; Py.callValue __v3 []); (Py.fromValue __v4 : Py.M Float)); Py.«logic».«automation».«AutomationStore».«update_schedule» __p6 __c2 «fields» __c5 : Py.M Py.Value))
-  return (← (do let __v8 ← (do let __v7 ← Py.«logic».«automation».«Schedule».«to_dict» «schedule»; pure ((Py.toValue (__v7 : (Py.Dict String Py.Value))))); pure ((Py.Dict.ofList [("schedule", __v8)]))))
-
-def Py.«gui».«bridge».«SessionBridge».«_update_watcher» [Py.Funcs] («self» : Py.Value) («fields» : (Py.Dict String Py.Value)) : Py.M (Py.Dict String Py.Value) := do
-  let mut «watcher» : Py.Value := default
-  «watcher» := (← (do let __p6 ← (do let __v1 ← Py.getAttr «self» "_automation"; Py.Value.asObject __v1 ["logic.automation.AutomationStore"]); let __c2 ← Py.«gui».«bridge».«_id_of» «fields»; let __c5 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_clock"; Py.callValue __v3 []); (Py.fromValue __v4 : Py.M Float)); Py.«logic».«automation».«AutomationStore».«update_watcher» __p6 __c2 «fields» __c5 : Py.M Py.Value))
-  return (← (do let __v11 ← (do let __v10 ← (do let __v9 ← (do let __v8 ← (do let __v7 ← Py.getAttr «self» "_automation"; Py.Value.asObject __v7 ["logic.automation.AutomationStore"]); Py.«logic».«automation».«AutomationStore».«trusted» __v8 «watcher»); Py.«logic».«automation».«Watcher».«to_dict» «watcher» __v9); pure ((Py.toValue (__v10 : (Py.Dict String Py.Value))))); pure ((Py.Dict.ofList [("watcher", __v11)]))))
-
-def Py.«logic».«common».«agent».«BaseAgent».«stream» [Py.Funcs] («self» : Py.Value) («prompt» : String) («session_context» : (Option (List (Py.Dict Py.Value Py.Value)))) : Py.M Py.Value := do
-  let mut «holder» : Py.Value := default
-  «holder» := (← Py.box "builtins.dict" (Py.toValue ((Py.Dict.ofList []) : (Py.Dict String Py.«logic».«common».«agent».«AgentResult»))))
-  return (← (do let __o ← Py.alloc "logic.common.agent.AgentStream"; let _ ← (do let __c2 ← (do let __v ← Py.deref «holder»; (Py.fromValue __v : Py.M (Py.Dict String Py.«logic».«common».«agent».«AgentResult»))); (do let __v3 ← (do let __c1 ← (do let __v ← Py.deref «holder»; (Py.fromValue __v : Py.M (Py.Dict String Py.«logic».«common».«agent».«AgentResult»))); Py.newGenObj "logic.common.agent.BaseAgent._iterate" [«self», (Py.toValue («prompt» : String)), (Py.toValue («session_context» : (Option (List (Py.Dict Py.Value Py.Value))))), (Py.toValue («holder» : Py.Value)), (Py.toValue (true : Bool))]); Py.«logic».«common».«agent».«AgentStream».«__init__» __o __v3 «holder») : Py.M Unit); pure __o))
-
+-- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.prompt_overrides, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
 def Py.«logic».«common».«changes».«track_changes».«notifying1» [Py.Funcs] («agent» : Py.Value) («on_accept» : Py.Value) («on_change» : Py.Value) («recorded» : Py.Value) («path» : String) («args» : (List Py.Value)) («kwargs» : (Py.Dict String Py.Value)) : Py.M String := do
   let mut «before» : (Option String) := default
   let mut «result» : String := default
@@ -209,6 +104,3 @@ def Py.«logic».«common».«changes».«track_changes» [Py.Funcs] («agent» 
       continue
     let _ ← (do let __o := «agent»; match __o with | .ref "logic.common.agent.BaseAgent" _ => (do (do let __v22 ← Py.«logic».«common».«agent».«BaseAgent».«instrument» __o «name» (Py.Value.record "builtins.function" [("__qualname__", Py.Value.str "logic.common.changes.track_changes.<locals>.wrap"), ("__lean__", Py.Value.str "Py.«logic».«common».«changes».«track_changes».«wrap2»"), ("__captured__", Py.Value.list [«agent», «journal», «on_accept», «on_change»]), ("__kwdefaults__", Py.Value.dict [(Py.Value.str "tool", (Py.toValue («name» : String)))])]); pure ((Py.toValue (__v22 : Unit))))) | .ref "logic.workflows.spark.SparkAgent" _ => (do (do let __v31 ← Py.«logic».«common».«agent».«BaseAgent».«instrument» __o «name» (Py.Value.record "builtins.function" [("__qualname__", Py.Value.str "logic.common.changes.track_changes.<locals>.wrap"), ("__lean__", Py.Value.str "Py.«logic».«common».«changes».«track_changes».«wrap4»"), ("__captured__", Py.Value.list [«agent», «journal», «on_accept», «on_change»]), ("__kwdefaults__", Py.Value.dict [(Py.Value.str "tool", (Py.toValue («name» : String)))])]); pure ((Py.toValue (__v31 : Unit))))) | .ref "logic.workflows.stages.StageAgent" _ => (do (do let __v40 ← Py.«logic».«common».«agent».«BaseAgent».«instrument» __o «name» (Py.Value.record "builtins.function" [("__qualname__", Py.Value.str "logic.common.changes.track_changes.<locals>.wrap"), ("__lean__", Py.Value.str "Py.«logic».«common».«changes».«track_changes».«wrap6»"), ("__captured__", Py.Value.list [«agent», «journal», «on_accept», «on_change»]), ("__kwdefaults__", Py.Value.dict [(Py.Value.str "tool", (Py.toValue («name» : String)))])]); pure ((Py.toValue (__v40 : Unit))))) | .handle __c _ => (do let __f ← Py.ext (__c ++ ".instrument") [__o]; let __a0 := (Py.toValue («name» : String)); let __a1 := (Py.Value.record "builtins.function" [("__qualname__", Py.Value.str "logic.common.changes.track_changes.<locals>.wrap"), ("__lean__", Py.Value.str "Py.«logic».«common».«changes».«track_changes».«wrap0»"), ("__captured__", Py.Value.list [«agent», «journal», «on_accept», «on_change»]), ("__kwdefaults__", Py.Value.dict [(Py.Value.str "tool", (Py.toValue («name» : String)))])]); Py.callValueKw __f [__a0, __a1] []) | .none => Py.builtinRaise "AttributeError" "'NoneType' object has no attribute 'instrument'" | __v => Py.Value.castError "the method instrument of a value, dynamically" __v)
   return ()
-
-def Py.«gui».«bridge».«SessionBridge».«automation» [Py.Funcs] («self» : Py.Value) : Py.M (Py.Dict String Py.Value) := do
-  return (← (do let __v24 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_automation"; Py.Value.asObject __v1 ["logic.automation.AutomationStore"]); Py.«logic».«automation».«AutomationStore».«payload» __v2); let __v25 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_runner"; Py.Value.asObject __v3 ["gui.automation.AutomationRunner"]); Py.«gui».«automation».«AutomationRunner».«alive» __v4); pure ((Py.toValue (__v5 : Bool)))); pure ((Py.Dict.ofList [("running", __v6)]))); let __v26 ← (do let __v11 ← (do let __v10 ← (do let __v9 ← (do let __v8 ← (do let __v7 ← Py.getAttr «self» "_config"; (Py.fromValue __v7 : Py.M Py.«logic».«config».«AutoSEConfig»)); pure (__v8.«auto_approve»)); pure ((if __v9 then "auto" else "deny"))); pure ((Py.toValue (__v10 : String)))); pure ((Py.Dict.ofList [("unattended_approvals", __v11)]))); let __v27 ← (do let __v17 ← (do let __v16 ← (do if (← (do let __v13 ← (do let __v12 ← Py.getAttr «self» "_config"; (Py.fromValue __v12 : Py.M Py.«logic».«config».«AutoSEConfig»)); pure (__v13.«auto_approve»))) then (do let __v15 ← (do let __v14 ← Py.getAttr «self» "_config"; (Py.fromValue __v14 : Py.M Py.«logic».«config».«AutoSEConfig»)); pure (__v15.«auto_approve_authorized_by»)) else pure ""); pure ((Py.toValue (__v16 : String)))); pure ((Py.Dict.ofList [("authorized_by", __v17)]))); let __v28 ← (do let __v23 ← (do let __v22 ← (do let __v21 ← (do let __v20 ← (do let __v19 ← (do let __v18 ← Py.getAttr «self» "_automation"; Py.Value.asObject __v18 ["logic.automation.AutomationStore"]); Py.«logic».«automation».«AutomationStore».«path» __v19); Py.ext "pathlib.Path.__str__" [__v20]); (Py.fromValue __v21 : Py.M String)); pure ((Py.toValue (__v22 : String)))); pure ((Py.Dict.ofList [("file", __v23)]))); pure ((__v24 |>.update __v25 |>.update __v26 |>.update __v27 |>.update __v28))))

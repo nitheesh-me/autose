@@ -176,9 +176,9 @@ else stays a plain `InferenceError` (a connection failure never reaches this tex
 `InferenceTimeoutError`). -/
 @[dr_claim "DR-039.c1"]
 theorem parse_error_recognised (code : Nat) (body : List String) :
-    (Retry.contains body ["xml syntax error", "tool call", "parsing tool", "parse tool"] = true →
+    (Retry.unparsedToolCall body = true →
       Retry.classifyOllama code body = .malformedToolCall) ∧
-    (Retry.contains body ["xml syntax error", "tool call", "parsing tool", "parse tool"] = false →
+    (Retry.unparsedToolCall body = false →
       code ∈ Retry.contextCodes →
       Retry.contains body ["context", "num_ctx", "too long", "exceed"] = true →
       Retry.perMinute code body = false →

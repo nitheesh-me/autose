@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-10-17
 - **Decision owners:** AutoSE maintainers
-- **Scope:** `MalformedToolCallError` in `src/logic/errors.py`; its detection in `src/logic/inference/ollama_chat.py` and, for a reply that keeps repeating itself, in `src/logic/inference/openai_compatible.py` (DR-084); the bounded retry in `src/logic/common/agent.py`; the `tool_call_malformed` event and its line in the dashboard and in the terminal (`src/tui/activity.py`). Builds on DR-019 (nudge a silent turn instead of restarting the stage) and DR-035 (Ollama's native endpoint). Amended for the terminal's line, its reason row and the stop panel after it (`src/tui/render.py`) (#110).
+- **Scope:** `MalformedToolCallError` in `src/logic/errors.py`; its detection in `src/logic/inference/ollama_chat.py` and `src/logic/inference/openai_compatible.py` and, for a reply that keeps repeating itself, in `src/logic/inference/openai_compatible.py` (DR-084); the bounded retry in `src/logic/common/agent.py`; the `tool_call_malformed` event and its line in the dashboard and in the terminal (`src/tui/activity.py`). Builds on DR-019 (nudge a silent turn instead of restarting the stage) and DR-035 (Ollama's native endpoint). Amended for the terminal's line, its reason row and the stop panel after it (`src/tui/render.py`) (#110).
 
 ## Context
 
@@ -35,8 +35,8 @@ same treatment and had none.
   `tool_call_malformed` (stage, round, attempt, the error), and runs the next
   round in the same call — keeping everything the stage has gathered, as DR-019
   does for a silent turn.
-- At most three retries per stage call (`_MAX_MALFORMED_TOOL_CALLS`). A fourth
-  malformed call re-raises: a model that keeps writing calls the runtime cannot
+- At most three retries in a row (`_MAX_MALFORMED_TOOL_CALLS`). A fourth
+  malformed call in a row re-raises: a model that keeps writing calls the runtime cannot
   read is not going to be talked out of it, and DR-009 forbids hiding that.
 - The dashboard shows each retry as an activity line, so a run that recovered
   still says it had to.

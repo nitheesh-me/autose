@@ -3,297 +3,248 @@ import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
 import PyExtracted.Src.Logic.Common.Cancel
+import PyExtracted.Src.Logic.Common.Environment
 import PyExtracted.Src.Logic.Common.Memory
-import PyExtracted.Src.Logic.Inference.Base
-import PyExtracted.Src.Logic.Inference.Ollama_chat
-import PyExtracted.Src.Logic.Inference.Types
+import PyExtracted.Src.Logic.Common.Sandbox
+import PyExtracted.Src.Logic.Common.Tools.Invisible
+import PyExtracted.Src.Logic.Common.Workspace
+import PyExtracted.Src.Logic.Credentials
 import PyExtracted.Src.Logic.Limits
 import PyExtracted.Src.Logic.Settings
-import PyExtracted.Src.Logic.Tiers
+import PyExtracted.Src.Tui.Keys
+import PyExtracted.Src.Tui.Theme
+import PyExtracted.Src.Gui.Automation.Part00
+import PyExtracted.Src.Gui.Automation.Part01
 import PyExtracted.Src.Gui.Automation.Part04
-import PyExtracted.Src.Gui.Automation.Part05
+import PyExtracted.Src.Gui.Automation.Part06
+import PyExtracted.Src.Gui.Automation.Part10
+import PyExtracted.Src.Gui.Automation.Part13
 import PyExtracted.Src.Gui.Automation.Part14
-import PyExtracted.Src.Gui.Automation.Part17
+import PyExtracted.Src.Gui.Automation.Part15
 import PyExtracted.Src.Gui.Automation.Part18
+import PyExtracted.Src.Gui.Automation.Part21
+import PyExtracted.Src.Gui.Automation.Part23
+import PyExtracted.Src.Gui.Automation.Part26
 import PyExtracted.Src.Gui.Automation.Part29
-import PyExtracted.Src.Gui.Automation.Part39
-import PyExtracted.Src.Gui.Automation.Part45
+import PyExtracted.Src.Gui.Automation.Part30
+import PyExtracted.Src.Gui.Automation.Part35
+import PyExtracted.Src.Gui.Automation.Part36
+import PyExtracted.Src.Gui.Automation.Part40
+import PyExtracted.Src.Gui.Automation.Part43
+import PyExtracted.Src.Gui.Automation.Part44
+import PyExtracted.Src.Gui.Automation.Part47
+import PyExtracted.Src.Gui.Automation.Part48
+import PyExtracted.Src.Gui.Automation.Part49
 import PyExtracted.Src.Gui.Automation.Part50
+import PyExtracted.Src.Gui.Automation.Part54
 import PyExtracted.Src.Gui.Automation.Part55
-import PyExtracted.Src.Gui.Automation.Part58
+import PyExtracted.Src.Gui.Automation.Part56
+import PyExtracted.Src.Gui.Automation.Part59
 import PyExtracted.Src.Gui.Automation.Part64
+import PyExtracted.Src.Gui.Automation.Part65
+import PyExtracted.Src.Gui.Automation.Part67
 import PyExtracted.Src.Gui.Automation.Part68
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
--- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.prompt_overrides, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
-def Py.«logic».«common».«agent».«BaseAgent».«_iterate» [Py.Funcs] («self» : Py.Value) («prompt» : String) («session_context» : (Option (List (Py.Dict Py.Value Py.Value)))) («holder» : Py.Value) («stream» : Bool) : Py.Gen String :=
-  ⟨fun {β} (__k : String → β → Py.M (ForInStep β)) (__b : β) => do
-  let mut __acc := __b
-  let mut «holder» := «holder»
-  let mut «memory» : Py.Value := default
-  let mut «usage» : Py.«logic».«inference».«types».«Usage» := default
-  let mut «metrics» : (List Py.«logic».«common».«context».«ContextMetrics») := default
-  let mut «nudges» : Int := default
-  let mut «changes_made» : Int := default
-  let mut «change_nudges» : Int := default
-  let mut «truncation_reported» : Bool := default
-  let mut «repeat_counts» : Py.Value := default
-  let mut «one_line_streak» : Int := default
-  let mut «seen_results» : Py.Value := default
-  let mut «read_coverage» : Py.Value := default
-  let mut «file_versions» : Py.Value := default
-  let mut «written_contents» : Py.Value := default
-  let mut «copy_names» : Py.Value := default
-  let mut «failed_writes» : (Py.Dict (String × String) Int) := default
-  let mut «failed_on» : Py.Value := default
-  let mut «stalled_rounds» : Int := default
-  let mut «patient_waits» : Int := default
-  let mut «evicting_rounds» : Int := default
-  let mut «last_metrics» : (Option Py.«logic».«common».«context».«ContextMetrics») := default
-  let mut «malformed_calls» : Int := default
-  let mut «counted_rounds» : Int := default
-  let mut «round_number» : Int := default
-  let mut «prepared» : Py.«logic».«common».«context».«PreparedRequest» := default
-  let mut «completion» : Py.«logic».«inference».«types».«CompletionResult» := default
-  let mut «detail» : String := default
-  let mut «metrics_now» : (Option Py.«logic».«common».«context».«ContextMetrics») := default
-  let mut «out_of_room» : Bool := default
-  let mut «gathered» : Bool := default
-  let mut «cap» : (Option Int) := default
-  let mut «hit_output_cap» : Bool := default
-  let mut «progressed» : Bool := default
-  let mut «repeated_write_stop» : (Option String) := default
-  let mut «repeated» : (Option String) := default
-  let mut «result» : Py.Value := default
-  let mut «write_key» : (Option (String × String)) := default
-  let mut «sends» : Int := default
-  let mut «path» : Py.Value := default
-  let mut «state» : String := default
-  let mut «evidence» : String := default
-  let mut «thrashing» : Bool := default
-  let mut «notice» : String := default
-  let mut «forced» : (Option Py.«logic».«inference».«types».«CompletionResult») := default
-  «memory» := (← (do let __o ← Py.alloc "logic.common.memory.AgentMemory"; let _ ← Py.«logic».«common».«memory».«AgentMemory».«__init__» __o; pure __o))
-  let _ ← (do let __c1 ← (do let __o := «self»; match Py.Value.typeName __o with | "logic.common.agent.BaseAgent" => Py.«logic».«common».«agent».«BaseAgent».«system_prompt» __o | "logic.workflows.spark.SparkAgent" => Py.«logic».«workflows».«spark».«SparkAgent».«system_prompt» __o | "logic.workflows.stages.StageAgent" => Py.«logic».«workflows».«stages».«StageAgent».«system_prompt» __o | _ => Py.builtinRaise "TypeError" "no class of logic.common.agent.BaseAgent"); Py.«logic».«common».«memory».«AgentMemory».«seed» «memory» __c1 «session_context» : Py.M Unit)
-  let _ ← (do let __v2 ← Py.«logic».«common».«agent».«BaseAgent».«_with_stage_rules» «self» «prompt»; Py.«logic».«common».«memory».«AgentMemory».«add_user» «memory» __v2)
-  «usage» := ({ «prompt_tokens» := 0, «completion_tokens» := 0 } : Py.«logic».«inference».«types».«Usage»)
-  «metrics» := []
-  «nudges» := 0
-  «changes_made» := 0
-  «change_nudges» := 0
-  «truncation_reported» := false
-  «repeat_counts» := (← Py.box "builtins.dict" (Py.toValue ((Py.Dict.ofList []) : (Py.Dict (String × String) Int))))
-  «one_line_streak» := 0
-  «seen_results» := (← Py.box "builtins.set" (Py.toValue ([] : (List String))))
-  «read_coverage» := (← Py.box "builtins.dict" (Py.toValue ((Py.Dict.ofList []) : (Py.Dict String (List (Int × Int))))))
-  «file_versions» := (← Py.box "builtins.dict" (Py.toValue ((Py.Dict.ofList []) : (Py.Dict String (List String)))))
-  «written_contents» := (← Py.box "builtins.dict" (Py.toValue ((Py.Dict.ofList []) : (Py.Dict String String))))
-  «copy_names» := (← Py.box "builtins.dict" (Py.toValue ((Py.Dict.ofList []) : (Py.Dict String String))))
-  «failed_writes» := (Py.Dict.ofList [])
-  «failed_on» := (← Py.box "builtins.dict" (Py.toValue ((Py.Dict.ofList []) : (Py.Dict (String × String) String))))
-  «stalled_rounds» := 0
-  «patient_waits» := 0
-  «evicting_rounds» := 0
-  «last_metrics» := none
-  «malformed_calls» := 0
-  «counted_rounds» := 0
-  for _ in Py.forever do
-    if !(← (do if (← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_max_tool_rounds"; (Py.fromValue __v3 : Py.M (Option Int))); pure (__v4.isNone))) then pure true else (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.getAttr «self» "_max_tool_rounds"; (Py.fromValue __v5 : Py.M (Option Int))); pure ((Py.narrow __v6))); pure (decide («counted_rounds» < __v7))))) then break
-    «counted_rounds» := («counted_rounds» + 1)
-    if (← (do let __v9 ← (do let __v8 ← Py.getAttr «self» "_cancel"; Py.Value.asObject __v8 ["logic.common.cancel.CancelToken", "logic.workflows.staged._StageStop"]); Py.«logic».«common».«cancel».«CancelToken».«requested» __v9)) then
-      let _ ← (do let __v11 ← (do let __v10 ← Py.«logic».«common».«agent».«BaseAgent».«_cancelled» «self» «memory» «usage» «metrics»; pure ((Py.toValue (__v10 : Py.«logic».«common».«agent».«AgentResult»)))); Py.cSetItem «holder» (Py.toValue ("result" : String)) __v11)
-      return __acc
-    «round_number» := (← Py.«logic».«common».«memory».«AgentMemory».«begin_round» «memory»)
-    «prepared» := (← (do let __p19 ← (do let __v12 ← Py.getAttr «self» "_budget"; Py.Value.asObject __v12 ["logic.common.context.ContextBudget"]); let __c14 ← (do let __v13 ← Py.getAttr «memory» "messages"; (Py.fromValue __v13 : Py.M (List (Py.Dict Py.Value Py.Value)))); let __c16 ← (do let __v15 ← Py.getAttr «self» "_tools_schema"; (Py.fromValue __v15 : Py.M (List (Py.Dict Py.Value Py.Value)))); let __c18 ← (do let __v17 ← Py.getAttr «memory» "request_index"; (Py.fromValue __v17 : Py.M (Option Int))); Py.«logic».«common».«context».«ContextBudget».«prepare» __p19 __c14 (some __c16) __c18 : Py.M Py.«logic».«common».«context».«PreparedRequest»))
-    if «prepared».«metrics».isSome then
-      «metrics» := «metrics» ++ [(Py.narrow «prepared».«metrics»)]
-      «last_metrics» := (some (Py.narrow «prepared».«metrics»))
-      if (← (do let __v20 ← Py.«logic».«common».«context».«ContextMetrics».«dropped_message_count» (Py.narrow «prepared».«metrics»); Py.__bool__ __v20)) then
-        «evicting_rounds» := («evicting_rounds» + 1)
-    try
-      if «stream» then
-        try
-          match ← ((Py.«logic».«common».«agent».«BaseAgent».«_stream_round» «self» «prepared».«messages»)).run __k __acc with
-            | .stopped __r => return __r
-            | .finished __r __yv23 =>
-              __acc := __r
-              «completion» := __yv23
-        catch __e22 =>
-          if __e22.isa "_RoundCancelled" then
-            let _ ← (do let __v25 ← (do let __v24 ← Py.«logic».«common».«agent».«BaseAgent».«_cancelled» «self» «memory» «usage» «metrics»; pure ((Py.toValue (__v24 : Py.«logic».«common».«agent».«AgentResult»)))); Py.cSetItem «holder» (Py.toValue ("result" : String)) __v25)
-            return __acc
-          else
-            throw __e22
-      else
-        «completion» := (← (do let __o := (← Py.getAttr «self» "_model"); match Py.Value.typeName __o with | "logic.inference.ollama_chat.OllamaChatModel" | "logic.inference.openai_compatible.OpenAICompatibleChatModel" => (do let __c27 ← (do let __v26 ← Py.getAttr «self» "_tools_schema"; (Py.fromValue __v26 : Py.M (List (Py.Dict Py.Value Py.Value)))); let __c30 ← (do let __v29 ← (do let __v28 ← Py.getAttr «self» "_budget"; Py.Value.asObject __v28 ["logic.common.context.ContextBudget"]); Py.«logic».«common».«context».«ContextBudget».«max_output_tokens» __v29); Py.«logic».«inference».«openai_compatible».«OpenAICompatibleChatModel».«complete» __o «prepared».«messages» (some __c27) __c30 none : Py.M Py.«logic».«inference».«types».«CompletionResult») | _ => (do let __v38 ← (do let __v36 ← (do let __v34 ← (do let __v31 ← Py.getAttr «self» "_tools_schema"; (Py.fromValue __v31 : Py.M (List (Py.Dict Py.Value Py.Value)))); pure ((Py.toValue (__v34 : (List (Py.Dict Py.Value Py.Value)))))); let __v37 ← (do let __v35 ← (do let __v33 ← (do let __v32 ← Py.getAttr «self» "_budget"; Py.Value.asObject __v32 ["logic.common.context.ContextBudget"]); Py.«logic».«common».«context».«ContextBudget».«max_output_tokens» __v33); pure ((Py.toValue (__v35 : (Option Int))))); Py.ext "logic.inference.base.ChatModel.complete" [__o, (Py.toValue («prepared».«messages» : (List (Py.Dict Py.Value Py.Value)))), (Py.Value.dict [(Py.Value.str "tools", __v36), (Py.Value.str "max_output_tokens", __v37)])]); (Py.fromValue __v38 : Py.M Py.«logic».«inference».«types».«CompletionResult»))))
-    catch __e21 =>
-      if __e21.isa "MalformedToolCallError" then
-        let «exc» := __e21
-        if (← (do let __v40 ← (do let __v39 ← Py.«logic».«settings».«setting» "agent.max_malformed_tool_calls" (Py.toValue (Py.«logic».«common».«agent».«_MAX_MALFORMED_TOOL_CALLS» : Int)) (Py.toValue (Py.«logic».«settings».«DEFAULT» : Py.«logic».«settings».«Default»)); (Py.fromValue __v39 : Py.M Int)); pure (decide («malformed_calls» ≥ __v40)))) then
-          throw __e21
-        «malformed_calls» := («malformed_calls» + 1)
-        «detail» := (Py.Str.slice (Py.Str.join " " (Py.Str.splitWs «exc».msg)) none (some 240))
-        let _ ← (do let __v41 ← Py.Str.formatWith Py.«logic».«common».«agent».«_MALFORMED_TOOL_CALL_NUDGE» ([]) ([("error", (Py.toValue («detail» : String)))]); Py.«logic».«common».«memory».«AgentMemory».«add_user» «memory» __v41)
-        let _ ← (do let __c43 ← (do let __v42 ← (do let __o := «self»; match Py.Value.typeName __o with | "logic.common.agent.BaseAgent" => Py.getAttrOr __o "name" (Py.toValue ("agent" : String)) | "logic.workflows.spark.SparkAgent" => Py.getAttrOr __o "name" (Py.toValue (Py.«logic».«tiers».«SPARK» : String)) | "logic.workflows.stages.StageAgent" => Py.getAttrOr __o "name" (Py.toValue ("agent" : String)) | _ => Py.getAttr __o "name"); (Py.fromValue __v42 : Py.M String)); let __c45 ← (do let __v44 ← Py.Exc.attr «exc» "reason"; (Py.fromValue __v44 : Py.M String)); Py.«logic».«common».«agent».«BaseAgent».«_emit» «self» "tool_call_malformed" «detail» (Py.Dict.ofList [("stage", (Py.toValue (__c43 : String))), ("round", (Py.toValue («round_number» : Int))), ("attempt", (Py.toValue («malformed_calls» : Int))), ("reason", (Py.toValue (__c45 : String)))]) : Py.M Unit)
-        «counted_rounds» := («counted_rounds» - 1)
-        continue
-      else
-        throw __e21
-    «usage» := (← Py.«logic».«common».«agent».«_add_usage» «usage» «completion».«usage»)
-    let _ ← (do let __c47 ← (do let __v46 ← (do let __o := «self»; match Py.Value.typeName __o with | "logic.common.agent.BaseAgent" => Py.getAttrOr __o "name" (Py.toValue ("agent" : String)) | "logic.workflows.spark.SparkAgent" => Py.getAttrOr __o "name" (Py.toValue (Py.«logic».«tiers».«SPARK» : String)) | "logic.workflows.stages.StageAgent" => Py.getAttrOr __o "name" (Py.toValue ("agent" : String)) | _ => Py.getAttr __o "name"); (Py.fromValue __v46 : Py.M String)); Py.«logic».«common».«agent».«BaseAgent».«_emit» «self» "round_usage" "" (Py.Dict.ofList [("stage", (Py.toValue (__c47 : String))), ("round", (Py.toValue («round_number» : Int))), ("prompt_tokens", (Py.toValue («completion».«usage».«prompt_tokens» : Int))), ("completion_tokens", (Py.toValue («completion».«usage».«completion_tokens» : Int))), ("estimated_input_tokens", (Py.toValue ((if «prepared».«metrics».isSome then (Py.narrow «prepared».«metrics»).«estimated_input_tokens» else 0) : Int))), ("context_limit", (Py.toValue ((if «prepared».«metrics».isSome then (Py.narrow «prepared».«metrics»).«context_limit» else none) : (Option Int))))]) : Py.M Unit)
-    if (← (do if (!«truncation_reported») then Py.«logic».«common».«agent».«_looks_truncated» «prepared».«metrics» «completion».«usage» else pure false)) then
-      «truncation_reported» := true
-      «metrics_now» := «prepared».«metrics»
-      if !«metrics_now».isSome then
-        Py.builtinRaise "AssertionError" ""
-      let _ ← Py.«logic».«common».«agent».«BaseAgent».«_emit» «self» "context_truncated_by_runtime" "the runtime processed far fewer input tokens than were sent — it is serving a smaller context window than it reported, and silently dropped the earliest messages (which include the system prompt)" (Py.Dict.ofList [("estimated_input_tokens", (Py.toValue ((Py.narrow «metrics_now»).«estimated_input_tokens» : Int))), ("reported_prompt_tokens", (Py.toValue («completion».«usage».«prompt_tokens» : Int))), ("context_limit", (Py.toValue ((Py.narrow «metrics_now»).«context_limit» : (Option Int))))])
-    if (← (do let __v48 ← Py.__bool__ «completion».«reasoning»; pure ((__v48 && (!«stream»))))) then
-      let _ ← (do let __c50 ← (do let __v49 ← (do let __o := «self»; match Py.Value.typeName __o with | "logic.common.agent.BaseAgent" => Py.getAttrOr __o "name" (Py.toValue ("agent" : String)) | "logic.workflows.spark.SparkAgent" => Py.getAttrOr __o "name" (Py.toValue (Py.«logic».«tiers».«SPARK» : String)) | "logic.workflows.stages.StageAgent" => Py.getAttrOr __o "name" (Py.toValue ("agent" : String)) | _ => Py.getAttr __o "name"); (Py.fromValue __v49 : Py.M String)); Py.«logic».«common».«agent».«BaseAgent».«_emit» «self» "agent_reasoning" «completion».«reasoning» (Py.Dict.ofList [("stage", (Py.toValue (__c50 : String))), ("round", (Py.toValue («round_number» : Int)))]) : Py.M Unit)
-    «completion» := (← Py.«logic».«common».«agent».«BaseAgent».«_recover_text_tool_call» «self» «completion»)
-    if (← (do let __v51 ← Py.«logic».«inference».«types».«CompletionResult».«has_tool_calls» «completion»; pure ((!__v51)))) then
-      «out_of_room» := (← (do if (← Py.«logic».«inference».«types».«CompletionResult».«is_empty» «completion») then Py.__eq__ «completion».«finish_reason» "length" else pure false))
-      if (← (do if (← Py.«logic».«inference».«types».«CompletionResult».«is_empty» «completion») then (do if (!«out_of_room») then (do if (← (do let __v54 ← (do let __v53 ← (do let __v52 ← Py.getAttr «memory» "last_content"; (Py.fromValue __v52 : Py.M String)); Py.__bool__ __v53); pure ((!__v54)))) then (do if (← (do let __v56 ← (do let __v55 ← Py.getAttr «self» "_max_empty_turn_nudges"; (Py.fromValue __v55 : Py.M (Option Int))); pure (__v56.isNone))) then pure true else (do let __v59 ← (do let __v58 ← (do let __v57 ← Py.getAttr «self» "_max_empty_turn_nudges"; (Py.fromValue __v57 : Py.M (Option Int))); pure ((Py.narrow __v58))); pure (decide («nudges» < __v59)))) else pure false) else pure false) else pure false)) then
-        «nudges» := («nudges» + 1)
-        «gathered» := (← (do let __v61 ← (do let __v60 ← Py.getAttr «memory» "tool_call_count"; (Py.fromValue __v60 : Py.M Int)); pure (decide (__v61 > 0))))
-        let _ ← Py.«logic».«common».«memory».«AgentMemory».«add_user» «memory» (if «gathered» then Py.«logic».«common».«agent».«_NUDGE_AFTER_TOOLS» else Py.«logic».«common».«agent».«_NUDGE_BEFORE_TOOLS»)
-        let _ ← (do let __c63 ← (do let __v62 ← (do let __o := «self»; match Py.Value.typeName __o with | "logic.common.agent.BaseAgent" => Py.getAttrOr __o "name" (Py.toValue ("agent" : String)) | "logic.workflows.spark.SparkAgent" => Py.getAttrOr __o "name" (Py.toValue (Py.«logic».«tiers».«SPARK» : String)) | "logic.workflows.stages.StageAgent" => Py.getAttrOr __o "name" (Py.toValue ("agent" : String)) | _ => Py.getAttr __o "name"); (Py.fromValue __v62 : Py.M String)); Py.«logic».«common».«agent».«BaseAgent».«_emit» «self» "agent_nudged" (if (!«gathered») then "asked to continue" else "asked for the final answer") (Py.Dict.ofList [("stage", (Py.toValue (__c63 : String))), ("cause", (Py.toValue ("quiet" : String))), ("attempt", (Py.toValue («nudges» : Int))), ("gathered_evidence", (Py.toValue («gathered» : Bool))), ("finish_reason", (Py.toValue («completion».«finish_reason» : String)))]) : Py.M Unit)
-        continue
-      if (← (do if (← (do let __v64 ← Py.getAttrOr «self» "requires_changes" (Py.toValue (false : Bool)); (Py.fromValue __v64 : Py.M Bool))) then (do if (!«out_of_room») then (do if (← (do let __v65 ← Py.«logic».«inference».«types».«CompletionResult».«is_empty» «completion»; pure ((!__v65)))) then (do if (← Py.__eq__ «changes_made» 0) then (do let __v67 ← (do let __v66 ← Py.«logic».«settings».«setting» "agent.max_no_change_nudges" (Py.toValue (Py.«logic».«common».«agent».«_MAX_NO_CHANGE_NUDGES» : Int)) (Py.toValue (Py.«logic».«settings».«DEFAULT» : Py.«logic».«settings».«Default»)); (Py.fromValue __v66 : Py.M Int)); pure (decide («change_nudges» < __v67))) else pure false) else pure false) else pure false) else pure false)) then
-        «change_nudges» := («change_nudges» + 1)
-        if (← Py.__bool__ «completion».«content») then
-          let _ ← (do let __v68 ← Py.«logic».«inference».«types».«CompletionResult».«to_message» «completion»; Py.«logic».«common».«memory».«AgentMemory».«add_assistant» «memory» __v68)
-        let _ ← Py.«logic».«common».«memory».«AgentMemory».«add_user» «memory» Py.«logic».«common».«agent».«_NUDGE_NO_CHANGES»
-        let _ ← (do let __c70 ← (do let __v69 ← (do let __o := «self»; match Py.Value.typeName __o with | "logic.common.agent.BaseAgent" => Py.getAttrOr __o "name" (Py.toValue ("agent" : String)) | "logic.workflows.spark.SparkAgent" => Py.getAttrOr __o "name" (Py.toValue (Py.«logic».«tiers».«SPARK» : String)) | "logic.workflows.stages.StageAgent" => Py.getAttrOr __o "name" (Py.toValue ("agent" : String)) | _ => Py.getAttr __o "name"); (Py.fromValue __v69 : Py.M String)); Py.«logic».«common».«agent».«BaseAgent».«_emit» «self» "agent_nudged" "asked to make the changes; none were made" (Py.Dict.ofList [("stage", (Py.toValue (__c70 : String))), ("cause", (Py.toValue ("no_changes" : String))), ("attempt", (Py.toValue («change_nudges» : Int)))]) : Py.M Unit)
-        continue
-      let _ ← (do let __v77 ← (do let __v76 ← (do let __v73 ← (do if (← Py.__bool__ (Py.Str.strip «completion».«content»)) then pure «completion».«content» else (do let __v71 ← Py.getAttr «memory» "last_content"; (Py.fromValue __v71 : Py.M String))); let __v74 ← Py.«logic».«common».«agent».«BaseAgent».«_final_stop_reason» «completion» «memory»; let __v75 ← (do let __v72 ← Py.getAttr «memory» "tool_call_count"; (Py.fromValue __v72 : Py.M Int)); pure (({ «content» := __v73, «stop_reason» := __v74, «rounds» := «round_number», «tool_calls» := __v75, «usage» := «usage», «context_metrics» := «metrics» } : Py.«logic».«common».«agent».«AgentResult»))); pure ((Py.toValue (__v76 : Py.«logic».«common».«agent».«AgentResult»)))); Py.cSetItem «holder» (Py.toValue ("result" : String)) __v77)
-      return __acc
-    let _ ← (do let __v78 ← Py.«logic».«inference».«types».«CompletionResult».«to_message» «completion»; Py.«logic».«common».«memory».«AgentMemory».«add_assistant» «memory» __v78)
-    «cap» := (← (do let __v80 ← (do let __v79 ← Py.getAttr «self» "_budget"; Py.Value.asObject __v79 ["logic.common.context.ContextBudget"]); Py.«logic».«common».«context».«ContextBudget».«max_output_tokens» __v80))
-    «hit_output_cap» := (← (do if (← Py.__eq__ «completion».«finish_reason» "length") then pure true else (do let __v81 ← Py.__bool__ «cap»; pure ((__v81 && (decide («completion».«usage».«completion_tokens» ≥ (Py.narrow «cap»))))))))
-    «progressed» := false
-    «repeated_write_stop» := none
-    for «call» in «completion».«tool_calls» do
-      if (← (do let __v83 ← (do let __v82 ← Py.getAttr «self» "_cancel"; Py.Value.asObject __v82 ["logic.common.cancel.CancelToken", "logic.workflows.staged._StageStop"]); Py.«logic».«common».«cancel».«CancelToken».«requested» __v83)) then
-        return (← Py.Value.castError "code the type checker finds unreachable" Py.Value.none)
-      if (([("write_file", "edit_file").1, ("write_file", "edit_file").2].contains «call».«name») && «hit_output_cap») then
-        let _ ← Py.«logic».«common».«memory».«AgentMemory».«add_tool_result» «memory» «call».«id» Py.«logic».«common».«agent».«_CUT_OFF_WRITE_NOTICE»
-        continue
-      if ((!(Py.«logic».«common».«tools».«READ_ONLY_TOOL_NAMES».contains «call».«name»)) && (!([("write_file", "edit_file").1, ("write_file", "edit_file").2].contains «call».«name»))) then
-        «repeated» := (← (do if (← Py.__eq__ «call».«name» "process_output") then pure none else (do let __c84 ← (do let __v ← Py.deref «repeat_counts»; (Py.fromValue __v : Py.M (Py.Dict (String × String) Int))); Py.«logic».«common».«agent».«BaseAgent».«_check_repeated_call» «self» «call» «repeat_counts» : Py.M (Option String))))
-        if «repeated».isSome then
-          let _ ← Py.«logic».«common».«memory».«AgentMemory».«add_tool_result» «memory» «call».«id» (Py.narrow «repeated»)
-          continue
-        «result» := (← (do let __v86 ← (do let __v85 ← Py.getAttr «self» "_executor"; Py.Value.asObject __v85 ["logic.common.execution.ToolExecutor"]); Py.«logic».«common».«execution».«ToolExecutor».«execute» __v86 «call»))
-        let _ ← (do let __c88 ← (do let __v87 ← Py.getAttr «result» "content"; (Py.fromValue __v87 : Py.M String)); Py.«logic».«common».«memory».«AgentMemory».«add_tool_result» «memory» «call».«id» __c88 : Py.M Unit)
-        if (← Py.«logic».«common».«agent».«_may_have_changed_files» «call» «result») then
-          «failed_writes» := Py.Dict.empty
-          let _ ← Py.cClear «failed_on»
-        if (← (do let __c90 ← (do let __v89 ← Py.getAttr «result» "content"; (Py.fromValue __v89 : Py.M String)); let __c91 ← (do let __v ← Py.deref «seen_results»; (Py.fromValue __v : Py.M (List String))); let __c92 ← (do let __v ← Py.deref «copy_names»; (Py.fromValue __v : Py.M (Py.Dict String String))); Py.«logic».«common».«agent».«BaseAgent».«_is_new_evidence» «self» «call» __c90 «seen_results» (some __c92) : Py.M Bool)) then
-          «progressed» := true
-        else
-          if (← (do if (← Py.__eq__ «call».«name» "process_output") then (do if (← (do let __v94 ← (do let __v93 ← Py.getAttr «result» "content"; (Py.fromValue __v93 : Py.M String)); pure ((Py.Str.contains __v94 Py.«logic».«common».«tools».«background».«STILL_WORKING»)))) then (do let __v96 ← (do let __v95 ← Py.«logic».«settings».«setting» "agent.max_patient_waits" (Py.toValue (Py.«logic».«common».«agent».«_MAX_PATIENT_WAITS» : Int)) (Py.toValue (Py.«logic».«settings».«DEFAULT» : Py.«logic».«settings».«Default»)); (Py.fromValue __v95 : Py.M Int)); pure (decide («patient_waits» < __v96))) else pure false) else pure false)) then
-            «patient_waits» := («patient_waits» + 1)
-            «progressed» := true
-        continue
-      if !(Py.«logic».«common».«tools».«READ_ONLY_TOOL_NAMES».contains «call».«name») then
-        «write_key» := (← Py.«logic».«common».«agent».«BaseAgent».«_repeat_key» «call»)
-        «sends» := (← (do let __v97 ← Py.__bool__ «write_key»; pure ((if __v97 then («failed_writes».getD (Py.narrow «write_key») 0) else 0))))
-        if (← (do if «write_key».isSome then (do if (← Py.__bool__ «sends») then (do let __v99 ← (do let __v98 ← (do let __v ← Py.deref «failed_on»; (Py.fromValue __v : Py.M (Py.Dict (String × String) String))); pure ((__v98.get? (Py.narrow «write_key»)))); let __v100 ← Py.«logic».«common».«agent».«BaseAgent».«_file_state» «self» «call»; pure (!(← Py.__eq__ __v99 (some __v100)))) else pure false) else pure false)) then
-          let __dk101 := (Py.narrow «write_key»)
-          if !(«failed_writes».contains __dk101) then
-            Py.builtinRaise "KeyError" (Py.Value.pyRepr (Py.toValue __dk101))
-          «failed_writes» := «failed_writes».erase __dk101
-          let _ ← (do let __v103 ← (do let __v102 ← Py.cPop «failed_on» (some (Py.toValue ((Py.narrow «write_key») : (String × String)))) (some (Py.toValue (() : Unit))); Py.deref __v102); (Py.fromValue __v103 : Py.M (Option String)))
-          «sends» := 0
-        if (← Py.__bool__ «sends») then
-          «sends» := («sends» + 1)
-          if !«write_key».isSome then
-            Py.builtinRaise "AssertionError" ""
-          «failed_writes» := «failed_writes».set (Py.narrow «write_key») «sends»
-          «path» := («call».«arguments».getD "path" (Py.toValue ("" : String)))
-          let _ ← (do let __c105 ← (do let __v104 ← Py.Value.strM «path»; pure (("refused a repeat of a failed " ++ «call».«name» ++ " on " ++ __v104))); let __c107 ← (do let __v106 ← (do let __o := «self»; match Py.Value.typeName __o with | "logic.common.agent.BaseAgent" => Py.getAttrOr __o "name" (Py.toValue ("agent" : String)) | "logic.workflows.spark.SparkAgent" => Py.getAttrOr __o "name" (Py.toValue (Py.«logic».«tiers».«SPARK» : String)) | "logic.workflows.stages.StageAgent" => Py.getAttrOr __o "name" (Py.toValue ("agent" : String)) | _ => Py.getAttr __o "name"); (Py.fromValue __v106 : Py.M String)); Py.«logic».«common».«agent».«BaseAgent».«_emit» «self» "tool_call_repeated" __c105 (Py.Dict.ofList [("stage", (Py.toValue (__c107 : String))), ("tool", (Py.toValue («call».«name» : String))), ("path", «path»), ("count", (Py.toValue («sends» : Int)))]) : Py.M Unit)
-          let _ ← (do let __c108 ← Py.Str.formatWith Py.«logic».«common».«agent».«_REPEATED_FAILED_WRITE_NOTICE» ([]) ([("tool", (Py.toValue («call».«name» : String)))] ++ [("path", «path»)]); Py.«logic».«common».«memory».«AgentMemory».«add_tool_result» «memory» «call».«id» __c108 : Py.M Unit)
-          if (← (do let __v110 ← (do let __v109 ← Py.«logic».«settings».«setting» "agent.max_sends_of_a_failed_write" (Py.toValue (Py.«logic».«common».«agent».«_MAX_SENDS_OF_A_FAILED_WRITE» : Int)) (Py.toValue (Py.«logic».«settings».«DEFAULT» : Py.«logic».«settings».«Default»)); (Py.fromValue __v109 : Py.M Int)); pure (decide («sends» ≥ __v110)))) then
-            «repeated_write_stop» := (← (do let __v114 ← (do let __v113 ← (do let __v112 ← (do let __v111 ← (do let __o := «self»; match Py.Value.typeName __o with | "logic.common.agent.BaseAgent" => Py.getAttrOr __o "name" (Py.toValue ("agent" : String)) | "logic.workflows.spark.SparkAgent" => Py.getAttrOr __o "name" (Py.toValue (Py.«logic».«tiers».«SPARK» : String)) | "logic.workflows.stages.StageAgent" => Py.getAttrOr __o "name" (Py.toValue ("agent" : String)) | _ => Py.getAttr __o "name"); (Py.fromValue __v111 : Py.M String)); pure ((Py.toValue (__v112 : String)))); Py.Str.formatWith Py.«logic».«common».«agent».«_REPEATED_FAILED_WRITE_STALL» ([]) ([("name", __v113)] ++ [("tool", (Py.toValue («call».«name» : String)))] ++ [("path", «path»)] ++ [("count", (Py.toValue («sends» : Int)))])); pure ((some __v114))))
-          continue
-        «state» := (← Py.«logic».«common».«agent».«BaseAgent».«_file_state» «self» «call»)
-        «result» := (← (do let __v116 ← (do let __v115 ← Py.getAttr «self» "_executor"; Py.Value.asObject __v115 ["logic.common.execution.ToolExecutor"]); Py.«logic».«common».«execution».«ToolExecutor».«execute» __v116 «call»))
-        if (← (do if (← (do let __v117 ← Py.getAttr «result» "executed"; (Py.fromValue __v117 : Py.M Bool))) then (do if (← (do let __v120 ← (do let __v119 ← (do let __v118 ← Py.getAttr «result» "content"; (Py.fromValue __v118 : Py.M String)); Py.«logic».«common».«agent».«_is_error_result» __v119); pure ((!__v120)))) then (do let __c121 ← (do let __v ← Py.deref «file_versions»; (Py.fromValue __v : Py.M (Py.Dict String (List String)))); let __c122 ← (do let __v ← Py.deref «written_contents»; (Py.fromValue __v : Py.M (Py.Dict String String))); let __c123 ← (do let __v ← Py.deref «copy_names»; (Py.fromValue __v : Py.M (Py.Dict String String))); Py.«logic».«common».«agent».«BaseAgent».«_is_revert» «self» «call» «file_versions» «written_contents» «copy_names» : Py.M Bool) else pure false) else pure false)) then
-          let _ ← (do let __c127 ← (do let __v125 ← (do let __v124 ← Py.getAttr «result» "content"; (Py.fromValue __v124 : Py.M String)); let __v126 ← Py.Str.formatWith Py.«logic».«common».«agent».«_REVERTED_FILE_NOTICE» ([]) ([("path", («call».«arguments».getD "path" (Py.toValue ("" : String))))]); pure ((__v125 ++ __v126))); Py.«logic».«common».«memory».«AgentMemory».«add_tool_result» «memory» «call».«id» __c127 : Py.M Unit)
-          «changes_made» := («changes_made» + 1)
-          «failed_writes» := Py.Dict.empty
-          let _ ← Py.cClear «failed_on»
-          continue
-        let _ ← (do let __c129 ← (do let __v128 ← Py.getAttr «result» "content"; (Py.fromValue __v128 : Py.M String)); Py.«logic».«common».«memory».«AgentMemory».«add_tool_result» «memory» «call».«id» __c129 : Py.M Unit)
-        if (← (do if (← (do let __v131 ← (do let __v130 ← Py.getAttr «result» "executed"; (Py.fromValue __v130 : Py.M Bool)); pure ((!__v131)))) then pure true else (do let __v133 ← (do let __v132 ← Py.getAttr «result» "content"; (Py.fromValue __v132 : Py.M String)); Py.«logic».«common».«agent».«_is_error_result» __v133))) then
-          if (← (do if «write_key».isSome then (do let __v135 ← (do let __v134 ← Py.getAttr «result» "content"; (Py.fromValue __v134 : Py.M String)); Py.«logic».«common».«agent».«_is_error_result» __v135) else pure false)) then
-            «failed_writes» := «failed_writes».set (Py.narrow «write_key») 1
-            let _ ← Py.cSetItem «failed_on» (Py.toValue ((Py.narrow «write_key») : (String × String))) (Py.toValue («state» : String))
-          «evidence» := (← (do if (← (do let __v136 ← Py.getAttr «result» "executed"; (Py.fromValue __v136 : Py.M Bool))) then (do let __v137 ← Py.getAttr «result» "content"; (Py.fromValue __v137 : Py.M String)) else (do let __v139 ← (do let __v138 ← Py.getAttr «result» "content"; (Py.fromValue __v138 : Py.M String)); let __v140 ← Py.__str__ «write_key»; pure ((__v139 ++ "\n" ++ __v140)))))
-          if (← (do let __c141 ← (do let __v ← Py.deref «seen_results»; (Py.fromValue __v : Py.M (List String))); Py.«logic».«common».«agent».«BaseAgent».«_is_new_evidence» «self» «call» «evidence» «seen_results» none : Py.M Bool)) then
-            «progressed» := true
-          continue
-        «changes_made» := («changes_made» + 1)
-        «failed_writes» := Py.Dict.empty
-        let _ ← Py.cClear «failed_on»
-        let _ ← Py.cClear «repeat_counts»
-        let _ ← Py.cClear «seen_results»
-        let _ ← Py.cClear «read_coverage»
-        «one_line_streak» := 0
-        «progressed» := true
-        continue
-      «repeated» := (← (do let __c142 ← (do let __v ← Py.deref «repeat_counts»; (Py.fromValue __v : Py.M (Py.Dict (String × String) Int))); Py.«logic».«common».«agent».«BaseAgent».«_check_repeated_call» «self» «call» «repeat_counts» : Py.M (Option String)))
-      if «repeated».isSome then
-        let _ ← Py.«logic».«common».«memory».«AgentMemory».«add_tool_result» «memory» «call».«id» (Py.narrow «repeated»)
-        continue
-      if (← Py.«logic».«common».«agent».«BaseAgent».«_is_one_line_read» «call») then
-        «one_line_streak» := («one_line_streak» + 1)
-        if decide («one_line_streak» > 3) then
-          let _ ← Py.«logic».«common».«memory».«AgentMemory».«add_tool_result» «memory» «call».«id» "Refused: do not read a file one line at a time. Request a range of at least 50 lines, or write your answer now."
-          continue
-      else
-        if (← Py.__eq__ «call».«name» "read_file") then
-          «one_line_streak» := 0
-      «result» := (← (do let __v144 ← (do let __v143 ← Py.getAttr «self» "_executor"; Py.Value.asObject __v143 ["logic.common.execution.ToolExecutor"]); Py.«logic».«common».«execution».«ToolExecutor».«execute» __v144 «call»))
-      let _ ← (do let __c146 ← (do let __v145 ← Py.getAttr «result» "content"; (Py.fromValue __v145 : Py.M String)); Py.«logic».«common».«memory».«AgentMemory».«add_tool_result» «memory» «call».«id» __c146 : Py.M Unit)
-      if (← (do if (← Py.__eq__ «call».«name» "read_file") then (do let __v150 ← (do let __c148 ← (do let __v147 ← Py.getAttr «result» "content"; (Py.fromValue __v147 : Py.M String)); let __c149 ← (do let __v ← Py.deref «read_coverage»; (Py.fromValue __v : Py.M (Py.Dict String (List (Int × Int))))); Py.«logic».«common».«agent».«BaseAgent».«_adds_read_coverage» __c148 «read_coverage» : Py.M Bool); pure ((!__v150))) else pure false)) then
-        continue
-      if (← (do let __c152 ← (do let __v151 ← Py.getAttr «result» "content"; (Py.fromValue __v151 : Py.M String)); let __c153 ← (do let __v ← Py.deref «seen_results»; (Py.fromValue __v : Py.M (List String))); Py.«logic».«common».«agent».«BaseAgent».«_is_new_evidence» «self» «call» __c152 «seen_results» none : Py.M Bool)) then
-        «progressed» := true
-    if «repeated_write_stop».isNone then
-      if «progressed» then
-        «stalled_rounds» := 0
-        «evicting_rounds» := 0
-        continue
-      «stalled_rounds» := («stalled_rounds» + 1)
-      if (← (do let __v155 ← (do let __v154 ← Py.«logic».«settings».«setting» "agent.max_stalled_rounds" (Py.toValue (Py.«logic».«common».«agent».«_MAX_STALLED_ROUNDS» : Int)) (Py.toValue (Py.«logic».«settings».«DEFAULT» : Py.«logic».«settings».«Default»)); (Py.fromValue __v154 : Py.M Int)); pure (decide («stalled_rounds» < __v155)))) then
-        continue
-    «thrashing» := («repeated_write_stop».isNone && (decide («evicting_rounds» ≥ «stalled_rounds») && («last_metrics».isSome && ((Py.narrow «last_metrics»).«context_limit»).isSome)))
-    if «thrashing» then
-      if !«last_metrics».isSome then
-        Py.builtinRaise "AssertionError" ""
-      let _ ← (do let __c163 ← (do let __v160 ← (do let __v157 ← (do let __v156 ← (do let __o := «self»; match Py.Value.typeName __o with | "logic.common.agent.BaseAgent" => Py.getAttrOr __o "name" (Py.toValue ("agent" : String)) | "logic.workflows.spark.SparkAgent" => Py.getAttrOr __o "name" (Py.toValue (Py.«logic».«tiers».«SPARK» : String)) | "logic.workflows.stages.StageAgent" => Py.getAttrOr __o "name" (Py.toValue ("agent" : String)) | _ => Py.getAttr __o "name"); (Py.fromValue __v156 : Py.M String)); pure ((Py.toValue (__v157 : String)))); let __v161 ← (do let __v158 ← (do if (← Py.__bool__ ((Py.narrow «last_metrics»).«context_limit»)) then pure (Py.narrow ((Py.narrow «last_metrics»).«context_limit»)) else pure 0); pure ((Py.toValue (__v158 : Int)))); let __v162 ← (do let __v159 ← (do if (← Py.__bool__ ((Py.narrow «last_metrics»).«message_budget»)) then pure (Py.narrow ((Py.narrow «last_metrics»).«message_budget»)) else pure 0); pure ((Py.toValue (__v159 : Int)))); Py.Str.formatWith Py.«logic».«common».«agent».«_CONTEXT_THRASHING_NOTICE» ([]) ([("name", __v160)] ++ [("rounds", (Py.toValue («stalled_rounds» : Int)))] ++ [("limit", __v161)] ++ [("budget", __v162)])); let __c165 ← (do let __v164 ← (do let __o := «self»; match Py.Value.typeName __o with | "logic.common.agent.BaseAgent" => Py.getAttrOr __o "name" (Py.toValue ("agent" : String)) | "logic.workflows.spark.SparkAgent" => Py.getAttrOr __o "name" (Py.toValue (Py.«logic».«tiers».«SPARK» : String)) | "logic.workflows.stages.StageAgent" => Py.getAttrOr __o "name" (Py.toValue ("agent" : String)) | _ => Py.getAttr __o "name"); (Py.fromValue __v164 : Py.M String)); Py.«logic».«common».«agent».«BaseAgent».«_emit» «self» "agent_context_thrashing" __c163 (Py.Dict.ofList [("stage", (Py.toValue (__c165 : String))), ("round", (Py.toValue («round_number» : Int))), ("stalled_rounds", (Py.toValue («stalled_rounds» : Int))), ("context_limit", (Py.toValue ((Py.narrow «last_metrics»).«context_limit» : (Option Int)))), ("message_budget", (Py.toValue ((Py.narrow «last_metrics»).«message_budget» : (Option Int)))), ("estimated_tool_schema_tokens", (Py.toValue ((Py.narrow «last_metrics»).«estimated_tool_schema_tokens» : Int))), ("reserved_output_tokens", (Py.toValue ((Py.narrow «last_metrics»).«reserved_output_tokens» : Int)))]) : Py.M Unit)
+-- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.prompt_overrides, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
+def Py.«gui».«bridge».«SessionBridge».«process_action» [Py.Funcs] («self» : Py.Value) («action» : String) («process_id» : String) : Py.M (Py.Dict String Py.Value) := do
+  let mut «live» : Py.Value := default
+  let mut «process» : Py.Value := default
+  let mut «manager» : Py.Value := default
+  let mut «started» : Py.Value := default
+  let __t1 ← Py.Value.unpack (← Py.«gui».«bridge».«SessionBridge».«_process» «self» «process_id») 2
+  «live» := (__t1.getD 0 Py.Value.none)
+  «process» := (__t1.getD 1 Py.Value.none)
+  «manager» := (← (do let __o := (← (do let __o := «live»; match __o with | .ref "gui.bridge._Live" _ => Py.getAttr __o "session" | .record "logic.tuning.Tuning" __fs => (match __fs.lookup "session" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "session") | .ref "tui.app.App" _ => Py.getAttr __o "session" | __r@(.record _ __fs) => (match __fs.lookup "session" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'session'")) | __v@(.handle __c _) => Py.ext (__c ++ ".session") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'session'"))); match __o with | .ref "gui.bridge.SessionBridge" _ => pure (Py.methodValue __o "gui.bridge.SessionBridge.processes") | .ref "logic.common.processes.ProcessManager" _ => pure (Py.methodValue __o "logic.common.processes.ProcessManager.processes") | .ref "logic.session.Session" _ => Py.«logic».«session».«Session».«processes» __o | .record "logic.workflows.base.WorkflowRequest" __fs => (match __fs.lookup "processes" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "processes") | .record "builtins.type" [("__qualname__", .str "gui.bridge.SessionBridge")] => pure (Py.Value.record "builtins.function" [("__qualname__", Py.Value.str "gui.bridge.SessionBridge.processes")]) | .record "builtins.type" [("__qualname__", .str "logic.common.processes.ProcessManager")] => pure (Py.Value.record "builtins.function" [("__qualname__", Py.Value.str "logic.common.processes.ProcessManager.processes")]) | __r@(.record _ __fs) => (match __fs.lookup "processes" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'processes'")) | __v@(.handle __c _) => Py.ext (__c ++ ".processes") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'processes'")))
+  try
+    if (← Py.__eq__ «action» "stop") then
+      let _ ← (do let __o := «manager»; match __o with | .ref "gui.automation.AutomationRunner" _ => (do (do let __v8 ← (do Py.builtinRaise "TypeError" "stop() takes 1 positional arguments" : Py.M Unit); pure ((Py.toValue (__v8 : Unit))))) | .ref "gui.server.Dashboard" _ => (do (do let __v11 ← (do Py.builtinRaise "TypeError" "stop() takes 1 positional arguments" : Py.M Unit); pure ((Py.toValue (__v11 : Unit))))) | .ref "logic.common.processes.ProcessManager" _ => (do (do let __c13 ← (do let __o := «process»; match __o with | .ref "gui.bridge._Live" _ => (do let __v12 ← Py.«gui».«bridge».«_Live».«id» __o; pure ((Py.toValue (__v12 : String)))) | .ref "gui.bridge._Pending" _ => Py.getAttr __o "id" | .ref "gui.bridge._PlanPending" _ => Py.getAttr __o "id" | .ref "logic.automation.Schedule" _ => Py.getAttr __o "id" | .ref "logic.automation.Watcher" _ => Py.getAttr __o "id" | .ref "logic.common.processes.BackgroundProcess" _ => Py.getAttr __o "id" | .ref "logic.inference.openai_compatible._CallSlot" _ => Py.getAttr __o "id" | .record "logic.inference.types.ToolCall" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.persistence.QueuedRequest" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.persistence.SessionRecord" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.requirements.Requirement" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | __r@(.record _ __fs) => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'id'")) | __v@(.handle __c _) => Py.ext (__c ++ ".id") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'id'")); (do let __v14 ← (Py.fromValue __c13 : Py.M String); Py.«logic».«common».«processes».«ProcessManager».«stop» __o __v14 false) : Py.M Py.Value)) | .ref "tui.activity.ActivityIndicator" _ => (do (do let __v17 ← (do Py.builtinRaise "TypeError" "stop() takes 1 positional arguments" : Py.M Unit); pure ((Py.toValue (__v17 : Unit))))) | .ref "tui.keys.KeyReader" _ => (do (do let __v20 ← (do Py.builtinRaise "TypeError" "stop() takes 1 positional arguments" : Py.M Unit); pure ((Py.toValue (__v20 : Unit))))) | .handle __c _ => (do let __f ← Py.ext (__c ++ ".stop") [__o]; let __a0 ← (do let __o := «process»; match __o with | .ref "gui.bridge._Live" _ => (do let __v5 ← Py.«gui».«bridge».«_Live».«id» __o; pure ((Py.toValue (__v5 : String)))) | .ref "gui.bridge._Pending" _ => Py.getAttr __o "id" | .ref "gui.bridge._PlanPending" _ => Py.getAttr __o "id" | .ref "logic.automation.Schedule" _ => Py.getAttr __o "id" | .ref "logic.automation.Watcher" _ => Py.getAttr __o "id" | .ref "logic.common.processes.BackgroundProcess" _ => Py.getAttr __o "id" | .ref "logic.inference.openai_compatible._CallSlot" _ => Py.getAttr __o "id" | .record "logic.inference.types.ToolCall" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.persistence.QueuedRequest" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.persistence.SessionRecord" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.requirements.Requirement" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | __r@(.record _ __fs) => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'id'")) | __v@(.handle __c _) => Py.ext (__c ++ ".id") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'id'")); let __a1 := (Py.toValue (false : Bool)); Py.callValueKw __f [__a0] [("wait", __a1)]) | .none => Py.builtinRaise "AttributeError" "'NoneType' object has no attribute 'stop'" | __v => Py.Value.castError "the method stop of a value, dynamically" __v)
     else
-      if «repeated_write_stop».isSome then
-        let _ ← (do let __c167 ← (do let __v166 ← (do let __o := «self»; match Py.Value.typeName __o with | "logic.common.agent.BaseAgent" => Py.getAttrOr __o "name" (Py.toValue ("agent" : String)) | "logic.workflows.spark.SparkAgent" => Py.getAttrOr __o "name" (Py.toValue (Py.«logic».«tiers».«SPARK» : String)) | "logic.workflows.stages.StageAgent" => Py.getAttrOr __o "name" (Py.toValue ("agent" : String)) | _ => Py.getAttr __o "name"); (Py.fromValue __v166 : Py.M String)); Py.«logic».«common».«agent».«BaseAgent».«_emit» «self» "agent_stalled" (Py.narrow «repeated_write_stop») (Py.Dict.ofList [("stage", (Py.toValue (__c167 : String))), ("round", (Py.toValue («round_number» : Int))), ("stalled_rounds", (Py.toValue («stalled_rounds» : Int))), ("evicting_rounds", (Py.toValue («evicting_rounds» : Int)))]) : Py.M Unit)
+      if (← Py.__eq__ «action» "clear") then
+        let _ ← (do let __o := «manager»; match __o with | .ref "logic.common.cancel.CancelToken" _ => (do (do let __v23 ← (do let _ ← (do let __o := «process»; match __o with | .ref "gui.bridge._Live" _ => (do let __v22 ← Py.«gui».«bridge».«_Live».«id» __o; pure ((Py.toValue (__v22 : String)))) | .ref "gui.bridge._Pending" _ => Py.getAttr __o "id" | .ref "gui.bridge._PlanPending" _ => Py.getAttr __o "id" | .ref "logic.automation.Schedule" _ => Py.getAttr __o "id" | .ref "logic.automation.Watcher" _ => Py.getAttr __o "id" | .ref "logic.common.processes.BackgroundProcess" _ => Py.getAttr __o "id" | .ref "logic.inference.openai_compatible._CallSlot" _ => Py.getAttr __o "id" | .record "logic.inference.types.ToolCall" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.persistence.QueuedRequest" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.persistence.SessionRecord" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.requirements.Requirement" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | __r@(.record _ __fs) => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'id'")) | __v@(.handle __c _) => Py.ext (__c ++ ".id") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'id'")); Py.builtinRaise "TypeError" "clear() takes 1 positional arguments" : Py.M Unit); pure ((Py.toValue (__v23 : Unit))))) | .ref "logic.common.changes.ChangeJournal" _ => (do (do let __v25 ← (do let _ ← (do let __o := «process»; match __o with | .ref "gui.bridge._Live" _ => (do let __v24 ← Py.«gui».«bridge».«_Live».«id» __o; pure ((Py.toValue (__v24 : String)))) | .ref "gui.bridge._Pending" _ => Py.getAttr __o "id" | .ref "gui.bridge._PlanPending" _ => Py.getAttr __o "id" | .ref "logic.automation.Schedule" _ => Py.getAttr __o "id" | .ref "logic.automation.Watcher" _ => Py.getAttr __o "id" | .ref "logic.common.processes.BackgroundProcess" _ => Py.getAttr __o "id" | .ref "logic.inference.openai_compatible._CallSlot" _ => Py.getAttr __o "id" | .record "logic.inference.types.ToolCall" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.persistence.QueuedRequest" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.persistence.SessionRecord" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.requirements.Requirement" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | __r@(.record _ __fs) => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'id'")) | __v@(.handle __c _) => Py.ext (__c ++ ".id") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'id'")); Py.builtinRaise "TypeError" "clear() takes 1 positional arguments" : Py.M Unit); pure ((Py.toValue (__v25 : Unit))))) | .ref "logic.common.memory.SessionMemory" _ => (do (do let __v27 ← (do let _ ← (do let __o := «process»; match __o with | .ref "gui.bridge._Live" _ => (do let __v26 ← Py.«gui».«bridge».«_Live».«id» __o; pure ((Py.toValue (__v26 : String)))) | .ref "gui.bridge._Pending" _ => Py.getAttr __o "id" | .ref "gui.bridge._PlanPending" _ => Py.getAttr __o "id" | .ref "logic.automation.Schedule" _ => Py.getAttr __o "id" | .ref "logic.automation.Watcher" _ => Py.getAttr __o "id" | .ref "logic.common.processes.BackgroundProcess" _ => Py.getAttr __o "id" | .ref "logic.inference.openai_compatible._CallSlot" _ => Py.getAttr __o "id" | .record "logic.inference.types.ToolCall" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.persistence.QueuedRequest" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.persistence.SessionRecord" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.requirements.Requirement" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | __r@(.record _ __fs) => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'id'")) | __v@(.handle __c _) => Py.ext (__c ++ ".id") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'id'")); Py.builtinRaise "TypeError" "clear() takes 1 positional arguments" : Py.M Unit); pure ((Py.toValue (__v27 : Unit))))) | .ref "logic.common.processes.ProcessManager" _ => (do (do let __v31 ← (do let __v30 ← (do let __v29 ← (do let __o := «process»; match __o with | .ref "gui.bridge._Live" _ => (do let __v28 ← Py.«gui».«bridge».«_Live».«id» __o; pure ((Py.toValue (__v28 : String)))) | .ref "gui.bridge._Pending" _ => Py.getAttr __o "id" | .ref "gui.bridge._PlanPending" _ => Py.getAttr __o "id" | .ref "logic.automation.Schedule" _ => Py.getAttr __o "id" | .ref "logic.automation.Watcher" _ => Py.getAttr __o "id" | .ref "logic.common.processes.BackgroundProcess" _ => Py.getAttr __o "id" | .ref "logic.inference.openai_compatible._CallSlot" _ => Py.getAttr __o "id" | .record "logic.inference.types.ToolCall" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.persistence.QueuedRequest" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.persistence.SessionRecord" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.requirements.Requirement" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | __r@(.record _ __fs) => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'id'")) | __v@(.handle __c _) => Py.ext (__c ++ ".id") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'id'")); (Py.fromValue __v29 : Py.M String)); Py.«logic».«common».«processes».«ProcessManager».«clear» __o __v30); pure ((Py.toValue (__v31 : Unit))))) | .ref "logic.workflows.staged._StageStop" _ => (do (do let __v33 ← (do let _ ← (do let __o := «process»; match __o with | .ref "gui.bridge._Live" _ => (do let __v32 ← Py.«gui».«bridge».«_Live».«id» __o; pure ((Py.toValue (__v32 : String)))) | .ref "gui.bridge._Pending" _ => Py.getAttr __o "id" | .ref "gui.bridge._PlanPending" _ => Py.getAttr __o "id" | .ref "logic.automation.Schedule" _ => Py.getAttr __o "id" | .ref "logic.automation.Watcher" _ => Py.getAttr __o "id" | .ref "logic.common.processes.BackgroundProcess" _ => Py.getAttr __o "id" | .ref "logic.inference.openai_compatible._CallSlot" _ => Py.getAttr __o "id" | .record "logic.inference.types.ToolCall" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.persistence.QueuedRequest" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.persistence.SessionRecord" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.requirements.Requirement" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | __r@(.record _ __fs) => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'id'")) | __v@(.handle __c _) => Py.ext (__c ++ ".id") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'id'")); Py.builtinRaise "TypeError" "clear() takes 1 positional arguments" : Py.M Unit); pure ((Py.toValue (__v33 : Unit))))) | .handle __c _ => (do let __f ← Py.ext (__c ++ ".clear") [__o]; let __a0 ← (do let __o := «process»; match __o with | .ref "gui.bridge._Live" _ => (do let __v21 ← Py.«gui».«bridge».«_Live».«id» __o; pure ((Py.toValue (__v21 : String)))) | .ref "gui.bridge._Pending" _ => Py.getAttr __o "id" | .ref "gui.bridge._PlanPending" _ => Py.getAttr __o "id" | .ref "logic.automation.Schedule" _ => Py.getAttr __o "id" | .ref "logic.automation.Watcher" _ => Py.getAttr __o "id" | .ref "logic.common.processes.BackgroundProcess" _ => Py.getAttr __o "id" | .ref "logic.inference.openai_compatible._CallSlot" _ => Py.getAttr __o "id" | .record "logic.inference.types.ToolCall" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.persistence.QueuedRequest" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.persistence.SessionRecord" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.requirements.Requirement" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | __r@(.record _ __fs) => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'id'")) | __v@(.handle __c _) => Py.ext (__c ++ ".id") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'id'")); Py.callValueKw __f [__a0] []) | .none => Py.builtinRaise "AttributeError" "'NoneType' object has no attribute 'clear'" | __v => Py.Value.castError "the method clear of a value, dynamically" __v)
       else
-        «notice» := (← (do let __v170 ← (do let __v169 ← (do let __v168 ← (do let __o := «self»; match Py.Value.typeName __o with | "logic.common.agent.BaseAgent" => Py.getAttrOr __o "name" (Py.toValue ("agent" : String)) | "logic.workflows.spark.SparkAgent" => Py.getAttrOr __o "name" (Py.toValue (Py.«logic».«tiers».«SPARK» : String)) | "logic.workflows.stages.StageAgent" => Py.getAttrOr __o "name" (Py.toValue ("agent" : String)) | _ => Py.getAttr __o "name"); (Py.fromValue __v168 : Py.M String)); pure ((Py.toValue (__v169 : String)))); Py.Str.formatWith Py.«logic».«common».«agent».«_STALLED_NOTICE» ([]) ([("name", __v170)] ++ [("rounds", (Py.toValue («stalled_rounds» : Int)))])))
-        if (← Py.__bool__ «evicting_rounds») then
-          «notice» := (← (do let __v171 ← Py.Str.formatWith Py.«logic».«common».«agent».«_STALLED_WITH_EVICTION» ([]) ([("evicting", (Py.toValue («evicting_rounds» : Int)))] ++ [("rounds", (Py.toValue («stalled_rounds» : Int)))]); pure ((«notice» ++ __v171))))
-        let _ ← (do let __c173 ← (do let __v172 ← (do let __o := «self»; match Py.Value.typeName __o with | "logic.common.agent.BaseAgent" => Py.getAttrOr __o "name" (Py.toValue ("agent" : String)) | "logic.workflows.spark.SparkAgent" => Py.getAttrOr __o "name" (Py.toValue (Py.«logic».«tiers».«SPARK» : String)) | "logic.workflows.stages.StageAgent" => Py.getAttrOr __o "name" (Py.toValue ("agent" : String)) | _ => Py.getAttr __o "name"); (Py.fromValue __v172 : Py.M String)); Py.«logic».«common».«agent».«BaseAgent».«_emit» «self» "agent_stalled" «notice» (Py.Dict.ofList [("stage", (Py.toValue (__c173 : String))), ("round", (Py.toValue («round_number» : Int))), ("stalled_rounds", (Py.toValue («stalled_rounds» : Int))), ("evicting_rounds", (Py.toValue («evicting_rounds» : Int)))]) : Py.M Unit)
-    if (← (do let __v175 ← (do let __v174 ← Py.getAttr «self» "_cancel"; Py.Value.asObject __v174 ["logic.common.cancel.CancelToken", "logic.workflows.staged._StageStop"]); Py.«logic».«common».«cancel».«CancelToken».«requested» __v175)) then
-      return (← Py.Value.castError "code the type checker finds unreachable" Py.Value.none)
-    let __t176 ← Py.«logic».«common».«agent».«BaseAgent».«_answer_without_tools» «self» «memory» «usage» (if «thrashing» then "context_thrashing" else "stalled")
-    «forced» := __t176.1
-    «usage» := __t176.2.1
-    «out_of_room» := __t176.2.2
-    if «forced».isSome then
-      let _ ← (do let __v180 ← (do let __v179 ← (do let __v178 ← (do let __v177 ← Py.getAttr «memory» "tool_call_count"; (Py.fromValue __v177 : Py.M Int)); pure (({ «content» := (Py.narrow «forced»).«content», «stop_reason» := "answered", «rounds» := «round_number», «tool_calls» := __v178, «usage» := «usage», «context_metrics» := «metrics» } : Py.«logic».«common».«agent».«AgentResult»))); pure ((Py.toValue (__v179 : Py.«logic».«common».«agent».«AgentResult»)))); Py.cSetItem «holder» (Py.toValue ("result" : String)) __v180)
-      return __acc
-    let _ ← (do let __v186 ← (do let __v185 ← (do let __v183 ← (do let __v181 ← Py.getAttr «memory» "last_content"; (Py.fromValue __v181 : Py.M String)); let __v184 ← (do let __v182 ← Py.getAttr «memory» "tool_call_count"; (Py.fromValue __v182 : Py.M Int)); pure (({ «content» := __v183, «stop_reason» := (if «out_of_room» then "output_budget_exhausted" else (if «thrashing» then "context_thrashing" else "stalled")), «rounds» := «round_number», «tool_calls» := __v184, «usage» := «usage», «context_metrics» := «metrics» } : Py.«logic».«common».«agent».«AgentResult»))); pure ((Py.toValue (__v185 : Py.«logic».«common».«agent».«AgentResult»)))); Py.cSetItem «holder» (Py.toValue ("result" : String)) __v186)
-    return __acc
-  let _ ← (do let __c195 ← (do let __v193 ← (do let __v187 ← (do let __o := «self»; match Py.Value.typeName __o with | "logic.common.agent.BaseAgent" => Py.getAttrOr __o "name" (Py.toValue ("agent" : String)) | "logic.workflows.spark.SparkAgent" => Py.getAttrOr __o "name" (Py.toValue (Py.«logic».«tiers».«SPARK» : String)) | "logic.workflows.stages.StageAgent" => Py.getAttrOr __o "name" (Py.toValue ("agent" : String)) | _ => Py.getAttr __o "name"); (Py.fromValue __v187 : Py.M String)); let __v194 ← (do let __v192 ← (do let __v191 ← (do let __v190 ← (do let __v189 ← (do let __v188 ← Py.getAttr «self» "_max_tool_rounds"; (Py.fromValue __v188 : Py.M (Option Int))); pure ((Py.narrow __v189))); pure ((Float.ofInt __v190))); pure ((some __v191))); Py.«logic».«limits».«describe_limit» __v192 ""); pure ((__v193 ++ " stopped after " ++ __v194 ++ " tool rounds"))); let __c197 ← (do let __v196 ← (do let __o := «self»; match Py.Value.typeName __o with | "logic.common.agent.BaseAgent" => Py.getAttrOr __o "name" (Py.toValue ("agent" : String)) | "logic.workflows.spark.SparkAgent" => Py.getAttrOr __o "name" (Py.toValue (Py.«logic».«tiers».«SPARK» : String)) | "logic.workflows.stages.StageAgent" => Py.getAttrOr __o "name" (Py.toValue ("agent" : String)) | _ => Py.getAttr __o "name"); (Py.fromValue __v196 : Py.M String)); let __c200 ← (do let __v199 ← (do let __v198 ← Py.getAttr «self» "_max_tool_rounds"; (Py.fromValue __v198 : Py.M (Option Int))); pure ((Py.narrow __v199))); Py.«logic».«common».«agent».«BaseAgent».«_emit» «self» "agent_round_cap_reached" __c195 (Py.Dict.ofList [("stage", (Py.toValue (__c197 : String))), ("max_tool_rounds", (Py.toValue (__c200 : Int)))]) : Py.M Unit)
-  let _ ← (do let __v208 ← (do let __v207 ← (do let __v204 ← (do let __v201 ← Py.getAttr «memory» "last_content"; (Py.fromValue __v201 : Py.M String)); let __v205 ← (do let __v202 ← Py.getAttr «memory» "round_count"; (Py.fromValue __v202 : Py.M Int)); let __v206 ← (do let __v203 ← Py.getAttr «memory» "tool_call_count"; (Py.fromValue __v203 : Py.M Int)); pure (({ «content» := __v204, «stop_reason» := "round_cap", «rounds» := __v205, «tool_calls» := __v206, «usage» := «usage», «context_metrics» := «metrics» } : Py.«logic».«common».«agent».«AgentResult»))); pure ((Py.toValue (__v207 : Py.«logic».«common».«agent».«AgentResult»)))); Py.cSetItem «holder» (Py.toValue ("result" : String)) __v208)
-  return __acc⟩
+        if (← Py.__eq__ «action» "again") then
+          if (← (do let __v36 ← (do let __o := «process»; match __o with | .ref "gui.automation.AutomationRunner" _ => (do let __v34 ← Py.«gui».«automation».«AutomationRunner».«alive» __o; pure ((Py.toValue (__v34 : Bool)))) | .ref "logic.common.processes.BackgroundProcess" _ => (do let __v35 ← Py.«logic».«common».«processes».«BackgroundProcess».«alive» __o; pure ((Py.toValue (__v35 : Bool)))) | __r@(.record _ __fs) => (match __fs.lookup "alive" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'alive'")) | __v@(.handle __c _) => Py.ext (__c ++ ".alive") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'alive'")); Py.__bool__ __v36)) then
+            (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := "it is still running; stop it before starting it again"; let __k0 := 409; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 __k0; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
+          «started» := (← (do let __c37 ← (do let __o := «process»; match __o with | .ref "logic.automation.Watcher" _ => Py.getAttr __o "command" | .ref "logic.common.processes.BackgroundProcess" _ => Py.getAttr __o "command" | __r@(.record _ __fs) => (match __fs.lookup "command" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'command'")) | __v@(.handle __c _) => Py.ext (__c ++ ".command") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'command'")); let __c39 ← (do let __o := «process»; match __o with | .ref "gui.bridge._Live" _ => (do let __v38 ← Py.«gui».«bridge».«_Live».«id» __o; pure ((Py.toValue (__v38 : String)))) | .ref "gui.bridge._Pending" _ => Py.getAttr __o "id" | .ref "gui.bridge._PlanPending" _ => Py.getAttr __o "id" | .ref "logic.automation.Schedule" _ => Py.getAttr __o "id" | .ref "logic.automation.Watcher" _ => Py.getAttr __o "id" | .ref "logic.common.processes.BackgroundProcess" _ => Py.getAttr __o "id" | .ref "logic.inference.openai_compatible._CallSlot" _ => Py.getAttr __o "id" | .record "logic.inference.types.ToolCall" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.persistence.QueuedRequest" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.persistence.SessionRecord" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.requirements.Requirement" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | __r@(.record _ __fs) => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'id'")) | __v@(.handle __c _) => Py.ext (__c ++ ".id") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'id'")); (do let __v40 ← Py.Value.asObject «live» ["gui.bridge._Live"]; let __v41 ← (Py.fromValue __c37 : Py.M String); let __v42 ← (Py.fromValue __c39 : Py.M String); Py.«gui».«bridge».«SessionBridge».«_start_for_person» «self» __v40 __v41 __v42) : Py.M Py.Value))
+          let _ ← (do let __o := «manager»; match __o with | .ref "logic.common.cancel.CancelToken" _ => (do (do let __v45 ← (do let _ ← (do let __o := «process»; match __o with | .ref "gui.bridge._Live" _ => (do let __v44 ← Py.«gui».«bridge».«_Live».«id» __o; pure ((Py.toValue (__v44 : String)))) | .ref "gui.bridge._Pending" _ => Py.getAttr __o "id" | .ref "gui.bridge._PlanPending" _ => Py.getAttr __o "id" | .ref "logic.automation.Schedule" _ => Py.getAttr __o "id" | .ref "logic.automation.Watcher" _ => Py.getAttr __o "id" | .ref "logic.common.processes.BackgroundProcess" _ => Py.getAttr __o "id" | .ref "logic.inference.openai_compatible._CallSlot" _ => Py.getAttr __o "id" | .record "logic.inference.types.ToolCall" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.persistence.QueuedRequest" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.persistence.SessionRecord" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.requirements.Requirement" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | __r@(.record _ __fs) => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'id'")) | __v@(.handle __c _) => Py.ext (__c ++ ".id") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'id'")); Py.builtinRaise "TypeError" "clear() takes 1 positional arguments" : Py.M Unit); pure ((Py.toValue (__v45 : Unit))))) | .ref "logic.common.changes.ChangeJournal" _ => (do (do let __v47 ← (do let _ ← (do let __o := «process»; match __o with | .ref "gui.bridge._Live" _ => (do let __v46 ← Py.«gui».«bridge».«_Live».«id» __o; pure ((Py.toValue (__v46 : String)))) | .ref "gui.bridge._Pending" _ => Py.getAttr __o "id" | .ref "gui.bridge._PlanPending" _ => Py.getAttr __o "id" | .ref "logic.automation.Schedule" _ => Py.getAttr __o "id" | .ref "logic.automation.Watcher" _ => Py.getAttr __o "id" | .ref "logic.common.processes.BackgroundProcess" _ => Py.getAttr __o "id" | .ref "logic.inference.openai_compatible._CallSlot" _ => Py.getAttr __o "id" | .record "logic.inference.types.ToolCall" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.persistence.QueuedRequest" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.persistence.SessionRecord" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.requirements.Requirement" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | __r@(.record _ __fs) => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'id'")) | __v@(.handle __c _) => Py.ext (__c ++ ".id") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'id'")); Py.builtinRaise "TypeError" "clear() takes 1 positional arguments" : Py.M Unit); pure ((Py.toValue (__v47 : Unit))))) | .ref "logic.common.memory.SessionMemory" _ => (do (do let __v49 ← (do let _ ← (do let __o := «process»; match __o with | .ref "gui.bridge._Live" _ => (do let __v48 ← Py.«gui».«bridge».«_Live».«id» __o; pure ((Py.toValue (__v48 : String)))) | .ref "gui.bridge._Pending" _ => Py.getAttr __o "id" | .ref "gui.bridge._PlanPending" _ => Py.getAttr __o "id" | .ref "logic.automation.Schedule" _ => Py.getAttr __o "id" | .ref "logic.automation.Watcher" _ => Py.getAttr __o "id" | .ref "logic.common.processes.BackgroundProcess" _ => Py.getAttr __o "id" | .ref "logic.inference.openai_compatible._CallSlot" _ => Py.getAttr __o "id" | .record "logic.inference.types.ToolCall" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.persistence.QueuedRequest" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.persistence.SessionRecord" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.requirements.Requirement" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | __r@(.record _ __fs) => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'id'")) | __v@(.handle __c _) => Py.ext (__c ++ ".id") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'id'")); Py.builtinRaise "TypeError" "clear() takes 1 positional arguments" : Py.M Unit); pure ((Py.toValue (__v49 : Unit))))) | .ref "logic.common.processes.ProcessManager" _ => (do (do let __v53 ← (do let __v52 ← (do let __v51 ← (do let __o := «process»; match __o with | .ref "gui.bridge._Live" _ => (do let __v50 ← Py.«gui».«bridge».«_Live».«id» __o; pure ((Py.toValue (__v50 : String)))) | .ref "gui.bridge._Pending" _ => Py.getAttr __o "id" | .ref "gui.bridge._PlanPending" _ => Py.getAttr __o "id" | .ref "logic.automation.Schedule" _ => Py.getAttr __o "id" | .ref "logic.automation.Watcher" _ => Py.getAttr __o "id" | .ref "logic.common.processes.BackgroundProcess" _ => Py.getAttr __o "id" | .ref "logic.inference.openai_compatible._CallSlot" _ => Py.getAttr __o "id" | .record "logic.inference.types.ToolCall" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.persistence.QueuedRequest" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.persistence.SessionRecord" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.requirements.Requirement" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | __r@(.record _ __fs) => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'id'")) | __v@(.handle __c _) => Py.ext (__c ++ ".id") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'id'")); (Py.fromValue __v51 : Py.M String)); Py.«logic».«common».«processes».«ProcessManager».«clear» __o __v52); pure ((Py.toValue (__v53 : Unit))))) | .ref "logic.workflows.staged._StageStop" _ => (do (do let __v55 ← (do let _ ← (do let __o := «process»; match __o with | .ref "gui.bridge._Live" _ => (do let __v54 ← Py.«gui».«bridge».«_Live».«id» __o; pure ((Py.toValue (__v54 : String)))) | .ref "gui.bridge._Pending" _ => Py.getAttr __o "id" | .ref "gui.bridge._PlanPending" _ => Py.getAttr __o "id" | .ref "logic.automation.Schedule" _ => Py.getAttr __o "id" | .ref "logic.automation.Watcher" _ => Py.getAttr __o "id" | .ref "logic.common.processes.BackgroundProcess" _ => Py.getAttr __o "id" | .ref "logic.inference.openai_compatible._CallSlot" _ => Py.getAttr __o "id" | .record "logic.inference.types.ToolCall" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.persistence.QueuedRequest" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.persistence.SessionRecord" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.requirements.Requirement" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | __r@(.record _ __fs) => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'id'")) | __v@(.handle __c _) => Py.ext (__c ++ ".id") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'id'")); Py.builtinRaise "TypeError" "clear() takes 1 positional arguments" : Py.M Unit); pure ((Py.toValue (__v55 : Unit))))) | .handle __c _ => (do let __f ← Py.ext (__c ++ ".clear") [__o]; let __a0 ← (do let __o := «process»; match __o with | .ref "gui.bridge._Live" _ => (do let __v43 ← Py.«gui».«bridge».«_Live».«id» __o; pure ((Py.toValue (__v43 : String)))) | .ref "gui.bridge._Pending" _ => Py.getAttr __o "id" | .ref "gui.bridge._PlanPending" _ => Py.getAttr __o "id" | .ref "logic.automation.Schedule" _ => Py.getAttr __o "id" | .ref "logic.automation.Watcher" _ => Py.getAttr __o "id" | .ref "logic.common.processes.BackgroundProcess" _ => Py.getAttr __o "id" | .ref "logic.inference.openai_compatible._CallSlot" _ => Py.getAttr __o "id" | .record "logic.inference.types.ToolCall" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.persistence.QueuedRequest" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.persistence.SessionRecord" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.requirements.Requirement" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | __r@(.record _ __fs) => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'id'")) | __v@(.handle __c _) => Py.ext (__c ++ ".id") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'id'")); Py.callValueKw __f [__a0] []) | .none => Py.builtinRaise "AttributeError" "'NoneType' object has no attribute 'clear'" | __v => Py.Value.castError "the method clear of a value, dynamically" __v)
+          return (← (do let __v58 ← Py.«gui».«bridge».«SessionBridge».«processes» «self» none 0; let __v59 ← (do let __v57 ← (do let __o := «started»; match __o with | .ref "gui.bridge._Live" _ => (do let __v56 ← Py.«gui».«bridge».«_Live».«id» __o; pure ((Py.toValue (__v56 : String)))) | .ref "gui.bridge._Pending" _ => Py.getAttr __o "id" | .ref "gui.bridge._PlanPending" _ => Py.getAttr __o "id" | .ref "logic.automation.Schedule" _ => Py.getAttr __o "id" | .ref "logic.automation.Watcher" _ => Py.getAttr __o "id" | .ref "logic.common.processes.BackgroundProcess" _ => Py.getAttr __o "id" | .ref "logic.inference.openai_compatible._CallSlot" _ => Py.getAttr __o "id" | .record "logic.inference.types.ToolCall" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.persistence.QueuedRequest" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.persistence.SessionRecord" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.requirements.Requirement" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | __r@(.record _ __fs) => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'id'")) | __v@(.handle __c _) => Py.ext (__c ++ ".id") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'id'")); pure ((Py.Dict.ofList [("started", __v57)]))); pure ((__v58 |>.update __v59))))
+        else
+          (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := "a process action is stop, clear or again"; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 400; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
+  catch __e4 =>
+    if __e4.isa "ProcessError" then
+      let «exc» := __e4
+      (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := «exc».msg; let __k0 := 409; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 __k0; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
+    else
+      throw __e4
+  return (← Py.«gui».«bridge».«SessionBridge».«processes» «self» none 0)
+
+def Py.«gui».«bridge».«SessionBridge».«start_process» [Py.Funcs] («self» : Py.Value) («command» : String) («session_id» : (Option String)) : Py.M (Py.Dict String Py.Value) := do
+  let mut «text» : String := default
+  let mut «live» : Py.Value := default
+  let mut «started» : Py.Value := default
+  «text» := (Py.Str.strip «command»)
+  if (← (do let __v1 ← Py.__bool__ «text»; pure ((!__v1)))) then
+    (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := "there is no command to start; type one first"; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 400; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
+  let __cm2 ← Py.getAttr «self» "_lock"
+  let _ ← Py.ext "_thread.RLock.__enter__" [__cm2]
+  let __tok2 ← Py.token
+  try
+    «live» := (← Py.«gui».«bridge».«SessionBridge».«_target» «self» «session_id»)
+    pure ()
+  catch __e2 =>
+    Py.markExited __tok2
+    if !(Py.truthy (← Py.ext "_thread.RLock.__exit__" [__cm2, (Py.Value.str __e2.cls)])) then
+      throw __e2
+  finally
+    if !(← Py.exitedQ __tok2) then
+      let _ ← Py.ext "_thread.RLock.__exit__" [__cm2, Py.Value.none]
+  try
+    «started» := (← Py.«gui».«bridge».«SessionBridge».«_start_for_person» «self» «live» «text» "")
+  catch __e3 =>
+    if __e3.isa "ProcessError" then
+      let «exc» := __e3
+      (do let __o ← Py.alloc "gui.bridge.BridgeError"; let __a0 := «exc».msg; let __k0 := 409; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«gui».«bridge».«BridgeError».«__init__» __o __a0 __k0; Py.raiseObj "BridgeError" ["BridgeError", "Exception", "BaseException"] __o)
+    else
+      throw __e3
+  return (← (do let __v6 ← Py.«gui».«bridge».«SessionBridge».«processes» «self» none 0; let __v7 ← (do let __v5 ← (do let __o := «started»; match __o with | .ref "gui.bridge._Live" _ => (do let __v4 ← Py.«gui».«bridge».«_Live».«id» __o; pure ((Py.toValue (__v4 : String)))) | .ref "gui.bridge._Pending" _ => Py.getAttr __o "id" | .ref "gui.bridge._PlanPending" _ => Py.getAttr __o "id" | .ref "logic.automation.Schedule" _ => Py.getAttr __o "id" | .ref "logic.automation.Watcher" _ => Py.getAttr __o "id" | .ref "logic.common.processes.BackgroundProcess" _ => Py.getAttr __o "id" | .ref "logic.inference.openai_compatible._CallSlot" _ => Py.getAttr __o "id" | .record "logic.inference.types.ToolCall" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.persistence.QueuedRequest" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.persistence.SessionRecord" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | .record "logic.requirements.Requirement" __fs => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "id") | __r@(.record _ __fs) => (match __fs.lookup "id" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'id'")) | __v@(.handle __c _) => Py.ext (__c ++ ".id") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'id'")); pure ((Py.Dict.ofList [("started", __v5)]))); pure ((__v6 |>.update __v7))))
+
+def Py.«gui».«server».«DashboardHandler».«_interrupt» [Py.Funcs] («self» : Py.Value) («body» : (Py.Dict String Py.Value)) : Py.M (Py.Dict String Py.Value) := do
+  return (← (do let __v1 ← Py.«gui».«server».«DashboardHandler».«_bridge» «self»; let __v2 ← Py.«gui».«server».«_session_of» «body»; Py.«gui».«bridge».«SessionBridge».«interrupt» __v1 __v2))
+
+def Py.«logic».«automation».«AutomationStore».«schedules» [Py.Funcs] («self» : Py.Value) : Py.M (List Py.Value) := do
+  let __w4 ← Py.withGen (Py.«logic».«automation».«AutomationStore».«_fresh» «self») (fun (__x4 : Unit) => (do
+      return ((Py.Flow.ret (← (List.flatten <$> ((← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_schedules"; (Py.fromValue __v1 : Py.M (Py.Dict String Py.Value))); pure ((__v2.values))))).mapM (fun «item» => ((fun __x => [__x]) <$> (do let __v3 ← (do let __o := «item»; match __o with | .ref "logic.automation.Schedule" _ => (do let __n ← Py.alloc "logic.automation.Schedule"; Py.setAttr __n "id" (← Py.getAttr __o "id"); Py.setAttr __n "name" (← Py.getAttr __o "name"); Py.setAttr __n "prompt" (← Py.getAttr __o "prompt"); Py.setAttr __n "every" (← Py.getAttr __o "every"); Py.setAttr __n "tier" (← Py.getAttr __o "tier"); Py.setAttr __n "enabled" (← Py.getAttr __o "enabled"); Py.setAttr __n "created_at" (← Py.getAttr __o "created_at"); Py.setAttr __n "last_run_at" (← Py.getAttr __o "last_run_at"); Py.setAttr __n "last_session" (← Py.getAttr __o "last_session"); Py.setAttr __n "next_run_at" (← Py.getAttr __o "next_run_at"); Py.setAttr __n "last_outcome" (← Py.getAttr __o "last_outcome"); pure __n) | __v => Py.builtinRaise "TypeError" "replace() should be called on dataclass instances"); Py.Value.asObject __v3 ["logic.automation.Schedule"]))))) : Py.Flow (List Py.Value)), ())
+      return ((Py.Flow.next : Py.Flow (List Py.Value)), ()) : Py.M (Py.Flow (List Py.Value) × (Unit))))
+  match __w4.1 with
+  | .ret __v => return __v
+  | _ => pure ()
+  Py.builtinRaise "RuntimeError" "fell off the end"
+
+def Py.«logic».«automation».«AutomationStore».«watchers» [Py.Funcs] («self» : Py.Value) : Py.M (List Py.Value) := do
+  let __w4 ← Py.withGen (Py.«logic».«automation».«AutomationStore».«_fresh» «self») (fun (__x4 : Unit) => (do
+      return ((Py.Flow.ret (← (List.flatten <$> ((← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "_watchers"; (Py.fromValue __v1 : Py.M (Py.Dict String Py.Value))); pure ((__v2.values))))).mapM (fun «item» => ((fun __x => [__x]) <$> (do let __v3 ← (do let __o := «item»; match __o with | .ref "logic.automation.Watcher" _ => (do let __n ← Py.alloc "logic.automation.Watcher"; Py.setAttr __n "id" (← Py.getAttr __o "id"); Py.setAttr __n "name" (← Py.getAttr __o "name"); Py.setAttr __n "command" (← Py.getAttr __o "command"); Py.setAttr __n "every_minutes" (← Py.getAttr __o "every_minutes"); Py.setAttr __n "trigger" (← Py.getAttr __o "trigger"); Py.setAttr __n "prompt_template" (← Py.getAttr __o "prompt_template"); Py.setAttr __n "tier" (← Py.getAttr __o "tier"); Py.setAttr __n "enabled" (← Py.getAttr __o "enabled"); Py.setAttr __n "created_at" (← Py.getAttr __o "created_at"); Py.setAttr __n "last_checked_at" (← Py.getAttr __o "last_checked_at"); Py.setAttr __n "last_output_digest" (← Py.getAttr __o "last_output_digest"); Py.setAttr __n "last_exit_code" (← Py.getAttr __o "last_exit_code"); Py.setAttr __n "last_triggered_at" (← Py.getAttr __o "last_triggered_at"); Py.setAttr __n "last_session" (← Py.getAttr __o "last_session"); Py.setAttr __n "last_outcome" (← Py.getAttr __o "last_outcome"); Py.setAttr __n "pending_prompt" (← Py.getAttr __o "pending_prompt"); pure __n) | __v => Py.builtinRaise "TypeError" "replace() should be called on dataclass instances"); Py.Value.asObject __v3 ["logic.automation.Watcher"]))))) : Py.Flow (List Py.Value)), ())
+      return ((Py.Flow.next : Py.Flow (List Py.Value)), ()) : Py.M (Py.Flow (List Py.Value) × (Unit))))
+  match __w4.1 with
+  | .ret __v => return __v
+  | _ => pure ()
+  Py.builtinRaise "RuntimeError" "fell off the end"
+
+def Py.«logic».«common».«changes».«_file_digest» [Py.Funcs] («agent» : Py.Value) («path» : String) : Py.M (Option String) := do
+  let mut «workspace» : Py.Value := default
+  let mut «print_» : String := default
+  «workspace» := (← (do let __r := «agent»; let __d := (Py.toValue (() : Unit)); try pure (← (do let __o := __r; match __o with | .ref "logic.common.agent.BaseAgent" _ => (do let __v1 ← Py.«logic».«common».«agent».«BaseAgent».«workspace» __o; pure ((Py.toValue (__v1 : Py.«logic».«common».«workspace».«Workspace»)))) | .ref "logic.common.changes.ChangeJournal" _ => (do let __v2 ← Py.«logic».«common».«changes».«ChangeJournal».«workspace» __o; pure ((Py.toValue (__v2 : Py.«logic».«common».«workspace».«Workspace»)))) | .ref "logic.common.execution.ToolExecutor" _ => (do let __v3 ← Py.«logic».«common».«execution».«ToolExecutor».«workspace» __o; pure ((Py.toValue (__v3 : Py.«logic».«common».«workspace».«Workspace»)))) | .record "logic.persistence.SessionRecord" __fs => (match __fs.lookup "workspace" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "workspace") | .ref "logic.session.Session" _ => (do let __v4 ← Py.«logic».«session».«Session».«workspace» __o; pure ((Py.toValue (__v4 : Py.«logic».«common».«workspace».«Workspace»)))) | .record "logic.settings.Setting" __fs => (match __fs.lookup "workspace" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "workspace") | .record "logic.workflows.base.WorkflowRequest" __fs => (match __fs.lookup "workspace" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" "workspace") | .ref "logic.workflows.spark.SparkAgent" _ => (do let __v5 ← Py.«logic».«common».«agent».«BaseAgent».«workspace» __o; pure ((Py.toValue (__v5 : Py.«logic».«common».«workspace».«Workspace»)))) | .ref "logic.workflows.stages.StageAgent" _ => (do let __v6 ← Py.«logic».«common».«agent».«BaseAgent».«workspace» __o; pure ((Py.toValue (__v6 : Py.«logic».«common».«workspace».«Workspace»)))) | __r@(.record _ __fs) => (match __fs.lookup "workspace" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'workspace'")) | __v@(.handle __c _) => Py.ext (__c ++ ".workspace") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'workspace'"))) catch __e => if __e.isa "AttributeError" then pure __d else throw __e))
+  if (← (do let __v8 ← (do let __v7 ← Py.__bool__ «path»; pure ((!__v7))); pure ((__v8 || «workspace».isNone)))) then
+    return none
+  try
+    «print_» := (← (do let __v13 ← (do let __v12 ← (do let __o := «workspace»; match __o with | .record "logic.common.workspace.Workspace" _ => (do let __u ← (Py.fromValue __o : Py.M Py.«logic».«common».«workspace».«Workspace»); Py.«logic».«common».«workspace».«Workspace».«resolve» __u (Py.toValue («path» : String))) | .ref "logic.credentials.CredentialStore" _ => (do (do let __v10 ← Py.«logic».«credentials».«CredentialStore».«resolve» __o «path»; pure ((Py.toValue (__v10 : String))))) | .ref "logic.persistence.FileSessionStore" _ => (do (do let __v11 ← Py.«logic».«persistence».«FileSessionStore».«resolve» __o «path»; pure ((Py.toValue (__v11 : (Option Py.«logic».«persistence».«SessionRecord»)))))) | .handle __c _ => (do let __f ← Py.ext (__c ++ ".resolve") [__o]; let __a0 := (Py.toValue («path» : String)); Py.callValueKw __f [__a0] []) | .none => Py.builtinRaise "AttributeError" "'NoneType' object has no attribute 'resolve'" | __v => Py.Value.castError "the method resolve of a value, dynamically" __v); Py.Value.asOutside __v12); Py.«logic».«common».«changes».«file_fingerprint» __v13))
+  catch __e9 =>
+    if __e9.isa "Exception" then
+      return none
+    else
+      throw __e9
+  return (← (do if (← Py.__bool__ «print_») then pure (some «print_») else pure none))
+
+def Py.«logic».«common».«tools».«shell».«run_command» [Py.Funcs] («command» : String) («cwd» : String) («background» : Py.Value) («workspace» : Py.«logic».«common».«workspace».«Workspace») («timeout» : (Option Float)) («processes» : Py.Value) : Py.M Py.Value := do
+  let mut «limit» : (Option Float) := default
+  let mut «asked» : (Option Float) := default
+  let mut «moved» : String := default
+  let mut «resolved_cwd» : Py.Value := default
+  let mut «refusal» : (Option String) := default
+  let mut «unconfined» : (Option String) := default
+  let mut «kept_running» : (Option String) := default
+  let mut «started» : Py.Value := default
+  let mut «result» : String := default
+  let mut «boxed» : (Option (List String)) := default
+  let mut «completed» : Py.Value := default
+  let mut «parts» : (List String) := default
+  let mut «tool» : (Option String) := default
+  let mut «shown» : String := default
+  if ((!true) || (!true)) then
+    return (← Py.Value.castError "code the type checker finds unreachable" Py.Value.none)
+  if (Py.Str.contains «command» "\x00") then
+    return (Py.Value.record "logic.common.tool.NothingStarted" [("__str__", Py.Value.str "Error: could not run command: embedded null byte")])
+  try
+    «limit» := (← Py.«logic».«limits».«duration_limit» «timeout»)
+    «asked» := (← Py.«logic».«common».«tools».«shell».«own_timeout» «command»)
+    if («limit».isSome && («asked».isSome && (decide ((Py.narrow «asked») > (Py.narrow «limit»))))) then
+      «limit» := (← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.«logic».«settings».«setting» "shell.max_timeout_seconds" (Py.toValue (Py.«logic».«common».«tools».«shell».«COMMAND_MAX_TIMEOUT_SECONDS» : Float)) (Py.toValue (Py.«logic».«settings».«DEFAULT» : Py.«logic».«settings».«Default»)); (Py.fromValue __v2 : Py.M Float)); pure ((Py.fmin ((Py.narrow «asked») + (Float.ofInt 5)) __v3))); pure ((some __v4))))
+    «moved» := ""
+    try
+      «resolved_cwd» := (← Py.«logic».«common».«workspace».«Workspace».«resolve» «workspace» (Py.toValue («cwd» : String)))
+    catch __e5 =>
+      if __e5.isa "WorkspaceEscapeError" then
+        let «exc» := __e5
+        if (← (do let __v6 ← Py.«logic».«common».«tools».«shell».«_misremembered_root» «cwd» «workspace».«root»; pure ((!__v6)))) then
+          return (Py.Value.record "logic.common.tool.NothingStarted" [("__str__", Py.Value.str ("Error: " ++ «exc».msg))])
+        «resolved_cwd» := «workspace».«root»
+        «moved» := ("(Ran in the workspace root: " ++ «cwd» ++ " is not a path here; leave cwd out.)\n")
+      else
+        throw __e5
+    «refusal» := (← Py.«logic».«common».«tools».«shell».«refuse_escaping_command» «command» «workspace».«root» «resolved_cwd»)
+    if (← Py.__bool__ «refusal») then
+      return (Py.Value.record "logic.common.tool.NothingStarted" [("__str__", Py.Value.str (Py.narrow «refusal»))])
+    «unconfined» := (← Py.«logic».«common».«sandbox».«refusal»)
+    if (← Py.__bool__ «unconfined») then
+      return (Py.Value.record "logic.common.tool.NothingStarted" [("__str__", Py.Value.str (Py.narrow «unconfined»))])
+    if (← (do let __v8 ← (do let __v7 ← Py.ext "pathlib.Path.is_dir" [«resolved_cwd»]; (Py.fromValue __v7 : Py.M Bool)); pure ((!__v8)))) then
+      return (Py.Value.record "logic.common.tool.NothingStarted" [("__str__", Py.Value.str ("Error: working directory not found: " ++ «cwd»))])
+  catch __e1 =>
+    if __e1.isa "OSError" || __e1.isa "ValueError" || __e1.isa "RuntimeError" then
+      let «exc» := __e1
+      return (Py.Value.record "logic.common.tool.NothingStarted" [("__str__", Py.Value.str ("Error: tool 'run_command' failed: " ++ «exc».msg))])
+    else
+      throw __e1
+  «kept_running» := (← Py.«logic».«common».«processes».«background_form» «command»)
+  if (← (do if «kept_running».isSome then pure true else Py.«logic».«common».«tools».«shell».«_wanted» «background»)) then
+    if «processes».isNone then
+      return (Py.Value.record "logic.common.tool.NothingStarted" [("__str__", Py.Value.str "Error: this run cannot keep a command running in the background. Run it without the trailing '&' so it finishes on its own.")])
+    «started» := (← (do let __c9 ← (do if (← Py.__bool__ «kept_running») then pure (Py.narrow «kept_running») else pure (Py.Str.strip «command»)); let __c11 ← (do let __v10 ← Py.__bool__ «moved»; pure ((if __v10 then "." else «cwd»))); Py.«logic».«common».«tools».«background».«start_in_background» __c9 «processes» «resolved_cwd» __c11 none «workspace».«root» : Py.M Py.Value))
+    if (Py.Value.isa «started» "logic.common.tool.NothingStarted") then
+      return «started»
+    «result» := (← (do let __v12 ← (Py.fromValue «started» : Py.M String); pure ((«moved» ++ __v12))))
+    return (← (do let __v14 ← (do let __v13 ← Py.«logic».«common».«tools».«invisible».«invisible_note» «result» 1; pure ((«result» ++ __v13))); pure ((Py.toValue (__v14 : String)))))
+  «boxed» := (← Py.«logic».«common».«sandbox».«shell» «command» «workspace».«root» «resolved_cwd» true)
+  try
+    «completed» := (← (do let __v19 ← (do if (← Py.__bool__ «boxed») then pure (Py.toValue («boxed» : (Option (List String)))) else pure (Py.toValue («command» : String))); let __v20 ← (do let __v17 ← (do let __v16 ← (Py.readGlobal "subprocess.DEVNULL"); (Py.fromValue __v16 : Py.M Int)); pure ((Py.toValue (__v17 : Int)))); let __v21 ← (do let __v18 ← Py.«logic».«common».«environment».«child_environment» false; pure ((Py.toValue (__v18 : (Py.Dict String String))))); Py.ext "subprocess.run" [__v19, (Py.Value.dict [(Py.Value.str "shell", (Py.toValue («boxed».isNone : Bool))), (Py.Value.str "cwd", «resolved_cwd»), (Py.Value.str "capture_output", (Py.toValue (true : Bool))), (Py.Value.str "stdin", __v20), (Py.Value.str "text", (Py.toValue (true : Bool))), (Py.Value.str "encoding", (Py.toValue ("utf-8" : String))), (Py.Value.str "errors", (Py.toValue ("replace" : String))), (Py.Value.str "timeout", (Py.toValue («limit» : (Option Float)))), (Py.Value.str "env", __v21), (Py.Value.str "start_new_session", (Py.toValue («boxed».isSome : Bool)))])]))
+  catch __e15 =>
+    if __e15.isa "TimeoutExpired" then
+      return (← (do let __v23 ← (do let __v22 ← Py.«logic».«limits».«describe_limit» «limit» "seconds"; pure (("Error: command timed out after " ++ __v22 ++ " and was stopped. A command that takes longer (a full test suite, an evaluation script) must run in the background: run it again with background=true, then wait for its result with process_output."))); pure ((Py.toValue (__v23 : String)))))
+    else if __e15.isa "OSError" || __e15.isa "UnicodeEncodeError" then
+      let «exc» := __e15
+      return (Py.Value.record "logic.common.tool.NothingStarted" [("__str__", Py.Value.str ("Error: could not run command: " ++ «exc».msg))])
+    else
+      throw __e15
+  «parts» := []
+  if (← (do let __v25 ← (do let __v24 ← Py.ext "subprocess.CompletedProcess.stdout" [«completed»]; (Py.fromValue __v24 : Py.M String)); Py.__bool__ __v25)) then
+    «parts» := (← (do let __v27 ← (do let __v26 ← Py.ext "subprocess.CompletedProcess.stdout" [«completed»]; (Py.fromValue __v26 : Py.M String)); pure («parts» ++ [__v27])))
+  if (← (do let __v29 ← (do let __v28 ← Py.ext "subprocess.CompletedProcess.stderr" [«completed»]; (Py.fromValue __v28 : Py.M String)); Py.__bool__ __v29)) then
+    «parts» := (← (do let __v32 ← (do let __v31 ← (do let __v30 ← Py.ext "subprocess.CompletedProcess.stderr" [«completed»]; (Py.fromValue __v30 : Py.M String)); pure (("STDERR:\n" ++ __v31))); pure («parts» ++ [__v32])))
+  «parts» := (← (do let __v36 ← (do let __v35 ← (do let __v34 ← (do let __v33 ← Py.ext "subprocess.CompletedProcess.returncode" [«completed»]; (Py.fromValue __v33 : Py.M Int)); pure (Py.PyStr.str __v34)); pure (("Exit code: " ++ __v35))); pure («parts» ++ [__v36])))
+  if (← Py.__bool__ «moved») then
+    «parts» := (Py.List.pyInsert «parts» 0 (Py.Str.strip «moved»))
+  if (← (do let __v38 ← (do let __v37 ← Py.ext "subprocess.CompletedProcess.returncode" [«completed»]; (Py.fromValue __v37 : Py.M Int)); pure ((← Py.__eq__ __v38 127)))) then
+    «tool» := (← Py.«logic».«common».«tools».«shell».«_tool_typed_as_command» «command»)
+    if (← Py.__bool__ «tool») then
+      «parts» := «parts» ++ [((Py.narrow «tool») ++ " is one of your tools, not a shell command: call the " ++ (Py.narrow «tool») ++ " tool itself.")]
+  «shown» := (Py.Str.stripChars (Py.Str.join "\n" «parts») " \t\r\n\x0c\x0b")
+  return (← (do let __v40 ← (do let __v39 ← Py.«logic».«common».«tools».«invisible».«invisible_note» «shown» 1; pure ((«shown» ++ __v39))); pure ((Py.toValue (__v40 : String)))))
+
+def Py.«tui».«app».«_resolve_resume» [Py.Funcs] («console» : Py.Value) («store» : Py.Value) («reference» : String) : Py.M (Option Py.«logic».«persistence».«SessionRecord») := do
+  let mut «record» : (Option Py.«logic».«persistence».«SessionRecord») := default
+  «record» := (← (do if (← Py.__eq__ «reference» "latest") then Py.«logic».«persistence».«FileSessionStore».«latest» «store» else Py.«logic».«persistence».«FileSessionStore».«resolve» «store» «reference»))
+  if «record».isSome then
+    return (some (Py.narrow «record»))
+  if (← Py.__eq__ «reference» "latest") then
+    let _ ← (do let __v2 ← (do let __v1 ← Py.«tui».«render».«error_panel» "there is no stored session for this workspace to resume." "Nothing to resume"; Py.ext "rich.console.Console.print" [«console», __v1]); (Py.fromValue __v2 : Py.M Unit))
+  else
+    let _ ← (do let __v4 ← (do let __v3 ← Py.«tui».«render».«error_panel» ("no stored session matches '" ++ «reference» ++ "'.") "Nothing to resume"; Py.ext "rich.console.Console.print" [«console», __v3]); (Py.fromValue __v4 : Py.M Unit))
+    let _ ← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.«logic».«persistence».«FileSessionStore».«list» «store» 10; Py.«tui».«render».«session_table» __v5 ""); Py.ext "rich.console.Console.print" [«console», __v6]); (Py.fromValue __v7 : Py.M Unit))
+  return none
+
+def Py.«tui».«commands».«_clear» [Py.Funcs] («app» : Py.Value) («argument» : String) : Py.M Bool := do
+  let _ ← (do let __v2 ← (do let __v1 ← Py.getAttr «app» "session"; Py.Value.asObject __v1 ["logic.session.Session"]); Py.«logic».«session».«Session».«clear_history» __v2)
+  let _ ← (do let __v5 ← (do let __v3 ← Py.getAttr «app» "console"; let __v4 ← Py.ext "rich.text.Text" [(Py.toValue ("  history cleared" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]; Py.ext "rich.console.Console.print" [__v3, __v4]); (Py.fromValue __v5 : Py.M Unit))
+  return true

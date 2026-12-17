@@ -149,7 +149,7 @@ def test_count(model, content, old):
 
 #: "rate_limit_exceeded" stands for a JSON body whose `code` is `rate_limit_exceeded` (#43).
 HINTS = st.lists(st.sampled_from(["exceed", "context", "token", "length", "maximum", "num_ctx",
-                                  "too long", "tool call", "rate limit", "rate_limit_exceeded"]),
+                                  "too long", "tool call", "in call to tool", "rate limit", "rate_limit_exceeded"]),
                  max_size=3, unique=True)
 CODES = st.sampled_from([400, 401, 413, 422, 429, 500, 502, 503])
 

@@ -68,9 +68,6 @@ def Py.«logic».«inference».«ollama_chat».«_CONTEXT_ERROR_HINTS» : (Strin
 def Py.«logic».«inference».«ollama_chat».«_RATE_LIMIT_HINT» : String :=
   "rate limit"
 
-def Py.«logic».«inference».«ollama_chat».«_TOOL_CALL_ERROR_HINTS» : (String × String × String × String) :=
-  ("xml syntax error", "tool call", "parsing tool", "parse tool")
-
 def Py.«logic».«inference».«openai_compatible».«_RATE_LIMIT_CODE» : String :=
   "rate_limit_exceeded"
 
@@ -105,11 +102,20 @@ def Py.«logic».«inference».«openai_compatible».«_raise_for_per_minute_lim
     return ()
   (do let __x0 ← (do let __v3 ← (do let __v2 ← Py.__bool__ «message»; pure ((if __v2 then (" The provider said: " ++ «message») else ""))); pure (("the provider refused the request as larger than its per-minute token limit (HTTP 413). Send less (a narrower request, or a smaller context window), or raise the limit with the provider." ++ __v3))); let __m := __x0; Py.raise "ProviderRateLimitError" ["ProviderRateLimitError", "InferenceError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
 
+def Py.«logic».«inference».«openai_compatible».«_TOOL_CALL_ERROR_HINTS» : (String × String × String × String × String) :=
+  ("xml syntax error", "tool call", "parsing tool", "parse tool", "in call to tool")
+
+def Py.«logic».«inference».«openai_compatible».«raise_for_unparsed_tool_call» («text» : String) : Py.M Unit := do
+  let mut «lowered» : String := default
+  «lowered» := (Py.Str.lower «text»)
+  if (([Py.«logic».«inference».«openai_compatible».«_TOOL_CALL_ERROR_HINTS».1, Py.«logic».«inference».«openai_compatible».«_TOOL_CALL_ERROR_HINTS».2.1, Py.«logic».«inference».«openai_compatible».«_TOOL_CALL_ERROR_HINTS».2.2.1, Py.«logic».«inference».«openai_compatible».«_TOOL_CALL_ERROR_HINTS».2.2.2.1, Py.«logic».«inference».«openai_compatible».«_TOOL_CALL_ERROR_HINTS».2.2.2.2].map (fun «hint» => (Py.toValue ((Py.Str.contains «lowered» «hint») : Bool)))).any Py.truthy) then
+    (do let __o ← Py.alloc "logic.errors.MalformedToolCallError"; let __a0 := «text»; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«logic».«errors».«MalformedToolCallError».«__init__» __o __a0 ""; Py.raiseObj "MalformedToolCallError" ["MalformedToolCallError", "InferenceError", "AutoSEError", "Exception", "BaseException"] __o)
+  return ()
+
 def Py.«logic».«inference».«ollama_chat».«_raise_for_error_text» («text» : String) («context» : Bool) («status» : (Option Int)) («in_stream» : Bool) : Py.M Unit := do
   let mut «lowered» : String := default
   «lowered» := (Py.Str.lower «text»)
-  if (([Py.«logic».«inference».«ollama_chat».«_TOOL_CALL_ERROR_HINTS».1, Py.«logic».«inference».«ollama_chat».«_TOOL_CALL_ERROR_HINTS».2.1, Py.«logic».«inference».«ollama_chat».«_TOOL_CALL_ERROR_HINTS».2.2.1, Py.«logic».«inference».«ollama_chat».«_TOOL_CALL_ERROR_HINTS».2.2.2].map (fun «hint» => (Py.toValue ((Py.Str.contains «lowered» «hint») : Bool)))).any Py.truthy) then
-    (do let __o ← Py.alloc "logic.errors.MalformedToolCallError"; let __a0 := «text»; Py.setAttr __o "args" (Py.Value.tuple [(Py.toValue (__a0 : String))]); let _ ← Py.«logic».«errors».«MalformedToolCallError».«__init__» __o __a0 ""; Py.raiseObj "MalformedToolCallError" ["MalformedToolCallError", "InferenceError", "AutoSEError", "Exception", "BaseException"] __o)
+  let _ ← Py.«logic».«inference».«openai_compatible».«raise_for_unparsed_tool_call» «text»
   if «status».isSome then
     let _ ← Py.«logic».«inference».«openai_compatible».«_raise_for_per_minute_limit» (Py.narrow «status») «text»
   if («in_stream» && (Py.Str.contains «lowered» Py.«logic».«inference».«ollama_chat».«_RATE_LIMIT_HINT»)) then
@@ -678,36 +684,42 @@ def Py.«logic».«inference».«openai_compatible».«_StreamAccumulator».«_a
 
 def Py.«logic».«inference».«openai_compatible».«_StreamAccumulator».«absorb» («self» : Py.Value) («payload» : (Py.Dict Py.Value Py.Value)) : Py.M (String × String) := do
   let mut «self» := «self»
+  let mut «error» : Py.Value := default
+  let mut «message» : Py.Value := default
   let mut «usage» : Py.Value := default
   let mut «choices» : Py.Value := default
   let mut «choice» : (Py.Dict Py.Value Py.Value) := default
   let mut «delta» : Py.Value := default
   let mut «content» : Py.Value := default
   let mut «reasoning» : String := default
+  «error» := («payload».getD (Py.toValue ("error" : String)) Py.Value.none)
+  if (← Py.__bool__ «error») then
+    «message» := (← (do if (Py.Value.isa «error» "dict") then (do let __v1 ← (Py.fromValue «error» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v1.getD (Py.toValue ("message" : String)) Py.Value.none))) else pure «error»))
+    let _ ← (do let __v3 ← (do let __v2 ← (do if (← Py.__bool__ «message») then pure «message» else pure (Py.toValue ("" : String))); Py.Value.strM __v2); Py.«logic».«inference».«openai_compatible».«raise_for_unparsed_tool_call» __v3)
   «usage» := («payload».getD (Py.toValue ("usage" : String)) Py.Value.none)
   if (Py.Value.isa «usage» "dict") then
-    let _ ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← (Py.fromValue «usage» : Py.M (Py.Dict Py.Value Py.Value)); pure ((some __v1))); Py.«logic».«inference».«types».«Usage».«from_payload» __v2); pure ((Py.toValue (__v3 : Py.«logic».«inference».«types».«Usage»)))); Py.setAttr «self» "_usage" __v4)
+    let _ ← (do let __v7 ← (do let __v6 ← (do let __v5 ← (do let __v4 ← (Py.fromValue «usage» : Py.M (Py.Dict Py.Value Py.Value)); pure ((some __v4))); Py.«logic».«inference».«types».«Usage».«from_payload» __v5); pure ((Py.toValue (__v6 : Py.«logic».«inference».«types».«Usage»)))); Py.setAttr «self» "_usage" __v7)
   «choices» := (← (do if (← Py.__bool__ («payload».getD (Py.toValue ("choices" : String)) Py.Value.none)) then pure («payload».getD (Py.toValue ("choices" : String)) Py.Value.none) else pure (Py.toValue ([] : (List Py.Value)))))
-  if (← (do if (← (do let __v5 ← Py.__bool__ «choices»; pure ((!__v5)))) then pure true else (do let __v7 ← (do let __v6 ← Py.Value.getItem «choices» (Py.toValue (0 : Int)); pure ((Py.Value.isa __v6 "dict"))); pure ((!__v7))))) then
+  if (← (do if (← (do let __v8 ← Py.__bool__ «choices»; pure ((!__v8)))) then pure true else (do let __v10 ← (do let __v9 ← Py.Value.getItem «choices» (Py.toValue (0 : Int)); pure ((Py.Value.isa __v9 "dict"))); pure ((!__v10))))) then
     return ("", "")
-  «choice» := (← (do let __v8 ← Py.Value.getItem «choices» (Py.toValue (0 : Int)); (Py.fromValue __v8 : Py.M (Py.Dict Py.Value Py.Value))))
+  «choice» := (← (do let __v11 ← Py.Value.getItem «choices» (Py.toValue (0 : Int)); (Py.fromValue __v11 : Py.M (Py.Dict Py.Value Py.Value))))
   if (← Py.__bool__ («choice».getD (Py.toValue ("finish_reason" : String)) Py.Value.none)) then
-    let _ ← (do let __v11 ← (do let __v10 ← (do let __v9 ← Py.Dict.getItem «choice» (Py.toValue ("finish_reason" : String)) (Py.Value.pyRepr (Py.toValue ((Py.toValue ("finish_reason" : String)) : Py.Value))); Py.Value.strM __v9); pure ((Py.toValue (__v10 : String)))); Py.setAttr «self» "_finish_reason" __v11)
+    let _ ← (do let __v14 ← (do let __v13 ← (do let __v12 ← Py.Dict.getItem «choice» (Py.toValue ("finish_reason" : String)) (Py.Value.pyRepr (Py.toValue ((Py.toValue ("finish_reason" : String)) : Py.Value))); Py.Value.strM __v12); pure ((Py.toValue (__v13 : String)))); Py.setAttr «self» "_finish_reason" __v14)
   «delta» := (← (do if (← Py.__bool__ («choice».getD (Py.toValue ("delta" : String)) Py.Value.none)) then pure («choice».getD (Py.toValue ("delta" : String)) Py.Value.none) else pure (Py.toValue ((Py.Dict.ofList []) : (Py.Dict Py.Value Py.Value)))))
   if (!(Py.Value.isa «delta» "dict")) then
     return ("", "")
-  for «entry» in (← (do let __v14 ← (do let __b13 ← (do let __v12 ← (Py.fromValue «delta» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v12.getD (Py.toValue ("tool_calls" : String)) Py.Value.none))); (do if (← Py.__bool__ __b13) then pure __b13 else pure (Py.toValue ([] : (List Py.Value))))); Py.Value.iter __v14)) do
+  for «entry» in (← (do let __v17 ← (do let __b16 ← (do let __v15 ← (Py.fromValue «delta» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v15.getD (Py.toValue ("tool_calls" : String)) Py.Value.none))); (do if (← Py.__bool__ __b16) then pure __b16 else pure (Py.toValue ([] : (List Py.Value))))); Py.Value.iter __v17)) do
     if (Py.Value.isa «entry» "dict") then
-      let _ ← (do let __v15 ← (Py.fromValue «entry» : Py.M (Py.Dict Py.Value Py.Value)); Py.«logic».«inference».«openai_compatible».«_StreamAccumulator».«_absorb_tool_call» «self» __v15)
-  «content» := (← (do let __v16 ← (Py.fromValue «delta» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v16.getD (Py.toValue ("content" : String)) Py.Value.none))))
-  «content» := (← (do let __v17 ← (do if (Py.Value.isa «content» "str") then (Py.fromValue «content» : Py.M String) else pure ""); pure ((Py.toValue (__v17 : String)))))
-  if (← (do let __v18 ← (Py.fromValue «content» : Py.M String); Py.__bool__ __v18)) then
-    let _ ← (do let __v23 ← (do let __v22 ← (do let __v20 ← (do let __v19 ← Py.getAttr «self» "_content"; (Py.fromValue __v19 : Py.M (List String))); let __v21 ← (Py.fromValue «content» : Py.M String); pure ((__v20 ++ [__v21]))); pure ((Py.toValue (__v22 : (List String))))); Py.setAttr «self» "_content" __v23)
-    let _ ← (do let __c25 ← (do let __v24 ← Py.getAttr «self» "_content_tail"; Py.Value.asObject __v24 ["logic.inference.openai_compatible._Tail"]); let __c26 ← (Py.fromValue «content» : Py.M String); Py.«logic».«inference».«openai_compatible».«_RepetitionCheck».«_wrote» «self» __c25 __c26 : Py.M Unit)
-  «reasoning» := (← (do let __v29 ← (do let __v27 ← Py.getAttr «self» "_reasoning_filter"; Py.Value.asObject __v27 ["logic.inference.openai_compatible._ControlTokenFilter"]); let __v30 ← (do let __v28 ← (Py.fromValue «delta» : Py.M (Py.Dict Py.Value Py.Value)); Py.«logic».«inference».«openai_compatible».«_reasoning_of» __v28); Py.«logic».«inference».«openai_compatible».«_ControlTokenFilter».«feed» __v29 __v30))
+      let _ ← (do let __v18 ← (Py.fromValue «entry» : Py.M (Py.Dict Py.Value Py.Value)); Py.«logic».«inference».«openai_compatible».«_StreamAccumulator».«_absorb_tool_call» «self» __v18)
+  «content» := (← (do let __v19 ← (Py.fromValue «delta» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v19.getD (Py.toValue ("content" : String)) Py.Value.none))))
+  «content» := (← (do let __v20 ← (do if (Py.Value.isa «content» "str") then (Py.fromValue «content» : Py.M String) else pure ""); pure ((Py.toValue (__v20 : String)))))
+  if (← (do let __v21 ← (Py.fromValue «content» : Py.M String); Py.__bool__ __v21)) then
+    let _ ← (do let __v26 ← (do let __v25 ← (do let __v23 ← (do let __v22 ← Py.getAttr «self» "_content"; (Py.fromValue __v22 : Py.M (List String))); let __v24 ← (Py.fromValue «content» : Py.M String); pure ((__v23 ++ [__v24]))); pure ((Py.toValue (__v25 : (List String))))); Py.setAttr «self» "_content" __v26)
+    let _ ← (do let __c28 ← (do let __v27 ← Py.getAttr «self» "_content_tail"; Py.Value.asObject __v27 ["logic.inference.openai_compatible._Tail"]); let __c29 ← (Py.fromValue «content» : Py.M String); Py.«logic».«inference».«openai_compatible».«_RepetitionCheck».«_wrote» «self» __c28 __c29 : Py.M Unit)
+  «reasoning» := (← (do let __v32 ← (do let __v30 ← Py.getAttr «self» "_reasoning_filter"; Py.Value.asObject __v30 ["logic.inference.openai_compatible._ControlTokenFilter"]); let __v33 ← (do let __v31 ← (Py.fromValue «delta» : Py.M (Py.Dict Py.Value Py.Value)); Py.«logic».«inference».«openai_compatible».«_reasoning_of» __v31); Py.«logic».«inference».«openai_compatible».«_ControlTokenFilter».«feed» __v32 __v33))
   if (← Py.__bool__ «reasoning») then
-    let _ ← (do let __v34 ← (do let __v33 ← (do let __v32 ← (do let __v31 ← Py.getAttr «self» "_reasoning"; (Py.fromValue __v31 : Py.M (List String))); pure ((__v32 ++ [«reasoning»]))); pure ((Py.toValue (__v33 : (List String))))); Py.setAttr «self» "_reasoning" __v34)
-  return (← (do let __v35 ← (Py.fromValue «content» : Py.M String); pure ((__v35, «reasoning»))))
+    let _ ← (do let __v37 ← (do let __v36 ← (do let __v35 ← (do let __v34 ← Py.getAttr «self» "_reasoning"; (Py.fromValue __v34 : Py.M (List String))); pure ((__v35 ++ [«reasoning»]))); pure ((Py.toValue (__v36 : (List String))))); Py.setAttr «self» "_reasoning" __v37)
+  return (← (do let __v38 ← (Py.fromValue «content» : Py.M String); pure ((__v38, «reasoning»))))
 
 def Py.«logic».«inference».«openai_compatible».«_StreamAccumulator».«finish» («self» : Py.Value) : Py.M Py.«logic».«inference».«types».«CompletionResult» := do
   let mut «trailing» : String := default

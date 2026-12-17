@@ -268,7 +268,7 @@ amendment says for a 413); `in_stream_tool_call_first` is what such a text does.
 @[dr_claim "DR-079.c11"]
 theorem in_stream_rate_limit_like_429 (body hints : List String) (o : Nat → Attempt)
     (h : body.contains "rate limit")
-    (ht : contains body ["xml syntax error", "tool call", "parsing tool", "parse tool"] = false) :
+    (ht : Retry.unparsedToolCall body = false) :
     ostream true (.errorLine body) o = (opost o true).result ∧
     ostream true (.errorLine body) o = ostream true (.net (.failOpen (.http 429 hints))) o ∧
     (o 0 = .failOpen (.http 429 hints) →
@@ -311,6 +311,6 @@ theorem in_stream_tool_call_first (o : Nat → Attempt) :
     ostream true (.errorLine ["rate limit", "tool call"]) o = some .malformedToolCall ∧
     ostream true (.errorLine ["exceed"]) o = some (.net .overflow) ∧
     ostream true (.errorLine ["nope"]) o = some (.net .inference) := by
-  refine ⟨?_, ?_, ?_⟩ <;> simp [ostream, errorLineEnd, classifyInStream, contains]
+  refine ⟨?_, ?_, ?_⟩ <;> simp [ostream, errorLineEnd, classifyInStream, Retry.unparsedToolCall, contains]
 
 end AutoSE.Providers.OllamaStream

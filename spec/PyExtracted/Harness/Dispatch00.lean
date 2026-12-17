@@ -76,7 +76,6 @@ def part00 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : L
   | "gui.bridge.SessionBridge._target" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«gui».«bridge».«SessionBridge».«_target» a0 a1) oracle heap globals))
   | "gui.bridge.SessionBridge._update_schedule" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«gui».«bridge».«SessionBridge».«_update_schedule» a0 a1) oracle heap globals))
   | "gui.bridge.SessionBridge._update_watcher" => some (do let a0 ← arg args 0; let a1 ← arg args 1; pure (runM (Py.«gui».«bridge».«SessionBridge».«_update_watcher» a0 a1) oracle heap globals))
-  | "gui.bridge.SessionBridge._work" => some (do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; let a3 ← arg args 3; pure (runM (Py.«gui».«bridge».«SessionBridge».«_work» a0 a1 a2 a3) oracle heap globals))
   | "gui.bridge.SessionBridge._workspace_allowances_payload" => some (do let a0 ← arg args 0; pure (runM (Py.«gui».«bridge».«SessionBridge».«_workspace_allowances_payload» a0) oracle heap globals))
   | "gui.bridge.SessionBridge._workspace_rules" => some (do let a0 ← arg args 0; pure (runM (Py.«gui».«bridge».«SessionBridge».«_workspace_rules» a0) oracle heap globals))
   | "gui.bridge.SessionBridge.add_allowance" => some (do let a0 ← arg args 0; let a1 ← arg args 1; let a2 ← arg args 2; let a3 ← arg args 3; let a4 ← arg args 4; pure (runM (Py.«gui».«bridge».«SessionBridge».«add_allowance» a0 a1 a2 a3 a4) oracle heap globals))
@@ -158,6 +157,7 @@ def part00 (fn : String) (args : Array Json) (oracle : List Py.Answer) (heap : L
   | "gui.bridge._STREAM_TAIL" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«gui».«bridge».«_STREAM_TAIL»), ("trace", Json.arr #[])]))
   | "gui.bridge._Subscriber.__init__" => some (do let a0 ← arg args 0; pure (runM (Py.«gui».«bridge».«_Subscriber».«__init__» a0) oracle heap globals))
   | "gui.bridge._TIMELINE_LIMIT" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«gui».«bridge».«_TIMELINE_LIMIT»), ("trace", Json.arr #[])]))
+  | "gui.bridge.__all__" => some (pure (Json.mkObj [("ok", Lean.toJson Py.«gui».«bridge».«__all__»), ("trace", Json.arr #[])]))
   | _ => none
 
 end Py.Harness

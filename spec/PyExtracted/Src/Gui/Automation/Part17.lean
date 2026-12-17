@@ -2,15 +2,11 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
-import PyExtracted.Src.Logic.Common.Approval
-import PyExtracted.Src.Logic.Common.Tool
-import PyExtracted.Src.Logic.Common.Tool_output
-import PyExtracted.Src.Logic.Common.Workspace
 import PyExtracted.Src.Logic.Inference.Catalog
 import PyExtracted.Src.Logic.Inference.Context_advice
-import PyExtracted.Src.Logic.Inference.Types
 import PyExtracted.Src.Logic.Settings
-import PyExtracted.Src.Logic.Tiers
+import PyExtracted.Src.Logic.User_config
+import PyExtracted.Src.Logic.Workflows.Prompts
 import PyExtracted.Src.Logic.Workflows.Review
 import PyExtracted.Src.Gui.Automation.Part00
 import PyExtracted.Src.Gui.Automation.Part01
@@ -20,7 +16,7 @@ import PyExtracted.Src.Gui.Automation.Part04
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
--- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.prompt_overrides, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
+-- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.prompt_overrides, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
 def Py.«logic».«automation».«RememberedTrust».«__init__» («self» : Py.Value) : Py.M Unit := do
   let mut «self» := «self»
   Py.setAttr «self» "_digests" (Py.toValue ([] : (List String)))
@@ -157,90 +153,75 @@ def Py.«logic».«common».«processes».«BackgroundProcess».«watch» («sel
   let _ ← (do let __v14 ← (do let __v13 ← (do let __v12 ← (do let __v11 ← (do let __v10 ← (do let __v9 ← Py.getAttr «self» "id"; (Py.fromValue __v9 : Py.M String)); pure (("autose-" ++ __v10 ++ "-wait"))); pure ((Py.toValue (__v11 : String)))); Py.ext "threading.Thread" [(Py.Value.dict [(Py.Value.str "target", (Py.methodValue «self» "logic.common.processes.BackgroundProcess._wait")), (Py.Value.str "args", (Py.Value.tuple (([«on_exit»] : (List Py.Value)).map Py.toValue))), (Py.Value.str "name", __v12), (Py.Value.str "daemon", (Py.toValue (true : Bool)))])]); Py.ext "threading.Thread.start" [__v13]); (Py.fromValue __v14 : Py.M Unit))
   return ()
 
-
-def Py.«logic».«common».«trace».«_Kept».«items» («self» : Py.Value) : Py.M (List Py.Value) := do
-  return ((← Py.Value.listItems (← Py.contents (← Py.fieldRef «self» "head" (.list (.dict .leaf))))) ++ (← ((← (do let __h := (← Py.getAttr «self» "tail"); let __xs ← (do let __v2 ← Py.ext "collections.deque.__iter__" [__h]; (Py.fromValue __v2 : Py.M (List (Py.Dict String Py.Value)))); let _ ← (do let __v1 ← Py.ext "collections.deque.__len__" [__h]; (Py.fromValue __v1 : Py.M Int)); pure __xs))).mapM (fun __x => Py.boxAs (.dict .leaf) (Py.toValue (__x : (Py.Dict String Py.Value))))))
-
-structure Py.«logic».«workflows».«base».«WorkflowOutcome» where
-  «tier» : String
-  «answer» : String
-  «stop_reason» : String
-  «usage» : Py.«logic».«inference».«types».«Usage»
-  «artifacts» : (Py.Dict String String)
-  «files_changed» : (List String)
-  «changes» : (List Py.«logic».«common».«changes».«FileChange»)
-  «requirements» : (List (Py.Dict String String))
-  «route» : (List (Py.Dict String String))
-  deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
-
-instance : Py.Opaque Py.«logic».«workflows».«base».«WorkflowOutcome» := ⟨⟩
-
-/-- As a dynamic value: field by field. -/
-instance : Py.ToValue Py.«logic».«workflows».«base».«WorkflowOutcome» := ⟨fun x => .record "logic.workflows.base.WorkflowOutcome" [("tier", Py.toValue x.«tier»), ("answer", Py.toValue x.«answer»), ("stop_reason", Py.toValue x.«stop_reason»), ("usage", Py.toValue x.«usage»), ("artifacts", Py.toValue x.«artifacts»), ("files_changed", Py.Value.tuple (x.«files_changed».map Py.toValue)), ("changes", Py.Value.tuple (x.«changes».map Py.toValue)), ("requirements", Py.Value.tuple (x.«requirements».map Py.toValue)), ("route", Py.Value.tuple (x.«route».map Py.toValue))]⟩
-
-instance : Py.FromValue Py.«logic».«workflows».«base».«WorkflowOutcome» where
-  fromValue
-  | .record _ fs => do pure { «tier» := (← Py.fieldOf "logic.workflows.base.WorkflowOutcome" fs "tier"), «answer» := (← Py.fieldOf "logic.workflows.base.WorkflowOutcome" fs "answer"), «stop_reason» := (← Py.fieldOf "logic.workflows.base.WorkflowOutcome" fs "stop_reason"), «usage» := (← Py.fieldOf "logic.workflows.base.WorkflowOutcome" fs "usage"), «artifacts» := (← Py.fieldOf "logic.workflows.base.WorkflowOutcome" fs "artifacts"), «files_changed» := (← Py.fieldOf "logic.workflows.base.WorkflowOutcome" fs "files_changed"), «changes» := (← Py.fieldOf "logic.workflows.base.WorkflowOutcome" fs "changes"), «requirements» := (← Py.fieldOf "logic.workflows.base.WorkflowOutcome" fs "requirements"), «route» := (← Py.fieldOf "logic.workflows.base.WorkflowOutcome" fs "route") }
-  | v => v.castError "expected logic.workflows.base.WorkflowOutcome, got"
-
-def Py.«logic».«workflows».«base».«available_tiers»  : Py.M (List String) := do
-  pure ()
-  return (← (do let __v10 ← (do let __v7 ← (do let __v6 ← (Py.readGlobal "logic.workflows.base._WORKFLOWS"); (Py.fromValue __v6 : Py.M (Py.Dict String Py.Value))); pure (__v7.keys)); Py.sortByKey (fun («tier» : String) => ((do let __v9 ← Py.Dict.getItem Py.«logic».«tiers».«TIER_RANK» «tier» (Py.Value.pyRepr (Py.toValue («tier» : String))); pure ((Py.toValue (__v9 : Int)))) : Py.M Py.Value)) false __v10))
-
-def Py.«logic».«workflows».«base».«create_workflow» [Py.Funcs] («tier» : String) : Py.M Py.Value := do
-  let mut «factory» : Py.Value := default
-  let mut «ready» : String := default
-  «factory» := (← (do let __v2 ← (do let __v1 ← (Py.readGlobal "logic.workflows.base._WORKFLOWS"); (Py.fromValue __v1 : Py.M (Py.Dict String Py.Value))); pure ((__v2.getD «tier» Py.Value.none))))
-  if «factory».isNone then
-    «ready» := (← (do let __b12 ← (do let __v11 ← (do let __v10 ← (do let __v9 ← (do let __v8 ← (Py.readGlobal "logic.workflows.base._WORKFLOWS"); (Py.fromValue __v8 : Py.M (Py.Dict String Py.Value))); pure (__v9.keys)); pure ((Py.sorted __v10))); pure ((Py.Str.join ", " __v11))); (do if (← Py.__bool__ __b12) then pure __b12 else pure "none")))
-    (do let __x0 := ("the '" ++ «tier» ++ "' tier is not implemented yet. Implemented tiers: " ++ «ready» ++ "."); let __m := __x0; Py.raise "UnavailableTierError" ["UnavailableTierError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
-  return (← Py.callValue «factory» [])
-
-def Py.«logic».«workflows».«base».«supports_tier» («tier» : String) : Py.M Bool := do
-  return (← (do let __v2 ← (do let __v1 ← (Py.readGlobal "logic.workflows.base._WORKFLOWS"); (Py.fromValue __v1 : Py.M (Py.Dict String Py.Value))); pure ((__v2.contains «tier»))))
-
-structure Py.«logic».«common».«agent».«AgentResult» where
-  «content» : String
-  «stop_reason» : String
-  «rounds» : Int
-  «tool_calls» : Int
-  «usage» : Py.«logic».«inference».«types».«Usage»
-  «context_metrics» : (List Py.«logic».«common».«context».«ContextMetrics»)
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
-
-instance : Py.Opaque Py.«logic».«common».«agent».«AgentResult» := ⟨⟩
-
-/-- As a dynamic value: field by field. -/
-instance : Py.ToValue Py.«logic».«common».«agent».«AgentResult» := ⟨fun x => .record "logic.common.agent.AgentResult" [("content", Py.toValue x.«content»), ("stop_reason", Py.toValue x.«stop_reason»), ("rounds", Py.toValue x.«rounds»), ("tool_calls", Py.toValue x.«tool_calls»), ("usage", Py.toValue x.«usage»), ("context_metrics", Py.Value.tuple (x.«context_metrics».map Py.toValue))]⟩
-
-instance : Py.FromValue Py.«logic».«common».«agent».«AgentResult» where
-  fromValue
-  | .record _ fs => do pure { «content» := (← Py.fieldOf "logic.common.agent.AgentResult" fs "content"), «stop_reason» := (← Py.fieldOf "logic.common.agent.AgentResult" fs "stop_reason"), «rounds» := (← Py.fieldOf "logic.common.agent.AgentResult" fs "rounds"), «tool_calls» := (← Py.fieldOf "logic.common.agent.AgentResult" fs "tool_calls"), «usage» := (← Py.fieldOf "logic.common.agent.AgentResult" fs "usage"), «context_metrics» := (← Py.fieldOf "logic.common.agent.AgentResult" fs "context_metrics") }
-  | v => v.castError "expected logic.common.agent.AgentResult, got"
-
-
-def Py.«logic».«common».«context».«HeuristicTokenEstimator».«estimate» («self» : Py.Value) («value» : Py.Value) : Py.M Int := do
-  let mut «serialised» : String := default
+def Py.«logic».«common».«processes».«BackgroundProcess».«output» («self» : Py.Value) («since» : Int) : Py.M Py.«logic».«common».«processes».«OutputSlice» := do
+  let mut «since» := «since»
+  let mut «total» : Int := default
+  let mut «first» : Int := default
+  let mut «start» : Int := default
+  let mut «lines» : (List String) := default
+  let __cm1 ← Py.getAttr «self» "_lock"
+  let _ ← Py.ext "_thread.LockType.__enter__" [__cm1]
+  let __tok1 ← Py.token
   try
-    «serialised» := (← (do let __v2 ← Py.ext "json.dumps" [«value», (Py.Value.dict [(Py.Value.str "ensure_ascii", (Py.toValue (false : Bool))), (Py.Value.str "default", (Py.Value.record "builtins.type" [("__qualname__", Py.Value.str "builtins.str")]))])]; (Py.fromValue __v2 : Py.M String)))
+    «total» := (← (do let __v2 ← Py.getAttr «self» "_total"; (Py.fromValue __v2 : Py.M Int)))
+    «first» := (← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_lines"; Py.ext "collections.deque.__len__" [__v3]); (Py.fromValue __v4 : Py.M Int)); pure ((«total» - __v5))))
+    «since» := (min (max 0 «since») «total»)
+    «start» := (max «since» «first»)
+    «lines» := (← (do let __h := (← (do let __v6 ← Py.getAttr «self» "_lines"; Py.ext "itertools.islice" [__v6, (Py.toValue ((«start» - «first») : Int)), (Py.toValue (() : Unit))])); let __xs ← (do let __v8 ← Py.ext "itertools.islice.__iter__" [__h]; (Py.fromValue __v8 : Py.M (List String))); let _ ← (do let __v7 ← Py.ext "itertools.islice.__len__" [__h]; (Py.fromValue __v7 : Py.M Int)); pure __xs))
+    return (← (do let __v11 ← (do let __v10 ← (do let __v9 ← Py.getAttr «self» "_partial"; (Py.fromValue __v9 : Py.M String)); Py.«logic».«common».«processes».«_as_shown» __v10); pure (({ «lines» := «lines», «start» := «start», «cursor» := «total», «skipped» := («start» - «since»), «partial» := __v11 } : Py.«logic».«common».«processes».«OutputSlice»))))
+    pure ()
   catch __e1 =>
-    if __e1.isa "TypeError" || __e1.isa "ValueError" then
-      «serialised» := (← Py.Value.strM «value»)
-    else
+    Py.markExited __tok1
+    if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
       throw __e1
-  return (← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.len «serialised»; pure ((__v3 + 2))); Py.floordiv __v4 Py.«logic».«common».«context».«HeuristicTokenEstimator».«CHARS_PER_TOKEN»); pure ((max 1 __v5))))
+  finally
+    if !(← Py.exitedQ __tok1) then
+      let _ ← Py.ext "_thread.LockType.__exit__" [__cm1, Py.Value.none]
+  Py.builtinRaise "RuntimeError" "fell off the end"
 
-structure Py.«logic».«common».«context».«PreparedRequest» where
-  «messages» : (List (Py.Dict Py.Value Py.Value))
-  «metrics» : (Option Py.«logic».«common».«context».«ContextMetrics»)
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+def Py.«logic».«common».«processes».«BackgroundProcess».«status» («self» : Py.Value) : Py.M String := do
+  let __cm1 ← Py.getAttr «self» "_lock"
+  let _ ← Py.ext "_thread.LockType.__enter__" [__cm1]
+  let __tok1 ← Py.token
+  try
+    return (← (do let __v2 ← Py.getAttr «self» "_status"; (Py.fromValue __v2 : Py.M String)))
+    pure ()
+  catch __e1 =>
+    Py.markExited __tok1
+    if !(Py.truthy (← Py.ext "_thread.LockType.__exit__" [__cm1, (Py.Value.str __e1.cls)])) then
+      throw __e1
+  finally
+    if !(← Py.exitedQ __tok1) then
+      let _ ← Py.ext "_thread.LockType.__exit__" [__cm1, Py.Value.none]
+  Py.builtinRaise "RuntimeError" "fell off the end"
 
-instance : Py.Opaque Py.«logic».«common».«context».«PreparedRequest» := ⟨⟩
+def Py.«logic».«config».«config_search_paths»  : Py.M (List Py.Value) := do
+  let mut «paths» : (List Py.Value) := default
+  let mut «override» : (Option String) := default
+  «paths» := []
+  «override» := (← (do let __v1 ← Py.ext "os._Environ.get" [(Py.Value.handle "os._Environ" 685895984), (Py.toValue (Py.«logic».«config».«_ENV_CONFIG» : String))]; (Py.fromValue __v1 : Py.M (Option String))))
+  if (← Py.__bool__ «override») then
+    «paths» := (← (do let __v3 ← (do let __v2 ← Py.ext "pathlib.Path" [(Py.toValue ((Py.narrow «override») : String))]; Py.ext "pathlib.Path.expanduser" [__v2]); pure («paths» ++ [__v3])))
+  if (← (do if (← (do let __v5 ← (do let __v4 ← (Py.readGlobal "os.name"); (Py.fromValue __v4 : Py.M String)); pure (!(← Py.__eq__ __v5 "nt")))) then pure true else (do let __v7 ← (do let __v6 ← Py.ext "os._Environ.get" [(Py.Value.handle "os._Environ" 685895984), (Py.toValue ("APPDATA" : String))]; (Py.fromValue __v6 : Py.M (Option String))); Py.__bool__ __v7))) then
+    «paths» := (← (do let __v9 ← (do let __v8 ← Py.«logic».«user_config».«user_config_dir»; Py.ext "pathlib.Path.__truediv__" [__v8, (Py.toValue (Py.«logic».«config».«CONFIG_FILENAME» : String))]); pure («paths» ++ [__v9])))
+  «paths» := (← (do let __v11 ← (do let __v10 ← Py.ext "pathlib.Path.cwd" []; Py.ext "pathlib.Path.__truediv__" [__v10, (Py.Value.handle "pathlib.Path" 325637091)]); pure («paths» ++ [__v11])))
+  return «paths»
 
-/-- As a dynamic value: field by field. -/
-instance : Py.ToValue Py.«logic».«common».«context».«PreparedRequest» := ⟨fun x => .record "logic.common.context.PreparedRequest" [("messages", Py.toValue x.«messages»), ("metrics", Py.toValue x.«metrics»)]⟩
+def Py.«logic».«prompt_overrides».«built_in_prompts»  : Py.M (Py.Dict String String) := do
+  pure ()
+  pure ()
+  return (Py.Dict.ofList [("classifier_system", Py.«logic».«classifier».«SYSTEM_PROMPT»), ("classifier_user", Py.«logic».«classifier».«USER_PROMPT»), ("spark_system", Py.«logic».«workflows».«spark».«SYSTEM_PROMPT»), ("design", Py.«logic».«workflows».«prompts».«DESIGN_PROMPT»), ("plan", Py.«logic».«workflows».«prompts».«PLAN_PROMPT»), ("execute", Py.«logic».«workflows».«prompts».«EXECUTE_PROMPT»), ("validate", Py.«logic».«workflows».«prompts».«VALIDATE_PROMPT»), ("session_summary", Py.«logic».«session».«SUMMARY_PROMPT»)])
 
-instance : Py.FromValue Py.«logic».«common».«context».«PreparedRequest» where
-  fromValue
-  | .record _ fs => do pure { «messages» := (← Py.fieldOf "logic.common.context.PreparedRequest" fs "messages"), «metrics» := (← Py.fieldOf "logic.common.context.PreparedRequest" fs "metrics") }
-  | v => v.castError "expected logic.common.context.PreparedRequest, got"
+def Py.«logic».«config».«_optional_float» («value» : Py.Value) («fallback» : (Option Float)) («label» : String) : Py.M (Option Float) := do
+  if «value».isNone then
+    return «fallback»
+  if ((«value» == (Py.toValue ("" : String))) || (match «value» with | .bool false => true | _ => false)) then
+    return none
+  return (← (do let __v2 ← (do let __c1 ← (do if (← Py.__bool__ «fallback») then pure (Py.narrow «fallback») else pure (0.0 : Float)); Py.«logic».«config».«_float» «value» __c1 «label» : Py.M Float); pure ((some __v2))))
+
+def Py.«logic».«config».«_prompt_override_warnings» («overrides» : (Py.Dict String String)) : Py.M (List String) := do
+  let mut «unknown» : (List String) := default
+  «unknown» := (← (do let __v3 ← (do ((Py.setDiff (fun x y => Py.Value.pyEq x y) ((Py.dedup «overrides».keys).map (fun (x : String) => Py.toValue x)) (Py.dedup (Py.«logic».«prompt_overrides».«KNOWN_PROMPT_NAMES».map (fun (x : String) => Py.toValue x))))).mapM (fun __x2 => (Py.fromValue __x2 : Py.M String))); pure ((Py.sorted __v3))))
+  if (← (do let __v4 ← Py.__bool__ «unknown»; pure ((!__v4)))) then
+    return []
+  return («unknown».map (fun «name» => ("config key 'prompts." ++ «name» ++ "' is not a known prompt name and will be ignored — check for a typo")))

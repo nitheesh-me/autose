@@ -17,6 +17,7 @@ import AutoSEModel.Context.Json
 import AutoSEModel.Pipeline.Wait
 import AutoSEModel.AgentLoop.Clip
 import AutoSEModel.AgentLoop.Malformed
+import AutoSEModel.AgentLoop.SelfCheck
 import AutoSEModel.Context.CheapJson
 import AutoSEModel.AgentLoop.Loop
 import AutoSEModel.AgentLoop.Evidence
@@ -164,6 +165,7 @@ import AutoSEModel.DR.DR082
 import AutoSEModel.DR.DR083
 import AutoSEModel.DR.DR084
 import AutoSEModel.DR.DR086
+import AutoSEModel.DR.DR087
 import AutoSEModel.DR.DR045
 import AutoSEModel.DR.DR039
 import AutoSEModel.DR.DR002

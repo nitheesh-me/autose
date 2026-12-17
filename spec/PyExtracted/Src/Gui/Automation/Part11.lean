@@ -2,261 +2,289 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
-import PyExtracted.Src.Logic.Common.Tools.Syntax
 import PyExtracted.Src.Logic.Common.Workspace
-import PyExtracted.Src.Logic.Settings
+import PyExtracted.Src.Logic.Requirements
+import PyExtracted.Src.Logic.Tiers
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
--- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.prompt_overrides, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
-def Py.«logic».«common».«tools».«background».«_NO_MANAGER» : String :=
-  "Error: nothing in this run can keep a command running in the background, so there is no background process to read or stop."
+-- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.prompt_overrides, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
+structure Py.«logic».«persistence».«SessionStoreError» where
 
-def Py.«logic».«common».«tools».«background».«_WAIT_STEP_SECONDS» : Float :=
-  (Float.ofScientific 5 true 1)
+  deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
 
-def Py.«logic».«common».«tools».«background».«__all__» : (List String) :=
-  ["start_in_background", "process_output", "stop_process", "FIRST_LOOK_SECONDS", "OUTPUT_DEFAULT_LINES", "OUTPUT_MAX_LINES", "WAIT_DEFAULT_SECONDS", "WAIT_MAX_SECONDS", "STILL_WORKING", "NO_BACKGROUND_PROCESSES"]
+instance : Py.Opaque Py.«logic».«persistence».«SessionStoreError» := ⟨⟩
 
-def Py.«logic».«common».«tools».«background».«_ago» («started_at» : Float) : Py.M String := do
-  let mut «seconds» : Int := default
-  «seconds» := (← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "time.time" []; (Py.fromValue __v1 : Py.M Float)); pure ((__v2 - «started_at»))); Py.floatToInt __v3); pure ((max 0 __v4))))
-  if decide («seconds» < 60) then
-    return (Py.PyStr.str «seconds» ++ " s ago")
-  if decide («seconds» < 3600) then
-    return (← (do let __v6 ← (do let __v5 ← Py.floordiv «seconds» 60; pure (Py.PyStr.str __v5)); pure ((__v6 ++ " min ago"))))
-  return (← (do let __v10 ← (do let __v7 ← Py.floordiv «seconds» 3600; pure (Py.PyStr.str __v7)); let __v11 ← (do let __v9 ← (do let __v8 ← Py.mod «seconds» 3600; Py.floordiv __v8 60); pure (Py.PyStr.str __v9)); pure ((__v10 ++ " h " ++ __v11 ++ " min ago"))))
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«persistence».«SessionStoreError» := ⟨fun x => .record "logic.persistence.SessionStoreError" []⟩
 
-def Py.«logic».«common».«tools».«editing».«_NO_OP» : Py.Value :=
-  (Py.Value.record "builtins.object" [("__id__", Py.Value.str "logic.common.tools.editing._NO_OP")])
+instance : Py.FromValue Py.«logic».«persistence».«SessionStoreError» where
+  fromValue
+  | .record _ fs => do pure {  }
+  | v => v.castError "expected logic.persistence.SessionStoreError, got"
 
-def Py.«logic».«common».«tools».«editing».«__all__» : (List String) :=
-  ["edit_file", "MAX_EDITS_PER_CALL"]
 
-def Py.«logic».«common».«tools».«editing».«_decoded» («edits» : Py.Value) : Py.M Py.Value := do
-  let mut «text» : String := default
-  let mut «value» : Py.Value := default
-  let mut «end» : Int := default
-  if (← (do if (!(Py.Value.isa «edits» "str")) then pure true else (do let __v3 ← (do let __v2 ← (do let __v1 ← (Py.fromValue «edits» : Py.M String); pure ((Py.Str.lstrip __v1))); pure ((Py.Str.startswithAny __v2 [(("[", "{")).1, (("[", "{")).2]))); pure ((!__v3))))) then
-    return «edits»
-  «text» := (← (do let __v4 ← (Py.fromValue «edits» : Py.M String); pure ((Py.Str.strip __v4))))
+
+def Py.«logic».«persistence».«__all__» : (List String) :=
+  ["SESSION_FORMAT_VERSION", "SessionRecord", "TurnRecord", "SessionStore", "SessionStoreError", "QueuedRequest", "FileSessionStore", "NullSessionStore", "SESSIONS_DIRECTORY", "new_session_id", "same_session_file"]
+
+def Py.«logic».«prompt_overrides».«__all__» : (List String) :=
+  ["PromptOverrides", "KNOWN_PROMPT_NAMES", "built_in_prompts", "resolve_prompt", "format_prompt"]
+
+def Py.«logic».«session».«_SUMMARY_MAX_TOKENS» : Int :=
+  400
+
+def Py.«logic».«session».«_one_line» («text» : String) («limit» : Int) : Py.M String := do
+  let mut «text» := «text»
+  let mut «cut» : String := default
+  let mut «space» : Int := default
+  «text» := (Py.Str.join " " (Py.Str.splitWs «text»))
+  if (← (do let __v1 ← Py.len «text»; pure (decide (__v1 ≤ «limit»)))) then
+    return «text»
+  «cut» := (Py.Str.slice «text» none (some («limit» - 1)))
+  «space» := (Py.Str.rfind «cut» " ")
+  return (← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.floordiv «limit» 2; pure (decide («space» > __v2))); pure ((if __v3 then (Py.Str.slice «cut» none (some «space»)) else «cut»))); pure ((Py.Str.rstrip __v4))); pure ((__v5 ++ "…"))))
+
+def Py.«logic».«session».«__all__» : (List String) :=
+  ["Session", "Turn", "RecordedModel", "SessionSetup", "setup_from_config", "setup_for_provider"]
+
+def Py.«logic».«session».«failure_message» («exc» : Py.Exc) : Py.M String := do
+  if (← (do if (Py.Exc.isa «exc» "MalformedToolCallError") then (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.Exc.attr «exc» "reason"; (Py.fromValue __v1 : Py.M String)); pure ((Py.Str.strip __v2))); Py.__bool__ __v3) else pure false)) then
+    return (← (do let __v6 ← (do let __v5 ← (do let __v4 ← Py.Exc.attr «exc» "reason"; (Py.fromValue __v4 : Py.M String)); pure ((Py.Str.strip __v5))); pure (("The model's reply was stopped: " ++ __v6 ++ "."))))
+  return (if (Py.Exc.isa «exc» "AutoSEError") then «exc».msg else («exc».cls ++ ": " ++ «exc».msg))
+
+def Py.«logic».«session».«failure_stop_reason» («exc» : Py.Exc) : Py.M String := do
+  return (if (Py.Exc.isa «exc» "InferenceError") then "inference_failed" else "error")
+
+def Py.«logic».«tuning».«__all__» : (List String) :=
+  ["ContextTuning", "ToolOutputTuning", "TierBounds", "ShellTuning", "EditingTuning", "ClassifierTuning", "SessionTuning", "Tuning"]
+
+structure Py.«logic».«workflows».«base».«UnavailableTierError» where
+
+  deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«workflows».«base».«UnavailableTierError» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«workflows».«base».«UnavailableTierError» := ⟨fun x => .record "logic.workflows.base.UnavailableTierError" []⟩
+
+instance : Py.FromValue Py.«logic».«workflows».«base».«UnavailableTierError» where
+  fromValue
+  | .record _ fs => do pure {  }
+  | v => v.castError "expected logic.workflows.base.UnavailableTierError, got"
+
+def Py.«logic».«workflows».«base».«__all__» : (List String) :=
+  ["ReviewChanges", "TERMINAL_REVIEW_CHANGES", "WorkflowRequest", "WorkflowOutcome", "Workflow", "WorkflowFactory", "UnavailableTierError", "register_workflow", "create_workflow", "available_tiers", "supports_tier"]
+
+def Py.«logic».«workflows».«named_files».«MAX_CHARS» : Int :=
+  12000
+
+def Py.«logic».«workflows».«named_files».«MAX_FILES» : Int :=
+  4
+
+def Py.«logic».«workflows».«named_files».«_HEADING» : String :=
+  "# Current contents of the files the plan names"
+
+def Py.«logic».«workflows».«named_files».«_KNOWN_NAMES» : (String × String × String × String × String × String × String × String × String × String × String × String × String) :=
+  ("Makefile", "makefile", "GNUmakefile", "Dockerfile", "Containerfile", "Justfile", "justfile", "Procfile", "Gemfile", "Rakefile", "Jenkinsfile", "Vagrantfile", "Pipfile")
+
+def Py.«logic».«workflows».«named_files».«_NOTE» : String :=
+  "Read from disk as this stage started. These are the real paths and the real text: edit against them."
+
+
+
+def Py.«logic».«workflows».«named_files».«__all__» : (List String) :=
+  ["named_files", "named_files_section"]
+
+def Py.«logic».«workflows».«named_files».«path_tokens» [Py.Funcs] («text» : String) : Py.M (List String) := do
+  let mut «found» : (List String) := default
+  let mut «match» : Py.Value := default
+  «found» := []
+  for «run» in (Py.Gen.mapM (fun __v => (Py.fromValue __v : Py.M Py.Value)) (Py.Gen.after (Py.ext "re.Pattern.finditer" [(Py.Value.handle "re.Pattern" 199792446), (Py.toValue («text» : String))]) (fun __x => Py.Value.iterGen __x))) do
+    «match» := (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "re.Match.group" [«run»]; (Py.fromValue __v1 : Py.M String)); pure ((Py.toValue (__v2 : String)))); Py.ext "re.Pattern.match" [(Py.Value.handle "re.Pattern" 72993951), __v3]))
+    if (← Py.__bool__ «match») then
+      «found» := (← (do let __v5 ← (do let __v4 ← Py.ext "re.Match.group" [«match»]; (Py.fromValue __v4 : Py.M String)); pure («found» ++ [__v5])))
+  return «found»
+
+def Py.«logic».«workflows».«run_changes».«MAX_CHARS» : Int :=
+  12000
+
+def Py.«logic».«workflows».«run_changes».«_COMMANDS_HEADING» : String :=
+  "# Commands run after the last edit"
+
+def Py.«logic».«workflows».«run_changes».«_COMMANDS_NOTE» : String :=
+  "Run by the implementation stage and recorded by AutoSE as each finished, with no edit made by the write tools since, so the output is from the code as it is now. The implementation stage chose these commands and may have written the tests they run: judge whether they check what the request asks."
+
+def Py.«logic».«workflows».«run_changes».«_HEADING» : String :=
+  "# What changed in this run"
+
+def Py.«logic».«workflows».«run_changes».«_NOTE» : String :=
+  "Computed by AutoSE from each file as it was before this run and as it is on disk now. This is the change itself, not the implementation stage's account of it. Files changed only by a shell command are not shown."
+
+def Py.«logic».«workflows».«run_changes».«__all__» : (List String) :=
+  ["RunChanges", "commands_section", "run_changes"]
+
+def Py.«logic».«workflows».«run_changes».«_longest_backtick_run» («text» : String) : Py.M Int := do
+  let mut «longest» : Int := default
+  let mut «run» : Int := default
+  «longest» := 0
+  «run» := «longest»
+  for «char» in («text».toList.map String.singleton) do
+    «run» := (← (do let __v1 ← Py.__eq__ «char» "`"; pure ((if __v1 then («run» + 1) else 0))))
+    «longest» := (max «longest» «run»)
+  return «longest»
+
+def Py.«logic».«workflows».«run_changes».«_one_line» («path» : String) : Py.M String := do
+  return (← (do let __v3 ← (List.flatten <$> ((«path».toList.map String.singleton)).mapM (fun «char» => ((fun __x => [__x]) <$> (do if (Py.Str.isprintable «char») then pure «char» else (do let __v2 ← Py.__repr__ «char»; pure ((Py.Str.slice __v2 (some 1) (some (-1))))))))); pure ((Py.Str.join "" __v3))))
+
+def Py.«logic».«workflows».«spark».«MORE_THAN_ONE_FILE» : String :=
+  ("this needs more than one file; switch to " ++ Py.«logic».«tiers».«CRAFT»)
+
+
+def Py.«logic».«workflows».«spark».«SPARK_MAX_FILES» : Int :=
+  1
+
+def Py.«logic».«workflows».«spark».«_file_key» («path» : Py.Value) («workspace» : Py.«logic».«common».«workspace».«Workspace») : Py.M String := do
   try
-    let __t8 ← (do let __v7 ← (do let __v6 ← Py.ext "json.JSONDecoder" []; Py.ext "json.decoder.JSONDecoder.raw_decode" [__v6, (Py.toValue («text» : String))]); (Py.fromValue __v7 : Py.M (Py.Value × Int)))
-    «value» := __t8.1
-    «end» := __t8.2
-  catch __e5 =>
-    if __e5.isa "ValueError" then
-      return (← (do let __v9 ← (Py.fromValue «edits» : Py.M String); pure ((Py.toValue (__v9 : String)))))
-    else
-      throw __e5
-  if (← Py.__bool__ ((Py.Str.stripChars (Py.Str.slice «text» (some «end») none) " \n\t]}"))) then
-    return (← (do let __v10 ← (Py.fromValue «edits» : Py.M String); pure ((Py.toValue (__v10 : String)))))
-  if (Py.Value.isa «value» "dict") then
-    return (← (do let __v13 ← (do let __v12 ← (do let __v11 ← (Py.fromValue «value» : Py.M (Py.Dict Py.Value Py.Value)); pure ((Py.toValue (__v11 : (Py.Dict Py.Value Py.Value))))); pure ([__v12])); pure ((Py.toValue (__v13 : (List Py.Value))))))
-  return (← (do if (Py.Value.isa «value» "list") then (do let __v14 ← (Py.fromValue «value» : Py.M (List Py.Value)); pure ((Py.toValue (__v14 : (List Py.Value))))) else (do let __v15 ← (Py.fromValue «edits» : Py.M String); pure ((Py.toValue (__v15 : String))))))
-
-def Py.«logic».«common».«tools».«editing».«_is_consistently_crlf» («text» : String) : Py.M Bool := do
-  return ((Py.Str.contains «text» "\r\n") && !(Py.Str.contains (Py.Str.replace «text» "\r\n" "") "\n"))
-
-def Py.«logic».«common».«tools».«editing».«_no_change_message» («skipped» : (List Int)) («path» : String) («already_present» : Bool) : Py.M String := do
-  let mut «subject» : String := default
-  if (← (do let __v1 ← Py.len «skipped»; pure ((← Py.__eq__ __v1 1)))) then
-    «subject» := (← (do let __v3 ← (do let __v2 ← Py.List.getItem «skipped» 0; pure (Py.PyStr.str __v2)); pure (("edits[" ++ __v3 ++ "] changes nothing: its old_str and new_str are"))))
-  else
-    «subject» := "No edit in this batch changes anything: each old_str and new_str are"
-  if (!«already_present») then
-    return ("Error: " ++ «subject» ++ " identical, and that text is not in " ++ «path» ++ ". If you meant to change something, send a new_str that differs.")
-  return ("Error: " ++ «subject» ++ " identical, and that text is already in " ++ «path» ++ ". If that is the result you want, the edit is already done: do not send it again, and go on to your next step. If you meant to change it, send a new_str that differs.")
-
-def Py.«logic».«common».«tools».«editing».«_text_of» («edit» : (Py.Dict Py.Value Py.Value)) («crlf_only» : Bool) : Py.M String := do
-  let mut «text» : String := default
-  «text» := (← (do let __v1 ← Py.Dict.getItem «edit» (Py.toValue ("old_str" : String)) (Py.Value.pyRepr (Py.toValue ((Py.toValue ("old_str" : String)) : Py.Value))); Py.Value.strM __v1))
-  return (if «crlf_only» then (Py.Str.replace «text» "\r\n" "\n") else «text»)
-
-def Py.«logic».«common».«tools».«editing».«_undecodable» («text» : String) : Py.M String := do
-  let mut «doc» : String := default
-  let mut «_ds_1» : Bool := default
-  let mut «_» : Py.Value := default
-  let mut «end» : Int := default
-  let mut «pos» : Py.Value := default
-  let mut «where» : String := default
-  let mut «hint» : String := default
-  let mut «start» : Int := default
-  «doc» := (Py.Str.strip «text»)
-  «_ds_1» := false
-  try
-    let __t4 ← (do let __v3 ← (do let __v2 ← Py.ext "json.JSONDecoder" []; Py.ext "json.decoder.JSONDecoder.raw_decode" [__v2, (Py.toValue («doc» : String))]); (Py.fromValue __v3 : Py.M (Py.Value × Int)))
-    «end» := __t4.2
-    «_ds_1» := true
+    return (← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.Value.strM «path»; pure ((Py.toValue (__v2 : String)))); Py.«logic».«common».«workspace».«Workspace».«resolve» «workspace» __v3); Py.«logic».«common».«workspace».«Workspace».«display» «workspace» __v4))
   catch __e1 =>
-    if __e1.isa "ValueError" then
-      let «err» := __e1
-      «pos» := (← (do let __b5 ← (do let __r := «err»; let __d := (Py.toValue (0 : Int)); try pure (← (Py.Exc.attr __r "pos")) catch __e => if __e.isa "AttributeError" then pure __d else throw __e); (do if (← Py.__bool__ __b5) then pure __b5 else pure (Py.toValue (0 : Int)))))
-      «where» := (← (do let __v12 ← (do let __v6 ← (do let __r := «err»; let __d := (Py.toValue («err» : Py.Exc)); try pure (← (Py.Exc.attr __r "msg")) catch __e => if __e.isa "AttributeError" then pure __d else throw __e); Py.Value.strM __v6); let __v13 ← Py.Value.strM «pos»; let __v14 ← (do let __v11 ← (do let __v9 ← (do let __v8 ← (do let __v7 ← Py.Value.arith "-" «pos» (Py.toValue (40 : Int)); Py.Value.extreme "max" [(Py.toValue (0 : Int)), __v7]); (Py.fromValue __v8 : Py.M (Option Int))); let __v10 ← (Py.fromValue «pos» : Py.M (Option Int)); pure ((Py.Str.slice «doc» __v9 __v10))); Py.__repr__ __v11); pure ((" (" ++ __v12 ++ " at character " ++ __v13 ++ ", right after " ++ __v14 ++ ")"))))
-      «hint» := "A quote or backslash inside a string is probably not escaped."
+    if __e1.isa "WorkspaceEscapeError" || __e1.isa "OSError" || __e1.isa "ValueError" || __e1.isa "TypeError" then
+      return (← Py.Value.strM «path»)
     else
       throw __e1
-  if «_ds_1» then
-    «start» := (← (do let __v15 ← Py.len «doc»; let __v16 ← Py.len (Py.Str.lstrip (Py.Str.slice «doc» (some «end») none)); pure ((__v15 - __v16))))
-    «where» := (← (do let __v17 ← Py.__repr__ (Py.Str.slice «doc» (some «start») (some («start» + 40))); pure ((" (at character " ++ Py.PyStr.str «start» ++ ", after the JSON, comes " ++ __v17 ++ ")"))))
-    «hint» := "Leave out what comes after the JSON."
-  return ("Error: 'edits' was sent as text, and that text is not a JSON array of {old_str, new_str} objects" ++ «where» ++ ". " ++ «hint» ++ " Send 'edits' itself as an array, not a string holding one; a long replacement is easier as several smaller edits.")
-
-def Py.«logic».«common».«tools».«editing».«_write_once» («target» : Py.Value) («content» : String) («has_bom» : Bool) : Py.M Unit := do
-  let mut «prefix» : Py.Bytes := default
-  «prefix» := (← (do if «has_bom» then (do let __v1 ← (Py.readGlobal "codecs.BOM_UTF8"); (Py.fromValue __v1 : Py.M Py.Bytes)) else pure (⟨[]⟩ : Py.Bytes)))
-  let _ ← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.Str.encode «content» "utf-8" "strict"; pure ((«prefix» ++ __v2))); pure ((Py.toValue (__v3 : Py.Bytes)))); Py.ext "pathlib.Path.write_bytes" [«target», __v4]); (Py.fromValue __v5 : Py.M Int))
-  return ()
-
-def Py.«logic».«common».«tools».«filesystem».«SEARCH_STALL_SECONDS» : Float :=
-  (5.0 : Float)
-
-def Py.«logic».«common».«tools».«filesystem».«SEARCH_START_SECONDS» : Float :=
-  (30.0 : Float)
-
-def Py.«logic».«common».«tools».«filesystem».«SEARCH_TIMEOUT_SECONDS» : Float :=
-  (60.0 : Float)
-
-def Py.«logic».«common».«tools».«filesystem».«_MATCHER» : String :=
-  "\nimport json, re, sys\njob = json.loads(sys.stdin.readline())\ntry:\n    import resource\n    resource.setrlimit(resource.RLIMIT_CPU, (job[\"cpu\"], job[\"cpu\"] + 5))\n    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))  # SIGXCPU dumps no core\nexcept (ImportError, OSError, ValueError):\n    pass  # no such limit here (Windows); the parent's kill is all there is\nregex = re.compile(job[\"pattern\"], re.IGNORECASE)\nsys.stdout.write(\".\\n\")\nsys.stdout.flush()\nfound = 0\nfor entry in sys.stdin:\n    index, content = json.loads(entry)\n    for number, line in enumerate(content.splitlines(), start=1):\n        if regex.search(line):\n            sys.stdout.write(json.dumps([index, number, line]) + \"\\n\")\n            found += 1\n            if found >= job[\"cap\"]:\n                sys.stdout.flush()\n                sys.exit(0)\n        elif number % job[\"every\"] == 0:\n            sys.stdout.write(\".\\n\")\n        else:\n            continue\n        sys.stdout.flush()\n    sys.stdout.write(\".\\n\")\n    sys.stdout.flush()\n"
-
-def Py.«logic».«common».«tools».«filesystem».«_PROGRESS_LINES» : Int :=
-  1000
-
-def Py.«logic».«common».«tools».«filesystem».«__all__» : (List String) :=
-  ["read_file", "list_files", "search_files", "find_files", "write_file", "READ_FILE_DEFAULT_MAX_LINES", "READ_FILE_DEFAULT_MAX_CHARS"]
-
-def Py.«logic».«common».«tools».«filesystem».«_folder_inside» («path» : Py.Value) («workspace» : Py.«logic».«common».«workspace».«Workspace») («seen» : Py.Value) : Py.M Bool := do
-  let mut «seen» := «seen»
-  let mut «folder» : Py.Value := default
-  «folder» := (← Py.ext "pathlib.Path.parent" [«path»])
-  if (← (do let __v1 ← (do let __v ← Py.deref «seen»; (Py.fromValue __v : Py.M (Py.Dict Py.Value Bool))); pure (!(__v1.contains «folder»)))) then
-    let _ ← (do let __v3 ← (do let __v2 ← Py.«logic».«common».«workspace».«Workspace».«contains» «workspace» «folder»; pure ((Py.toValue (__v2 : Bool)))); Py.cSetItem «seen» «folder» __v3)
-  return (← (do let __v4 ← (do let __v ← Py.deref «seen»; (Py.fromValue __v : Py.M (Py.Dict Py.Value Bool))); Py.Dict.getItem __v4 «folder» (Py.Value.pyRepr (Py.toValue («folder» : Py.Value)))))
-
-def Py.«logic».«common».«tools».«filesystem».«_interpreter»  : Py.M String := do
-  if (← (do let __v2 ← (do let __v1 ← (Py.readGlobal "os.name"); (Py.fromValue __v1 : Py.M String)); pure ((← Py.__eq__ __v2 "nt")))) then
-    return (← (do let __v6 ← (do let __b5 ← Py.readGlobalOr "sys._base_executable" (Py.toValue ("" : String)); (do if (← Py.__bool__ __b5) then pure __b5 else (do let __v4 ← (do let __v3 ← (Py.readGlobal "sys.executable"); (Py.fromValue __v3 : Py.M String)); pure ((Py.toValue (__v4 : String)))))); (Py.fromValue __v6 : Py.M String)))
-  return (← (do let __v7 ← (Py.readGlobal "sys.executable"); (Py.fromValue __v7 : Py.M String)))
-
-def Py.«logic».«common».«tools».«filesystem».«_links_into» («path» : Py.Value) («settings» : Py.«logic».«common».«workspace».«SettingsFolder») : Py.M Bool := do
-  if (← (do let __v2 ← (do let __v1 ← Py.ext "pathlib.Path.is_symlink" [«path»]; (Py.fromValue __v1 : Py.M Bool)); pure ((!__v2)))) then
-    return false
-  try
-    return (← (do let __v4 ← Py.ext "pathlib.Path.resolve" [«path»]; Py.«logic».«common».«workspace».«SettingsFolder».«holds» «settings» __v4))
-  catch __e3 =>
-    if __e3.isa "OSError" || __e3.isa "RuntimeError" then
-      return false
-    else
-      throw __e3
   Py.builtinRaise "RuntimeError" "fell off the end"
 
-def Py.«logic».«common».«tools».«filesystem».«_matches_name» («name» : String) («pattern» : String) : Py.M Bool := do
-  return (← (do if (← (do let __v1 ← Py.ext "fnmatch.fnmatchcase" [(Py.toValue («name» : String)), (Py.toValue («pattern» : String))]; (Py.fromValue __v1 : Py.M Bool))) then pure true else (do let __v2 ← Py.ext "fnmatch.fnmatchcase" [(Py.toValue ((Py.Str.casefold «name») : String)), (Py.toValue ((Py.Str.casefold «pattern») : String))]; (Py.fromValue __v2 : Py.M Bool))))
-
-def Py.«logic».«common».«tools».«filesystem».«_pattern_escapes» («pattern» : String) : Py.M Bool := do
-  let mut «text» : String := default
-  «text» := «pattern»
-  return (← (do if (Py.Str.startswithAny «text» [("/", "\\").1, ("/", "\\").2]) then pure true else (do if (← (do let __v2 ← (do let __v1 ← Py.ext "pathlib.Path" [(Py.toValue («text» : String))]; Py.ext "pathlib.Path.is_absolute" [__v1]); (Py.fromValue __v2 : Py.M Bool))) then pure true else (do let __v4 ← (do let __v3 ← Py.ext "re.split" [(Py.toValue ("[/\\\\]" : String)), (Py.toValue («text» : String))]; (Py.fromValue __v3 : Py.M (List Py.Value))); pure ((__v4.contains (Py.toValue (".." : String))))))))
-
-def Py.«logic».«common».«tools».«filesystem».«write_file» («path» : String) («content» : String) («append» : Bool) («workspace» : Py.«logic».«common».«workspace».«Workspace») : Py.M String := do
-  let mut «target» : Py.Value := default
-  let mut «refusal» : String := default
-  let mut «handle» : Py.Value := default
-  let mut «total» : Int := default
-  let mut «wrote» : String := default
-  try
-    «target» := (← Py.«logic».«common».«workspace».«Workspace».«resolve» «workspace» (Py.toValue («path» : String)))
-  catch __e1 =>
-    if __e1.isa "WorkspaceEscapeError" then
-      let «exc» := __e1
-      return ("Error: " ++ «exc».msg)
-    else
-      throw __e1
-  «refusal» := (← Py.«logic».«common».«workspace».«Workspace».«settings_refusal» «workspace» «target» false)
-  if (← Py.__bool__ «refusal») then
-    return «refusal»
-  «refusal» := (← Py.«logic».«common».«workspace».«Workspace».«git_refusal» «workspace» «target»)
-  if (← Py.__bool__ «refusal») then
-    return «refusal»
-  if (← (do if (← (do let __v2 ← Py.ext "pathlib.Path.exists" [«target»]; (Py.fromValue __v2 : Py.M Bool))) then (do let __v4 ← (do let __v3 ← Py.ext "pathlib.Path.is_file" [«target»]; (Py.fromValue __v3 : Py.M Bool)); pure ((!__v4))) else pure false)) then
-    return ("Error: not a file: " ++ «path»)
-  let _ ← (do let __v6 ← (do let __v5 ← Py.ext "pathlib.Path.parent" [«target»]; Py.ext "pathlib.Path.mkdir" [__v5, (Py.Value.dict [(Py.Value.str "parents", (Py.toValue (true : Bool))), (Py.Value.str "exist_ok", (Py.toValue (true : Bool)))])]); (Py.fromValue __v6 : Py.M Unit))
-  if «append» then
-    let __cm7 ← Py.ext "pathlib.Path.open" [«target», (Py.toValue ("a" : String)), (Py.Value.dict [(Py.Value.str "encoding", (Py.toValue ("utf-8" : String))), (Py.Value.str "newline", (Py.toValue ("" : String)))])]
-    «handle» := (← Py.ext "_io.TextIOWrapper.__enter__" [__cm7])
-    let __tok7 ← Py.token
-    try
-      let _ ← (do let __v8 ← Py.ext "_io.TextIOWrapper.write" [«handle», (Py.toValue («content» : String))]; (Py.fromValue __v8 : Py.M Int))
-      pure ()
-    catch __e7 =>
-      Py.markExited __tok7
-      if !(Py.truthy (← Py.ext "_io.TextIOWrapper.__exit__" [__cm7, (Py.Value.str __e7.cls)])) then
-        throw __e7
-    finally
-      if !(← Py.exitedQ __tok7) then
-        let _ ← Py.ext "_io.TextIOWrapper.__exit__" [__cm7, Py.Value.none]
-    «total» := (← (do let __v11 ← (do let __v10 ← (do let __v9 ← Py.ext "pathlib.Path.read_text" [«target», (Py.Value.dict [(Py.Value.str "encoding", (Py.toValue ("utf-8" : String)))])]; (Py.fromValue __v9 : Py.M String)); pure ((Py.Str.splitlines __v10))); Py.len __v11))
-    return (← (do let __v13 ← (do let __v12 ← Py.len (Py.Str.splitlines «content»); pure (Py.PyStr.str __v12)); let __v14 ← Py.«logic».«common».«workspace».«Workspace».«display» «workspace» «target»; pure (("Appended " ++ __v13 ++ " line(s) to " ++ __v14 ++ " (" ++ Py.PyStr.str «total» ++ " in total)"))))
-  let _ ← (do let __v15 ← Py.ext "pathlib.Path.write_text" [«target», (Py.toValue («content» : String)), (Py.Value.dict [(Py.Value.str "encoding", (Py.toValue ("utf-8" : String))), (Py.Value.str "newline", (Py.toValue ("" : String)))])]; (Py.fromValue __v15 : Py.M Int))
-  «wrote» := (← (do let __v17 ← (do let __v16 ← Py.len (Py.Str.splitlines «content»); pure (Py.PyStr.str __v16)); let __v18 ← Py.«logic».«common».«workspace».«Workspace».«display» «workspace» «target»; pure (("Wrote " ++ __v17 ++ " line(s) to " ++ __v18))))
-  return (← (do let __v19 ← Py.«logic».«common».«tools».«syntax».«python_problem» «target» «content»; pure ((«wrote» ++ __v19))))
-
-def Py.«logic».«common».«tools».«shell».«COMMAND_MAX_TIMEOUT_SECONDS» : Float :=
-  (600.0 : Float)
-
-def Py.«logic».«common».«tools».«shell».«TOOL_NAMES_NOT_COMMANDS» : (List String) :=
-  (Py.dedup (Py.dedup ["read_file", "list_files", "search_files", "find_files", "write_file", "edit_file", "git_status", "git_diff", "git_log", "process_output", "stop_process", "web_search", "fetch_url"]))
+def Py.«logic».«workflows».«spark».«SparkAgent».«name» : String :=
+  Py.«logic».«tiers».«SPARK»
 
 
+def Py.«logic».«workflows».«spark».«__all__» : (List String) :=
+  ["SparkAgent", "SparkWorkflow", "SPARK_TOOL_NAMES", "SPARK_MAX_FILES"]
+
+def Py.«logic».«workflows».«staged».«EARLIER_CHECK_PREFIX» : String :=
+  "earlier_"
+
+def Py.«logic».«workflows».«stages».«VALIDATE_SCRATCH_DIRECTORY» : String :=
+  ".autose-scratch"
+
+def Py.«logic».«workflows».«staged».«RETRY_PAUSE_SECONDS» : Float :=
+  (1.0 : Float)
+
+def Py.«logic».«workflows».«staged».«SAME_FAILURE_LIMIT» : Int :=
+  5
+
+def Py.«logic».«workflows».«stages».«PLAN» : String :=
+  "plan"
+
+def Py.«logic».«workflows».«staged».«_CHANGE_NOUNS» : (String × String × String × String × String × String) :=
+  ("change", "changes", "edit", "edits", "modification", "modifications")
+
+def Py.«logic».«workflows».«staged».«_DETERMINERS» : (String × String × String × String) :=
+  ("any", "the", "my", "a")
+
+def Py.«logic».«workflows».«staged».«_KINDS» : (String × String) :=
+  ("file", "code")
+
+def Py.«logic».«workflows».«staged».«_LEADS_IN» : (String × String × String × String × String × String × String × String × String × String × String × String) :=
+  ("make", "please", "want", "like", "but", "and", "just", "so", "sure", "ensure", "absolutely", "strictly")
+
+def Py.«logic».«workflows».«staged».«_MAKE_VERBS» : (String × String × String × String × String) :=
+  ("make", "makes", "making", "do", "doing")
+
+def Py.«logic».«workflows».«staged».«_NEGATIONS» : (String × String × String × String) :=
+  ("don't", "dont", "never", "without")
+
+def Py.«logic».«workflows».«staged».«_MADE» : (String × String × String × String × String) :=
+  ("made", "needed", "required", "necessary", "wanted")
+
+def Py.«logic».«workflows».«staged».«_MODALS» : (String × String × String × String × String × String × String) :=
+  ("should", "must", "will", "shall", "can", "may", "to")
+
+def Py.«logic».«workflows».«staged».«_THEN_END» : (String × String × String) :=
+  ("directly", "yourself", "today")
+
+def Py.«logic».«workflows».«staged».«_GOES_ON» : (String × String × String × String × String × String × String × String × String × String × String × String × String × String × String × String × String × String × String × String × String × String × String × String × String × String × String × String × String × String × String × String × String × String × String × String) :=
+  ("and", "or", "so", "then", "just", "only", "please", "thanks", "thank", "at", "whatsoever", "yet", "now", "either", "i", "we", "you", "until", "till", "unless", "before", "again", "whatever", "here", "right", "this", "as", "because", "since", "while", "i'm", "i'd", "i'll", "we're", "we'd", "we'll")
+
+def Py.«logic».«workflows».«staged».«_NARROWERS» : (String × String × String × String × String × String × String × String) :=
+  ("in", "under", "inside", "within", "except", "other", "but", "outside")
+
+def Py.«logic».«workflows».«staged».«_NOT_ENDS» : (String × String) :=
+  ("/", "'")
+
+def Py.«logic».«workflows».«staged».«_is_word» («word» : String) : Py.M Bool := do
+  return (← (do if (← (do let __v1 ← Py.Str.getItem «word» 0; pure ((Py.Str.isalnum __v1)))) then pure true else (do let __v2 ← Py.Str.getItem «word» 0; pure ((← Py.__eq__ __v2 "_")))))
+
+def Py.«logic».«workflows».«staged».«_OBJECTS» : (String × String × String × String × String × String × String × String) :=
+  ("file", "files", "code", "anything", "repo", "repository", "codebase", "project")
+
+def Py.«logic».«workflows».«staged».«_skip» («words» : (List String)) («i» : Int) : Py.M Int := do
+  return (← (do let __v3 ← (do if (← (do let __v1 ← Py.len «words»; pure (decide («i» < __v1)))) then (do let __v2 ← Py.List.getItem «words» «i»; pure ((← Py.__eq__ __v2 "\n"))) else pure false); pure ((if __v3 then («i» + 1) else «i»))))
+
+def Py.«logic».«workflows».«staged».«_CHANGE_VERBS» : (String × String × String × String × String × String) :=
+  ("chang", "modif", "edit", "touch", "alter", "writ")
+
+def Py.«logic».«workflows».«staged».«_words» («prompt» : String) : Py.M (List String) := do
+  let mut «found» : (List Py.Value) := default
+  «found» := (← (do let __v1 ← Py.ext "re.Pattern.findall" [(Py.Value.handle "re.Pattern" 1383036649), (Py.toValue ((Py.Str.replace (Py.Str.lower «prompt») "’" "'") : String))]; (Py.fromValue __v1 : Py.M (List Py.Value))))
+  return (← (List.flatten <$> («found»).mapM (fun «w» => ((fun __x => [__x]) <$> (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.Value.getItem «w» (Py.toValue (0 : Int)); pure ((__v2 == (Py.toValue ("\n" : String))))); pure ((if __v3 then (Py.toValue ("\n" : String)) else «w»))); (Py.fromValue __v4 : Py.M String))))))
+
+def Py.«logic».«workflows».«stages».«EXECUTE» : String :=
+  "execute"
+
+def Py.«logic».«workflows».«stages».«EXECUTE_REQUIRES_CHANGES» : Bool :=
+  true
+
+def Py.«logic».«workflows».«stages».«VALIDATE» : String :=
+  "validate"
+
+def Py.«logic».«workflows».«stages».«_FORCED_REPORT_NOTICE» : String :=
+  "You can make no more changes. Write your final response now, in the required format, about what the files hold at this moment: not what you planned, and not an edit that was refused. Mark a requirement Implemented only if a write that succeeded put all of it there and you ran it; mark every other one In Progress or Blocked, with what is missing."
+
+def Py.«logic».«workflows».«stages».«_FORCED_VERDICT_NOTICE» : String :=
+  "Stop re-reading and write your verdict now, from what you have already confirmed. Mark a requirement Verified only if a check you ran in this stage (a test or a command) confirmed it; every other requirement is Unverified, and any Unverified requirement fails the round. Follow the required format exactly."
+
+def Py.«logic».«workflows».«stages».«NOT_POSIX» : String :=
+  "cannot run commands on Windows: cmd.exe quotes differently, so the reading check only runs on POSIX shells"
+
+def Py.«logic».«workflows».«stages».«READ_ONLY_HINT» : String :=
+  "It may run ls, cat, head, tail, wc, grep, find, pwd, tree, file, stat, git log/show/ls-files/grep and python --version, joined with |, ||, && or ;, with no redirection, wildcard or $. For git status and git diff, use the git_status and git_diff tools."
+
+def Py.«logic».«workflows».«stages».«_posix_shell»  : Py.M Bool := do
+  return (← (do let __v2 ← (do let __v1 ← (Py.readGlobal "os.name"); (Py.fromValue __v1 : Py.M String)); pure (!(← Py.__eq__ __v2 "nt"))))
+
+
+def Py.«logic».«workflows».«stages».«DESIGN» : String :=
+  "design"
+
+def Py.«logic».«workflows».«staged».«TIME_BUDGET_REASON» : String :=
+  "the time budget ran out"
+
+def Py.«logic».«workflows».«staged».«_text_kept_feedback» («ids» : (List String)) : Py.M String := do
+  if (← (do let __v1 ← Py.__bool__ «ids»; pure ((!__v1)))) then
+    return ""
+  return (Py.«logic».«requirements».«REQUIREMENT_TEXT_FIXED» ++ ": kept the planned text of " ++ (Py.Str.join ", " «ids»))
+
+
+def Py.«logic».«workflows».«staged».«_FOLDED_KINDS» : ((String × String) × (String × String) × (String × String)) :=
+  (("malformed ledger line:", "malformed:"), ("duplicate requirement id:", "duplicate:"), ("the requirement ids changed:", "ids-changed:"))
+
+def Py.«logic».«workflows».«staged».«_MAX_KEPT_CHECKS» : Int :=
+  40
+
+def Py.«logic».«workflows».«staged».«_MAX_KEPT_CHECK_BYTES» : Int :=
+  64000
 
 
 
+def Py.«logic».«workflows».«staged».«_StageStop».«__slots__» : (String × String × String) :=
+  ("_parent", "_expired", "_fired")
 
 
+def Py.«logic».«workflows».«staged».«_WAIT_SLICE_SECONDS» : Float :=
+  (Float.ofScientific 5000000000000000277555756156289135105907917022705078125 true 56)
 
 
-
-
-
-def Py.«logic».«common».«tools».«shell».«_UNIT_SECONDS» : (Py.Dict String Int) :=
-  (Py.Dict.ofList [("", 1), ("s", 1), ("m", 60), ("h", 3600), ("d", 86400)])
-
-def Py.«logic».«common».«tools».«shell».«__all__» : (List String) :=
-  ["run_command", "refuse_escaping_command", "COMMAND_TIMEOUT_SECONDS"]
-
-def Py.«logic».«common».«tools».«shell».«_misremembered_root» («cwd» : String) («root» : Py.Value) : Py.M Bool := do
-  let mut «path» : Py.Value := default
-  «path» := (← Py.ext "pathlib.Path" [(Py.toValue («cwd» : String))])
-  return (← (do if (← (do let __v1 ← Py.ext "pathlib.Path.is_absolute" [«path»]; (Py.fromValue __v1 : Py.M Bool))) then (do if (← (do let __v4 ← (do let __v2 ← Py.ext "pathlib.Path.name" [«path»]; (Py.fromValue __v2 : Py.M String)); let __v5 ← (do let __v3 ← Py.ext "pathlib.Path.name" [«root»]; (Py.fromValue __v3 : Py.M String)); pure ((← Py.__eq__ __v4 __v5)))) then (do pure (!(← Py.__eq__ «path» «root»))) else pure false) else pure false))
-
-def Py.«logic».«common».«tools».«shell».«_wanted» («flag» : Py.Value) : Py.M Bool := do
-  if (Py.Value.isa «flag» "str") then
-    return (← (do let __v3 ← (do let __v2 ← (do let __v1 ← (Py.fromValue «flag» : Py.M String); pure ((Py.Str.strip __v1))); pure ((Py.Str.lower __v2))); pure (((Py.dedup ["true", "yes", "1"]).contains __v3))))
-  return (← (Py.fromValue «flag» : Py.M Bool))
-
-
-def Py.«logic».«common».«trace».«__all__» : (List String) :=
-  ["RunTrace", "TraceRecorder", "MAX_TRACE_STEPS", "MAX_TRACE_ROUNDS", "TRACE_PREVIEW_CHARS", "TRACE_ARGUMENT_CHARS"]
-
-
-
-def Py.«logic».«config».«__all__» : (List String) :=
-  ["AutoSEConfig", "config_search_paths", "find_config_file", "key_from_elsewhere", "load_config", "write_example_config", "save_workspace_context_limit", "CONFIG_FILENAME", "WORKSPACE_CONFIG_PATH"]
-
-def Py.«logic».«config».«write_example_config» («path» : Py.Value) : Py.M Py.Value := do
-  let mut «target» : Py.Value := default
-  «target» := (← (do let __v1 ← Py.ext "pathlib.Path" [«path»]; Py.ext "pathlib.Path.expanduser" [__v1]))
-  if (← (do let __v2 ← Py.ext "pathlib.Path.exists" [«target»]; (Py.fromValue __v2 : Py.M Bool))) then
-    (do let __x0 ← (do let __v4 ← (do let __v3 ← Py.ext "pathlib.Path.__str__" [«target»]; (Py.fromValue __v3 : Py.M String)); pure (("refusing to overwrite existing config: " ++ __v4))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
-  let _ ← (do let __v6 ← (do let __v5 ← Py.ext "pathlib.Path.parent" [«target»]; Py.ext "pathlib.Path.mkdir" [__v5, (Py.Value.dict [(Py.Value.str "parents", (Py.toValue (true : Bool))), (Py.Value.str "exist_ok", (Py.toValue (true : Bool)))])]); (Py.fromValue __v6 : Py.M Unit))
-  let _ ← (do let __v10 ← (do let __v9 ← (do let __v8 ← (do let __v7 ← (Py.readGlobal "logic.config.EXAMPLE_CONFIG"); (Py.fromValue __v7 : Py.M String)); pure ((Py.toValue (__v8 : String)))); Py.ext "pathlib.Path.write_text" [«target», __v9, (Py.Value.dict [(Py.Value.str "encoding", (Py.toValue ("utf-8" : String)))])]); (Py.fromValue __v10 : Py.M Int))
-  return «target»
-
-def Py.«logic».«diagnostics».«__all__» : (List String) :=
-  ["Diagnosis", "diagnose"]
-
-
-
-
+def Py.«logic».«workflows».«staged».«__all__» : (List String) :=
+  ["StagedWorkflow", "WorkflowBounds", "DEFAULT_BOUNDS"]

@@ -74,3 +74,11 @@ kind = "safety"
 scope = "model"
 reason = ""
 python = ["logic.common.agent.BaseAgent._iterate", "logic.common.agent.BaseAgent._file_state"]
+
+[[claim]]
+id = "DR-070.c10"
+quote = 'It is asked once to send the whole file with `write_file` instead'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.agent._offers_rewrite"]

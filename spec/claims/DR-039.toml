@@ -21,7 +21,7 @@ python = ["logic.common.agent.BaseAgent._iterate"]
 
 [[claim]]
 id = "DR-039.c3"
-quote = 'At most three retries per stage call (`_MAX_MALFORMED_TOOL_CALLS`). A fourth malformed call re-raises'
+quote = 'At most three retries in a row (`_MAX_MALFORMED_TOOL_CALLS`). A fourth malformed call in a row re-raises'
 kind = "bound"
 scope = "model"
 reason = ""
@@ -109,6 +109,22 @@ python = []
 id = "DR-039.c14"
 quote = "and runs the next round in the same call — keeping everything the stage has gathered"
 kind = "liveness"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._iterate"]
+
+[[claim]]
+id = "DR-039.c15"
+quote = 'Both clients now share one list of phrases, in `openai_compatible.py`, and it includes the wording for Gemma 4'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.inference.openai_compatible.raise_for_unparsed_tool_call"]
+
+[[claim]]
+id = "DR-039.c16"
+quote = 'a reply the runtime could read starts the count again.'
+kind = "bound"
 scope = "model"
 reason = ""
 python = ["logic.common.agent.BaseAgent._iterate"]

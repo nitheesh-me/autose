@@ -1,10 +1,10 @@
 {
   "summary": {
-    "claims": 852,
-    "in_scope": 742,
+    "claims": 866,
+    "in_scope": 750,
     "by_status": {
-      "out-of-scope": 110,
-      "proved": 742
+      "out-of-scope": 116,
+      "proved": 750
     },
     "settled_pct": 100.0,
     "modelled_modules": [
@@ -86,19 +86,19 @@
       "tui.interrupt",
       "tui.keys"
     ],
-    "functions_in_modelled_modules": 729,
-    "functions_mirrored": 330,
-    "mirrors_diff_tested": 469,
-    "mirrors_total": 658,
-    "lean_theorems": 864,
+    "functions_in_modelled_modules": 731,
+    "functions_mirrored": 331,
+    "mirrors_diff_tested": 474,
+    "mirrors_total": 663,
+    "lean_theorems": 873,
     "sorry_free": true,
     "bridges": 17,
-    "bridgeable": 647,
+    "bridgeable": 639,
     "claims_on_extracted": 64,
-    "claims_proved": 742,
+    "claims_proved": 750,
     "headlines": {
       "missing": 1,
-      "proved": 78
+      "proved": 79
     }
   },
   "headlines": {
@@ -417,6 +417,10 @@
     "DR-086": {
       "decl": "AutoSE.DR.DR_086.holds",
       "status": "proved"
+    },
+    "DR-087": {
+      "decl": "AutoSE.DR.DR_087.holds",
+      "status": "proved"
     }
   },
   "by_dr": {
@@ -554,7 +558,7 @@
       "out-of-scope": 1
     },
     "DR-039": {
-      "proved": 7,
+      "proved": 9,
       "out-of-scope": 7
     },
     "DR-040": {
@@ -662,7 +666,7 @@
       "proved": 5
     },
     "DR-070": {
-      "proved": 9
+      "proved": 10
     },
     "DR-071": {
       "proved": 4,
@@ -702,6 +706,10 @@
     "DR-086": {
       "proved": 19,
       "out-of-scope": 1
+    },
+    "DR-087": {
+      "proved": 5,
+      "out-of-scope": 6
     }
   },
   "claims": [
@@ -6992,7 +7000,7 @@
       "dr": "DR-039",
       "kind": "bound",
       "status": "proved",
-      "quote": "At most three retries per stage call (`_MAX_MALFORMED_TOOL_CALLS`). A fourth malformed call re-raises",
+      "quote": "At most three retries in a row (`_MAX_MALFORMED_TOOL_CALLS`). A fourth malformed call in a row re-raises",
       "python": [
         "logic.common.agent.BaseAgent._iterate"
       ],
@@ -7138,6 +7146,36 @@
       ],
       "proved_by": [
         "AutoSE.AgentLoop.malformed_round_not_counted"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-039.c15",
+      "dr": "DR-039",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "Both clients now share one list of phrases, in `openai_compatible.py`, and it includes the wording for Gemma 4",
+      "python": [
+        "logic.inference.openai_compatible.raise_for_unparsed_tool_call"
+      ],
+      "proved_by": [
+        "AutoSE.Retry.unparsed_call_read_alike"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-039.c16",
+      "dr": "DR-039",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "a reply the runtime could read starts the count again.",
+      "python": [
+        "logic.common.agent.BaseAgent._iterate"
+      ],
+      "proved_by": [
+        "AutoSE.AgentLoop.readable_reply_resets_malformed"
       ],
       "refuted_by": [],
       "reason": ""
@@ -11665,6 +11703,21 @@
       "reason": ""
     },
     {
+      "id": "DR-070.c10",
+      "dr": "DR-070",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "It is asked once to send the whole file with `write_file` instead",
+      "python": [
+        "logic.common.agent._offers_rewrite"
+      ],
+      "proved_by": [
+        "AutoSE.AgentLoop.SelfCheck.rewrite_offered_once"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
       "id": "DR-071.c1",
       "dr": "DR-071",
       "kind": "safety",
@@ -14005,6 +14058,160 @@
       ],
       "refuted_by": [],
       "reason": ""
+    },
+    {
+      "id": "DR-087.c1",
+      "dr": "DR-087",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "A stage that must change files and changed code does not finish on its own word.",
+      "python": [
+        "logic.common.agent._self_check_cause"
+      ],
+      "proved_by": [
+        "AutoSE.AgentLoop.SelfCheck.finishes_only_when_proven"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-087.c2",
+      "dr": "DR-087",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "it is sent back with the first of these that applies",
+      "python": [
+        "logic.common.agent._self_check_cause"
+      ],
+      "proved_by": [
+        "AutoSE.AgentLoop.SelfCheck.first_that_applies"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-087.c3",
+      "dr": "DR-087",
+      "kind": "bound",
+      "status": "proved",
+      "quote": "At most `agent.max_self_check_rounds` times (6) in one call; then it finishes as before.",
+      "python": [
+        "logic.common.agent._self_check_cause",
+        "logic.common.agent._MAX_SELF_CHECK_ROUNDS"
+      ],
+      "proved_by": [
+        "AutoSE.AgentLoop.SelfCheck.reminders_bounded"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-087.c4",
+      "dr": "DR-087",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "When the person refuses a check, the stage is not sent back for one again.",
+      "python": [
+        "logic.common.agent._self_check_cause"
+      ],
+      "proved_by": [
+        "AutoSE.AgentLoop.SelfCheck.refused_is_not_asked_again"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-087.c5",
+      "dr": "DR-087",
+      "kind": "safety",
+      "status": "proved",
+      "quote": "When the stage finishes with code not run since its last change, or with a failed check, its ledger may not say `Implemented`",
+      "python": [
+        "logic.common.agent.BaseAgent._without_unproven_claims"
+      ],
+      "proved_by": [
+        "AutoSE.AgentLoop.SelfCheck.claim_kept_iff_proven"
+      ],
+      "refuted_by": [],
+      "reason": ""
+    },
+    {
+      "id": "DR-087.c6",
+      "dr": "DR-087",
+      "kind": "safety",
+      "status": "out-of-scope",
+      "quote": "A check is a command that does more than read, arrange files or use git.",
+      "python": [
+        "logic.common.agent._is_check"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Decided by regular expressions over command text, output or source; tested in tests/test_check_before_finish.py."
+    },
+    {
+      "id": "DR-087.c7",
+      "dr": "DR-087",
+      "kind": "safety",
+      "status": "out-of-scope",
+      "quote": "A run that exits 0 but compares nothing, by an assertion in it or in the file it runs, or by being a test runner or a build, is not a check, and its result says so",
+      "python": [
+        "logic.common.agent.BaseAgent._compares"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Decided by regular expressions over command text, output or source; tested in tests/test_check_before_finish.py."
+    },
+    {
+      "id": "DR-087.c8",
+      "dr": "DR-087",
+      "kind": "safety",
+      "status": "out-of-scope",
+      "quote": "When a check fails as it did before although the code was changed in between, its result says so",
+      "python": [
+        "logic.common.agent._failure_signature"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Decided by regular expressions over command text, output or source; tested in tests/test_check_before_finish.py."
+    },
+    {
+      "id": "DR-087.c9",
+      "dr": "DR-087",
+      "kind": "safety",
+      "status": "out-of-scope",
+      "quote": "Reminder 3 also names the public functions and classes the model added that neither the request nor the original file mentions",
+      "python": [
+        "logic.common.agent.BaseAgent._invented_names"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Decided by regular expressions over command text, output or source; tested in tests/test_check_before_finish.py."
+    },
+    {
+      "id": "DR-087.c10",
+      "dr": "DR-087",
+      "kind": "safety",
+      "status": "out-of-scope",
+      "quote": "Reminder 3 also lists the texts the request gives in double quotes that are in no file the stage wrote and no command it ran",
+      "python": [
+        "logic.common.agent.BaseAgent._unused_texts"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Decided by regular expressions over command text, output or source; tested in tests/test_check_before_finish.py."
+    },
+    {
+      "id": "DR-087.c11",
+      "dr": "DR-087",
+      "kind": "safety",
+      "status": "out-of-scope",
+      "quote": "When a check failed and the model then writes the test and not the code, the write's result says that an expected value must come from the request",
+      "python": [
+        "logic.common.agent._is_test_file"
+      ],
+      "proved_by": [],
+      "refuted_by": [],
+      "reason": "Decided by regular expressions over command text, output or source; tested in tests/test_check_before_finish.py."
     }
   ],
   "python": [
@@ -16454,6 +16661,12 @@
       "bridged": []
     },
     {
+      "python": "logic.common.tools.syntax.dropped_definitions",
+      "status": "untouched",
+      "lean": [],
+      "bridged": []
+    },
+    {
       "python": "logic.common.tools.syntax.python_problem",
       "status": "mirrored+diff-tested",
       "lean": [
@@ -17223,6 +17436,14 @@
       "python": "logic.inference.openai_compatible._Tail.held",
       "status": "untouched",
       "lean": [],
+      "bridged": []
+    },
+    {
+      "python": "logic.inference.openai_compatible.raise_for_unparsed_tool_call",
+      "status": "mirrored+diff-tested",
+      "lean": [
+        "AutoSE.Retry.unparsedToolCall"
+      ],
       "bridged": []
     },
     {
@@ -19596,6 +19817,22 @@
       "bridged": []
     },
     {
+      "python": "logic.common.agent.BaseAgent._without_unproven_claims",
+      "lean": [
+        "AutoSE.AgentLoop.SelfCheck.keepsClaim"
+      ],
+      "status": "mirrored+diff-tested",
+      "bridged": []
+    },
+    {
+      "python": "logic.common.agent._MAX_SELF_CHECK_ROUNDS",
+      "lean": [
+        "AutoSE.AgentLoop.SelfCheck.maxRounds"
+      ],
+      "status": "mirrored+diff-tested",
+      "bridged": []
+    },
+    {
       "python": "logic.common.agent._is_error_result",
       "lean": [
         "AutoSE.Tools.FailedWrite.isErrorResult"
@@ -19623,6 +19860,22 @@
       "python": "logic.common.agent._normalise_path",
       "lean": [
         "AutoSE.Tools.Names.pathArgumentNames"
+      ],
+      "status": "mirrored+diff-tested",
+      "bridged": []
+    },
+    {
+      "python": "logic.common.agent._offers_rewrite",
+      "lean": [
+        "AutoSE.AgentLoop.SelfCheck.offersRewrite"
+      ],
+      "status": "mirrored+diff-tested",
+      "bridged": []
+    },
+    {
+      "python": "logic.common.agent._self_check_cause",
+      "lean": [
+        "AutoSE.AgentLoop.SelfCheck.cause"
       ],
       "status": "mirrored+diff-tested",
       "bridged": []

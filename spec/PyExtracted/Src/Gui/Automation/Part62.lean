@@ -7,26 +7,81 @@ import PyExtracted.Src.Tui.Theme
 import PyExtracted.Src.Gui.Automation.Part00
 import PyExtracted.Src.Gui.Automation.Part01
 import PyExtracted.Src.Gui.Automation.Part02
+import PyExtracted.Src.Gui.Automation.Part07
+import PyExtracted.Src.Gui.Automation.Part10
+import PyExtracted.Src.Gui.Automation.Part11
 import PyExtracted.Src.Gui.Automation.Part12
 import PyExtracted.Src.Gui.Automation.Part13
 import PyExtracted.Src.Gui.Automation.Part14
 import PyExtracted.Src.Gui.Automation.Part24
 import PyExtracted.Src.Gui.Automation.Part25
+import PyExtracted.Src.Gui.Automation.Part26
 import PyExtracted.Src.Gui.Automation.Part27
-import PyExtracted.Src.Gui.Automation.Part28
+import PyExtracted.Src.Gui.Automation.Part30
+import PyExtracted.Src.Gui.Automation.Part32
 import PyExtracted.Src.Gui.Automation.Part33
 import PyExtracted.Src.Gui.Automation.Part34
-import PyExtracted.Src.Gui.Automation.Part35
-import PyExtracted.Src.Gui.Automation.Part40
+import PyExtracted.Src.Gui.Automation.Part37
+import PyExtracted.Src.Gui.Automation.Part42
 import PyExtracted.Src.Gui.Automation.Part43
-import PyExtracted.Src.Gui.Automation.Part44
-import PyExtracted.Src.Gui.Automation.Part48
+import PyExtracted.Src.Gui.Automation.Part47
+import PyExtracted.Src.Gui.Automation.Part49
+import PyExtracted.Src.Gui.Automation.Part54
 import PyExtracted.Src.Gui.Automation.Part56
+import PyExtracted.Src.Gui.Automation.Part57
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
--- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.prompt_overrides, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
+-- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.prompt_overrides, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
+def Py.«logic».«common».«tools».«shell».«changes_files» («command» : String) : Py.M (Option String) := do
+  let mut «words» : (List String) := default
+  let mut «target» : String := default
+  let mut «start» : Bool := default
+  let mut «name» : String := default
+  let mut «rest» : (List String) := default
+  let mut «_ds_2» : String := default
+  let mut «sub» : String := default
+  «words» := (← Py.«logic».«common».«tools».«shell».«_words» «command»)
+  for («index», «word») in (Py.List.enumerate «words») do
+    if (Py.«logic».«common».«tools».«shell».«_REDIRECTS».contains «word») then
+      «target» := (← (do if (← (do let __v1 ← Py.len «words»; pure (decide ((«index» + 1) < __v1)))) then Py.List.getItem «words» («index» + 1) else pure ""))
+      if ((!([("/dev/null", "").1, ("/dev/null", "").2].contains «target»)) && (!(Py.Str.startswith «target» "&"))) then
+        return (some («word» ++ " " ++ «target»))
+  «start» := true
+  for («index», «word») in (Py.List.enumerate «words») do
+    if (Py.«logic».«common».«tools».«shell».«_COMMAND_BREAKS».contains «word») then
+      «start» := true
+      continue
+    if (← (do if (!«start») then pure true else (do let __v2 ← Py.ext "re.Pattern.match" [(Py.Value.handle "re.Pattern" 1493967521), (Py.toValue («word» : String))]; Py.__bool__ __v2))) then
+      continue
+    «start» := false
+    «name» := (← (do let __v4 ← (do let __v3 ← Py.ext "pathlib.Path" [(Py.toValue («word» : String))]; Py.ext "pathlib.Path.name" [__v3]); (Py.fromValue __v4 : Py.M String)))
+    «rest» := (Py.List.slice «words» (some («index» + 1)) (some («index» + 4)))
+    if (Py.«logic».«common».«tools».«shell».«_WRITING_PROGRAMS».contains «name») then
+      return (some «name»)
+    if (([("sed", "perl").1, ("sed", "perl").2].contains «name») && ((«rest».map (fun «w» => (Py.toValue ((Py.Str.startswith «w» "-i") : Bool)))).any Py.truthy)) then
+      return (some («name» ++ " -i"))
+    if (← Py.__eq__ «name» "git") then
+      «_ds_2» := ""
+      for «_ds_1» in «rest» do
+        if (!(Py.Str.startswith «_ds_1» "-")) then
+          «_ds_2» := «_ds_1»
+          break
+      «sub» := «_ds_2»
+      if (Py.«logic».«common».«tools».«shell».«_WRITING_GIT».contains «sub») then
+        return (some ("git " ++ «sub»))
+  return none
+
+def Py.«logic».«workflows».«staged».«asks_for_no_changes» («prompt» : String) : Py.M Bool := do
+  let mut «words» : (List String) := default
+  «words» := (← (do let __v1 ← (do if (← Py.__bool__ «prompt») then pure «prompt» else pure ""); Py.«logic».«workflows».«staged».«_words» __v1))
+  return (← (do Py.anyM (← (do let __v4 ← Py.len «words»; pure ((Py.range 0 __v4)))) (fun «i» => Py.«logic».«workflows».«staged».«_asks_at» «words» «i»)))
+
+def Py.«logic».«workflows».«staged».«_Emitter».«_emit» [Py.Funcs] («self» : Py.Value) («event_type» : String) («message» : String) («data» : (Py.Dict String Py.Value)) : Py.M Unit := do
+  let _ ← (do let __o := (← Py.getAttr «self» "_events"); match Py.Value.typeName __o with | "logic.common.events.CallbackEventSink" => (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "time.time" []; (Py.fromValue __v1 : Py.M Float)); pure (({ «type» := «event_type», «message» := «message», «data» := «data», «timestamp» := __v2 } : Py.«logic».«common».«events».«Event»))); Py.«logic».«common».«events».«CallbackEventSink».«emit» __o __v3) | "logic.common.events.CompositeEventSink" => (do let __v6 ← (do let __v5 ← (do let __v4 ← Py.ext "time.time" []; (Py.fromValue __v4 : Py.M Float)); pure (({ «type» := «event_type», «message» := «message», «data» := «data», «timestamp» := __v5 } : Py.«logic».«common».«events».«Event»))); Py.«logic».«common».«events».«CompositeEventSink».«emit» __o __v6) | "logic.common.events.NullEventSink" => (do let __v9 ← (do let __v8 ← (do let __v7 ← Py.ext "time.time" []; (Py.fromValue __v7 : Py.M Float)); pure (({ «type» := «event_type», «message» := «message», «data» := «data», «timestamp» := __v8 } : Py.«logic».«common».«events».«Event»))); Py.«logic».«common».«events».«NullEventSink».«emit» __o __v9) | "logic.common.events.RecordingEventSink" => (do let __v12 ← (do let __v11 ← (do let __v10 ← Py.ext "time.time" []; (Py.fromValue __v10 : Py.M Float)); pure (({ «type» := «event_type», «message» := «message», «data» := «data», «timestamp» := __v11 } : Py.«logic».«common».«events».«Event»))); Py.«logic».«common».«events».«RecordingEventSink».«emit» __o __v12) | "logic.common.trace.TraceRecorder" => (do let __v15 ← (do let __v14 ← (do let __v13 ← Py.ext "time.time" []; (Py.fromValue __v13 : Py.M Float)); pure (({ «type» := «event_type», «message» := «message», «data» := «data», «timestamp» := __v14 } : Py.«logic».«common».«events».«Event»))); Py.«logic».«common».«trace».«TraceRecorder».«emit» __o __v15) | "tui.activity.ActivityIndicator" => (do let __v18 ← (do let __v17 ← (do let __v16 ← Py.ext "time.time" []; (Py.fromValue __v16 : Py.M Float)); pure (({ «type» := «event_type», «message» := «message», «data» := «data», «timestamp» := __v17 } : Py.«logic».«common».«events».«Event»))); Py.«tui».«activity».«ActivityIndicator».«emit» __o __v18) | _ => (do let __v23 ← (do let __v22 ← (do let __v21 ← (do let __v20 ← (do let __v19 ← Py.ext "time.time" []; (Py.fromValue __v19 : Py.M Float)); pure (({ «type» := «event_type», «message» := «message», «data» := «data», «timestamp» := __v20 } : Py.«logic».«common».«events».«Event»))); pure ((Py.toValue (__v21 : Py.«logic».«common».«events».«Event»)))); Py.ext "logic.common.events.EventSink.emit" [__o, __v22]); (Py.fromValue __v23 : Py.M Unit)))
+  return ()
+
 def Py.«tui».«app».«App».«_render_outcome» [Py.Funcs] («self» : Py.Value) («turn» : Py.Value) («streamed» : Bool) : Py.M Unit := do
   let mut «self» := «self»
   let mut «hint» : Py.Value := default

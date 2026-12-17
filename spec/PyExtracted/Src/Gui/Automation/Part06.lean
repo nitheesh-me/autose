@@ -2,264 +2,259 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
+import PyExtracted.Src.Logic.Inference.Catalog
+import PyExtracted.Src.Logic.Inference.Context_advice
+import PyExtracted.Src.Logic.Inference.Discovery
+import PyExtracted.Src.Logic.Inference.Registry
+import PyExtracted.Src.Logic.Settings
+import PyExtracted.Src.Logic.User_config
 import PyExtracted.Src.Logic.Workflows.Review
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
--- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.prompt_overrides, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
-structure Py.«logic».«workflows».«staged».«WorkflowBounds» where
-  «max_validation_iterations» : Int
-  «time_budget_seconds» : Float
-  «max_format_retries» : Int
-  «max_tool_rounds» : Int
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
-
-instance : Py.Opaque Py.«logic».«workflows».«staged».«WorkflowBounds» := ⟨⟩
-
-/-- As a dynamic value: field by field. -/
-instance : Py.ToValue Py.«logic».«workflows».«staged».«WorkflowBounds» := ⟨fun x => .record "logic.workflows.staged.WorkflowBounds" [("max_validation_iterations", Py.toValue x.«max_validation_iterations»), ("time_budget_seconds", Py.toValue x.«time_budget_seconds»), ("max_format_retries", Py.toValue x.«max_format_retries»), ("max_tool_rounds", Py.toValue x.«max_tool_rounds»)]⟩
-
-instance : Py.FromValue Py.«logic».«workflows».«staged».«WorkflowBounds» where
-  fromValue
-  | .record _ fs => do pure { «max_validation_iterations» := (← Py.fieldOf "logic.workflows.staged.WorkflowBounds" fs "max_validation_iterations"), «time_budget_seconds» := (← Py.fieldOf "logic.workflows.staged.WorkflowBounds" fs "time_budget_seconds"), «max_format_retries» := (← Py.fieldOf "logic.workflows.staged.WorkflowBounds" fs "max_format_retries"), «max_tool_rounds» := (← Py.fieldOf "logic.workflows.staged.WorkflowBounds" fs "max_tool_rounds") }
-  | v => v.castError "expected logic.workflows.staged.WorkflowBounds, got"
-
-
-def Py.«logic».«workflows».«stages».«DESIGN» : String :=
-  "design"
-
-def Py.«logic».«workflows».«stages».«EXECUTE» : String :=
-  "execute"
-
-def Py.«logic».«workflows».«stages».«PLAN» : String :=
-  "plan"
-
-
-def Py.«logic».«workflows».«staged».«SAME_FAILURE_LIMIT» : Int :=
-  5
-
-def Py.«logic».«workflows».«staged».«_CHANGE_NOUNS» : (String × String × String × String × String × String) :=
-  ("change", "changes", "edit", "edits", "modification", "modifications")
-
-def Py.«logic».«workflows».«staged».«_DETERMINERS» : (String × String × String × String) :=
-  ("any", "the", "my", "a")
-
-def Py.«logic».«workflows».«staged».«_KINDS» : (String × String) :=
-  ("file", "code")
-
-def Py.«logic».«workflows».«staged».«_LEADS_IN» : (String × String × String × String × String × String × String × String × String × String × String × String) :=
-  ("make", "please", "want", "like", "but", "and", "just", "so", "sure", "ensure", "absolutely", "strictly")
-
-def Py.«logic».«workflows».«staged».«_MAKE_VERBS» : (String × String × String × String × String) :=
-  ("make", "makes", "making", "do", "doing")
-
-def Py.«logic».«workflows».«staged».«_NEGATIONS» : (String × String × String × String) :=
-  ("don't", "dont", "never", "without")
-
-def Py.«logic».«workflows».«staged».«_MADE» : (String × String × String × String × String) :=
-  ("made", "needed", "required", "necessary", "wanted")
-
-def Py.«logic».«workflows».«staged».«_MODALS» : (String × String × String × String × String × String × String) :=
-  ("should", "must", "will", "shall", "can", "may", "to")
-
-def Py.«logic».«workflows».«staged».«_THEN_END» : (String × String × String) :=
-  ("directly", "yourself", "today")
-
-def Py.«logic».«workflows».«staged».«_GOES_ON» : (String × String × String × String × String × String × String × String × String × String × String × String × String × String × String × String × String × String × String × String × String × String × String × String × String × String × String × String × String × String × String × String × String × String × String × String) :=
-  ("and", "or", "so", "then", "just", "only", "please", "thanks", "thank", "at", "whatsoever", "yet", "now", "either", "i", "we", "you", "until", "till", "unless", "before", "again", "whatever", "here", "right", "this", "as", "because", "since", "while", "i'm", "i'd", "i'll", "we're", "we'd", "we'll")
-
-def Py.«logic».«workflows».«staged».«_NARROWERS» : (String × String × String × String × String × String × String × String) :=
-  ("in", "under", "inside", "within", "except", "other", "but", "outside")
-
-def Py.«logic».«workflows».«staged».«_NOT_ENDS» : (String × String) :=
-  ("/", "'")
-
-def Py.«logic».«workflows».«staged».«_is_word» («word» : String) : Py.M Bool := do
-  return (← (do if (← (do let __v1 ← Py.Str.getItem «word» 0; pure ((Py.Str.isalnum __v1)))) then pure true else (do let __v2 ← Py.Str.getItem «word» 0; pure ((← Py.__eq__ __v2 "_")))))
-
-def Py.«logic».«workflows».«staged».«_OBJECTS» : (String × String × String × String × String × String × String × String) :=
-  ("file", "files", "code", "anything", "repo", "repository", "codebase", "project")
-
-def Py.«logic».«workflows».«staged».«_skip» («words» : (List String)) («i» : Int) : Py.M Int := do
-  return (← (do let __v3 ← (do if (← (do let __v1 ← Py.len «words»; pure (decide («i» < __v1)))) then (do let __v2 ← Py.List.getItem «words» «i»; pure ((← Py.__eq__ __v2 "\n"))) else pure false); pure ((if __v3 then («i» + 1) else «i»))))
-
-def Py.«logic».«workflows».«staged».«_CHANGE_VERBS» : (String × String × String × String × String × String) :=
-  ("chang", "modif", "edit", "touch", "alter", "writ")
-
-def Py.«logic».«workflows».«staged».«_words» («prompt» : String) : Py.M (List String) := do
-  let mut «found» : (List Py.Value) := default
-  «found» := (← (do let __v1 ← Py.ext "re.Pattern.findall" [(Py.Value.handle "re.Pattern" 1383036649), (Py.toValue ((Py.Str.replace (Py.Str.lower «prompt») "’" "'") : String))]; (Py.fromValue __v1 : Py.M (List Py.Value))))
-  return (← (List.flatten <$> («found»).mapM (fun «w» => ((fun __x => [__x]) <$> (do let __v4 ← (do let __v3 ← (do let __v2 ← Py.Value.getItem «w» (Py.toValue (0 : Int)); pure ((__v2 == (Py.toValue ("\n" : String))))); pure ((if __v3 then (Py.toValue ("\n" : String)) else «w»))); (Py.fromValue __v4 : Py.M String))))))
-
-def Py.«logic».«common».«tools».«editing».«MAX_EDITS_PER_CALL» : Int :=
-  20
-
-def Py.«logic».«common».«tools».«shell».«COMMAND_TIMEOUT_SECONDS» : Float :=
-  (120.0 : Float)
-
-def Py.«logic».«workflows».«stages».«EXECUTE_REQUIRES_CHANGES» : Bool :=
-  true
-
-def Py.«logic».«workflows».«stages».«VALIDATE» : String :=
-  "validate"
-
-def Py.«logic».«workflows».«stages».«_FORCED_VERDICT_NOTICE» : String :=
-  "Stop re-reading and write your verdict now, from what you have already confirmed. Mark a requirement Verified only if a check you ran in this stage (a test or a command) confirmed it; every other requirement is Unverified, and any Unverified requirement fails the round. Follow the required format exactly."
-
-def Py.«logic».«common».«tools».«shell».«_COMMAND_BREAKS» : (List String) :=
-  (Py.dedup (Py.dedup [";", "&", "&&", "|", "||", "(", ")", "\n"]))
-
-def Py.«logic».«common».«tools».«shell».«_REDIRECTS» : (List String) :=
-  (Py.dedup (Py.dedup [">", ">>", ">|", "&>", "&>>"]))
-
-def Py.«logic».«common».«tools».«shell».«_WRITING_GIT» : (List String) :=
-  (Py.dedup (Py.dedup ["add", "am", "apply", "checkout", "cherry-pick", "clean", "commit", "merge", "mv", "pull", "rebase", "reset", "restore", "revert", "rm", "stash", "switch"]))
-
-def Py.«logic».«common».«tools».«shell».«_WRITING_PROGRAMS» : (List String) :=
-  (Py.dedup (Py.dedup ["cp", "mv", "rm", "rmdir", "mkdir", "touch", "tee", "patch", "truncate", "ln", "dd"]))
-
-def Py.«logic».«common».«tools».«shell».«_join_continuations» («text» : String) : Py.M String := do
-  let mut «out» : (List String) := default
-  let mut «quote» : String := default
-  let mut «_ds_17» : Int := default
-  let mut «_ds_18» : Int := default
-  let mut «index» : Int := default
-  let mut «length» : Int := default
-  let mut «char» : String := default
-  «out» := []
-  «quote» := ""
-  «_ds_17» := 0
-  «_ds_18» := (← Py.len «text»)
-  «index» := «_ds_17»
-  «length» := «_ds_18»
-  for _ in Py.forever do
-    if !(decide («index» < «length»)) then break
-    «char» := (← Py.Str.getItem «text» «index»)
-    if (← Py.__eq__ «quote» "'") then
-      «out» := «out» ++ [«char»]
-      if (← Py.__eq__ «char» "'") then
-        «quote» := ""
-      «index» := («index» + 1)
+-- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.prompt_overrides, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
+def Py.«logic».«diagnostics».«_context_advisories» («runtimes» : (List Py.«logic».«inference».«discovery».«DetectedRuntime»)) («floor» : Int) : Py.M (List String) := do
+  let mut «advisories» : (List String) := default
+  let mut «provider» : (Option Py.«logic».«inference».«registry».«Provider») := default
+  let mut «too_small» : (List Py.«logic».«inference».«catalog».«ModelInfo») := default
+  let mut «smallest» : Int := default
+  let mut «largest» : Int := default
+  let mut «_ds_2» : String := default
+  let mut «_ds_1» : Py.«logic».«inference».«context_advice».«ContextAdvice» := default
+  let mut «remedy» : String := default
+  let mut «hurting» : (List (Py.«logic».«inference».«catalog».«ModelInfo» × Py.«logic».«inference».«context_advice».«ContextAdvice»)) := default
+  let mut «_ds_6» : String := default
+  «advisories» := []
+  for «runtime» in «runtimes» do
+    «provider» := (← (do let __v1 ← Py.«logic».«inference».«registry».«available_providers»; pure ((__v1.get? «runtime».«provider»))))
+    if («provider».isSome && ((Py.narrow «provider»).«serves_requested_window»)) then
       continue
-    if (← (do let __v1 ← Py.__eq__ «char» "\\"; pure ((__v1 && (decide ((«index» + 1) < «length»)))))) then
-      if (← (do let __v2 ← Py.Str.getItem «text» («index» + 1); pure (!(← Py.__eq__ __v2 "\n")))) then
-        «out» := «out» ++ [(Py.Str.slice «text» (some «index») (some («index» + 2)))]
-      «index» := («index» + 2)
+    «too_small» := (← (List.flatten <$> («runtime».«models»).mapM (fun «model» => (do if (← (do let __v2 ← Py.__bool__ «model».«context_length»; pure ((__v2 && (decide ((Py.narrow «model».«context_length») < «floor»)))))) then pure [«model»] else pure []))))
+    if (← Py.__bool__ «too_small») then
+      «smallest» := (← (do let __v3 ← (List.flatten <$> («too_small»).mapM (fun «model» => ((fun __x => [__x]) <$> (do if (← Py.__bool__ «model».«context_length») then pure (Py.narrow «model».«context_length») else pure 0)))); Py.min? __v3))
+      «largest» := (← (do let __v4 ← (List.flatten <$> («too_small»).mapM (fun «model» => ((fun __x => [__x]) <$> (do if (← Py.__bool__ «model».«max_context_length») then pure (Py.narrow «model».«max_context_length») else pure 0)))); Py.max? __v4))
+      «_ds_2» := ""
+      for «_ds_3» in «too_small» do
+        «_ds_1» := (← Py.«logic».«inference».«context_advice».«advise_context» «_ds_3» «runtime».«provider» «floor» (Py.toValue (Py.«logic».«settings».«DEFAULT» : Py.«logic».«settings».«Default»)) false)
+        if (← Py.__bool__ «_ds_1».«remedy») then
+          «_ds_2» := «_ds_1».«remedy»
+          break
+      «remedy» := «_ds_2»
+      «advisories» := (← (do let __v13 ← (do let __v11 ← (do let __v8 ← (do let __v5 ← Py.formatInt «smallest» ","; let __v6 ← Py.formatInt «floor» ","; pure ((«runtime».«provider» ++ " is serving " ++ __v5 ++ " tokens, below the " ++ __v6 ++ " AutoSE needs to work usefully — tool schemas and the stage prompt consume most of that before your request is counted."))); let __v9 ← (do if decide («largest» > «smallest») then (do let __v7 ← Py.formatInt «largest» ","; pure ((" The models support up to " ++ __v7 ++ "; the runtime is what caps them."))) else pure ""); pure ((__v8 ++ __v9))); let __v12 ← (do let __v10 ← Py.__bool__ «remedy»; pure ((if __v10 then (" Raise it: `" ++ «remedy» ++ "`.") else ""))); pure ((__v11 ++ __v12))); pure («advisories» ++ [__v13])))
+    «hurting» := (← (List.flatten <$> («runtime».«models»).mapM (fun «model» => (do if (← (do let __v14 ← Py.__bool__ «model».«context_length»; pure ((__v14 && (decide ((Py.narrow «model».«context_length») ≥ «floor»)))))) then (do let __s16 ← (do let __v15 ← Py.«logic».«inference».«context_advice».«advise_context» «model» «runtime».«provider» «floor» (Py.toValue (Py.«logic».«settings».«DEFAULT» : Py.«logic».«settings».«Default»)) false; pure ([__v15])); List.flatten <$> __s16.mapM (fun «advice» => (do if (← Py.__eq__ «advice».«level» "warning") then pure [(«model», «advice»)] else pure []))) else pure []))))
+    if (← (do let __v17 ← Py.__bool__ «hurting»; pure ((!__v17)))) then
       continue
-    if (← (do if (Py.Str.contains "'\"" «char») then (do if (← (do let __v3 ← Py.__bool__ «quote»; pure ((!__v3)))) then pure true else Py.__eq__ «quote» «char») else pure false)) then
-      «quote» := (← (do let __v4 ← Py.__bool__ «quote»; pure ((if __v4 then "" else «char»))))
-    «out» := «out» ++ [«char»]
-    «index» := («index» + 1)
-  return (Py.Str.join "" «out»)
+    «smallest» := (← (do let __v18 ← (List.flatten <$> («hurting»).mapM (fun («model», _) => ((fun __x => [__x]) <$> (do if (← Py.__bool__ «model».«context_length») then pure (Py.narrow «model».«context_length») else pure 0)))); Py.min? __v18))
+    «_ds_6» := ""
+    for («_ds_4», «_ds_5») in «hurting» do
+      if (← Py.__bool__ «_ds_5».«remedy») then
+        «_ds_6» := «_ds_5».«remedy»
+        break
+    «remedy» := «_ds_6»
+    «advisories» := (← (do let __v25 ← (do let __v23 ← (do let __v20 ← Py.formatInt «smallest» ","; let __v21 ← (do let __v19 ← Py.len «hurting»; pure (Py.PyStr.str __v19)); pure ((«runtime».«provider» ++ " is serving a " ++ __v20 ++ "-token window for " ++ __v21 ++ " model(s); multi-stage runs will keep dropping earlier reads. An over-long request is trimmed by the runtime, not refused."))); let __v24 ← (do let __v22 ← Py.__bool__ «remedy»; pure ((if __v22 then (" Raise it: `" ++ «remedy» ++ "`.") else ""))); pure ((__v23 ++ __v24))); pure («advisories» ++ [__v25])))
+  return «advisories»
 
-def Py.«logic».«common».«tools».«shell».«_lex» («text» : String) : Py.M (List String) := do
-  let mut «lexer» : Py.Value := default
-  «lexer» := (← Py.ext "shlex.shlex" [(Py.toValue («text» : String)), (Py.Value.dict [(Py.Value.str "posix", (Py.toValue (true : Bool))), (Py.Value.str "punctuation_chars", (Py.toValue ("();<>|&\n" : String)))])])
-  let _ ← (do let __v := (Py.toValue (" \t\r" : String)); let __o := «lexer»; (do let __v1 ← Py.ext "shlex.shlex.__setattr__" [__o, (Py.toValue ("whitespace" : String)), __v]; (Py.fromValue __v1 : Py.M Unit)))
-  let _ ← (do let __v := (Py.toValue (true : Bool)); let __o := «lexer»; (do let __v2 ← Py.ext "shlex.shlex.__setattr__" [__o, (Py.toValue ("whitespace_split" : String)), __v]; (Py.fromValue __v2 : Py.M Unit)))
-  let _ ← (do let __v := (Py.toValue ("" : String)); let __o := «lexer»; (do let __v3 ← Py.ext "shlex.shlex.__setattr__" [__o, (Py.toValue ("commenters" : String)), __v]; (Py.fromValue __v3 : Py.M Unit)))
-  return (← (do let __h := «lexer»; let __xs ← (do let __v5 ← Py.ext "shlex.shlex.__iter__" [__h]; (Py.fromValue __v5 : Py.M (List String))); let _ ← (do let __v4 ← Py.ext "shlex.shlex.__len__" [__h]; (Py.fromValue __v4 : Py.M Int)); pure __xs))
+def Py.«logic».«diagnostics».«_same_url» («left» : String) («right» : String) : Py.M Bool := do
+  return (← Py.__eq__ (Py.Str.lower (Py.Str.rstripChars «left» "/")) (Py.Str.lower (Py.Str.rstripChars «right» "/")))
 
-def Py.«logic».«common».«tools».«shell».«_without_trailing_backslash» («text» : String) : Py.M String := do
-  let mut «stripped» : String := default
-  «stripped» := (Py.Str.rstrip «text»)
-  return (if (Py.Str.endswith «stripped» "\\") then (Py.Str.slice «stripped» none (some (-1))) else «text»)
 
-def Py.«logic».«common».«tools».«shell».«_LITERAL_GLOB» : (Py.Dict String String) :=
-  (Py.Dict.ofList [("*", ""), ("?", ""), ("[", ""), ("{", "")])
-
-def Py.«logic».«common».«tools».«shell».«_MAX_HEREDOCS» : Int :=
-  32
-
-def Py.«logic».«common».«tools».«shell».«_NESTED_SYNTAX» : (String × String × String × String × String × String) :=
-  ("$(", "`", "((", "[[", "${", "$[")
-
-def Py.«logic».«common».«tools».«shell».«_delimiter» («command» : String) («index» : Int) : Py.M ((Option String) × Int) := do
-  let mut «index» := «index»
-  let mut «parts» : (List String) := default
-  let mut «length» : Int := default
-  let mut «char» : String := default
-  let mut «end» : Int := default
-  let mut «delimiter» : String := default
-  «parts» := []
-  «length» := (← Py.len «command»)
-  for _ in Py.forever do
-    if !(← (do if (decide («index» < «length»)) then (do let __v1 ← Py.Str.getItem «command» «index»; pure (!(Py.Str.contains " \t\n;&|<>()" __v1))) else pure false)) then break
-    «char» := (← Py.Str.getItem «command» «index»)
-    if (Py.Str.contains "\\$`" «char») then
-      return (let __t2 := ((), «index»); (none, __t2.2))
-    if (Py.Str.contains "'\"" «char») then
-      «end» := (Py.Str.findIn «command» «char» (some («index» + 1)) none)
-      if (← (do if (decide («end» < 0)) then pure true else (do let __v3 ← Py.__eq__ «char» "\""; pure ((__v3 && ((("\\$`".toList.map String.singleton).map (fun «c» => (Py.toValue ((Py.Str.contains (Py.Str.slice «command» (some («index» + 1)) (some «end»)) «c») : Bool)))).any Py.truthy)))))) then
-        return (let __t4 := ((), «index»); (none, __t4.2))
-      «parts» := «parts» ++ [(Py.Str.slice «command» (some («index» + 1)) (some «end»))]
-      «index» := («end» + 1)
-    else
-      «parts» := «parts» ++ [«char»]
-      «index» := («index» + 1)
-  «delimiter» := (Py.Str.join "" «parts»)
-  return (← (do let __v5 ← (do if (← Py.__bool__ «delimiter») then pure (some «delimiter») else pure none); pure ((__v5, «index»))))
-
-def Py.«logic».«common».«tools».«shell».«_OPERATORS» : (List String) :=
-  (Py.dedup (Py.dedup [";", "&", "&&", "|", "||", "(", ")", "<", ">", ">>", "<<", "\n"]))
-
-def Py.«logic».«common».«tools».«shell».«_UNQUOTED_REFUSED» : (Py.Dict String String) :=
-  (Py.Dict.ofList [(">", "a redirection"), ("<", "a redirection"), ("`", "a substitution"), ("$", "a substitution"), ("*", "a wildcard"), ("?", "a wildcard"), ("[", "a wildcard"), ("]", "a wildcard"), ("{", "braces"), ("}", "braces"), ("(", "a subshell"), (")", "a subshell"), ("\\", "a backslash"), ("~", "a home path"), ("#", "a comment"), ("!", "a history mark"), ("\n", "more than one line"), ("\r", "more than one line")])
-
-def Py.«logic».«common».«tools».«shell».«READ_ONLY_GIT» : (List String) :=
-  (Py.dedup (Py.dedup ["log", "show", "ls-files", "grep"]))
-
-def Py.«logic».«common».«tools».«shell».«READ_ONLY_PROGRAMS» : (List String) :=
-  (Py.dedup (Py.dedup ["ls", "cat", "head", "tail", "wc", "grep", "find", "git", "python", "python3", "pwd", "tree", "file", "stat"]))
-
-def Py.«logic».«common».«tools».«shell».«_FIND_WRITES» : (List String) :=
-  (Py.dedup (Py.dedup ["-exec", "-execdir", "-ok", "-okdir", "-delete", "-fprint", "-fprint0", "-fprintf", "-fls", "-files0-from"]))
-
-def Py.«logic».«common».«tools».«shell».«_OPTIONS_THAT_WRITE» : (Py.Dict String (List String)) :=
-  (Py.Dict.ofList [("git", ["--output", "--ext-diff", "--open-files-in-pager", "--exec", "--show-signature", "--format", "--pretty", "--oneline", "--help", "--remerge-diff", "--diff-merges", "--dd", "--file", "--exclude-from"]), ("tree", ["--output", "--fromfile", "--gitfile"]), ("file", ["--compile", "--uncompress", "--preserve-date", "--files-from"]), ("grep", ["--file", "--exclude-from"]), ("wc", ["--files0-from"])])
-
-def Py.«logic».«common».«tools».«shell».«_SHORT_OPTIONS_THAT_WRITE» : (Py.Dict String String) :=
-  (Py.Dict.ofList [("tree", "oR"), ("file", "CzZpf"), ("git", "OfX"), ("grep", "f")])
-
-def Py.«logic».«workflows».«stages».«NOT_POSIX» : String :=
-  "cannot run commands on Windows: cmd.exe quotes differently, so the reading check only runs on POSIX shells"
-
-def Py.«logic».«workflows».«stages».«READ_ONLY_HINT» : String :=
-  "It may run ls, cat, head, tail, wc, grep, find, pwd, tree, file, stat, git log/show/ls-files/grep and python --version, joined with |, ||, && or ;, with no redirection, wildcard or $. For git status and git diff, use the git_status and git_diff tools."
-
-def Py.«logic».«workflows».«stages».«_posix_shell»  : Py.M Bool := do
-  return (← (do let __v2 ← (do let __v1 ← (Py.readGlobal "os.name"); (Py.fromValue __v1 : Py.M String)); pure (!(← Py.__eq__ __v2 "nt"))))
-
-def Py.«logic».«common».«tools».«filesystem».«READ_FILE_DEFAULT_MAX_CHARS» : Int :=
-  3000
-
-def Py.«logic».«common».«tools».«filesystem».«READ_FILE_DEFAULT_MAX_LINES» : Int :=
-  150
-
-def Py.«logic».«common».«tools».«filesystem».«_clip_lines» («lines» : (List String)) («limit» : (Option Int)) : Py.M (List String) := do
-  let mut «kept» : (List String) := default
-  let mut «used» : Int := default
-  let mut «cost» : Int := default
-  if (← (do if «limit».isNone then pure true else (do let __v1 ← Py.__bool__ «lines»; pure ((!__v1))))) then
-    return «lines»
-  «kept» := []
-  «used» := 0
-  for «line» in «lines» do
-    «cost» := (← (do let __v2 ← Py.len «line»; pure ((__v2 + 1))))
-    if decide ((«used» + «cost») > (Py.narrow «limit»)) then
-      if (← (do let __v3 ← Py.__bool__ «kept»; pure ((!__v3)))) then
-        return [(Py.Str.slice «line» none (some (Py.narrow «limit»)))]
-      break
-    «kept» := «kept» ++ [«line»]
-    «used» := («used» + «cost»)
-  return «kept»
+def Py.«logic».«common».«browse».«MAX_SHOWN_BYTES» : Int :=
+  (1024 * 1024)
 
 def Py.«logic».«common».«tools».«filesystem».«_SKIP_DIRECTORIES» : (List String) :=
   (Py.dedup (Py.dedup [".git", ".hg", ".svn", "node_modules", "__pycache__", ".venv", "venv", ".autose", ".mypy_cache", ".pytest_cache", ".ruff_cache", ".tox", ".nox", ".ipynb_checkpoints", ".gradle", ".next", ".nuxt", ".parcel-cache", ".turbo", ".eggs", "site-packages"]))
 
-def Py.«logic».«workflows».«named_files».«MAX_CHARS» : Int :=
-  12000
+def Py.«logic».«common».«browse».«MAX_LISTED» : Int :=
+  5000
 
-def Py.«logic».«workflows».«named_files».«MAX_FILES» : Int :=
-  4
+def Py.«logic».«config».«save_workspace_context_limit» («workspace_root» : Py.Value) («tokens» : Int) : Py.M Py.Value := do
+  let mut «root» : Py.Value := default
+  let mut «target» : Py.Value := default
+  if decide («tokens» ≤ 0) then
+    (do let __x0 := "a context window is a positive number of tokens"; let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+  «root» := (← (do let __v2 ← (do let __v1 ← Py.ext "pathlib.Path" [«workspace_root»]; Py.ext "pathlib.Path.expanduser" [__v1]); Py.ext "pathlib.Path.resolve" [__v2]))
+  «target» := (← Py.ext "pathlib.Path.__truediv__" [«root», (Py.Value.handle "pathlib.Path" 325637091)])
+  for «part» in (← (do let __v4 ← (do let __v3 ← Py.ext "pathlib.Path.parent" [«target»]; pure ((__v3, «target»))); pure ([__v4.1, __v4.2]))) do
+    if (← (do let __v5 ← Py.ext "pathlib.Path.is_symlink" [«part»]; (Py.fromValue __v5 : Py.M Bool))) then
+      (do let __x0 ← (do let __v7 ← (do let __v6 ← Py.ext "pathlib.Path.__str__" [«part»]; (Py.fromValue __v6 : Py.M String)); pure ((__v7 ++ " is a link; AutoSE writes the workspace's settings only to a file of its own"))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+  try
+    let _ ← (do let __v10 ← (do let __v9 ← Py.ext "pathlib.Path.parent" [«target»]; Py.ext "pathlib.Path.resolve" [__v9]); Py.ext "pathlib.Path.relative_to" [__v10, «root»])
+  catch __e8 =>
+    if __e8.isa "ValueError" then
+      (do let __x0 ← (do let __v13 ← (do let __v12 ← (do let __v11 ← Py.ext "pathlib.Path.parent" [«target»]; Py.ext "pathlib.Path.__str__" [__v11]); (Py.fromValue __v12 : Py.M String)); pure ((__v13 ++ " is outside the workspace; not writing to it"))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+    else
+      throw __e8
+  let _ ← (do let __v15 ← (do let __v14 ← Py.ext "pathlib.Path.parent" [«target»]; Py.ext "pathlib.Path.mkdir" [__v14, (Py.Value.dict [(Py.Value.str "parents", (Py.toValue (true : Bool))), (Py.Value.str "exist_ok", (Py.toValue (true : Bool)))])]); (Py.fromValue __v15 : Py.M Unit))
+  let _ ← Py.«logic».«user_config».«update_yaml_scalars» «target» (Py.Dict.ofList [("inference.context_limit", (Py.toValue («tokens» : Int)))]) 420
+  return «target»
+
+
+def Py.«gui».«bridge».«_MAX_SUBSCRIBERS» : Int :=
+  8
+
+def Py.«gui».«bridge».«_QUEUE_LIMIT» : Int :=
+  2000
+
+def Py.«logic».«common».«changes».«DEFAULT_MAX_SNAPSHOT_BYTES» : Int :=
+  ((2 * 1024) * 1024)
+
+def Py.«logic».«common».«changes».«DEFAULT_MAX_TRACKED_FILES» : Int :=
+  500
+
+def Py.«logic».«common».«changes».«CHANGED_SINCE» : String :=
+  "it has changed since AutoSE wrote it"
+
+def Py.«logic».«common».«changes».«NO_LONGER_INSIDE» : String :=
+  "it is no longer inside the workspace"
+
+def Py.«logic».«common».«changes».«NO_LONGER_READABLE» : String :=
+  "it can no longer be read"
+
+def Py.«gui».«bridge».«__all__» : (List String) :=
+  ["BridgeError", "SessionBridge", "APPROVAL_TIMEOUT_SECONDS", "MAX_OPEN_SESSIONS"]
+
+def Py.«gui».«payloads».«__all__» : (List String) :=
+  ["ARTIFACT_CHARS", "change_payload", "connection_payload", "diagnosis_payload", "event_payload", "model_payload", "record_payload", "revert_payload", "runtime_payload", "session_title", "tier_payloads", "trace_payload", "turn_payload", "warnings_payload"]
+
+def Py.«gui».«server».«Dashboard».«allow_reuse_address» : Bool :=
+  true
+
+def Py.«gui».«server».«_LOOPBACK_NAMES» : (List String) :=
+  (Py.dedup (Py.dedup ["localhost", "127.0.0.1", "::1", "[::1]"]))
+
+def Py.«gui».«server».«_serves_every_interface» («host» : String) : Py.M Bool := do
+  if (← (do let __v1 ← Py.__bool__ «host»; pure ((!__v1)))) then
+    return true
+  try
+    return (← (do let __v7 ← (do let __o := (← Py.ext "ipaddress.ip_address" [(Py.toValue («host» : String))]); match __o with | .handle "ipaddress.IPv4Address" _ => (do let __v4 ← (do let __v3 ← Py.ext "ipaddress.IPv4Address.is_unspecified" [__o]; (Py.fromValue __v3 : Py.M Bool)); pure ((Py.toValue (__v4 : Bool)))) | .handle "ipaddress.IPv6Address" _ => (do let __v6 ← (do let __v5 ← Py.ext "ipaddress.IPv6Address.is_unspecified" [__o]; (Py.fromValue __v5 : Py.M Bool)); pure ((Py.toValue (__v6 : Bool)))) | __r@(.record _ __fs) => (match __fs.lookup "is_unspecified" with | some __v => pure __v | none => Py.builtinRaise "AttributeError" ("'" ++ __r.className ++ "' object has no attribute 'is_unspecified'")) | __v@(.handle __c _) => Py.ext (__c ++ ".is_unspecified") [__v] | __v => Py.builtinRaise "AttributeError" ("'" ++ __v.typeName ++ "' object has no attribute 'is_unspecified'")); (Py.fromValue __v7 : Py.M Bool)))
+  catch __e2 =>
+    if __e2.isa "ValueError" then
+      return false
+    else
+      throw __e2
+  Py.builtinRaise "RuntimeError" "fell off the end"
+
+def Py.«gui».«server».«Dashboard».«block_on_close» : Bool :=
+  false
+
+def Py.«gui».«server».«Dashboard».«daemon_threads» : Bool :=
+  true
+
+
+def Py.«gui».«server».«_session_of» («body» : (Py.Dict String Py.Value)) : Py.M (Option String) := do
+  let mut «text» : String := default
+  «text» := (← (do let __v2 ← (do let __v1 ← (do if (← Py.__bool__ («body».getD "session" Py.Value.none)) then pure («body».getD "session" Py.Value.none) else pure (Py.toValue ("" : String))); Py.Value.strM __v1); pure ((Py.Str.strip __v2))))
+  return (← (do if (← Py.__bool__ «text») then pure (some «text») else pure none))
+
+def Py.«gui».«server».«_hostname» («netloc» : String) : Py.M String := do
+  let mut «value» : String := default
+  let mut «end» : Int := default
+  «value» := (Py.Str.lower (Py.Str.strip «netloc»))
+  if (Py.Str.startswith «value» "[") then
+    «end» := (Py.Str.find «value» "]")
+    return (← (do let __v1 ← (do pure (!(← Py.__eq__ «end» (-1)))); pure ((if __v1 then (Py.Str.slice «value» none (some («end» + 1))) else «value»))))
+  return (← (do let __v2 ← Py.Str.splitMax «value» ":" 1; Py.List.getItem __v2 0))
+
+def Py.«gui».«server».«_DEFAULT_PORTS» : (Py.Dict String String) :=
+  (Py.Dict.ofList [("http", "80"), ("https", "443")])
+
+def Py.«gui».«server».«_dump» («payload» : Py.Value) : Py.M String := do
+  try
+    return (← (do let __v2 ← Py.ext "json.dumps" [«payload», (Py.Value.dict [(Py.Value.str "ensure_ascii", (Py.toValue (false : Bool))), (Py.Value.str "default", (Py.Value.record "builtins.type" [("__qualname__", Py.Value.str "builtins.str")]))])]; (Py.fromValue __v2 : Py.M String)))
+  catch __e1 =>
+    if __e1.isa "Exception" then
+      return (← (do let __v3 ← Py.ext "json.dumps" [(Py.toValue ((Py.Dict.ofList [((Py.toValue ("error" : String)), (Py.toValue ("a payload could not be serialised" : String)))]) : (Py.Dict Py.Value Py.Value)))]; (Py.fromValue __v3 : Py.M String)))
+    else
+      throw __e1
+  Py.builtinRaise "RuntimeError" "fell off the end"
+
+def Py.«gui».«server».«_first» («values» : (Option (List String))) : Py.M String := do
+  return (← (do if (← Py.__bool__ «values») then Py.List.getItem (Py.narrow «values») 0 else pure ""))
+
+def Py.«gui».«server».«_optional_str» («value» : Py.Value) : Py.M (Option String) := do
+  let mut «text» : String := default
+  «text» := (← (do let __v3 ← (do let __v2 ← (do let __v1 ← (do if (← Py.__bool__ «value») then pure «value» else pure (Py.toValue ("" : String))); Py.Value.strM __v1); pure ((Py.Str.strip __v2))); pure ((Py.Str.lower __v3))))
+  return (← (do if (← Py.__bool__ «text») then pure (some «text») else pure none))
+
+def Py.«gui».«server».«_int_or_zero» («value» : (Option String)) : Py.M Int := do
+  try
+    return (← (do let __v4 ← (do let __b3 ← (do let __v2 ← (do if (← Py.__bool__ «value») then pure (Py.narrow «value») else pure "0"); pure ((Py.Str.strip __v2))); (do if (← Py.__bool__ __b3) then pure (Py.toValue (__b3 : String)) else pure (Py.toValue (0 : Int)))); Py.Value.toInt __v4))
+  catch __e1 =>
+    if __e1.isa "ValueError" then
+      return 0
+    else
+      throw __e1
+  Py.builtinRaise "RuntimeError" "fell off the end"
+
+def Py.«gui».«server».«_ASSETS» : (Py.Dict String (String × String)) :=
+  (Py.Dict.ofList [("/", ("index.html", "text/html; charset=utf-8")), ("/index.html", ("index.html", "text/html; charset=utf-8")), ("/app.css", ("app.css", "text/css; charset=utf-8")), ("/app.js", ("app.js", "text/javascript; charset=utf-8")), ("/inspector.js", ("inspector.js", "text/javascript; charset=utf-8")), ("/settings.js", ("settings.js", "text/javascript; charset=utf-8")), ("/notify.js", ("notify.js", "text/javascript; charset=utf-8")), ("/route.js", ("route.js", "text/javascript; charset=utf-8")), ("/life.js", ("life.js", "text/javascript; charset=utf-8")), ("/diff.js", ("diff.js", "text/javascript; charset=utf-8")), ("/files.js", ("files.js", "text/javascript; charset=utf-8")), ("/palette.js", ("palette.js", "text/javascript; charset=utf-8")), ("/automation.js", ("automation.js", "text/javascript; charset=utf-8")), ("/steps.js", ("steps.js", "text/javascript; charset=utf-8")), ("/terminals.js", ("terminals.js", "text/javascript; charset=utf-8")), ("/favicon.svg", ("favicon.svg", "image/svg+xml")), ("/fonts/space-grotesk-latin-wght-normal.woff2", ("fonts/space-grotesk-latin-wght-normal.woff2", "font/woff2")), ("/fonts/ibm-plex-mono-latin-400-normal.woff2", ("fonts/ibm-plex-mono-latin-400-normal.woff2", "font/woff2")), ("/fonts/allerta-stencil-latin-400-normal.woff2", ("fonts/allerta-stencil-latin-400-normal.woff2", "font/woff2")), ("/fonts/atkinson-hyperlegible-latin-400-normal.woff2", ("fonts/atkinson-hyperlegible-latin-400-normal.woff2", "font/woff2")), ("/fonts/atkinson-hyperlegible-latin-700-normal.woff2", ("fonts/atkinson-hyperlegible-latin-700-normal.woff2", "font/woff2")), ("/fonts/architects-daughter-latin-400-normal.woff2", ("fonts/architects-daughter-latin-400-normal.woff2", "font/woff2"))])
+
+def Py.«gui».«server».«_STREAM_PING_SECONDS» : Float :=
+  (15.0 : Float)
+
+def Py.«gui».«server».«DashboardHandler».«protocol_version» : String :=
+  "HTTP/1.1"
+
+def Py.«gui».«server».«DashboardHandler».«server_version» : String :=
+  "AutoSE-Dashboard"
+
+def Py.«gui».«server».«DashboardHandler».«sys_version» : String :=
+  ""
+
+
+
+def Py.«gui».«server».«__all__» : (List String) :=
+  ["Dashboard", "create_dashboard", "STATIC_ROOT"]
+
+
+structure Py.«logic».«automation».«AutomationError» where
+
+  deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«automation».«AutomationError» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«automation».«AutomationError» := ⟨fun x => .record "logic.automation.AutomationError" []⟩
+
+instance : Py.FromValue Py.«logic».«automation».«AutomationError» where
+  fromValue
+  | .record _ fs => do pure {  }
+  | v => v.castError "expected logic.automation.AutomationError, got"
+
+structure Py.«logic».«automation».«InvalidAutomationError» where
+
+  deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«automation».«InvalidAutomationError» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«automation».«InvalidAutomationError» := ⟨fun x => .record "logic.automation.InvalidAutomationError" []⟩
+
+instance : Py.FromValue Py.«logic».«automation».«InvalidAutomationError» where
+  fromValue
+  | .record _ fs => do pure {  }
+  | v => v.castError "expected logic.automation.InvalidAutomationError, got"
+
+structure Py.«logic».«automation».«UnknownAutomationError» where
+
+  deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+
+instance : Py.Opaque Py.«logic».«automation».«UnknownAutomationError» := ⟨⟩
+
+/-- As a dynamic value: field by field. -/
+instance : Py.ToValue Py.«logic».«automation».«UnknownAutomationError» := ⟨fun x => .record "logic.automation.UnknownAutomationError" []⟩
+
+instance : Py.FromValue Py.«logic».«automation».«UnknownAutomationError» where
+  fromValue
+  | .record _ fs => do pure {  }
+  | v => v.castError "expected logic.automation.UnknownAutomationError, got"
+
+def Py.«logic».«automation».«_COMMAND_LIMIT» : Int :=
+  2000
+
+def Py.«logic».«automation».«__all__» : (List String) :=
+  ["AUTOMATION_FILE", "OUTPUT_LIMIT", "WATCH_TIMEOUT_SECONDS", "AutomationError", "InvalidAutomationError", "UnknownAutomationError", "Cadence", "IntervalCadence", "CronCadence", "parse_cadence", "WatchTrigger", "Observation", "TRIGGERS", "CommandResult", "CommandRunner", "run_watch_command", "CommandTrust", "RememberedTrust", "TrustFile", "Schedule", "Watcher", "Due", "WatchOutcome", "AutomationStore", "render_prompt", "bound_output"]
+
+def Py.«logic».«common».«tools».«shell».«_HOME_REFUSAL» : String :=
+  "Error: command references the home directory. Use paths relative to the workspace root."

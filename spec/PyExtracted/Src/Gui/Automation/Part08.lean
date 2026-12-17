@@ -2,218 +2,269 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
-import PyExtracted.Src.Logic.Credentials
-import PyExtracted.Src.Logic.Inference.Settings
+import PyExtracted.Src.Logic.Common.Memory
+import PyExtracted.Src.Logic.Common.Tool
+import PyExtracted.Src.Logic.Inference.Types
+import PyExtracted.Src.Logic.Limits
+import PyExtracted.Src.Logic.Tiers
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
--- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.prompt_overrides, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
-def Py.«logic».«config».«_optional_int» («value» : Py.Value) («label» : String) : Py.M (Option Int) := do
-  let mut «number» : Int := default
-  if («value».isNone || («value» == (Py.toValue ("" : String)))) then
-    return none
-  try
-    «number» := (← Py.Value.toInt «value»)
-  catch __e1 =>
-    if __e1.isa "TypeError" || __e1.isa "ValueError" then
-      let «exc» := __e1
-      (do let __x0 ← (do let __v2 ← Py.__repr__ «value»; pure ((«label» ++ " must be an integer, got " ++ __v2))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+-- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.prompt_overrides, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
+def Py.«logic».«common».«context».«ContextBudget».«_assistant_groups» («messages» : (List (Py.Dict Py.Value Py.Value))) : Py.M (List (List (Py.Dict Py.Value Py.Value))) := do
+  let mut «groups» : (List (List (Py.Dict Py.Value Py.Value))) := default
+  let mut «current» : (List (Py.Dict Py.Value Py.Value)) := default
+  «groups» := []
+  «current» := []
+  for «message» in «messages» do
+    if ([("assistant", "user").1, ("assistant", "user").2].any (fun __i => Py.Value.pyEq («message».getD (Py.toValue ("role" : String)) Py.Value.none) (Py.toValue __i))) then
+      if (← Py.__bool__ «current») then
+        «groups» := «groups» ++ [«current»]
+      «current» := [«message»]
+      continue
+    if (← Py.__bool__ «current») then
+      «current» := «current» ++ [«message»]
+  if (← Py.__bool__ «current») then
+    «groups» := «groups» ++ [«current»]
+  return «groups»
+
+def Py.«logic».«common».«context».«ContextBudget».«_history_groups» («messages» : (List (Py.Dict Py.Value Py.Value))) : Py.M (List (List (Py.Dict Py.Value Py.Value))) := do
+  let mut «groups» : (List (List (Py.Dict Py.Value Py.Value))) := default
+  «groups» := []
+  for «message» in «messages» do
+    if (← (do if ((«message».getD (Py.toValue ("role" : String)) Py.Value.none) == (Py.toValue ("user" : String))) then pure true else (do let __v1 ← Py.__bool__ «groups»; pure ((!__v1))))) then
+      «groups» := «groups» ++ [[«message»]]
     else
-      throw __e1
-  return (if decide («number» > 0) then (some «number») else none)
+      «groups» := (← Py.List.updateAt «groups» (-1) (fun __in => pure (__in ++ [«message»])))
+  return «groups»
 
-def Py.«logic».«config».«_check_key» («key» : String) («where» : String) : Py.M Unit := do
-  if (← Py.__bool__ «key») then
-    let _ ← Py.«logic».«credentials».«checked_key» «key» «where»
-  return ()
+def Py.«logic».«common».«context».«ContextBudget».«_assemble» («system» : (List (Py.Dict Py.Value Py.Value))) («kept» : (List (Int × (List (Py.Dict Py.Value Py.Value))))) («anchor» : (Py.Dict Py.Value Py.Value)) («latest» : (List (Py.Dict Py.Value Py.Value))) : Py.M (List (Py.Dict Py.Value Py.Value)) := do
+  let «part» : (Int → Py.M (List (Py.Dict Py.Value Py.Value))) := fun («where» : Int) => do
+    return (← (List.flatten <$> («kept»).mapM (fun («place», «group») => (do if (← Py.__eq__ «place» «where») then pure («group».flatMap (fun «m» => [«m»])) else pure []))))
+  return (← (do let __v6 ← (do let __v5 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← «part» 0; pure ((«system» ++ __v1))); pure ((__v2 ++ [«anchor»]))); let __v4 ← «part» 1; pure ((__v3 ++ __v4))); pure ((__v5 ++ «latest»))); let __v7 ← «part» 2; pure ((__v6 ++ __v7))))
 
-def Py.«logic».«config».«_bool» («value» : Py.Value) («fallback» : Bool) («label» : String) : Py.M Bool := do
-  let mut «text» : String := default
-  if («value».isNone || («value» == (Py.toValue ("" : String)))) then
-    return «fallback»
-  if (Py.Value.isa «value» "bool") then
-    return (← (Py.fromValue «value» : Py.M Bool))
-  «text» := (← (do let __v2 ← (do let __v1 ← Py.Value.strM «value»; pure ((Py.Str.strip __v1))); pure ((Py.Str.lower __v2))))
-  if ([("true", "yes", "on", "1").1, ("true", "yes", "on", "1").2.1, ("true", "yes", "on", "1").2.2.1, ("true", "yes", "on", "1").2.2.2].contains «text») then
+def Py.«logic».«common».«context».«HeuristicTokenEstimator».«CHARS_PER_TOKEN» : Int :=
+  3
+
+def Py.«logic».«common».«context».«EVICTION_REFILL_FRACTION» : Float :=
+  (Float.ofScientific 75 true 2)
+
+def Py.«logic».«common».«context».«_OMISSION_NOTICE» : String :=
+  "[Earlier session context and tool exploration were omitted to fit the configured context window. The canonical stage inputs below remain authoritative.]"
+
+def Py.«logic».«common».«context».«_ROUNDS_OMISSION_NOTICE» : String :=
+  "[Earlier tool exploration in this request was omitted to fit the configured context window. The canonical stage inputs below remain authoritative.]"
+
+def Py.«logic».«common».«context».«_prepend_notice» («message» : (Py.Dict Py.Value Py.Value)) («notice» : String) : Py.M (Py.Dict Py.Value Py.Value) := do
+  let mut «updated» : (Py.Dict Py.Value Py.Value) := default
+  let mut «content» : Py.Value := default
+  let mut «prefix» : String := default
+  «updated» := (Py.Dict.ofList ((«message».entries)))
+  «content» := («updated».getD (Py.toValue ("content" : String)) Py.Value.none)
+  «prefix» := («notice» ++ "\n\n")
+  if (Py.Value.isa «content» "str") then
+    «updated» := (← (do let __v3 ← (do let __v2 ← (do let __v1 ← (Py.fromValue «content» : Py.M String); pure ((«prefix» ++ __v1))); pure ((Py.toValue (__v2 : String)))); pure («updated».set (Py.toValue ("content" : String)) __v3)))
+  else
+    if (Py.Value.isa «content» "list") then
+      «updated» := (← (do let __v8 ← (do let __v7 ← (do pure ((← (do let __v5 ← (do ((← (Py.fromValue «content» : Py.M (List Py.Value)))).mapM (fun __x4 => (Py.fromValue __x4 : Py.M (Py.Dict String String)))); pure (([(Py.Dict.ofList [("type", "text"), ("text", «prefix»)])] ++ __v5)))).map (fun __x6 => (Py.toValue (__x6 : (Py.Dict String String)))))); pure ((Py.toValue (__v7 : (List Py.Value))))); pure («updated».set (Py.toValue ("content" : String)) __v8)))
+    else
+      «updated» := «updated».set (Py.toValue ("content" : String)) (Py.toValue («notice» : String))
+  return «updated»
+
+
+
+def Py.«logic».«classifier».«__all__» : (List String) :=
+  ["Classification", "TaskClassifier"]
+
+def Py.«logic».«common».«agent».«DEFAULT_MAX_EMPTY_TURN_NUDGES» : Int :=
+  2
+
+def Py.«logic».«common».«agent».«DEFAULT_MAX_TOOL_ROUNDS» : Int :=
+  Py.«logic».«limits».«UNLIMITED»
+
+def Py.«logic».«common».«agent».«_window_bounded_handlers» («tools» : (Py.Dict String Py.Value)) («caller_overrides» : (Option (Py.Dict String Py.Value))) («allowance» : (Option Int)) : Py.M (Py.Dict String Py.Value) := do
+  let mut «overridden» : (List String) := default
+  let mut «bound» : (Py.Dict String Py.Value) := default
+  let mut «parameter» : Py.Value := default
+  if «allowance».isNone then
+    return (Py.Dict.ofList [])
+  «overridden» := (← (do let __v2 ← (do let __v1 ← (do if (← Py.__bool__ «caller_overrides») then pure (Py.narrow «caller_overrides») else pure (Py.Dict.ofList [])); pure (__v1.keys)); pure ((Py.dedup __v2))))
+  «bound» := (Py.Dict.ofList [])
+  for («name», «tool») in («tools».items) do
+    if («overridden».contains «name») then
+      continue
+    try
+      «parameter» := (← (do let __v6 ← (do let __v5 ← (do let __v4 ← Py.getAttr «tool» "fn"; Py.ext "inspect.signature" [__v4]); Py.ext "inspect.Signature.parameters" [__v5]); Py.ext "types.MappingProxyType.get" [__v6, (Py.toValue ("max_chars" : String))]))
+    catch __e3 =>
+      if __e3.isa "TypeError" || __e3.isa "ValueError" then
+        continue
+      else
+        throw __e3
+    if «parameter».isNone then
+      continue
+    «bound» := (← (do let __v8 ← (do let __v7 ← Py.getAttr «tool» "fn"; Py.ext "functools.partial" [__v7, (Py.Value.dict [(Py.Value.str "max_chars", (Py.toValue ((Py.narrow «allowance») : Int)))])]); pure («bound».set «name» __v8)))
+  return «bound»
+
+def Py.«logic».«common».«context».«MIN_TOOL_RESULT_CHARS» : Int :=
+  800
+
+def Py.«logic».«common».«context».«TOOL_RESULT_BUDGET_FRACTION» : Float :=
+  (Float.ofScientific 340000000000000024424906541753443889319896697998046875 true 54)
+
+def Py.«logic».«common».«agent».«BaseAgent».«_adds_read_coverage» («content» : String) («coverage» : Py.Value) : Py.M Bool := do
+  let mut «match» : Py.Value := default
+  let mut «path» : Py.Value := default
+  let mut «_ds_5» : Int := default
+  let mut «_ds_6» : Int := default
+  let mut «start» : Int := default
+  let mut «end» : Int := default
+  let mut «ranges» : Py.Value := default
+  let mut «merged» : (List (Int × Int)) := default
+  «match» := (← Py.ext "re.Pattern.match" [(Py.Value.handle "re.Pattern" 1151021604), (Py.toValue («content» : String))])
+  if «match».isNone then
     return true
-  if ([("false", "no", "off", "0").1, ("false", "no", "off", "0").2.1, ("false", "no", "off", "0").2.2.1, ("false", "no", "off", "0").2.2.2].contains «text») then
+  «path» := (← Py.ext "re.Match.group" [«match», (Py.toValue (1 : Int))])
+  «_ds_5» := (← (do let __v1 ← Py.ext "re.Match.group" [«match», (Py.toValue (2 : Int))]; Py.Value.toInt __v1))
+  «_ds_6» := (← (do let __v2 ← Py.ext "re.Match.group" [«match», (Py.toValue (3 : Int))]; Py.Value.toInt __v2))
+  «start» := «_ds_5»
+  «end» := «_ds_6»
+  «ranges» := (← (do let __v4 ← (do let __v3 ← (Py.fromValue «path» : Py.M String); pure ((Py.toValue (__v3 : String)))); let __v5 ← Py.boxAs (.list (.tuple [.leaf, .leaf])) (Py.toValue ([] : (List (Int × Int)))); Py.cSetDefaultRef «coverage» __v4 __v5 (.list (.tuple [.leaf, .leaf]))))
+  if (← (do Py.anyM (← (do let __v ← Py.deref «ranges»; (Py.fromValue __v : Py.M (List (Int × Int))))) (fun («low», «high») => pure ((decide («low» ≤ «start»)) && (decide («end» ≤ «high»)))))) then
     return false
-  (do let __x0 ← (do let __v3 ← Py.__repr__ «value»; pure ((«label» ++ " must be true or false, got " ++ __v3))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+  «merged» := []
+  for («low», «high») in (← (do let __v9 ← (do let __v8 ← (do let __v ← Py.deref «ranges»; (Py.fromValue __v : Py.M (List (Int × Int)))); pure ((__v8 ++ [(«start», «end»)]))); Py.sortByKey (fun (__x : (Int × Int)) => (pure (Py.toValue (__x : (Int × Int))) : Py.M Py.Value)) false __v9)) do
+    if (← (do if (← Py.__bool__ «merged») then (do let __v12 ← (do let __v11 ← (do let __v10 ← Py.List.getItem «merged» (-1); pure (__v10.2)); pure ((__v11 + 1))); pure (decide («low» ≤ __v12))) else pure false)) then
+      «merged» := (← (do let __v18 ← (do let __v16 ← (do let __v13 ← Py.List.getItem «merged» (-1); pure (__v13.1)); let __v17 ← (do let __v15 ← (do let __v14 ← Py.List.getItem «merged» (-1); pure (__v14.2)); pure ((max __v15 «high»))); pure ((__v16, __v17))); Py.List.setAt «merged» (-1) __v18))
+    else
+      «merged» := «merged» ++ [(«low», «high»)]
+  let _ ← Py.cSetSlice «ranges» none none («merged».map Py.toValue)
+  return true
 
-def Py.«logic».«config».«_float» («value» : Py.Value) («fallback» : Float) («label» : String) : Py.M Float := do
-  if («value».isNone || («value» == (Py.toValue ("" : String)))) then
-    return «fallback»
+def Py.«logic».«common».«agent».«_NUDGE_AFTER_TOOLS» : String :=
+  "You stopped without producing an answer. You have already gathered what you need — do not call any more tools. Write your complete final response now, following the required format exactly."
+
+def Py.«logic».«common».«agent».«_add_usage» («total» : Py.«logic».«inference».«types».«Usage») («addition» : Py.«logic».«inference».«types».«Usage») : Py.M Py.«logic».«inference».«types».«Usage» := do
+  return ({ «prompt_tokens» := («total».«prompt_tokens» + «addition».«prompt_tokens»), «completion_tokens» := («total».«completion_tokens» + «addition».«completion_tokens») } : Py.«logic».«inference».«types».«Usage»)
+
+def Py.«logic».«common».«agent».«BaseAgent».«keeps_a_stopped_reply» : Bool :=
+  true
+
+def Py.«logic».«workflows».«stages».«StageAgent».«keeps_a_stopped_reply» : Bool :=
+  false
+
+def Py.«logic».«common».«agent».«_PATH_ARGUMENT_NAMES» : (List String) :=
+  (Py.dedup (Py.dedup ["path", "directory"]))
+
+def Py.«logic».«common».«agent».«_normalise_path» («value» : String) : Py.M String := do
+  let mut «text» : String := default
+  «text» := (Py.Str.replace (Py.Str.strip «value») "\\" "/")
+  if (← (do let __v1 ← Py.__bool__ «text»; pure ((!__v1)))) then
+    return "."
+  return (← (do let __b3 ← (do let __v2 ← Py.ext "posixpath.normpath" [(Py.toValue («text» : String))]; (Py.fromValue __v2 : Py.M String)); (do if (← Py.__bool__ __b3) then pure __b3 else pure ".")))
+
+def Py.«logic».«common».«agent».«_MAX_IDENTICAL_READ_ONLY_CALLS» : Int :=
+  2
+
+def Py.«logic».«common».«agent».«_REPEATED_CALL_NOTICE» : String :=
+  "Refused: you already called {tool}({args}) {count} times this turn and the result cannot have changed — you have not written to the workspace since. Use what that call already returned. Do not call it again with the same arguments; either call it with different arguments, or write your answer now."
+
+def Py.«logic».«common».«agent».«BaseAgent».«_final_stop_reason» («completion» : Py.«logic».«inference».«types».«CompletionResult») («memory» : Py.Value) : Py.M String := do
+  if (← Py.«logic».«inference».«types».«CompletionResult».«is_empty» «completion») then
+    if (← Py.__eq__ «completion».«finish_reason» "length") then
+      return "output_budget_exhausted"
+    if (← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.getAttr «memory» "last_content"; (Py.fromValue __v1 : Py.M String)); Py.__bool__ __v2); pure ((!__v3)))) then
+      return "empty_answer"
+  return "answered"
+
+def Py.«logic».«common».«agent».«_is_error_result» («content» : String) : Py.M Bool := do
+  let mut «head» : String := default
+  «head» := (Py.Str.lower (Py.Str.slice (Py.Str.lstrip «content») none (some 40)))
+  return (Py.Str.startswithAny «head» [("error", "refused", "not run").1, ("error", "refused", "not run").2.1, ("error", "refused", "not run").2.2])
+
+def Py.«logic».«common».«agent».«BaseAgent».«_is_one_line_read» («call» : Py.«logic».«inference».«types».«ToolCall») : Py.M Bool := do
+  let mut «start» : Py.Value := default
+  let mut «end» : Py.Value := default
+  if (← (do pure (!(← Py.__eq__ «call».«name» "read_file")))) then
+    return false
+  «start» := («call».«arguments».getD "start_line" Py.Value.none)
+  «end» := («call».«arguments».getD "end_line" Py.Value.none)
+  if («start».isNone || «end».isNone) then
+    return false
   try
-    return (← Py.Value.toFloat «value»)
+    return (← (do let __v2 ← Py.Value.toInt «end»; let __v3 ← Py.Value.toInt «start»; pure ((← Py.__eq__ __v2 __v3))))
   catch __e1 =>
     if __e1.isa "TypeError" || __e1.isa "ValueError" then
-      let «exc» := __e1
-      (do let __x0 ← (do let __v2 ← Py.__repr__ «value»; pure ((«label» ++ " must be a number, got " ++ __v2))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
+      return false
     else
       throw __e1
   Py.builtinRaise "RuntimeError" "fell off the end"
 
-def Py.«logic».«config».«_mapping» («value» : Py.Value) («label» : String) : Py.M (Py.Dict String Py.Value) := do
-  if («value».isNone || («value» == (Py.toValue ("" : String)))) then
-    return (Py.Dict.ofList [])
-  if (!(Py.Value.isa «value» "dict")) then
-    (do let __x0 ← (do let __v1 ← Py.__repr__ «value»; pure ((«label» ++ " must be a mapping, got " ++ __v1))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
-  return (← (do let __v3 ← (do let __v2 ← (Py.fromValue «value» : Py.M (Py.Dict Py.Value Py.Value)); (Py.fromValue (Py.toValue (__v2 : (Py.Dict Py.Value Py.Value))) : Py.M (Py.Dict String Py.Value))); pure ((Py.Dict.ofList ((__v3.entries))))))
+def Py.«logic».«common».«agent».«BaseAgent».«_shape_digest» («data» : Py.Bytes) : Py.M String := do
+  return (← (do let __v5 ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.ext "re.Pattern.sub" [(Py.Value.handle "re.Pattern" 4294108422), (Py.toValue ((⟨[35]⟩ : Py.Bytes) : Py.Bytes)), (Py.toValue («data» : Py.Bytes))]; (Py.fromValue __v1 : Py.M Py.Bytes)); pure ((Py.toValue (__v2 : Py.Bytes)))); Py.ext "hashlib.sha256" [__v3]); Py.ext "_hashlib.HASH.hexdigest" [__v4]); (Py.fromValue __v5 : Py.M String)))
 
-def Py.«logic».«config».«_prompt_overrides» («section» : Py.Value) : Py.M (Py.Dict String String) := do
-  if «section».isNone then
-    return (Py.Dict.ofList [])
-  if (!(Py.Value.isa «section» "dict")) then
-    (do let __x0 := "config section 'prompts' must be a mapping of name to text"; let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
-  return (← (do let __v4 ← (List.flatten <$> ((← (do let __v1 ← (Py.fromValue «section» : Py.M (Py.Dict Py.Value Py.Value)); pure ((__v1.items))))).mapM (fun («name», «text») => (do if !«text».isNone then ((fun __x => [__x]) <$> (do let __v2 ← Py.Value.strM «name»; let __v3 ← Py.Value.strM «text»; pure ((__v2, __v3)))) else pure []))); pure ((Py.Dict.ofList __v4))))
+def Py.«logic».«common».«agent».«_MIN_COPIED_CONTENT_BYTES» : Int :=
+  64
 
-def Py.«logic».«config».«_section» («document» : (Py.Dict String Py.Value)) («name» : String) : Py.M (Py.Dict String Py.Value) := do
-  let mut «value» : Py.Value := default
-  «value» := («document».getD «name» Py.Value.none)
-  if «value».isNone then
-    return (Py.Dict.ofList [])
-  if (!(Py.Value.isa «value» "dict")) then
-    (do let __x0 := ("config section '" ++ «name» ++ "' must be a mapping"); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
-  return (← (do let __v1 ← (Py.fromValue «value» : Py.M (Py.Dict Py.Value Py.Value)); (Py.fromValue (Py.toValue (__v1 : (Py.Dict Py.Value Py.Value))) : Py.M (Py.Dict String Py.Value))))
+def Py.«logic».«common».«agent».«_PROSE_SUFFIXES» : (List String) :=
+  (Py.dedup (Py.dedup [".md", ".markdown", ".rst", ".txt", ".adoc"]))
 
-structure Py.«logic».«common».«browse».«FileText» where
-  «path» : String
-  «size» : Int
-  «text» : String
-  «binary» : Bool
-  «truncated» : Bool
-  deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
+def Py.«logic».«common».«agent».«_SIMILAR_FILES_NOTICE» : String :=
+  "\n\nThis folder already holds {count} other {suffix} files (such as {names}) and you have opened none of them. Open one now and make {path} match how they import, export and register themselves."
 
-instance : Py.Opaque Py.«logic».«common».«browse».«FileText» := ⟨⟩
-
-/-- As a dynamic value: field by field. -/
-instance : Py.ToValue Py.«logic».«common».«browse».«FileText» := ⟨fun x => .record "logic.common.browse.FileText" [("path", Py.toValue x.«path»), ("size", Py.toValue x.«size»), ("text", Py.toValue x.«text»), ("binary", Py.toValue x.«binary»), ("truncated", Py.toValue x.«truncated»)]⟩
-
-instance : Py.FromValue Py.«logic».«common».«browse».«FileText» where
-  fromValue
-  | .record _ fs => do pure { «path» := (← Py.fieldOf "logic.common.browse.FileText" fs "path"), «size» := (← Py.fieldOf "logic.common.browse.FileText" fs "size"), «text» := (← Py.fieldOf "logic.common.browse.FileText" fs "text"), «binary» := (← Py.fieldOf "logic.common.browse.FileText" fs "binary"), «truncated» := (← Py.fieldOf "logic.common.browse.FileText" fs "truncated") }
-  | v => v.castError "expected logic.common.browse.FileText, got"
-
-structure Py.«logic».«common».«tools».«editing».«_Replacement» where
-  «start» : Int
-  «end» : Int
-  «new» : String
-  «index» : Int
-  deriving Repr, DecidableEq, BEq, Inhabited, Lean.ToJson, Lean.FromJson
-
-instance : Py.Opaque Py.«logic».«common».«tools».«editing».«_Replacement» := ⟨⟩
-
-/-- As a dynamic value: field by field. -/
-instance : Py.ToValue Py.«logic».«common».«tools».«editing».«_Replacement» := ⟨fun x => .record "logic.common.tools.editing._Replacement" [("start", Py.toValue x.«start»), ("end", Py.toValue x.«end»), ("new", Py.toValue x.«new»), ("index", Py.toValue x.«index»)]⟩
-
-instance : Py.FromValue Py.«logic».«common».«tools».«editing».«_Replacement» where
-  fromValue
-  | .record _ fs => do pure { «start» := (← Py.fieldOf "logic.common.tools.editing._Replacement" fs "start"), «end» := (← Py.fieldOf "logic.common.tools.editing._Replacement" fs "end"), «new» := (← Py.fieldOf "logic.common.tools.editing._Replacement" fs "new"), «index» := (← Py.fieldOf "logic.common.tools.editing._Replacement" fs "index") }
-  | v => v.castError "expected logic.common.tools.editing._Replacement, got"
-
-structure Py.«logic».«tuning».«WorkflowTuning» where
-  «max_validation_iterations» : Int
-  «time_budget_seconds» : Float
-  «max_format_retries» : Int
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
-
-instance : Py.Opaque Py.«logic».«tuning».«WorkflowTuning» := ⟨⟩
-
-/-- As a dynamic value: field by field. -/
-instance : Py.ToValue Py.«logic».«tuning».«WorkflowTuning» := ⟨fun x => .record "logic.tuning.WorkflowTuning" [("max_validation_iterations", Py.toValue x.«max_validation_iterations»), ("time_budget_seconds", Py.toValue x.«time_budget_seconds»), ("max_format_retries", Py.toValue x.«max_format_retries»)]⟩
-
-instance : Py.FromValue Py.«logic».«tuning».«WorkflowTuning» where
-  fromValue
-  | .record _ fs => do pure { «max_validation_iterations» := (← Py.fieldOf "logic.tuning.WorkflowTuning" fs "max_validation_iterations"), «time_budget_seconds» := (← Py.fieldOf "logic.tuning.WorkflowTuning" fs "time_budget_seconds"), «max_format_retries» := (← Py.fieldOf "logic.tuning.WorkflowTuning" fs "max_format_retries") }
-  | v => v.castError "expected logic.tuning.WorkflowTuning, got"
-
-def Py.«logic».«tuning».«_typed» («expected» : Py.Value) («value» : Py.Value) : Py.M Py.Value := do
-  if (← Py.isIdentical «expected» (Py.Value.record "builtins.type" [("__qualname__", Py.Value.str "builtins.str")])) then
-    if «value».isNone then
-      return (Py.toValue ("" : String))
-    if (Py.Value.isa «value» "str") then
-      return (← (do let __v1 ← (Py.fromValue «value» : Py.M String); pure ((Py.toValue (__v1 : String)))))
-    (do let __x0 := «value»; let __m ← Py.Value.strM __x0; Py.raise "TypeError" ["TypeError", "Exception", "BaseException"] __m (some [__x0]))
-  if (([(Py.toValue (((Py.Value.record "builtins.type" [("__qualname__", Py.Value.str "builtins.int")]), (Py.Value.record "builtins.type" [("__qualname__", Py.Value.str "builtins.float")])) : (Py.Value × Py.Value)).1), (Py.toValue (((Py.Value.record "builtins.type" [("__qualname__", Py.Value.str "builtins.int")]), (Py.Value.record "builtins.type" [("__qualname__", Py.Value.str "builtins.float")])) : (Py.Value × Py.Value)).2)].any (fun __i => Py.Value.pyEq «expected» __i)) && (Py.Value.isa «value» "bool")) then
-    (do let __x0 ← (Py.fromValue «value» : Py.M Bool); let __m := (Py.PyStr.str __x0); Py.raise "TypeError" ["TypeError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : Bool))]))
-  if (← Py.isIdentical «expected» (Py.Value.record "builtins.type" [("__qualname__", Py.Value.str "builtins.int")])) then
-    if (Py.Value.isa «value» "float") then
-      if (← (do let __v3 ← (do let __v2 ← (Py.fromValue «value» : Py.M Float); pure ((Py.Float.isInteger __v2))); pure ((!__v3)))) then
-        (do let __x0 ← (Py.fromValue «value» : Py.M Float); let __m ← Py.__str__ __x0; Py.raise "ValueError" ["ValueError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : Float))]))
-      return (← (do let __v5 ← (do let __v4 ← (Py.fromValue «value» : Py.M Float); Py.floatToInt __v4); pure ((Py.toValue (__v5 : Int)))))
-    if (!(Py.Value.isa «value» "int" || Py.Value.isa «value» "str")) then
-      (do let __x0 := «value»; let __m ← Py.Value.strM __x0; Py.raise "TypeError" ["TypeError", "Exception", "BaseException"] __m (some [__x0]))
-    return (← (do let __v6 ← Py.Value.toInt «value»; pure ((Py.toValue (__v6 : Int)))))
-  if (!(Py.Value.isa «value» "int" || Py.Value.isa «value» "float" || Py.Value.isa «value» "str")) then
-    (do let __x0 := «value»; let __m ← Py.Value.strM __x0; Py.raise "TypeError" ["TypeError", "Exception", "BaseException"] __m (some [__x0]))
-  return (← (do let __v7 ← Py.Value.toFloat «value»; pure ((Py.toValue (__v7 : Float)))))
-
-structure Py.«tui».«commands».«Command» where
-  «name» : String
-  «description» : String
-  «handler» : Py.Value
-  deriving Repr, BEq, Inhabited, Lean.ToJson, Lean.FromJson
-
-instance : Py.Opaque Py.«tui».«commands».«Command» := ⟨⟩
-
-/-- As a dynamic value: field by field. -/
-instance : Py.ToValue Py.«tui».«commands».«Command» := ⟨fun x => .record "tui.commands.Command" [("name", Py.toValue x.«name»), ("description", Py.toValue x.«description»), ("handler", Py.toValue x.«handler»)]⟩
-
-instance : Py.FromValue Py.«tui».«commands».«Command» where
-  fromValue
-  | .record _ fs => do pure { «name» := (← Py.fieldOf "tui.commands.Command" fs "name"), «description» := (← Py.fieldOf "tui.commands.Command" fs "description"), «handler» := (← Py.fieldOf "tui.commands.Command" fs "handler") }
-  | v => v.castError "expected tui.commands.Command, got"
+def Py.«logic».«common».«agent».«_SIMILAR_FILES_SHOWN» : Int :=
+  3
 
 
-def Py.«logic».«config».«_deep_merge» («base» : (Py.Dict String Py.Value)) («overlay» : (Py.Dict String Py.Value)) : Py.M (Py.Dict String Py.Value) := do
-  let mut «merged» : (Py.Dict String Py.Value) := default
-  «merged» := (Py.Dict.ofList ((«base».entries)))
-  for («key», «value») in («overlay».items) do
-    if ((Py.Value.isa «value» "dict") && (Py.Value.isa («merged».getD «key» Py.Value.none) "dict")) then
-      «merged» := (← (do let __v6 ← (do let __v5 ← (do let __c1 ← Py.Dict.getItem «merged» «key» (Py.Value.pyRepr (Py.toValue («key» : String))); let __c2 ← (Py.fromValue «value» : Py.M (Py.Dict Py.Value Py.Value)); (do let __v3 ← (Py.fromValue __c1 : Py.M (Py.Dict String Py.Value)); let __v4 ← (Py.fromValue (Py.toValue (__c2 : (Py.Dict Py.Value Py.Value))) : Py.M (Py.Dict String Py.Value)); Py.«logic».«config».«_deep_merge» __v3 __v4) : Py.M (Py.Dict String Py.Value)); pure ((Py.toValue (__v5 : (Py.Dict String Py.Value))))); pure («merged».set «key» __v6)))
-    else
-      «merged» := «merged».set «key» «value»
-  return «merged»
-partial_fixpoint
+def Py.«logic».«common».«agent».«_STREAM_RESENT_NOTICE» : String :=
+  "the connection dropped part-way; the text above was cut off, and the answer below replaces it"
 
-def Py.«logic».«config».«_read_yaml» («path» : Py.Value) : Py.M (Py.Dict String Py.Value) := do
-  let mut «loaded» : Py.Value := default
-  try
-    pure ()
-  catch __e1 =>
-    if __e1.isa "ModuleNotFoundError" then
-      let «exc» := __e1
-      (do let __x0 := "PyYAML is required to read a config file; install autose's dependencies."; let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
-    else
-      throw __e1
-  try
-    «loaded» := (← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.ext "pathlib.Path.read_text" [«path», (Py.Value.dict [(Py.Value.str "encoding", (Py.toValue ("utf-8" : String)))])]; (Py.fromValue __v3 : Py.M String)); pure ((Py.toValue (__v4 : String)))); Py.ext "yaml.safe_load" [__v5]))
-  catch __e2 =>
-    if __e2.isa "YAMLError" then
-      let «exc» := __e2
-      (do let __x0 ← (do let __v7 ← (do let __v6 ← Py.ext "pathlib.Path.__str__" [«path»]; (Py.fromValue __v6 : Py.M String)); pure ((__v7 ++ " is not valid YAML: " ++ «exc».msg))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
-    else if __e2.isa "OSError" then
-      let «exc» := __e2
-      (do let __x0 ← (do let __v9 ← (do let __v8 ← Py.ext "pathlib.Path.__str__" [«path»]; (Py.fromValue __v8 : Py.M String)); pure (("could not read " ++ __v9 ++ ": " ++ «exc».msg))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
-    else
-      throw __e2
-  if «loaded».isNone then
-    return (Py.Dict.ofList [])
-  if (!(Py.Value.isa «loaded» "dict")) then
-    (do let __x0 ← (do let __v11 ← (do let __v10 ← Py.ext "pathlib.Path.__str__" [«path»]; (Py.fromValue __v10 : Py.M String)); pure ((__v11 ++ " must contain a YAML mapping at the top level"))); let __m := __x0; Py.raise "ConfigurationError" ["ConfigurationError", "AutoSEError", "Exception", "BaseException"] __m (some [(Py.toValue (__x0 : String))]))
-  return (← (do let __v12 ← (Py.fromValue «loaded» : Py.M (Py.Dict Py.Value Py.Value)); (Py.fromValue (Py.toValue (__v12 : (Py.Dict Py.Value Py.Value))) : Py.M (Py.Dict String Py.Value))))
+def Py.«logic».«common».«agent».«_UNPROVEN_NOTICE» : String :=
+  "AutoSE: {why}, so no requirement below is counted as implemented.\n\n"
 
-def Py.«logic».«config».«_same_target» («inference» : Py.«logic».«inference».«settings».«InferenceSettings») («target» : (String × String)) : Py.M Bool := do
-  let mut «provider» : String := default
-  let mut «base_url» : String := default
-  let __t1 := «target»
-  «provider» := __t1.1
-  «base_url» := __t1.2
-  return (← (do if (← Py.__eq__ (Py.Str.lower (Py.Str.strip «inference».«provider»)) (Py.Str.lower (Py.Str.strip «provider»))) then Py.«logic».«inference».«settings».«same_address» «inference».«base_url» «base_url» else pure false))
+def Py.«logic».«common».«agent».«BaseAgent».«name» : String :=
+  "agent"
 
-def Py.«logic».«config».«_ENV_SANDBOX» : String :=
-  "AUTOSE_SANDBOX"
+def Py.«logic».«common».«agent».«BaseAgent».«original_request» : String :=
+  ""
 
-def Py.«logic».«config».«_ENV_SANDBOX_NETWORK» : String :=
-  "AUTOSE_SANDBOX_NETWORK"
+def Py.«logic».«common».«agent».«BaseAgent».«requires_changes» : Bool :=
+  false
+
+def Py.«logic».«common».«agent».«TRUNCATION_WARNING_RATIO» : Float :=
+  (Float.ofScientific 5 true 1)
+
+
+
+
+def Py.«logic».«common».«agent».«_CONTEXT_THRASHING_NOTICE» : String :=
+  "{name} stopped after {rounds} rounds that learned nothing new, because each round dropped the evidence gathered by the one before it to fit a {limit:,}-token context window ({budget:,} tokens for messages, after tool schemas and reserved output). The model re-read what it could no longer see. Raise the served context window — this is not a model that is going in circles, it is one being made to forget."
+
+def Py.«logic».«common».«agent».«_CUT_OFF_WRITE_NOTICE» : String :=
+  "Not run: your reply hit the output size limit, so this call was cut off and its content is incomplete. Nothing was written. Write the file in parts of at most ~200 lines each: the first part with write_file, every further part with write_file and append=true."
+
+
+
+
+def Py.«logic».«common».«agent».«_FAILED_CHECK_TAIL» : Int :=
+  1500
+
+
+
+def Py.«logic».«common».«agent».«_INVENTED_NAMES_NOTICE» : String :=
+  "\n\nYou added names the request does not mention: {names}. Someone who has only read the request does not know them and will not call them. Test your code the way that person would use it, with none of these names. If it then does not do what the request says, change the code so that it does. Where the request leaves a name open, use its own plain words: a thing that has a name gets `name`, and to reset it is `reset`, not a longer name of your own."
+
+def Py.«logic».«common».«agent».«_MALFORMED_EDIT_ADVICE» : String :=
+  " Nothing was changed. Do not send edit_file again for this: send write_file instead, with only `path` and `content`, where `content` is the complete new text of the file, what it must keep included."
+
+def Py.«logic».«common».«agent».«_MALFORMED_TOOL_CALL_NUDGE» : String :=
+  "Your last reply contained a tool call the runtime could not parse: {error}. Write the tool call again with every parameter given exactly once and correctly closed, or answer without a tool call."
+
+def Py.«logic».«common».«agent».«_MAX_IDLE_REMINDERS» : Int :=
+  2
+
+def Py.«logic».«common».«agent».«_MAX_MALFORMED_TOOL_CALLS» : Int :=
+  3
+
+def Py.«logic».«common».«agent».«_MAX_NO_CHANGE_NUDGES» : Int :=
+  3

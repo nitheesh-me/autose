@@ -15,6 +15,7 @@ import PyExtracted.Src.Logic.Common.Sandbox
 import PyExtracted.Src.Logic.Common.Tool
 import PyExtracted.Src.Logic.Common.Tool_output
 import PyExtracted.Src.Logic.Common.Toolcalls
+import PyExtracted.Src.Logic.Common.Tools.Editing
 import PyExtracted.Src.Logic.Common.Tools.Git
 import PyExtracted.Src.Logic.Common.Tools.Invisible
 import PyExtracted.Src.Logic.Common.Tools.Syntax

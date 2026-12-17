@@ -469,6 +469,32 @@ def _failure_signature(output: str) -> str:
     return re.sub(r"0x[0-9a-fA-F]+|\d+", "#", text)
 
 
+def _self_check_cause(
+    *, code_changed: bool, unchecked: bool, failed: bool, satisfied: bool,
+    denied: bool, gave_up: bool, rounds: int, limit: int,
+) -> str | None:
+    """Why a stage about to finish is sent back, or ``None`` to let it (DR-087).
+
+    Code is not done because the model says so: it has to have been run, the
+    run has to have passed, and the model has to have looked for what that run
+    missed and changed nothing since. *denied* is a check the person refused,
+    *gave_up* two reminders in a row answered without a tool call.
+    """
+    if not code_changed or denied or gave_up or rounds >= limit:
+        return None
+    if unchecked:
+        return "unchecked"
+    if failed:
+        return "failed_check"
+    return None if satisfied else "satisfied"
+
+
+def _offers_rewrite(*, requires_changes: bool, write_failed: bool, offered: bool,
+                    can_write: bool, stopped: bool) -> bool:
+    """Whether a stuck stage is offered a full rewrite before it ends (DR-070)."""
+    return requires_changes and write_failed and not offered and can_write and not stopped
+
+
 def _is_check(command: str) -> bool:
     """Whether running *command* can show that changed code works (DR-087).
 
@@ -1091,39 +1117,39 @@ class BaseAgent:
                     )
                     continue
 
+                cause = None
                 if (
                     self.requires_changes
                     and not out_of_room
                     and not completion.is_empty
-                    and code_changed
-                    and not (satisfied and not unchecked and not failed_check)
-                    and not check_denied
                     and self.has_tool("run_command")
-                    and not (
-                        idle_reminders >= _MAX_IDLE_REMINDERS
-                        and memory.tool_call_count == calls_at_reminder
-                    )
-                    and check_rounds
-                    < setting("agent.max_self_check_rounds", _MAX_SELF_CHECK_ROUNDS)
                 ):
-                    # Code is not done because the model says so: it has to
-                    # have been run, the run has to have passed, and the model
-                    # has to have looked for what that run missed and changed
-                    # nothing since (DR-087).
+                    cause = _self_check_cause(
+                        code_changed=code_changed,
+                        unchecked=bool(unchecked),
+                        failed=failed_check is not None,
+                        satisfied=satisfied,
+                        denied=check_denied,
+                        gave_up=idle_reminders >= _MAX_IDLE_REMINDERS
+                        and memory.tool_call_count == calls_at_reminder,
+                        rounds=check_rounds,
+                        limit=setting("agent.max_self_check_rounds", _MAX_SELF_CHECK_ROUNDS),
+                    )
+                if cause is not None:
                     check_rounds += 1
                     memory.add_assistant(completion.to_message())
-                    if unchecked:
-                        cause, said = "unchecked", "asked to test what it changed"
+                    if cause == "unchecked":
+                        said = "asked to test what it changed"
                         ask = _NUDGE_UNCHECKED_WORK.format(files=", ".join(unchecked[:5]))
                     elif failed_check is not None:
-                        cause, said = "failed_check", "asked to fix what its test showed"
+                        said = "asked to fix what its test showed"
                         ask = _NUDGE_FAILED_CHECK.format(
                             command=failed_check[0],
                             output=failed_check[1][-_FAILED_CHECK_TAIL:],
                         )
                     else:
                         satisfied = True
-                        cause, said = "satisfied", "asked whether its tests miss anything"
+                        said = "asked whether its tests miss anything"
                         ask = _NUDGE_SATISFIED.format(
                             command=last_check,
                             request=(self.original_request or prompt)[:_REQUEST_REPEATED],
@@ -1484,12 +1510,12 @@ class BaseAgent:
                     "agent.max_stalled_rounds", _MAX_STALLED_ROUNDS
                 ):
                     continue
-            if (
-                self.requires_changes
-                and failed_writes
-                and not asked_to_rewrite
-                and self.has_tool("write_file")
-                and not self._cancel.requested
+            if _offers_rewrite(
+                requires_changes=self.requires_changes,
+                write_failed=bool(failed_writes),
+                offered=asked_to_rewrite,
+                can_write=self.has_tool("write_file"),
+                stopped=self._cancel.requested,
             ):
                 # Stuck on an edit, not on the task: offer the other way to
                 # make the change once before giving up on it (DR-070).

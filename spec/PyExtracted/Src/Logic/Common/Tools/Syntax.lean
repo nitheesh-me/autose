@@ -7,6 +7,10 @@ set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
 -- logic.common.tools.syntax
+
+def Py.«logic».«common».«tools».«syntax».«_SHOWN_NAMES» : Int :=
+  10
+
 def Py.«logic».«common».«tools».«syntax».«python_problem» («target» : Py.Value) («text» : String) : Py.M String := do
   let mut «where» : String := default
   if (← (do let __v2 ← (do let __v1 ← Py.ext "pathlib.Path.suffix" [«target»]; (Py.fromValue __v1 : Py.M String)); pure (!(← Py.__eq__ __v2 ".py")))) then

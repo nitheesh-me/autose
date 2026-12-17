@@ -289,6 +289,21 @@ def eval (j : Json) : Except String Json := do
     return toJson (reprStr (Retry.classifyOllama (← j.getObjValAs? Nat "code") (← getStrs j "hints")))
   | "classify_openai" =>
     return toJson (reprStr (Retry.classifyOpenAI (← j.getObjValAs? Nat "code") (← getStrs j "hints")))
+  | "unparsed_tool_call" => return toJson (Retry.unparsedToolCall (← getStrs j "hints"))
+  | "self_check_cause" =>
+    let b (k : String) := j.getObjValAs? Bool k
+    let f : AgentLoop.SelfCheck.Facts :=
+      ⟨← b "code_changed", ← b "unchecked", ← b "failed", ← b "satisfied", ← b "denied", ← b "gave_up"⟩
+    return toJson ((AgentLoop.SelfCheck.cause f (← j.getObjValAs? Nat "rounds")
+      (← j.getObjValAs? Nat "limit")).map AgentLoop.SelfCheck.Cause.name)
+  | "self_check_limit" => return toJson AgentLoop.SelfCheck.maxRounds
+  | "self_check_keeps_claim" =>
+    return toJson (AgentLoop.SelfCheck.keepsClaim (← j.getObjValAs? Bool "unchecked")
+      (← j.getObjValAs? Bool "failed"))
+  | "offers_rewrite" =>
+    let b (k : String) := j.getObjValAs? Bool k
+    return toJson (AgentLoop.SelfCheck.offersRewrite (← b "requires_changes") (← b "write_failed")
+      (← b "offered") (← b "can_write") (← b "stopped"))
   | "classify_in_stream" =>
     return toJson (reprStr (Retry.classifyInStream (← getStrs j "hints")))
   | "sandbox_mount_table" =>

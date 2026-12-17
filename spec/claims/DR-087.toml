@@ -1,0 +1,92 @@
+dr = "DR-087"
+title = "Execute Tests What It Changed Until It Is Satisfied"
+file = "docs/DecisionRecords/DR-087-execute-tests-what-it-changed.md"
+status = "proposed"
+
+[[claim]]
+id = "DR-087.c1"
+quote = 'A stage that must change files and changed code does not finish on its own word.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.agent._self_check_cause"]
+
+[[claim]]
+id = "DR-087.c2"
+quote = 'it is sent back with the first of these that applies'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.agent._self_check_cause"]
+
+[[claim]]
+id = "DR-087.c3"
+quote = 'At most `agent.max_self_check_rounds` times (6) in one call; then it finishes as before.'
+kind = "bound"
+scope = "model"
+reason = ""
+python = ["logic.common.agent._self_check_cause", "logic.common.agent._MAX_SELF_CHECK_ROUNDS"]
+
+[[claim]]
+id = "DR-087.c4"
+quote = 'When the person refuses a check, the stage is not sent back for one again.'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.agent._self_check_cause"]
+
+[[claim]]
+id = "DR-087.c5"
+quote = 'When the stage finishes with code not run since its last change, or with a failed check, its ledger may not say `Implemented`'
+kind = "safety"
+scope = "model"
+reason = ""
+python = ["logic.common.agent.BaseAgent._without_unproven_claims"]
+
+[[claim]]
+id = "DR-087.c6"
+quote = 'A check is a command that does more than read, arrange files or use git.'
+kind = "safety"
+scope = "out-of-scope"
+reason = "Decided by regular expressions over command text, output or source; tested in tests/test_check_before_finish.py."
+python = ["logic.common.agent._is_check"]
+
+[[claim]]
+id = "DR-087.c7"
+quote = 'A run that exits 0 but compares nothing, by an assertion in it or in the file it runs, or by being a test runner or a build, is not a check, and its result says so'
+kind = "safety"
+scope = "out-of-scope"
+reason = "Decided by regular expressions over command text, output or source; tested in tests/test_check_before_finish.py."
+python = ["logic.common.agent.BaseAgent._compares"]
+
+[[claim]]
+id = "DR-087.c8"
+quote = 'When a check fails as it did before although the code was changed in between, its result says so'
+kind = "safety"
+scope = "out-of-scope"
+reason = "Decided by regular expressions over command text, output or source; tested in tests/test_check_before_finish.py."
+python = ["logic.common.agent._failure_signature"]
+
+[[claim]]
+id = "DR-087.c9"
+quote = 'Reminder 3 also names the public functions and classes the model added that neither the request nor the original file mentions'
+kind = "safety"
+scope = "out-of-scope"
+reason = "Decided by regular expressions over command text, output or source; tested in tests/test_check_before_finish.py."
+python = ["logic.common.agent.BaseAgent._invented_names"]
+
+[[claim]]
+id = "DR-087.c10"
+quote = 'Reminder 3 also lists the texts the request gives in double quotes that are in no file the stage wrote and no command it ran'
+kind = "safety"
+scope = "out-of-scope"
+reason = "Decided by regular expressions over command text, output or source; tested in tests/test_check_before_finish.py."
+python = ["logic.common.agent.BaseAgent._unused_texts"]
+
+[[claim]]
+id = "DR-087.c11"
+quote = "When a check failed and the model then writes the test and not the code, the write's result says that an expected value must come from the request"
+kind = "safety"
+scope = "out-of-scope"
+reason = "Decided by regular expressions over command text, output or source; tested in tests/test_check_before_finish.py."
+python = ["logic.common.agent._is_test_file"]

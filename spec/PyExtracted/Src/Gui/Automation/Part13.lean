@@ -9,43 +9,7 @@ import PyExtracted.Src.Tui.Theme
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
--- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.prompt_overrides, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
-def Py.«tui».«render».«queued_input_line» («text» : String) («marker» : String) : Py.M Py.Value := do
-  let mut «line» : Py.Value := default
-  «line» := (← Py.ext "rich.text.Text" [(Py.Value.dict [(Py.Value.str "no_wrap", (Py.toValue (true : Bool))), (Py.Value.str "overflow", (Py.toValue ("ellipsis" : String)))])])
-  let _ ← Py.ext "rich.text.Text.append" [«line», (Py.toValue (("  " ++ «marker» ++ " ") : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«accent_dim» : String)))])]
-  let _ ← Py.ext "rich.text.Text.append" [«line», (Py.toValue («text» : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«user» : String)))])]
-  let _ ← Py.ext "rich.text.Text.append" [«line», (Py.toValue ("  (goes to the next prompt)" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]
-  return «line»
-
-def Py.«tui».«activity».«_COLLAPSED_LINES» : Int :=
-  3
-
-def Py.«tui».«activity».«_EXPANDED_LINES» : Int :=
-  16
-
-def Py.«tui».«render».«_tail_lines» («text» : String) («width» : Int) («count» : Int) : Py.M (List String) := do
-  let mut «tail» : String := default
-  let mut «lines» : (List String) := default
-  let mut «stripped» : String := default
-  if (← (do if (decide («count» ≤ 0)) then pure true else (do let __v1 ← Py.__bool__ «text»; pure ((!__v1))))) then
-    return []
-  «tail» := (Py.Str.slice «text» (some (-((«count» * «width») * 4))) none)
-  «lines» := []
-  for «paragraph» in (Py.Str.splitlines «tail») do
-    «stripped» := (Py.Str.strip «paragraph»)
-    if (← Py.__bool__ «stripped») then
-      «lines» := (← (do let __v4 ← (do let __b3 ← (do let __v2 ← Py.ext "textwrap.wrap" [(Py.toValue («stripped» : String)), (Py.toValue («width» : Int))]; (Py.fromValue __v2 : Py.M (List String))); (do if (← Py.__bool__ __b3) then pure __b3 else pure [(Py.Str.slice «stripped» none (some «width»))])); pure («lines» ++ __v4)))
-  return (Py.List.slice «lines» (some (-«count»)) none)
-
-def Py.«tui».«render».«thinking_hidden_line» («hint» : String) : Py.M Py.Value := do
-  let mut «line» : Py.Value := default
-  «line» := (← Py.ext "rich.text.Text" [])
-  let _ ← Py.ext "rich.text.Text.append" [«line», (Py.toValue ("  ▪ thinking hidden" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«thinking» : String)))])]
-  if (← Py.__bool__ «hint») then
-    let _ ← Py.ext "rich.text.Text.append" [«line», (Py.toValue (("  " ++ «hint») : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]
-  return «line»
-
+-- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.prompt_overrides, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
 def Py.«tui».«activity».«_MAX_TYPED» : Int :=
   4096
 
@@ -74,14 +38,6 @@ def Py.«tui».«render».«warning_text» («message» : String) : Py.M Py.Valu
   let _ ← Py.ext "rich.text.Text.append" [«line», (Py.toValue («message» : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«warning» : String)))])]
   return «line»
 
-def Py.«tui».«app».«abort_note» («kept» : Bool) : Py.M String := do
-  if «kept» then
-    return "  aborted — this turn was kept, so /undo can revert what it changed"
-  return "  aborted — this turn was not recorded, so /undo cannot reach anything it changed"
-
-def Py.«tui».«render».«error_panel» («message» : String) («title» : String) : Py.M Py.Value := do
-  return (← (do let __v1 ← Py.ext "rich.text.Text" [(Py.toValue («message» : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«danger» : String)))])]; Py.ext "rich.panel.Panel" [__v1, (Py.Value.dict [(Py.Value.str "title", (Py.toValue («title» : String))), (Py.Value.str "border_style", (Py.toValue (Py.«tui».«theme».«THEME».«danger» : String)))])]))
-
 def Py.«tui».«render».«_context» («tokens» : (Option Int)) : Py.M String := do
   if (← (do let __v1 ← Py.__bool__ «tokens»; pure ((!__v1)))) then
     return "—"
@@ -93,9 +49,6 @@ def Py.«tui».«render».«_short_path» («path» : String) («limit» : Int) 
     return «path»
   «parts» := (← Py.Str.split «path» "/")
   return (← (do let __v3 ← (do let __v2 ← Py.len «parts»; pure (decide (__v2 > 2))); pure ((if __v3 then (".../" ++ (Py.Str.join "/" (Py.List.slice «parts» (some (-2)) none))) else (Py.Str.slice «path» (some (-«limit»)) none)))))
-
-def Py.«tui».«commands».«is_command» («line» : String) : Py.M Bool := do
-  return (Py.Str.startswith «line» "/")
 
 def Py.«tui».«app».«__all__» : (List String) :=
   ["App", "run", "print_sessions"]
@@ -109,6 +62,9 @@ def Py.«tui».«app».«_invoking_user»  : Py.M String := do
     else
       throw __e1
   Py.builtinRaise "RuntimeError" "fell off the end"
+
+def Py.«tui».«render».«error_panel» («message» : String) («title» : String) : Py.M Py.Value := do
+  return (← (do let __v1 ← Py.ext "rich.text.Text" [(Py.toValue («message» : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«danger» : String)))])]; Py.ext "rich.panel.Panel" [__v1, (Py.Value.dict [(Py.Value.str "title", (Py.toValue («title» : String))), (Py.Value.str "border_style", (Py.toValue (Py.«tui».«theme».«THEME».«danger» : String)))])]))
 
 def Py.«tui».«render».«runtime_table» («runtimes» : (List Py.«logic».«inference».«discovery».«DetectedRuntime»)) : Py.M Py.Value := do
   let mut «table» : Py.Value := default
@@ -160,14 +116,10 @@ def Py.«tui».«render».«_ago» («timestamp» : Float) : Py.M String := do
       return (← (do let __v7 ← (do let __v6 ← Py.floordiv «seconds» «size»; pure (Py.PyStr.str __v6)); pure ((__v7 ++ «label» ++ " ago"))))
   return "just now"
 
-def Py.«tui».«render».«banner» («version» : String) : Py.M Py.Value := do
-  let mut «title» : Py.Value := default
-  let mut «subtitle» : Py.Value := default
-  «title» := (← Py.ext "rich.text.Text" [])
-  let _ ← Py.ext "rich.text.Text.append" [«title», (Py.toValue ("AutoSE" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (("bold " ++ Py.«tui».«theme».«THEME».«accent») : String)))])]
-  let _ ← Py.ext "rich.text.Text.append" [«title», (Py.toValue (("  v" ++ «version») : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]
-  «subtitle» := (← Py.ext "rich.text.Text" [(Py.toValue ("a local-first software engineering agent — your models, your machine" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])])
-  return (← (do let __v1 ← Py.ext "rich.console.Group" [«title», «subtitle»]; Py.ext "rich.panel.Panel" [__v1, (Py.Value.dict [(Py.Value.str "border_style", (Py.toValue (Py.«tui».«theme».«THEME».«rule» : String))), (Py.Value.str "padding", (Py.toValue ((0, 2) : (Int × Int))))])]))
+def Py.«tui».«app».«abort_note» («kept» : Bool) : Py.M String := do
+  if «kept» then
+    return "  aborted — this turn was kept, so /undo can revert what it changed"
+  return "  aborted — this turn was not recorded, so /undo cannot reach anything it changed"
 
 def Py.«tui».«approval».«TerminalApprovalGate».«prompt_hint»  : Py.M String := do
   return "y = run once   n = skip   a = allow this again all session   anything else = decline with a reason the model will see"
@@ -239,5 +191,17 @@ def Py.«tui».«render».«tool_table» («names» : (List String)) («approval
     let _ ← (do let __v4 ← (do let __v3 ← (do if («approval_required».contains «name») then Py.ext "rich.text.Text" [(Py.toValue ("asks first" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«warning» : String)))])] else pure (Py.toValue ("runs freely" : String))); Py.ext "rich.table.Table.add_row" [«table», (Py.toValue («name» : String)), __v3]); (Py.fromValue __v4 : Py.M Unit))
   return «table»
 
+def Py.«tui».«commands».«is_command» («line» : String) : Py.M Bool := do
+  return (Py.Str.startswith «line» "/")
+
 def Py.«tui».«render».«__all__» : (List String) :=
   ["banner", "stage_header", "requirements_table", "verdict_panel", "loopback_notice", "classification_line", "outcome_panel", "follow_ups_line", "changes_summary", "diff_panel", "revert_report", "session_table", "runtime_table", "model_table", "tier_table", "tool_table", "status_line", "approval_panel", "APPROVAL_CHOICES", "denied_line", "thinking_block", "thinking_hidden_line", "queued_input_line", "thinking_summary", "reasoning_transcript", "warning_text", "error_panel", "answer_markdown", "tool_line", "help_table", "format_tokens"]
+
+def Py.«tui».«render».«banner» («version» : String) : Py.M Py.Value := do
+  let mut «title» : Py.Value := default
+  let mut «subtitle» : Py.Value := default
+  «title» := (← Py.ext "rich.text.Text" [])
+  let _ ← Py.ext "rich.text.Text.append" [«title», (Py.toValue ("AutoSE" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (("bold " ++ Py.«tui».«theme».«THEME».«accent») : String)))])]
+  let _ ← Py.ext "rich.text.Text.append" [«title», (Py.toValue (("  v" ++ «version») : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]
+  «subtitle» := (← Py.ext "rich.text.Text" [(Py.toValue ("a local-first software engineering agent — your models, your machine" : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])])
+  return (← (do let __v1 ← Py.ext "rich.console.Group" [«title», «subtitle»]; Py.ext "rich.panel.Panel" [__v1, (Py.Value.dict [(Py.Value.str "border_style", (Py.toValue (Py.«tui».«theme».«THEME».«rule» : String))), (Py.Value.str "padding", (Py.toValue ((0, 2) : (Int × Int))))])]))

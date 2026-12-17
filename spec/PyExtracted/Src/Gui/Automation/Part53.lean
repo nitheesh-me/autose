@@ -2,31 +2,85 @@
 import PyExtracted.Prelude
 import PyExtracted.Object
 import PyExtracted.Builtins
+import PyExtracted.Src.Logic.Common.Allowances
 import PyExtracted.Src.Logic.Common.Approval
 import PyExtracted.Src.Logic.Common.Workspace
 import PyExtracted.Src.Logic.Inference.Discovery
+import PyExtracted.Src.Logic.Inference.Settings
+import PyExtracted.Src.Logic.Inference.Types
 import PyExtracted.Src.Logic.Tiers
 import PyExtracted.Src.Tui.Theme
 import PyExtracted.Src.Gui.Automation.Part00
+import PyExtracted.Src.Gui.Automation.Part02
+import PyExtracted.Src.Gui.Automation.Part04
 import PyExtracted.Src.Gui.Automation.Part05
-import PyExtracted.Src.Gui.Automation.Part07
-import PyExtracted.Src.Gui.Automation.Part11
+import PyExtracted.Src.Gui.Automation.Part09
+import PyExtracted.Src.Gui.Automation.Part10
+import PyExtracted.Src.Gui.Automation.Part12
 import PyExtracted.Src.Gui.Automation.Part13
+import PyExtracted.Src.Gui.Automation.Part14
 import PyExtracted.Src.Gui.Automation.Part15
-import PyExtracted.Src.Gui.Automation.Part18
+import PyExtracted.Src.Gui.Automation.Part24
 import PyExtracted.Src.Gui.Automation.Part25
+import PyExtracted.Src.Gui.Automation.Part27
+import PyExtracted.Src.Gui.Automation.Part34
 import PyExtracted.Src.Gui.Automation.Part35
-import PyExtracted.Src.Gui.Automation.Part36
+import PyExtracted.Src.Gui.Automation.Part42
 import PyExtracted.Src.Gui.Automation.Part43
 import PyExtracted.Src.Gui.Automation.Part44
-import PyExtracted.Src.Gui.Automation.Part45
+import PyExtracted.Src.Gui.Automation.Part46
 import PyExtracted.Src.Gui.Automation.Part47
 import PyExtracted.Src.Gui.Automation.Part48
 
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
--- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.prompt_overrides, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
+-- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.prompt_overrides, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
+def Py.«tui».«app».«App».«follow_ups» [Py.Funcs] («self» : Py.Value) : Py.M (List Py.«logic».«followups».«FollowUp») := do
+  let mut «history» : (List Py.«logic».«session».«Turn») := default
+  «history» := (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "session"; Py.Value.asObject __v1 ["logic.session.Session"]); Py.«logic».«session».«Session».«history» __v2))
+  if (← (do if (← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "_suggesting"; (Py.fromValue __v3 : Py.M Bool)); pure ((!__v4)))) then pure true else (do let __v5 ← Py.__bool__ «history»; pure ((!__v5))))) then
+    return []
+  return (← (do let __v6 ← Py.List.getItem «history» (-1); Py.«logic».«followups».«suggest_follow_ups» __v6))
+
+def Py.«tui».«app».«App».«offer» («self» : Py.Value) («text» : String) : Py.M Unit := do
+  let mut «self» := «self»
+  let _ ← (do let __v3 ← (do let __v2 ← (do let __v1 ← (List.flatten <$> ((Py.Str.splitlines «text»)).mapM (fun «part» => (do if (← Py.__bool__ (Py.Str.strip «part»)) then pure [(Py.Str.strip «part»)] else pure []))); pure ((Py.Str.join " " __v1))); pure ((Py.toValue (__v2 : String)))); Py.setAttr «self» "_carried" __v3)
+  return ()
+
+def Py.«tui».«render».«status_line» («session» : Py.Value) : Py.M Py.Value := do
+  let mut «line» : Py.Value := default
+  let mut «limit» : (Option Int) := default
+  let mut «total» : Int := default
+  «line» := (← Py.ext "rich.text.Text" [])
+  let _ ← (do let __v4 ← (do let __v3 ← (do let __v2 ← (do let __v1 ← Py.«logic».«session».«Session».«inference» «session»; pure (__v1.«model»)); pure ((" " ++ __v2 ++ " "))); pure ((Py.toValue (__v3 : String)))); Py.ext "rich.text.Text.append" [«line», __v4, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (("bold " ++ Py.«tui».«theme».«THEME».«accent») : String)))])])
+  let _ ← (do let __v7 ← (do let __v6 ← (do let __v5 ← Py.«logic».«session».«Session».«tier» «session»; pure ((Py.«tui».«theme».«THEME».«bullet» ++ " " ++ __v5 ++ " "))); pure ((Py.toValue (__v6 : String)))); Py.ext "rich.text.Text.append" [«line», __v7, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«accent_dim» : String)))])])
+  let _ ← (do let __v14 ← (do let __v13 ← (do let __v12 ← (do let __v11 ← (do let __v10 ← (do let __v9 ← (do let __v8 ← Py.«logic».«session».«Session».«workspace» «session»; pure (__v8.«root»)); Py.ext "pathlib.Path.__str__" [__v9]); (Py.fromValue __v10 : Py.M String)); Py.«tui».«render».«_short_path» __v11 40); pure ((Py.«tui».«theme».«THEME».«bullet» ++ " " ++ __v12 ++ " "))); pure ((Py.toValue (__v13 : String)))); Py.ext "rich.text.Text.append" [«line», __v14, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])])
+  «limit» := (← Py.«logic».«session».«Session».«context_limit» «session»)
+  if (← Py.__bool__ «limit») then
+    let _ ← (do let __v17 ← (do let __v16 ← (do let __v15 ← Py.«tui».«render».«_context» (some (Py.narrow «limit»)); pure ((Py.«tui».«theme».«THEME».«bullet» ++ " " ++ __v15 ++ " ctx "))); pure ((Py.toValue (__v16 : String)))); Py.ext "rich.text.Text.append" [«line», __v17, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])])
+  «total» := (← (do let __v18 ← Py.«logic».«session».«Session».«usage» «session»; Py.«logic».«inference».«types».«Usage».«total_tokens» __v18))
+  if (← Py.__bool__ «total») then
+    let _ ← (do let __v21 ← (do let __v20 ← (do let __v19 ← Py.«tui».«render».«format_tokens» «total»; pure ((Py.«tui».«theme».«THEME».«bullet» ++ " " ++ __v19 ++ " tokens"))); pure ((Py.toValue (__v20 : String)))); Py.ext "rich.text.Text.append" [«line», __v21, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])])
+  return «line»
+
+def Py.«tui».«app».«_report_restored_rules» («console» : Py.Value) («session» : Py.Value) : Py.M Unit := do
+  let mut «labels» : String := default
+  if (← (do let __v1 ← Py.«logic».«session».«Session».«allowances» «session»; Py.__bool__ __v1)) then
+    «labels» := (← (do let __v2 ← (List.flatten <$> ((← Py.«logic».«session».«Session».«allowances» «session»)).mapM (fun «item» => ((fun __x => [__x]) <$> Py.«logic».«common».«allowances».«Allowance».«label» «item»))); pure ((Py.Str.join ", " __v2))))
+    let _ ← (do let __v4 ← (do let __v3 ← Py.ext "rich.text.Text" [(Py.toValue (("  " ++ Py.«tui».«theme».«THEME».«ok_glyph» ++ " still allowed: " ++ «labels») : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]; Py.ext "rich.console.Console.print" [«console», __v3]); (Py.fromValue __v4 : Py.M Unit))
+  for «note» in (← Py.«logic».«session».«Session».«dropped_allowances» «session») do
+    let _ ← (do let __v6 ← (do let __v5 ← Py.«tui».«render».«warning_text» ("will ask again: " ++ «note»); Py.ext "rich.console.Console.print" [«console», __v5]); (Py.fromValue __v6 : Py.M Unit))
+  return ()
+
+def Py.«tui».«commands».«_session_changes» («app» : Py.Value) : Py.M (List Py.Value) := do
+  let mut «seen» : Py.Value := default
+  «seen» := (← Py.box "builtins.dict" (Py.toValue ((Py.Dict.ofList []) : (Py.Dict String Py.Value))))
+  for «turn» in (← (do let __v5 ← (do let __v4 ← (do let __v3 ← Py.getAttr «app» "session"; Py.Value.asObject __v3 ["logic.session.Session"]); Py.«logic».«session».«Session».«history» __v4); pure ((__v5.reverse)))) do
+    for «change» in «turn».«changes» do
+      let _ ← (do let __v6 ← Py.cSetDefault «seen» (Py.toValue («change».«path» : String)) (Py.toValue («change» : Py.«logic».«common».«changes».«FileChange»)); Py.deref __v6)
+  return (← (do let __v8 ← (do let __v ← Py.deref «seen»; (Py.fromValue __v : Py.M (Py.Dict String Py.Value))); pure ((__v8.values))))
+
 def Py.«tui».«commands».«_config» («app» : Py.Value) («argument» : String) : Py.M Bool := do
   let mut «target» : Py.Value := default
   let mut «written» : Py.Value := default
@@ -137,3 +191,30 @@ def Py.«tui».«commands».«_tools» («app» : Py.Value) («argument» : Stri
   for «note» in (← (do let __v15 ← (do let __v14 ← Py.getAttr «app» "approval_gate"; Py.Value.asObject __v14 ["tui.approval.TerminalApprovalGate"]); Py.«tui».«approval».«TerminalApprovalGate».«workspace_dropped» __v15)) do
     let _ ← (do let __v18 ← (do let __v16 ← Py.getAttr «app» "console"; let __v17 ← Py.«tui».«render».«warning_text» ("will ask again: " ++ «note»); Py.ext "rich.console.Console.print" [__v16, __v17]); (Py.fromValue __v18 : Py.M Unit))
   return true
+
+def Py.«tui».«commands».«dispatch» [Py.Funcs] («app» : Py.Value) («line» : String) : Py.M Bool := do
+  let mut «name» : String := default
+  let mut «_» : Py.Value := default
+  let mut «argument» : String := default
+  let mut «typed» : String := default
+  let mut «command» : (Option Py.«tui».«commands».«Command») := default
+  let __t1 ← Py.Str.partitionM (Py.Str.slice «line» (some 1) none) " "
+  «name» := __t1.1
+  «argument» := __t1.2.2
+  «typed» := (Py.Str.lower (Py.Str.strip «name»))
+  «command» := (Py.«tui».«commands».«COMMANDS».get? «typed»)
+  if «command».isNone then
+    let _ ← (do let __v4 ← (do let __v2 ← Py.getAttr «app» "console"; let __v3 ← Py.«tui».«render».«warning_text» ("unknown command '/" ++ «name» ++ "'. Try /help."); Py.ext "rich.console.Console.print" [__v2, __v3]); (Py.fromValue __v4 : Py.M Unit))
+    for «suggestion» in (← (do let __v5 ← Py.ext "difflib.get_close_matches" [(Py.toValue («typed» : String)), (Py.toValue (Py.«tui».«commands».«COMMANDS» : (Py.Dict String Py.«tui».«commands».«Command»))), (Py.Value.dict [(Py.Value.str "n", (Py.toValue (2 : Int))), (Py.Value.str "cutoff", (Py.toValue ((Float.ofScientific 5 true 1) : Float)))])]; (Py.fromValue __v5 : Py.M (List String)))) do
+      let _ ← (do let __v8 ← (do let __v6 ← Py.getAttr «app» "console"; let __v7 ← Py.ext "rich.text.Text" [(Py.toValue (("  did you mean /" ++ «suggestion» ++ "?") : String)), (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]; Py.ext "rich.console.Console.print" [__v6, __v7]); (Py.fromValue __v8 : Py.M Unit))
+    return true
+  try
+    return (← (do let __v10 ← Py.callValue (Py.narrow «command»).«handler» [«app», (Py.toValue ((Py.Str.strip «argument») : String))]; (Py.fromValue __v10 : Py.M Bool)))
+  catch __e9 =>
+    if __e9.isa "AutoSEError" then
+      let «exc» := __e9
+      let _ ← (do let __v13 ← (do let __v11 ← Py.getAttr «app» "console"; let __v12 ← Py.«tui».«render».«error_panel» «exc».msg "Error"; Py.ext "rich.console.Console.print" [__v11, __v12]); (Py.fromValue __v13 : Py.M Unit))
+      return true
+    else
+      throw __e9
+  Py.builtinRaise "RuntimeError" "fell off the end"

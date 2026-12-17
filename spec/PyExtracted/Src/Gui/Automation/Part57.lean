@@ -13,17 +13,16 @@ import PyExtracted.Src.Gui.Automation.Part13
 import PyExtracted.Src.Gui.Automation.Part14
 import PyExtracted.Src.Gui.Automation.Part15
 import PyExtracted.Src.Gui.Automation.Part16
-import PyExtracted.Src.Gui.Automation.Part23
+import PyExtracted.Src.Gui.Automation.Part22
 import PyExtracted.Src.Gui.Automation.Part26
 import PyExtracted.Src.Gui.Automation.Part27
 import PyExtracted.Src.Gui.Automation.Part28
-import PyExtracted.Src.Gui.Automation.Part31
+import PyExtracted.Src.Gui.Automation.Part34
 import PyExtracted.Src.Gui.Automation.Part35
-import PyExtracted.Src.Gui.Automation.Part36
+import PyExtracted.Src.Gui.Automation.Part42
 import PyExtracted.Src.Gui.Automation.Part43
 import PyExtracted.Src.Gui.Automation.Part44
-import PyExtracted.Src.Gui.Automation.Part45
-import PyExtracted.Src.Gui.Automation.Part48
+import PyExtracted.Src.Gui.Automation.Part47
 import PyExtracted.Src.Gui.Automation.Part50
 import PyExtracted.Src.Gui.Automation.Part51
 import PyExtracted.Src.Gui.Automation.Part52
@@ -32,7 +31,50 @@ import PyExtracted.Src.Gui.Automation.Part53
 set_option linter.unusedVariables false
 set_option maxRecDepth 4096
 
--- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.editing, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.prompt_overrides, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
+-- gui.automation, gui.bridge, gui.payloads, gui.server, logic.automation, logic.classifier, logic.common.agent, logic.common.browse, logic.common.changes, logic.common.context, logic.common.events, logic.common.execution, logic.common.processes, logic.common.tools, logic.common.tools.background, logic.common.tools.filesystem, logic.common.tools.shell, logic.common.trace, logic.config, logic.diagnostics, logic.followups, logic.persistence, logic.prompt_overrides, logic.session, logic.tuning, logic.workflows.base, logic.workflows.named_files, logic.workflows.run_changes, logic.workflows.spark, logic.workflows.staged, logic.workflows.stages, tui.activity, tui.app, tui.approval, tui.commands, tui.render
+def Py.«tui».«app».«App».«_read» («self» : Py.Value) : Py.M (Option String) := do
+  let mut «lines» : (List String) := default
+  let mut «marker» : String := default
+  let mut «style» : String := default
+  let mut «line» : String := default
+  let mut «stripped» : String := default
+  «lines» := []
+  for _ in Py.forever do
+    if !true then break
+    «marker» := (← (do let __v2 ← (do let __v1 ← Py.__bool__ «lines»; pure ((!__v1))); pure ((if __v2 then Py.«tui».«theme».«THEME».«prompt» else Py.«tui».«theme».«THEME».«continuation»))))
+    «style» := (← (do let __v4 ← (do let __v3 ← Py.__bool__ «lines»; pure ((!__v3))); pure ((if __v4 then ("bold " ++ Py.«tui».«theme».«THEME».«accent») else Py.«tui».«theme».«THEME».«muted»))))
+    try
+      «line» := (← (do let __c6 ← Py.«tui».«app».«App».«_take_carried» «self»; Py.«tui».«app».«App».«_input» «self» ("[" ++ «style» ++ "]" ++ «marker» ++ "[/] ") __c6 : Py.M String))
+    catch __e5 =>
+      if __e5.isa "EOFError" then
+        let _ ← (do let __v8 ← (do let __v7 ← Py.getAttr «self» "console"; Py.ext "rich.console.Console.print" [__v7]); (Py.fromValue __v8 : Py.M Unit))
+        return (← (do let __v10 ← (do let __v9 ← Py.__bool__ «lines»; pure ((!__v9))); pure ((if __v10 then none else (some "")))))
+      else if __e5.isa "KeyboardInterrupt" then
+        let _ ← (do let __v17 ← (do let __v15 ← Py.getAttr «self» "console"; let __v16 ← (do let __v14 ← (do let __v13 ← (do let __v12 ← (do let __v11 ← Py.__bool__ «lines»; pure ((!__v11))); pure ((if __v12 then "  (ctrl-d to exit)" else "  (discarded)"))); pure ((Py.toValue (__v13 : String)))); Py.ext "rich.text.Text" [__v14, (Py.Value.dict [(Py.Value.str "style", (Py.toValue (Py.«tui».«theme».«THEME».«muted» : String)))])]); Py.ext "rich.console.Console.print" [__v15, __v16]); (Py.fromValue __v17 : Py.M Unit))
+        return (some "")
+      else
+        throw __e5
+    «stripped» := (Py.Str.rstrip «line»)
+    if (Py.Str.endswith «stripped» "\\") then
+      «lines» := «lines» ++ [(Py.Str.rstrip (Py.Str.slice «stripped» none (some (-1))))]
+      continue
+    «lines» := «lines» ++ [«line»]
+    return (some (Py.Str.strip (Py.Str.join "\n" «lines»)))
+  return none
+
+def Py.«tui».«app».«App».«_undo_note» («self» : Py.Value) («turn» : Py.«logic».«session».«Turn») : Py.M (Option String) := do
+  let mut «history» : (List Py.«logic».«session».«Turn») := default
+  if (← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "session"; Py.Value.asObject __v1 ["logic.session.Session"]); pure (__v2.isNone))) then
+    return (← Py.Value.castError "code the type checker finds unreachable" Py.Value.none)
+  «history» := (← (do let __v4 ← (do let __v3 ← Py.getAttr «self» "session"; Py.Value.asObject __v3 ["logic.session.Session"]); Py.«logic».«session».«Session».«history» __v4))
+  if (← (do if (← (do let __v5 ← Py.__bool__ «history»; pure ((!__v5)))) then pure true else (do let __v6 ← Py.List.getItem «history» (-1); pure (!(← Py.isIdentical (Py.toValue (__v6 : Py.«logic».«session».«Turn»)) (Py.toValue («turn» : Py.«logic».«session».«Turn»))))))) then
+    return none
+  return (← (do let __c8 ← (do let __v7 ← Py.len «history»; pure ((__v7 - 1))); let __c11 ← (do let __v10 ← (do let __v9 ← Py.getAttr «self» "session"; Py.Value.asObject __v9 ["logic.session.Session"]); Py.«logic».«session».«Session».«undo_turn» __v10); Py.«tui».«render».«undo_note» «turn».«changes» __c8 __c11 : Py.M (Option String)))
+
+def Py.«tui».«app».«App».«print_status» («self» : Py.Value) : Py.M Unit := do
+  let _ ← (do let __v5 ← (do let __v3 ← Py.getAttr «self» "console"; let __v4 ← (do let __v2 ← (do let __v1 ← Py.getAttr «self» "session"; Py.Value.asObject __v1 ["logic.session.Session"]); Py.«tui».«render».«status_line» __v2); Py.ext "rich.console.Console.print" [__v3, __v4]); (Py.fromValue __v5 : Py.M Unit))
+  return ()
+
 def Py.«tui».«app».«_resolve» [Py.Funcs] («console» : Py.Value) («config» : Py.«logic».«config».«AutoSEConfig») : Py.M (Option Py.«logic».«session».«SessionSetup») := do
   let mut «setup» : Py.«logic».«session».«SessionSetup» := default
   let mut «inference» : (Option Py.«logic».«inference».«settings».«InferenceSettings») := default
