@@ -45,9 +45,9 @@ class Workspace:
             # without its leading "/" ("home/me/proj/app.py"). Read as
             # relative, that is a new nested copy of the whole path inside the
             # workspace; what was meant is the file in the workspace (DR-084).
-            # Inside once ".." is collapsed, as the path is read (#68): that
-            # path is used. Inside only as written, a ".." takes it back out,
-            # and it is refused below, as before.
+            # Inside once ".." is collapsed, as the path is read: that path is
+            # used. Inside only as written, a ".." takes it back out, and it
+            # is refused below, as before.
             rooted = Path("/") / candidate
             normed = Path(os.path.normpath(rooted))
             for path in (normed, rooted):
@@ -56,7 +56,7 @@ class Workspace:
                     break
         # `os.path.realpath`, not `Path.resolve`: on 3.11 and 3.12 `resolve`
         # raises `RuntimeError` for a symlink loop, where `realpath` (and
-        # `resolve` from 3.13 on) returns the path, which is then no file (#214).
+        # `resolve` from 3.13 on) returns the path, which is then no file.
         resolved = Path(os.path.realpath(
             candidate if candidate.is_absolute() else self.root / candidate
         ))
@@ -73,11 +73,11 @@ class Workspace:
         That folder is inside the workspace when the workspace is the home
         directory or holds ``XDG_CONFIG_HOME``. What is in it decides what runs
         unasked (``allowances.json`` and the key that seals session rules,
-        ``config.yaml``'s ``approval:``) and holds the stored keys
-        (GHSA-j48c-cpmp-pwxc). The comparison also folds case and Unicode
-        form, and matches the folder by device and inode, because `resolve`
-        keeps a path's spelling and a case-insensitive disk (macOS) opens
-        ``.Config/AutoSE`` as ``.config/autose``.
+        ``config.yaml``'s ``approval:``) and holds the stored keys. The
+        comparison also folds case and Unicode form, and matches the folder by
+        device and inode, because `resolve` keeps a path's spelling and a
+        case-insensitive disk (macOS) opens ``.Config/AutoSE`` as
+        ``.config/autose``.
         """
         return SettingsFolder.find().holds(path)
 
@@ -86,7 +86,7 @@ class Workspace:
         in AutoSE's own settings folder (:meth:`in_settings`); else "".
 
         No tool writes there, and none reads it: a key read there seals
-        session rules for any workspace (GHSA-j48c-cpmp-pwxc)."""
+        session rules for any workspace."""
         if not self.in_settings(path):
             return ""
         verb = "read" if reading else "write"

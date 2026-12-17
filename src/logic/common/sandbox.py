@@ -594,7 +594,7 @@ def auto_approval_notice(settings: SandboxSettings | None = None) -> str | None:
 
     Auto-approval is the person's explicit choice and stays as it is; they are
     told that a command the shell check does not recognise then reaches
-    outside the workspace with nobody reading it (GHSA-29vr-ww96-qrqg)."""
+    outside the workspace with nobody reading it."""
     found = status(settings)
     if found.active or found.settings.mode == "require":
         return None

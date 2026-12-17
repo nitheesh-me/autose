@@ -23,7 +23,7 @@ Why cooperative rather than an exception thrown at the loop from outside:
 A token is reusable: :meth:`clear` resets it, so a session arms one token once
 and clears it at the start of every turn instead of rebuilding the plumbing.
 
-**A ctrl-c can land inside it (#96).** The TUI calls :meth:`request` from a
+**A ctrl-c can land inside it.** The TUI calls :meth:`request` from a
 signal handler, which runs on the main thread between any two bytecodes,
 including while the main thread is itself inside :meth:`clear` or
 :attr:`reason`. So nothing the main thread does here may hold a lock that
@@ -68,7 +68,7 @@ class CancelToken:
         """
         with self._lock:
             # The request this call lands on, read once: a `clear` the call
-            # interrupted may swap in a new one after it returns (#96).
+            # interrupted may swap in a new one after it returns.
             current = self._event
             first = not current.is_set()
             if first:
@@ -81,7 +81,7 @@ class CancelToken:
 
         One assignment, with no lock held: a ctrl-c landing before it is
         discarded with the rest (as a press just before the turn is, DR-030),
-        and one landing after it stands, with its reason (#96).
+        and one landing after it stands, with its reason.
         """
         self._event = _Request()
 
@@ -100,8 +100,8 @@ class CancelToken:
         """What stopped the run when it was not the person: ``""`` here.
 
         A stage's token in a run with a time budget says ``"time_budget"``
-        once the budget has run out (DR-009, #4), so the stop can be worded
-        as the budget's, not as one the person asked for.
+        once the budget has run out (DR-009), so the stop can be worded as
+        the budget's, not as one the person asked for.
         """
         return ""
 

@@ -316,7 +316,7 @@ function handleFrame(frame) {
         entry.current = frame.current || null;
         if (!frame.running) entry.stopping = false;
         // The tier the turn runs at, chosen or the session's: the rail row and
-        // the session bar show it from the start, not after the turn (#182).
+        // the session bar show it from the start, not after the turn.
         if (frame.running && frame.current && frame.current.tier) {
           entry.tier = String(frame.current.tier);
           if (state && isFocused(id)) state.tier = entry.tier;
@@ -598,7 +598,7 @@ function handleEvent(id, frame) {
         });
       }
       pushActivity(run, { icon: "☰", html: `${escapeHtml(data.title || frame.message || humanize(String(data.stage)))} done` });
-      // The stage gave a requirement other text; the plan's is kept (#6).
+      // The stage gave a requirement other text; the plan's is kept.
       if (data.feedback) pushActivity(run, { icon: "△", html: escapeHtml(String(data.feedback)) });
       break;
     case "validation_verdict":
@@ -719,7 +719,7 @@ function handleEvent(id, frame) {
       if (!data.reason) toast(`Context window is now ${formatWindow(data.tokens)} tokens.`, "good");
       break;
     case "tier_changed": {
-      // A classifier raising the tier mid-turn moves the rail row too (#182).
+      // A classifier raising the tier mid-turn moves the rail row too.
       const entry = openEntry(id);
       if (entry && data.tier) {
         entry.tier = String(data.tier);
@@ -753,7 +753,7 @@ function handleEvent(id, frame) {
     case "tool_call_repeated":
       pushActivity(run, { kind: "fail", icon: "⊘", html: escapeHtml(frame.message || "Refused a repeated call") });
       break;
-    // DR-014 (amended, #22): a dropped stream sent again; the bridge marks the
+    // DR-014 (amended): a dropped stream sent again; the bridge marks the
     // answer itself, so the feed only says it happened.
     case "stream_resent":
       pushActivity(run, { kind: "fail", icon: "△", html: escapeHtml(frame.message || RESENT_LINE) });
@@ -808,7 +808,7 @@ function handleEvent(id, frame) {
       toast(`This session could not be saved: ${frame.message}`, "bad");
       break;
     case "history_dropped":
-      // DR-004 (#27): a failed summary dropped the oldest exchange.
+      // DR-004: a failed summary dropped the oldest exchange.
       toast(frame.message, "bad");
       break;
     default:
@@ -948,8 +948,8 @@ function renderHeader() {
   const tiers = state.tiers || [];
   const chosen = state.auto_classify ? "auto" : state.tier;
   // The tier as a switch: Auto, then each tier, with what it does on hover.
-  // DR-031 (#31): a working session's tier is refused, so while it runs the
-  // switch is locked, looks it, and says why instead of what each tier does.
+  // DR-031: a working session's tier is refused, so while it runs the switch
+  // is locked, looks it, and says why instead of what each tier does.
   const busy = Boolean(state.ready && state.running);
   const locked = !state.ready || busy;
   const items = [
@@ -1208,8 +1208,8 @@ function renderSessionBar() {
   (state.history || []).forEach((turn) => (turn.changes || []).forEach((change) => files.add(change.path)));
   el("sb-changes-count").textContent = files.size ? String(files.size) : "";
   el("open-diff").disabled = !files.size;
-  // The running run's edits are counted as the Changes tab counts them (#104);
-  // its diff opens here once it finishes.
+  // The running run's edits are counted as the Changes tab counts them; its
+  // diff opens here once it finishes.
   const edits = state.running ? runningEdits() : 0;
   el("open-diff").title = files.size
     ? `${plural(files.size, "file")} changed in this session: see the diffs`
@@ -1633,7 +1633,7 @@ const OUTCOME_REASONS = {
   round_cap: "The round limit was reached before an answer was written.",
   empty_answer: "Its reply was empty. A full context window is the usual cause: raise it under CTX and run again.",
   no_result: "The run ended without producing a result.",
-  // #150: what streamed before the stop was shown, but the reply was not kept.
+  // what streamed before the stop was shown, but the reply was not kept.
   cancelled: "Stopped before it had a finished reply to keep.",
   inference_failed:
     "A call to the model failed and the run could not continue. Anything it wrote before " +
@@ -2093,8 +2093,8 @@ function changesView() {
   const session = focusId();
   const history = (state && state.history) || [];
   // `undo` reverts the most recent turn that wrote (DR-024), passing over a
-  // turn whose changes can never be put back (#102); only that turn offers
-  // it, so the button never promises more than undo does.
+  // turn whose changes can never be put back; only that turn offers it, so
+  // the button never promises more than undo does.
   const lastWriting = undoTurn();
   const turns = history
     .map((turn, index) => {
@@ -2264,8 +2264,8 @@ function failRun(id, title, message) {
         ${retryMarkup(run.prompt)}
       </div>`;
     // Nothing landed in history (a run that fails once it has started is
-    // recorded and arrives as a turn instead, #9), so the card has to be kept or
-    // the next repaint would erase the only account of what happened.
+    // recorded and arrives as a turn instead), so the card has to be kept or the
+    // next repaint would erase the only account of what happened.
     seat.extras = seat.extras.concat([run.slip, run.node]);
     run.finishedAt = Date.now();
     seat.lastRun = run;
@@ -2294,7 +2294,7 @@ function planBodyMarkup(plan) {
 
 /* What a waiting plan has come after, where only a count is at hand: the
  * notification and the inbox. A re-plan Validate asked for comes after
- * Execute (DR-045, #37). */
+ * Execute (DR-045). */
 function planWaitNote(count, afterExecute = false) {
   if (count)
     return `${count} file${count === 1 ? " was" : "s were"} already changed by this run, ` +
@@ -2310,7 +2310,7 @@ function planNode() {
   if (!review) return null;
   if (planCards.has(review.id)) return planCards.get(review.id);
   // A re-plan Validate asked for comes after Execute: the card says what is
-  // already on disk instead of "nothing has changed" (DR-045, #37).
+  // already on disk instead of "nothing has changed" (DR-045).
   const changed = review.files_changed || [];
   const after = changed.length > 0 || Boolean(review.after_execute);
   const them = changed.length === 1 ? "it" : "them";
@@ -2784,7 +2784,7 @@ function openContext() {
 }
 
 /* Windows are powers of two and people say "32k", not "32.8k"; a configured
- * floor that is not one (#180) shows with a decimal, "50.0k". */
+ * floor that is not one shows with a decimal, "50.0k". */
 function formatWindow(tokens) {
   const value = Number(tokens || 0);
   if (value >= 1024 && value % 1024 === 0) return `${value / 1024}k`;
@@ -3175,10 +3175,10 @@ async function submitPrompt() {
   renderStatus();
 }
 
-//: The sessions whose Stop was clicked in this tab, by id (#131): an id goes
-//: in the moment Stop is clicked, so the button changes before the server
-//: answers, and comes out when that session's turn ends. The snapshot's
-//: per-session `stopping` is the authority; this only covers the round trip.
+//: The sessions whose Stop was clicked in this tab, by id: an id goes in the
+//: moment Stop is clicked, so the button changes before the server answers,
+//: and comes out when that session's turn ends. The snapshot's per-session
+//: `stopping` is the authority; this only covers the round trip.
 const stopsRequested = new Set();
 
 /* Whether a session's Stop reads "Stopping…": pressed here, or stopping by
@@ -3362,8 +3362,8 @@ el("needs-you").addEventListener("click", (event) => {
   if (row && row.dataset.focus !== focusId()) post("/api/session", { action: "focus", id: row.dataset.focus });
 });
 
-/* The run the whole-run undo reverts, as the server says (#102); -1 when
- * there is none. */
+/* The run the whole-run undo reverts, as the server says; -1 when there
+ * is none. */
 function undoTurn() {
   const turn = state && state.undo_turn;
   return typeof turn === "number" ? turn : -1;
@@ -3371,7 +3371,7 @@ function undoTurn() {
 
 /* One undo for the diff popup and the Changes tab: both revert the most
  * recent turn that wrote, and only that one (DR-024), passing over newer
- * turns whose changes can never be put back (#102). */
+ * turns whose changes can never be put back. */
 async function undoChanges() {
   const target = undoTurn();
   const question = target >= 0
@@ -3386,8 +3386,8 @@ async function undoChanges() {
   if ((payload.skipped || []).length) {
     payload.skipped.forEach((item) => toast(`Left ${item.path} alone: ${item.reason}`, "bad"));
   }
-  /* #102: newer runs whose changes can never be put back are passed over,
-   * and the undo goes back to the newest run with a change it could undo. */
+  /* newer runs whose changes can never be put back are passed over, and the
+   * undo goes back to the newest run with a change it could undo. */
   const passed = payload.passed_over || [];
   passed.forEach((item) => toast(`Passed over ${item.path}: ${item.reason}`, "bad"));
   if (passed.length && payload.turn != null) {
@@ -3921,9 +3921,9 @@ function escapeHtml(value) {
 }
 
 /* The line for an agent stopped in the middle of its call, live and after a
- * reload (steps.js). A stop mid-reply keeps no reply (#150); an event or note
+ * reload (steps.js). A stop mid-reply keeps no reply; an event or note
  * without `kept` predates that. A stop the time budget made (`cause`) is
- * worded from its reason (DR-009, #4). Plain text: the caller escapes it. */
+ * worded from its reason (DR-009). Plain text: the caller escapes it. */
 function cancelledLine(stage, rounds, kept, cause, reason) {
   const head = `${stage || "It"} stopped after ${rounds || 0} round(s)`;
   if (cause === "time_budget") return `${head}: ${reason || "the time budget ran out"}`;
@@ -3931,10 +3931,10 @@ function cancelledLine(stage, rounds, kept, cause, reason) {
 }
 
 /* The line for a retried reply (DR-039), live and after a reload (steps.js).
- * `reason` is the error's words for the person (#110), such as "it kept
- * repeating itself" for a reply DR-084 stopped; without them the runtime
- * could not parse the tool call the model wrote (#115). */
-/* What `stream_resent` says when its message is missing (DR-014, amended; #22). */
+ * `reason` is the error's words for the person, such as "it kept repeating
+ * itself" for a reply DR-084 stopped; without them the runtime could not
+ * parse the tool call the model wrote. */
+/* What `stream_resent` says when its message is missing (DR-014, amended). */
 const RESENT_LINE =
   "the connection dropped part-way; the text above was cut off, and the answer below replaces it";
 /* The same mark the bridge puts into a single-pass run's answer (`_RESENT_MARK`). */

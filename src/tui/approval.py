@@ -31,7 +31,7 @@ __all__ = ["TerminalApprovalGate"]
 
 #: Answers taken as "run this one call". An empty line is not one of them: a
 #: bare Enter, or a newline typed ahead while the model was still streaming,
-#: refuses the call (GHSA-v5qj-6p4g-8jr9).
+#: refuses the call.
 _ALLOW_ONCE: frozenset[str] = frozenset({"y", "yes", "ok", "okay", "sure", "run", "allow"})
 
 #: Answers taken as "run calls like this unasked for the rest of the session":
@@ -135,8 +135,8 @@ class TerminalApprovalGate:
         if self._stop_requested():
             # A ctrl-c while the prompt was up asks the run to stop and leaves
             # the prompt reading (`stop_on_interrupt`): whatever is typed after
-            # it, a bare Enter or a `y`, must not run the call (DR-044, DR-030,
-            # GHSA-j6r3-9hgm-fmq4).
+            # it, a bare Enter or a `y`, must not run the call (DR-044,
+            # DR-030).
             return self._refuse_stopped(request)
         return self._decide(request, answer)
 

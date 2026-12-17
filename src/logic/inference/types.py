@@ -160,7 +160,7 @@ class StreamChunk:
     The one second request is a stream that drops part-way (DR-014, amended):
     the round is sent again, once, and a chunk with :attr:`resent` set comes
     before the re-sent answer, so the text already shown can be marked as cut
-    off and the content after it is the answer the loop acts on (#22).
+    off and the content after it is the answer the loop acts on.
     """
 
     content: str = ""

@@ -279,8 +279,8 @@ def test_running_out_of_output_budget_is_reported_distinctly(workspace):
 
 
 def test_running_out_of_room_after_a_draft_is_still_reported(workspace):
-    """DR-019, #20: a draft does not hide a silent turn cut off by the output cap;
-    the draft is kept as the text, but the call did not answer."""
+    """DR-019: a draft does not hide a silent turn cut off by the output cap; the
+    draft is kept as the text, but the call did not answer."""
     model = ScriptedChatModel(
         [
             calls(tool_call("read_file", path="m.txt"), content="let me look"),
@@ -294,7 +294,7 @@ def test_running_out_of_room_after_a_draft_is_still_reported(workspace):
 
 
 def test_a_silent_turn_out_of_room_is_not_nudged(workspace):
-    """DR-019, #20: asking again would hit the same cap, so the first silent
+    """DR-019: asking again would hit the same cap, so the first silent
     `length` turn ends the call, with no nudge and no further request."""
     events = RecordingEventSink()
     truncated = CompletionResult(content="", reasoning="…", finish_reason="length")
@@ -306,7 +306,7 @@ def test_a_silent_turn_out_of_room_is_not_nudged(workspace):
 
 
 def test_an_execute_stage_out_of_room_is_not_asked_for_changes(workspace):
-    """DR-019, #20: the no-changes nudge does not apply to a turn out of room either."""
+    """DR-019: the no-changes nudge does not apply to a turn out of room either."""
     events = RecordingEventSink()
     truncated = CompletionResult(content="", reasoning="…", finish_reason="length")
     model = ScriptedChatModel([truncated, answer("too late")])
@@ -317,9 +317,9 @@ def test_an_execute_stage_out_of_room_is_not_asked_for_changes(workspace):
 
 
 def test_a_forced_answer_out_of_room_is_reported_not_stalled(workspace):
-    """DR-019, #20: after a stall the answer is asked for without tools; if that
-    reply is cut off by the output cap with no text, the call ran out of room,
-    and is reported so rather than as going in circles."""
+    """DR-019: after a stall the answer is asked for without tools; if that reply
+    is cut off by the output cap with no text, the call ran out of room, and is
+    reported so rather than as going in circles."""
     (workspace.root / "m.txt").write_text("x", encoding="utf-8")
 
     class _ReadsThenOutOfRoom(ScriptedChatModel):
@@ -335,9 +335,9 @@ def test_a_forced_answer_out_of_room_is_reported_not_stalled(workspace):
 
 
 def test_the_forced_answer_is_announced_before_it_is_asked_for(workspace):
-    """#79: the nudge for the answer without tools comes before that request, so a person
-    sees why the run is waiting, and it says it follows a stall: it has no attempt number,
-    and it is not a silent turn."""
+    """the nudge for the answer without tools comes before that request, so a person sees why
+    the run is waiting, and it says it follows a stall: it has no attempt number, and it
+    is not a silent turn."""
     (workspace.root / "m.txt").write_text("x", encoding="utf-8")
     events = RecordingEventSink()
     seen: list[int] = []
@@ -359,8 +359,8 @@ def test_the_forced_answer_is_announced_before_it_is_asked_for(workspace):
 
 
 def test_each_nudge_says_what_it_follows(workspace):
-    """#79: the terminal words a nudge by its cause; a silent turn is "quiet", an Execute
-    stage that changed nothing is "no_changes"."""
+    """the terminal words a nudge by its cause; a silent turn is "quiet", an Execute stage
+    that changed nothing is "no_changes"."""
     events = RecordingEventSink()
     silent = CompletionResult(content="", reasoning="…", finish_reason="stop")
     stage = _Stage(model=ScriptedChatModel([silent] + [answer("done")] * 4),
@@ -387,8 +387,8 @@ def test_a_turn_with_a_prior_draft_is_still_an_answer(workspace):
 
 @pytest.mark.parametrize("blank", ["\n", "  ", "\n\t \n"])
 def test_a_blank_turn_after_a_draft_answers_with_the_draft(workspace, blank):
-    """DR-016, #19: a last turn of only whitespace is as empty as "", so the draft
-    is the answer rather than the whitespace reported as a successful one."""
+    """DR-016: a last turn of only whitespace is as empty as "", so the draft is the
+    answer rather than the whitespace reported as a successful one."""
     model = ScriptedChatModel(
         [
             calls(tool_call("read_file", path="m.txt"), content="let me look"),
@@ -400,8 +400,8 @@ def test_a_blank_turn_after_a_draft_answers_with_the_draft(workspace, blank):
 
 
 def test_a_blank_turn_with_nothing_drafted_is_an_empty_answer(workspace):
-    """DR-016, #19: with no draft, a whitespace-only turn is `empty_answer`, and
-    the result carries no text rather than the whitespace."""
+    """DR-016: with no draft, a whitespace-only turn is `empty_answer`, and the
+    result carries no text rather than the whitespace."""
     blank = CompletionResult(content="\n", finish_reason="stop")
     model = ScriptedChatModel([blank, blank, blank])
     result = _Stage(model=model, tools={}, workspace=workspace).run("go")
@@ -452,7 +452,7 @@ def test_the_answer_channel_is_not_filtered(monkeypatch):
     assert final.content == "use <|typing|> syntax"
 
 
-# -- a stream that drops part-way (DR-014, amended; #22) ----------------------
+# -- a stream that drops part-way (DR-014, amended) ----------------------
 
 
 class _DroppedThenResent(ScriptedChatModel):
@@ -467,8 +467,8 @@ class _DroppedThenResent(ScriptedChatModel):
 
 
 def test_a_resent_stream_is_said_before_the_answer_that_replaces_it(workspace):
-    """#22: `_stream_round` emits `stream_resent` where the stream was sent again, after the
-    cut-off text and before the re-sent answer, and the loop acts on that answer."""
+    """`_stream_round` emits `stream_resent` where the stream was sent again, after the cut-off
+    text and before the re-sent answer, and the loop acts on that answer."""
     events = RecordingEventSink()
     order: list[str] = []
 
@@ -489,7 +489,7 @@ def test_a_resent_stream_is_said_before_the_answer_that_replaces_it(workspace):
 
 
 def test_the_stream_marks_the_resend_before_it_is_sent():
-    """#22: the `resent` chunk comes before the re-sent request goes out, so the wait for it is
+    """the `resent` chunk comes before the re-sent request goes out, so the wait for it is
     explained while it lasts; a drop before any text gets no mark."""
     from unittest import mock
 
@@ -531,9 +531,9 @@ def test_the_stream_marks_the_resend_before_it_is_sent():
 
 
 def test_a_resent_reasoning_chain_is_marked_off_from_the_cut_off_one():
-    """#22: a stream that drops while reasoning shows no answer text, so it gets no `resent`
-    mark; the re-sent answer's reasoning is shown, after a line on the reasoning channel saying
-    the reasoning above was cut off, so the two chains do not run together."""
+    """a stream that drops while reasoning shows no answer text, so it gets no `resent` mark; the
+    re-sent answer's reasoning is shown, after a line on the reasoning channel saying the
+    reasoning above was cut off, so the two chains do not run together."""
     from unittest import mock
 
     from logic.inference.openai_compatible import OpenAICompatibleChatModel

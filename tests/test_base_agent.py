@@ -474,8 +474,8 @@ def test_a_malformed_tool_call_is_retried_with_what_was_wrong(workspace):
 
 
 def test_the_retry_event_carries_the_reason_in_words_for_the_person(workspace):
-    """#110: the event carries the error's words for the person, apart from the message
-    the model is told; empty when the runtime's error is all there is."""
+    """the event carries the error's words for the person, apart from the message the
+    model is told; empty when the runtime's error is all there is."""
     from logic.errors import MalformedToolCallError
 
     events = RecordingEventSink()
@@ -506,8 +506,8 @@ def test_a_model_that_keeps_writing_malformed_calls_fails_the_stage(workspace):
 
 
 def test_a_malformed_round_does_not_count_against_the_round_limit(workspace):
-    """#124 (DR-039): with `max_tool_rounds: 2`, the second round's reply is malformed;
-    the model is asked again and that round answers, rather than the cap ending the call."""
+    """DR-039: with `max_tool_rounds: 2`, the second round's reply is malformed; the model is
+    asked again and that round answers, rather than the cap ending the call."""
     events = RecordingEventSink()
     model = ScriptedChatModel(
         [calls(tool_call("read_file", path="a.txt")), _malformed(), answer("done")]
@@ -523,8 +523,8 @@ def test_a_malformed_round_does_not_count_against_the_round_limit(workspace):
 
 
 def test_the_round_limit_still_counts_every_round_that_came_back(workspace):
-    """#124: only the malformed round is taken back. Rounds whose reply came back whole still
-    count, so a limit of 1 ends the call after the one tool round that follows the retry."""
+    """only the malformed round is taken back. Rounds whose reply came back whole still count,
+    so a limit of 1 ends the call after the one tool round that follows the retry."""
     model = ScriptedChatModel(
         [_malformed(), calls(tool_call("read_file", path="a.txt")), answer("done")]
     )
@@ -538,7 +538,7 @@ def test_the_round_limit_still_counts_every_round_that_came_back(workspace):
 
 
 def test_malformed_retries_under_a_round_limit_are_still_bounded(workspace):
-    """#124: not counting a malformed round cannot loop: the fourth malformed reply in a call
+    """not counting a malformed round cannot loop: the fourth malformed reply in a call
     re-raises whatever the round limit (DR-039)."""
     from logic.errors import MalformedToolCallError
 
@@ -628,8 +628,8 @@ def test_endless_waiting_is_still_stopped(workspace):
 
 
 def test_a_follow_up_with_history_keeps_this_calls_newest_round(workspace):
-    """#10: with session history in front, fitting drops the history first and
-    keeps the current request and the round the model just asked for."""
+    """with session history in front, fitting drops the history first and keeps
+    the current request and the round the model just asked for."""
     (workspace.root / "big.txt").write_text("B" * 9000, encoding="utf-8")
     (workspace.root / "small.txt").write_text("small file body", encoding="utf-8")
     model = ScriptedChatModel(
@@ -656,14 +656,14 @@ def test_a_follow_up_with_history_keeps_this_calls_newest_round(workspace):
     assert "old answer" not in last
 
 
-# -- a silent model in a stage that must change files (DR-019, #21) -------------------
+# -- a silent model in a stage that must change files (DR-019) -------------------
 
 
 @pytest.mark.parametrize("requires_changes", [False, True])
 @pytest.mark.parametrize("silent_turns", [3, 4, 8])
 def test_a_silent_model_is_nudged_twice_in_every_stage(workspace, requires_changes,
                                                        silent_turns):
-    """#21: DR-019's two nudges, then `empty_answer`, in Execute as anywhere else."""
+    """DR-019's two nudges, then `empty_answer`, in Execute as anywhere else."""
     events = RecordingEventSink()
     model = ScriptedChatModel([CompletionResult()] * silent_turns)
     agent = _Stage(model=model, tools=catalog_subset("read_file"), workspace=workspace,
@@ -676,7 +676,7 @@ def test_a_silent_model_is_nudged_twice_in_every_stage(workspace, requires_chang
 
 
 def test_a_text_answer_that_changed_nothing_is_still_asked_to_make_the_changes(workspace):
-    """What #21 keeps: in Execute, an answer in words with no change gets the nudge."""
+    """In Execute, an answer in words with no change still gets the nudge."""
     events = RecordingEventSink()
     model = ScriptedChatModel([CompletionResult(content="Done.")] * 5)
     agent = _Stage(model=model, tools=catalog_subset("read_file"), workspace=workspace,

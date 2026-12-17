@@ -139,11 +139,11 @@ def scratch_is_link(workspace: Workspace) -> bool:
     """Whether the workspace's `.autose-scratch` is a link (or a junction).
 
     A link there is not the validate stage's scratch directory: a repository
-    can commit one, and a command run during Execute can make one
-    (`ln -s src .autose-scratch`). Writing check scripts through it would put
-    them in the target, and removing it as scratch would delete the target,
-    files the change journal never saw (GHSA-5944-p5v6-v4x2). So the scratch
-    directory is used only when it is a real directory or not there yet.
+    can commit one, and a command run during Execute can make one (`ln -s
+    src .autose-scratch`). Writing check scripts through it would put them in
+    the target, and removing it as scratch would delete the target, files the
+    change journal never saw. So the scratch directory is used only when it
+    is a real directory or not there yet.
     """
     entry = workspace.root / VALIDATE_SCRATCH_DIRECTORY
     is_junction = getattr(entry, "is_junction", None)
@@ -225,7 +225,7 @@ def _shares_its_file(path: Path) -> bool:
     `resolve` sees symbolic links but not hard links, and `write_file`
     rewrites a file in place, so a hard link made in the scratch directory
     during Execute would let Validate change the file it shares, such as a
-    source file under review (GHSA-5944-p5v6-v4x2).
+    source file under review.
     """
     try:
         info = os.lstat(path)
@@ -261,7 +261,7 @@ def _reading_shell(run: ToolHandler, stage: str) -> ToolHandler:
     before Execute started, and then stalled on its own edits (DR-085). A
     list of commands that write could only catch the writes someone thought
     of (`python3 tool.py`, `make` and `npm install` were not on it), so the
-    stage runs only what `read_only_refusal` allows (DR-008, #59).
+    stage runs only what `read_only_refusal` allows (DR-008).
     """
 
     # Design was told to "produce a design note" and kept writing it to
@@ -273,9 +273,9 @@ def _reading_shell(run: ToolHandler, stage: str) -> ToolHandler:
     )
 
     # No default for `command`: a call without one then fails to bind, and the
-    # executor knows nothing started (#121).
+    # executor knows nothing started.
     def guarded(command: str, *args, **kwargs) -> str:
-        # Text only: anything else is for `run_command` to refuse (#121).
+        # Text only: anything else is for `run_command` to refuse.
         if isinstance(command, str):
             if not _posix_shell():
                 return NothingStarted(f"Refused: {stage} {NOT_POSIX}. {where}")

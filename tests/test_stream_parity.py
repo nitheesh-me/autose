@@ -1,12 +1,12 @@
-"""A streamed round and a non-streamed one agree (#23, #24, #109).
+"""A streamed round and a non-streamed one agree.
 
-* #23: a tool call with an empty name is kept by the stream, as `complete()`
+* A tool call with an empty name is kept by the stream, as `complete()`
   keeps it, so the loop answers it with an unknown-tool error either way.
-* #24: template markers are stripped from Ollama's `thinking` as from the
+* Template markers are stripped from Ollama's `thinking` as from the
   OpenAI-compatible reasoning fields, from a non-streamed reply as from a
   streamed one, and a marker that opens at the end of an over-long fragment is
   still caught.
-* #109: `inference.stream: false` sends one non-streaming request on Ollama
+* `inference.stream: false` sends one non-streaming request on Ollama
   too.
 """
 
@@ -75,7 +75,7 @@ def _run(model) -> list[StreamChunk]:
     return list(model.stream([{"role": "user", "content": "x"}]))
 
 
-# -- #23: a call with no name ---------------------------------------------------------------------
+# -- a call with no name -------------------------------------------------------------------------
 
 _NAMELESS = {"id": "c1", "function": {"name": "", "arguments": "{}"}}
 
@@ -120,7 +120,7 @@ def test_the_loop_answers_a_streamed_nameless_call_and_goes_on(monkeypatch, tmp_
     assert len(tool) == 1 and "is not available" in tool[0]["content"]
 
 
-# -- #24: markers in the reasoning channel ----------------------------------------------------------
+# -- markers in the reasoning channel --------------------------------------------------------------
 
 
 def test_ollama_thinking_is_stripped_of_markers_when_streamed(monkeypatch):
@@ -174,7 +174,7 @@ def test_the_answer_channel_is_still_untouched(monkeypatch):
     assert _run(_ollama())[-1].result.content == "use <|end|> here"
 
 
-# -- #109: inference.stream: false on Ollama -------------------------------------------------------
+# -- inference.stream: false on Ollama ---------------------------------------------------------
 
 
 @pytest.mark.parametrize("provider", ["ollama", "ollama-cloud"])

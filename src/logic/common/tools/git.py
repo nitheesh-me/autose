@@ -143,7 +143,7 @@ def _pathspec(path: str, workspace: Workspace) -> list[str] | str:
     from naming a file outside the root, and ``_git`` makes git read it
     literally, so pathspec magic (``:/``) cannot name one either. No path is
     the whole workspace (`_scope`). A path in AutoSE's settings folder is
-    refused (GHSA-j48c-cpmp-pwxc).
+    refused.
     """
     if not path:
         return _scope(workspace)
@@ -176,11 +176,11 @@ def _without_settings(
 
     A repository that tracks the folder (dotfiles at the home directory, the
     workspace at or below it) would otherwise show `allowances.json`, the key
-    that seals session rules included (GHSA-j48c-cpmp-pwxc). When such a
-    repository holds the workspace, the files the diff covers are listed
-    (``--name-only -z``: raw paths, whatever their characters) and each is
-    checked with :class:`SettingsFolder` (case, Unicode form, another name);
-    if any is in the folder, the diff is made again over the others only.
+    that seals session rules included. When such a repository holds the
+    workspace, the files the diff covers are listed (``--name-only -z``: raw
+    paths, whatever their characters) and each is checked
+    with :class:`SettingsFolder` (case, Unicode form, another name); if any is
+    in the folder, the diff is made again over the others only.
     """
     settings = SettingsFolder.find()
     if settings.path is None or not _repository_may_hold(settings.path, workspace.root):

@@ -233,9 +233,9 @@ def test_stopping_a_running_turn_reaches_the_session_and_the_browser(
 
 
 def test_a_stop_before_the_worker_starts_the_turn_stops_it(scripted, tmp_path, monkeypatch):
-    """#96: Stop is accepted as soon as `submit` marks the session running, before the worker
-    thread has started the turn. That stop stands; the turn's own clear used to wipe it after
-    the page had been told it was stopping."""
+    """Stop is accepted as soon as `submit` marks the session running, before the worker thread
+    has started the turn. That stop stands; the turn's own clear used to wipe it after the
+    page had been told it was stopping."""
     bridge = _bridge(scripted, tmp_path, [answer("done")] * 2)
     subscriber = bridge.subscribe()
     work = bridge._work
@@ -251,8 +251,8 @@ def test_a_stop_before_the_worker_starts_the_turn_stops_it(scripted, tmp_path, m
 
 
 def test_a_stop_is_asked_under_the_lock_submit_clears_it_under(scripted, tmp_path):
-    """#96: the running check and the stop happen under one hold of the bridge's lock, the
-    lock `submit` clears the stop under, so a Stop cannot land on a queued turn that started
+    """the running check and the stop happen under one hold of the bridge's lock, the lock
+    `submit` clears the stop under, so a Stop cannot land on a queued turn that started
     between them."""
     holding = threading.Event()
     slow = _Gated([answer("done")], gate=holding)
@@ -291,9 +291,9 @@ def test_a_stray_stop_does_not_cancel_the_next_dashboard_turn(scripted, tmp_path
 
 
 def test_a_resent_stream_is_marked_in_the_live_answer(scripted, tmp_path):
-    """#22, DR-014 (amended): the bridge puts the mark into the live answer between the cut-off
-    text and the re-sent answer, so the card (and a page that joins later) reads it in place;
-    the turn's answer is the re-sent one."""
+    """DR-014 (amended): the bridge puts the mark into the live answer between the cut-off text
+    and the re-sent answer, so the card (and a page that joins later) reads it in place; the
+    turn's answer is the re-sent one."""
     from logic.inference.types import StreamChunk
 
     class _Dropped(ScriptedChatModel):
@@ -321,8 +321,8 @@ def test_a_resent_stream_is_marked_in_the_live_answer(scripted, tmp_path):
 
 
 def test_a_resent_stream_in_a_stage_marks_its_narration(scripted, tmp_path):
-    """#22 in craft: the card shows the running stage's narration, not the answer; the bridge
-    marks it there (and the page from the event), so a page rejoining reads the mark in place."""
+    """In craft: the card shows the running stage's narration, not the answer; the bridge marks it
+    there (and the page from the event), so a page rejoining reads the mark in place."""
     from gui.bridge import _Live
     from logic.common.events import Event
 
@@ -341,7 +341,7 @@ def test_a_resent_stream_in_a_stage_marks_its_narration(scripted, tmp_path):
 
 
 def test_the_page_says_a_resent_stream_in_the_feed_and_the_stored_steps():
-    """#22: the live feed and the stored steps each have a line for `stream_resent`."""
+    """the live feed and the stored steps each have a line for `stream_resent`."""
     app = (STATIC_ROOT / "app.js").read_text(encoding="utf-8")
     steps = (STATIC_ROOT / "steps.js").read_text(encoding="utf-8")
     assert 'case "stream_resent"' in app and 'case "stream_resent"' in steps
@@ -447,8 +447,8 @@ def test_undo_reports_what_it_restored(scripted, tmp_path):
 
 
 def test_undo_reports_the_runs_it_passed_over(scripted, tmp_path):
-    """#102: the payload names a newer run's files undo can never put back, and the
-    run it undid, and the page shows both."""
+    """the payload names a newer run's files undo can never put back, and the run it
+    undid, and the page shows both."""
     from gui.payloads import revert_payload
     from logic.common.changes import RevertReport
 
@@ -471,8 +471,8 @@ def test_undo_reports_the_runs_it_passed_over(scripted, tmp_path):
 def test_the_state_says_which_run_undo_reverts_and_the_page_offers_undo_only_there(
     scripted, tmp_path
 ):
-    """#102: the run the whole-run undo reverts is not always the newest that wrote, so
-    the page reads it from the state instead of working it out from the history."""
+    """the run the whole-run undo reverts is not always the newest that wrote, so the page
+    reads it from the state instead of working it out from the history."""
     (tmp_path / "config.py").write_text("VALUE = 1\n")
     bridge = _bridge(
         scripted,
@@ -539,7 +539,7 @@ def _two_file_bridge(scripted, tmp_path) -> SessionBridge:
         ],
     )
     subscriber = bridge.subscribe()
-    # A spark turn changes one file (DR-003, #36); this fixture needs a run with two.
+    # A spark turn changes one file (DR-003); this fixture needs a run with two.
     with patch.object(spark_module, "SPARK_MAX_FILES", 2):
         bridge.submit("set both to 2")
         _drain(subscriber, "turn")
@@ -693,7 +693,7 @@ def test_a_second_prompt_into_the_same_session_is_still_refused(scripted, tmp_pa
 def test_a_working_session_s_tier_is_left_alone_until_its_run_ends(
     scripted, tmp_path
 ):
-    """DR-031 (#31): the tier, Auto included, is refused like the model and history.
+    """DR-031: the tier, Auto included, is refused like the model and history.
 
     The worker reads and ratchets the tier as its turn starts, so a change
     from the HTTP thread would land at a moment nobody chose. Another
@@ -1016,7 +1016,7 @@ def test_the_page_and_its_state_are_served(served):
 
 
 def test_the_tier_endpoint_answers_409_while_the_session_works(scripted, tmp_path):
-    """#31 over HTTP: ``POST /api/tier`` mid-run is refused with the reason."""
+    """Over HTTP: ``POST /api/tier`` mid-run is refused with the reason."""
     hold = threading.Event()
     slow = _Gated([answer("done")], gate=hold)
     scripted["model"] = slow
@@ -1807,10 +1807,10 @@ def test_a_run_joined_part_way_is_shown_from_its_stored_trace():
 
 
 def test_a_stored_background_step_is_drawn_as_a_watched_one():
-    """DR-062 and DR-055 (#172): `savedToolStep` copies the stored step's
-    `background` id and start time. The step says it went to the background;
-    it links to the terminal only while Terminals lists that id with that
-    start time, since ids start again at p1 with each AutoSE."""
+    """DR-062 and DR-055: `savedToolStep` copies the stored step's `background`
+    id and start time. The step says it went to the background; it links to
+    the terminal only while Terminals lists that id with that start time,
+    since ids start again at p1 with each AutoSE."""
     node = shutil.which("node")
     if node is None:
         pytest.skip("node is not installed")
@@ -2103,7 +2103,7 @@ out.onlyShort = paletteView.shown[paletteView.active].id;
 
 
 def test_the_menu_says_what_a_waiting_re_plan_comes_after():
-    """#37: the palette row for a waiting plan, before and after Execute wrote."""
+    """the palette row for a waiting plan, before and after Execute wrote."""
     out = _run_palette(
         r"""
 const row = () => paletteView.shown.find((item) => item.id === "plan:p1");
@@ -2121,13 +2121,13 @@ out.ran = [row().label, row().hint];
 """
     )
     assert out["first"] == ["Approve the plan and start", "nothing has changed yet"]
-    # #106: like the card and the inbox, it says a command's files are not counted.
+    # like the card and the inbox, it says a command's files are not counted.
     assert out["again"] == ["Approve the plan and go on", "1 file already changed, not counting commands"]
     assert out["ran"] == ["Approve the plan and go on", "Execute already ran"]
 
 
 def test_the_menu_s_stop_is_the_focused_session_s_own():
-    """DR-030 (#131): "Stop the current run" is unavailable only while *this* session stops."""
+    """DR-030: "Stop the current run" is unavailable only while *this* session stops."""
     out = _run_palette(
         r"""
 const row = () => paletteView.shown.find((item) => item.id === "run:stop");
@@ -2266,8 +2266,8 @@ def test_a_turn_that_fails_holds_the_queue_until_resumed(scripted, tmp_path):
 
 
 def test_a_turn_that_ends_failed_without_raising_holds_the_queue(scripted, tmp_path):
-    """DR-042, #12: a turn marked failed on its card (here: the round cap) holds the
-    queue just as one that raised does; only a turn that succeeded lets it run on."""
+    """DR-042: a turn marked failed on its card (here: the round cap) holds the queue
+    just as one that raised does; only a turn that succeeded lets it run on."""
     import dataclasses
 
     from logic.tuning import TierBounds, Tuning
@@ -2313,7 +2313,7 @@ def test_a_turn_that_ends_failed_without_raising_holds_the_queue(scripted, tmp_p
 
 
 def test_a_run_that_fails_after_writing_arrives_as_its_turn(scripted, tmp_path):
-    """#9: the failed run is recorded, so the browser gets it as a turn (with what it
+    """the failed run is recorded, so the browser gets it as a turn (with what it
     changed, for Undo), not as a separate "failed" card the history does not have."""
     from logic.errors import InferenceError
 
@@ -2517,7 +2517,7 @@ def test_closing_a_session_keeps_its_queue_and_reopening_holds_it(scripted, tmp_
     bridge.submit("one", queue=True)
     bridge.submit("two", queue=True)
     hold.set()
-    _drain(subscriber, "turn", session=session)  # #9: recorded, so a turn
+    _drain(subscriber, "turn", session=session)  # recorded, so a turn
     _drain(subscriber, "busy", session=session)
     held = bridge.snapshot()
     assert held["queue_held"] is True
@@ -2746,9 +2746,9 @@ def test_allowing_for_the_session_answers_matching_calls_already_waiting(scripte
 
 
 def test_a_call_in_another_directory_is_never_allowed_or_answered_by_an_allowance(scripted, tmp_path):
-    """Review of 9231cdb: an allowance holds the command's text, not its `cwd`. A card for
-    `find . -delete` in `build` offers no standing yes, and allowing the same text in the root
-    does not answer a waiting call of it in `build`, nor the other way round."""
+    """: an allowance holds the command's text, not its `cwd`. A card for `find. -delete` in
+    `build` offers no standing yes, and allowing the same text in the root does not answer a
+    waiting call of it in `build`, nor the other way round."""
     bridge = _bridge(scripted, tmp_path, [answer("x")])
     live = bridge._target(None)
     from gui.bridge import _Pending
@@ -2811,7 +2811,7 @@ def test_a_revise_without_saying_what_is_refused(scripted, tmp_path):
 
 
 def test_a_parked_plan_carries_the_files_already_changed():
-    """#37: a re-plan Validate asked for comes after Execute; the card needs the files."""
+    """a re-plan Validate asked for comes after Execute; the card needs the files."""
     from gui.bridge import _PlanPending
     from logic.workflows.review import PlanReview
 
@@ -2880,7 +2880,7 @@ def _plan_card(review: dict) -> str:
 
 
 def test_the_plan_card_says_nothing_changed_only_when_nothing_has():
-    """DR-045 as amended for #37: a re-plan after Execute names what is on disk."""
+    """DR-045 as amended: a re-plan after Execute names what is on disk."""
     first = _plan_card({"id": "p1", "plan": "The plan.", "pass_number": 1, "files_changed": []})
     assert "Nothing has changed yet" in first
     assert "no files changed" in first
@@ -2908,7 +2908,7 @@ def test_the_plan_card_says_nothing_changed_only_when_nothing_has():
 
 
 def test_the_plan_notification_and_inbox_say_nothing_changed_only_when_nothing_has():
-    """#37: the notification and the inbox item for a waiting re-plan count the files."""
+    """the notification and the inbox item for a waiting re-plan count the files."""
     _plan_card({"id": "p1", "plan": "", "pass_number": 1, "files_changed": []})
     none, one, two = _plan_card.notes
     assert none.startswith("Nothing has been changed yet.")
@@ -3319,7 +3319,7 @@ _STOP_CASES = {
 
 
 def test_a_stop_names_controls_the_page_has():
-    """DR-045 (#105): every control a stop's message names is on the page, by that label."""
+    """DR-045: every control a stop's message names is on the page, by that label."""
     from gui.bridge import dashboard_review_changes
 
     page = {name: (STATIC_ROOT / name).read_text(encoding="utf-8") for name in ("index.html", "app.js", "diff.js")}
@@ -3327,7 +3327,7 @@ def test_a_stop_names_controls_the_page_has():
     # the run recorded a change...
     assert '${changes.length ? `<div class="receipt-actions"><button class="inline-button" type="button" data-open-diff="1" data-turn="${turn.index}">See the diff</button>' in page["app.js"]
     assert "} else if (target.dataset.openDiff) {\n    openDiff(" in page["app.js"]
-    # ...whose "Undo these changes" is shown only on the run the whole-run undo reverts (#102).
+    # ...whose "Undo these changes" is shown only on the run the whole-run undo reverts.
     assert 'id="diff-undo" type="button">Undo these changes</button>' in page["index.html"]
     assert "const latest = turn === undoTurn() || turn < 0;" in page["diff.js"]
     assert 'el("diff-undo").hidden = !latest;' in page["diff.js"]
@@ -3339,10 +3339,10 @@ def test_a_stop_names_controls_the_page_has():
 
 
 def test_a_stop_names_undo_only_when_the_stopped_run_is_the_one_it_reverts():
-    """DR-045 (#111 after #102), one case each: "Undo these changes" is named exactly when
-    one of the stopped run's changes is one undo could put back, which makes
-    `Session._turn_to_undo` pick the stopped run, the newest; "See the diff" when AutoSE kept
-    a copy of a change to show; neither when it kept none, and the message says why (c22)."""
+    """DR-045, one case each: "Undo these changes" is named exactly when one of the stopped
+    run's changes is one undo could put back, which makes `Session._turn_to_undo` pick the
+    stopped run, the newest; "See the diff" when AutoSE kept a copy of a change to show;
+    neither when it kept none, and the message says why (c22)."""
     from gui.bridge import dashboard_review_changes
 
     undo = dashboard_review_changes(_STOP_CASES["undo can put one back"])
@@ -3363,9 +3363,9 @@ def test_a_stop_names_undo_only_when_the_stopped_run_is_the_one_it_reverts():
 
 
 def test_a_stopped_run_undo_passes_over_does_not_name_the_undo_button(scripted, tmp_path, monkeypatch):
-    """DR-045 (#111 after #102), end to end: run 1 edits a small file; run 2 writes one
-    too large to keep and is stopped. Undo would go back to run 1, so the diff viewer does not
-    show "Undo these changes" on run 2, and run 2's message names neither control."""
+    """DR-045, end to end: run 1 edits a small file; run 2 writes one too large to keep and is
+    stopped. Undo would go back to run 1, so the diff viewer does not show "Undo these
+    changes" on run 2, and run 2's message names neither control."""
     import logic.session as session_module
     from logic.common.changes import ChangeJournal
 
@@ -3411,11 +3411,11 @@ def test_a_stopped_run_undo_passes_over_does_not_name_the_undo_button(scripted, 
 
 
 def test_a_stopped_run_whose_change_undo_never_can_put_back_names_only_the_diff(scripted, tmp_path):
-    """DR-045 (#111 after #102), end to end: a craft run writes notes.txt; while it waits on
-    approval for a command, notes.txt is changed on disk; the run writes it again and is
-    stopped. AutoSE kept both halves, so "See the diff" shows it, but undo never can put it back.
-    No run holds a change undo could, so #102's fallback makes this run `undo_turn`, and the
-    viewer shows "Undo these changes" on it; it would put nothing back, so it is not named."""
+    """DR-045, end to end: a craft run writes notes.txt; while it waits on approval for a command,
+    notes.txt is changed on disk; the run writes it again and is stopped. AutoSE kept both
+    halves, so "See the diff" shows it, but undo never can put it back. No run holds a change
+    undo could, so this run is `undo_turn`, and the viewer shows "Undo these
+    changes" on it; it would put nothing back, so it is not named."""
     plan = "The plan.\n\n## REQUIREMENTS STATUS\n- R1 [Not Started] — write notes"
     bridge = _bridge(
         scripted,
@@ -3445,9 +3445,9 @@ def test_a_stopped_run_whose_change_undo_never_can_put_back_names_only_the_diff(
 
 
 def test_a_stop_names_no_control_that_shows_only_an_icon_on_a_narrow_screen():
-    """DR-045 (#111 review): at 760px or narrower the session bar hides `.sb-label`, so its
-    Changes button shows only an icon. The stop's message must not send the person to "the
-    Changes button" there, and the controls it does name keep their words at that width."""
+    """DR-045: at 760px or narrower the session bar hides `.sb-label`, so its Changes button
+    shows only an icon. The stop's message must not send the person to "the Changes button"
+    there, and the controls it does name keep their words at that width."""
     import re
 
     from gui.bridge import dashboard_review_changes

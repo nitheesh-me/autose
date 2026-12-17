@@ -149,7 +149,7 @@ def test_harden_matches_the_model(arguments, hardened):
     assert repository._harden(arguments) == prefix + hardened
 
 
-# -- GHSA-hm4q-8m75-7h35: a bare repository at the workspace's top, and the global config ------
+# -- a bare repository at the workspace's top, and the global config --------------------------
 
 
 @pytest.fixture

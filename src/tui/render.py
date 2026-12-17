@@ -568,7 +568,7 @@ def loopback_notice(data: dict) -> RenderableType:
     line = Text()
     line.append(f"  ↻ back to {data.get('target', '?')}", style=THEME.warning)
     line.append(
-        # DR-030 (#86): an unlimited cap arrives as `None`; say so in words.
+        # DR-030: an unlimited cap arrives as `None`; say so in words.
         f"  (attempt {data.get('iteration', 0)} of {describe_limit(data.get('cap'))})",
         style=THEME.muted,
     )
@@ -593,8 +593,8 @@ def changes_summary(
     one worth reading before moving on.
 
     *undo_note* replaces the closing hint when ``/undo`` would not revert
-    these changes (#102): a run whose changes can never be put back is
-    passed over, so pointing at ``/undo`` there would undo an earlier run.
+    these changes: a run whose changes can never be put back is passed
+    over, so pointing at ``/undo`` there would undo an earlier run.
     """
     table = Table(border_style=THEME.rule, box=None, show_header=False, padding=(0, 1))
     table.add_column("", width=2)
@@ -633,7 +633,7 @@ def changes_summary(
 def undo_note(
     changes: tuple[FileChange, ...], *, index: int, undo_turn: int | None
 ) -> str | None:
-    """The hint under run *index*'s changes when ``/undo`` would not revert them (#102).
+    """The hint under run *index*'s changes when ``/undo`` would not revert them.
 
     None when it would. When ``/undo`` passes the run over, every change of
     it is one undo can never put back, so the hint says so and names the run
@@ -712,7 +712,7 @@ def revert_report(report: RevertReport) -> RenderableType:
     """What an undo restored, and what it deliberately would not touch."""
     lines: list[RenderableType] = []
     # Newer runs a whole-run undo went past, since none of their changes can
-    # ever be put back (DR-024, #102); listed first, as they are the newest.
+    # ever be put back (DR-024); listed first, as they are the newest.
     for path, reason in report.passed_over:
         line = Text()
         line.append(f"  {THEME.fail_glyph} ", style=THEME.warning)
@@ -770,7 +770,7 @@ def session_table(records: tuple[SessionRecord, ...], *, current: str = "") -> R
         table.add_row(
             Text(marker, style=THEME.success),
             # Text, not str: a str cell is Rich markup, and a hand-edited
-            # "[/x]" in an id or model would raise and hide every row (#11).
+            # "[/x]" in an id or model would raise and hide every row.
             Text(record.id),
             _ago(record.updated_at),
             str(len(record.turns)),
@@ -870,12 +870,12 @@ def outcome_panel(
     *after_discarded* says the last text on screen was then marked as
     discarded (DR-039) and nothing followed it, so the text directly above is
     not the answer. The kept answer is printed in the panel instead, since
-    "the text before it" could be another discarded reply (#110).
+    "the text before it" could be another discarded reply.
 
     A stop can leave text on screen and an empty *message*: the round it cut
     short is not kept (DR-030), and in a one-round reply nothing else was.
     The panel still points at what is above rather than saying nothing was
-    shown (#150).
+    shown.
     """
     text = message.strip()
     if already_shown and (text or stop_reason == "cancelled"):

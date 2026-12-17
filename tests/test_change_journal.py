@@ -100,7 +100,7 @@ def test_a_path_escaping_the_workspace_is_never_journalled(journal, workspace):
 
 
 def test_the_tracked_file_count_is_bounded(workspace):
-    """Past the cap no content is held, but every file is still reported (DR-024, #51)."""
+    """Past the cap no content is held, but every file is still reported (DR-024)."""
     journal = ChangeJournal(workspace, max_tracked_files=2)
     handler = journal.observe(write_file, tool="write_file")
 
@@ -117,7 +117,7 @@ def test_the_tracked_file_count_is_bounded(workspace):
 
 
 def test_undo_past_the_file_cap_is_not_complete(workspace):
-    """#51: the file past the cap keeps the run's bytes, and undo says so."""
+    """the file past the cap keeps the run's bytes, and undo says so."""
     for name in ("a.py", "b.py"):
         (workspace.root / name).write_text("old\n", encoding="utf-8")
     journal = ChangeJournal(workspace, max_tracked_files=1)
@@ -231,7 +231,7 @@ def _big(workspace, name: str, content: bytes) -> None:
 
 
 def test_an_edit_past_the_snapshot_cap_is_still_an_edit(workspace):
-    """#101: neither side is held, but the fingerprints say the file existed."""
+    """neither side is held, but the fingerprints say the file existed."""
     journal = ChangeJournal(workspace, max_snapshot_bytes=8)
     _big(workspace, "big.txt", b"ABCDEFGHIJ")
     journal.observe(write_file, tool="write_file")("big.txt", "0123456789", workspace=workspace)
@@ -270,7 +270,7 @@ def test_a_write_past_the_snapshot_cap_that_changes_nothing_is_not_a_change(work
 
 @pytest.mark.parametrize("original", [b"ABCDEFGHIJ", b"small", None])
 def test_a_file_past_the_snapshot_cap_put_back_leaves_no_change(workspace, original):
-    """#50, DR-024: edited away and back, held or not, the net effect is nothing."""
+    """DR-024: edited away and back, held or not, the net effect is nothing."""
     journal = ChangeJournal(workspace, max_snapshot_bytes=8)
     if original is not None:
         _big(workspace, "f.txt", original)
@@ -299,7 +299,7 @@ def test_a_file_past_the_snapshot_cap_not_put_back_stays(workspace):
 
 
 def test_a_file_past_the_file_cap_keeps_its_kind(workspace):
-    """#101: a file past the 500-files cap holds no content but still knows its kind."""
+    """a file past the 500-files cap holds no content but still knows its kind."""
     (workspace.root / "b.py").write_text("old\n", encoding="utf-8")
     (workspace.root / "c.py").write_text("old\n", encoding="utf-8")
     journal = ChangeJournal(workspace, max_tracked_files=1)
@@ -411,7 +411,7 @@ def test_undo_refuses_a_file_that_changed_since_autose_wrote_it(journal, workspa
 
 
 def test_undo_leaves_alone_a_file_edited_between_two_autose_writes(journal, workspace):
-    """DR-024, #14: an edit made mid-turn is not erased by undoing the turn.
+    """DR-024: an edit made mid-turn is not erased by undoing the turn.
 
     The journal holds one change per file, from the turn's start to its last
     write. If someone edits the file between two of AutoSE's writes, putting
@@ -576,9 +576,9 @@ def test_tracking_composes_over_a_handler_rather_than_replacing_it(workspace):
 def test_a_3_mib_file_written_back_unchanged_is_no_change_for_execute_or_the_journal(
     workspace, same
 ):
-    """#162: past the 2 MiB snapshot cap, Execute's accounting (`on_change`) and the journal
-    agree. A file written back byte for byte is an accepted write but no change in either; a
-    file whose last byte changed is a change in both."""
+    """past the 2 MiB snapshot cap, Execute's accounting (`on_change`) and the journal agree. A
+    file written back byte for byte is an accepted write but no change in either; a file
+    whose last byte changed is a change in both."""
     big = b"a" * (3 * 1024 * 1024)
     target = workspace.root / "data.bin"
     target.write_bytes(big)

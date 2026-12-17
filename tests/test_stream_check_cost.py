@@ -2,9 +2,9 @@ r"""The runaway check (DR-084) costs the same per chunk however long the reply.
 
 `_RepetitionCheck.repeating` runs after every streamed chunk. It used to build the list of every
 part written so far and sum their lengths each time, and to join the whole reply for each check
-that was due, so a reply of `n` chunks cost time quadratic in `n` (GHSA-8jv9-hgv7-c8wm). It now
-keeps a running count, the last characters of each part, and, in order, only the parts that
-can still reach the window, so a check never walks every tool call the reply opened.
+that was due, so a reply of `n` chunks cost time quadratic in `n`. It now keeps a running count,
+the last characters of each part, and, in order, only the parts that can still reach the window,
+so a check never walks every tool call the reply opened.
 
 The differential tests drive the readers and a copy of the old code with the same chunks and
 check that they stop at the same chunk with the same sample, and assemble the same result. The
@@ -221,7 +221,7 @@ def test_the_native_check_stops_where_the_old_one_did(chunks):
 @given(_sse_chunks())
 def test_the_assembled_reply_is_unchanged(chunks):
     """Content and each call's arguments, joined once at the end, are what was sent. Every
-    call is kept, one with no name too (#23)."""
+    call is kept, one with no name too."""
     accumulator = oc._StreamAccumulator()
     old = _OldSse()
     for chunk in chunks:
@@ -414,7 +414,7 @@ def test_the_brace_scan_finds_what_the_pattern_found(text):
     assert candidates == expected
 
 
-# -- The control-token filter (#24), as it was before: it copied the rest of the delta per marker --
+# -- The control-token filter, as it was before: it copied the rest of the delta per marker --
 
 
 class _OldControlTokenFilter:

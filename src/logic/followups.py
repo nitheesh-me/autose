@@ -223,7 +223,7 @@ def _after_changes(turn: Turn) -> Iterator[FollowUp]:
             yield FollowUp(f"Add tests for {_name(main)}", f"Add tests for {main}.")
         if tests or (main and _is_code(main)):
             yield FollowUp("Run the tests", "Run the tests and tell me if anything fails.")
-    # A run that changed only tests is explained by its first test file (#56),
+    # A run that changed only tests is explained by its first test file,
     # leaving decision records out as `sources` does.
     explained = main or next((path for path in tests if not _RECORD_NUMBER.search(path)), "")
     if explained:

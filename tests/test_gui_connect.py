@@ -156,7 +156,7 @@ def test_a_stored_key_is_never_sent_to_another_server(setup, keyed, open_server)
 def test_a_malformed_key_is_refused_before_the_server_is_asked(
     setup, open_server, typed, message
 ):
-    """#157: a typed key the credentials file would refuse never reaches the server."""
+    """a typed key the credentials file would refuse never reaches the server."""
     with pytest.raises(BridgeError, match=message):
         setup["bridge"].connect(open_server.url, api_key=typed)
     assert open_server.seen == []
@@ -165,6 +165,6 @@ def test_a_malformed_key_is_refused_before_the_server_is_asked(
 
 
 def test_a_typed_key_is_still_sent_with_the_probe(setup, keyed):
-    """#157 checks the key first; a well-formed one is probed with as before."""
+    """The key is checked first; a well-formed one is sent with the probe as before."""
     setup["bridge"].connect(keyed.url, api_key=f"  {_KEY} ")
     assert keyed.seen[0] == f"Bearer {_KEY}"

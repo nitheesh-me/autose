@@ -131,7 +131,7 @@ def test_the_workspace_root_can_be_configured_or_overridden(tmp_path, monkeypatc
 def test_auto_approval_must_name_who_opted_in(tmp_path):
     """DR-012: an auto-approved call stays attributable."""
     # The run directory is the workspace here, and a file in the workspace
-    # cannot grant at all (GHSA-v27j-fmjv-gc5w), so the workspace is elsewhere.
+    # cannot grant at all, so the workspace is elsewhere.
     elsewhere = tmp_path / "workspace"
     with pytest.raises(ConfigurationError, match="authorized_by"):
         load_config(_write(tmp_path, "approval:\n  auto_approve: true\n"), workspace_root=elsewhere)
@@ -276,7 +276,7 @@ def test_stream_defaults_to_true():
     ],
 )
 def test_a_badly_typed_tuning_value_is_refused_naming_section_and_key(section, key, value):
-    """#45: refused with `ConfigurationError`, never coerced into something else."""
+    """refused with `ConfigurationError`, never coerced into something else."""
     from logic.tuning import Tuning
 
     with pytest.raises(ConfigurationError, match=rf"'tuning\.{section}\.{key}' must be a"):
@@ -297,7 +297,7 @@ def test_a_badly_typed_tuning_value_is_refused_naming_section_and_key(section, k
     ],
 )
 def test_a_well_typed_tuning_value_is_kept(section, key, value, expected):
-    """#45 keeps what was right: a whole float or a number written as text still converts,
+    """A whole float or a number written as text still converts,
     and an empty string field (`reasoning_effort:`) is "", which turns it off."""
     from logic.tuning import Tuning
 

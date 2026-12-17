@@ -260,12 +260,12 @@ def list_files(
 #: on a line of letters that ends in anything else takes time that doubles
 #: with each letter, and ``re`` holds the GIL while it runs. Run in the
 #: agent's process, one such line froze every thread (the dashboard's server,
-#: and with it its Stop button, included) until the match ended, hours later
-#: (GHSA-p6jh-83vx-6xxf). So the lines are matched in a child process, which
-#: reports after every file and every `_PROGRESS_LINES` lines, and is killed
-#: when it has been silent this long: a line, or a run of `_PROGRESS_LINES`
-#: lines, taking seconds to match is a pattern that backtracks, while a large
-#: repository keeps making progress.
+#: and with it its Stop button, included) until the match ended, hours later.
+#: So the lines are matched in a child process, which reports after every
+#: file and every `_PROGRESS_LINES` lines, and is killed when it has been
+#: silent this long: a line, or a run of `_PROGRESS_LINES` lines, taking
+#: seconds to match is a pattern that backtracks, while a large repository
+#: keeps making progress.
 SEARCH_STALL_SECONDS = 5.0
 #: The longest one search may take however it progresses: a pattern that
 #: takes just under the stall limit on a line in each of many files.
@@ -373,9 +373,9 @@ def _match_in_child(
     """Match *pattern* against the lines of *paths* in a child process.
 
     The files are read here, with *read* (`read_inside`, which keeps the
-    reading inside the workspace, GHSA-3pfj-322f-pvrm), and their text is
-    handed to the child one file per line: the child opens nothing itself.
-    A file *read* refuses is skipped.
+    reading inside the workspace), and their text is handed to the child
+    one file per line: the child opens nothing itself. A file *read*
+    refuses is skipped.
 
     Returns the matches found, as ``(path index, line number, line)``, and
     how the search ended: ``"done"``, ``"timeout"`` (silent for
@@ -563,9 +563,8 @@ def _links_into(path: Path, settings: SettingsFolder) -> bool:
     """Whether *path* is a link to a file in AutoSE's settings folder.
 
     The walk does not enter linked folders and skips the settings folder
-    itself, so only a file that is a link can lead there
-    (GHSA-j48c-cpmp-pwxc). A link that cannot be resolved (a loop) is left to
-    the read, which skips it as before.
+    itself, so only a file that is a link can lead there. A link that cannot
+    be resolved (a loop) is left to the read, which skips it as before.
     """
     if not path.is_symlink():
         return False
@@ -625,7 +624,7 @@ def write_file(
     # LF into CRLF, unlike edit_file, which preserves line endings.
     if append:
         # Not parse-checked, even as the first part of a new file: a file
-        # written in parts is incomplete until the last one (DR-085, #72).
+        # written in parts is incomplete until the last one (DR-085).
         with target.open("a", encoding="utf-8", newline="") as handle:
             handle.write(content)
         total = len(target.read_text(encoding="utf-8").splitlines())
@@ -654,16 +653,15 @@ def read_inside(
 ) -> str | None:
     """*path*'s text, or None when it is not a regular file inside the workspace.
 
-    A walk does not enter a linked folder, but it does list a linked file:
-    one whose target is outside is not read (GHSA-3pfj-322f-pvrm). The path
-    is resolved and checked, then opened without following a link (and
-    without waiting on a pipe). What decides is the opened file itself:
-    where the system says the descriptor is (`/proc/self/fd`, or
-    `F_GETPATH`) must lie inside the workspace, so no link swapped in for
-    the file or a folder above it, at any point, can be read (tested on
-    Linux; macOS's `F_GETPATH` is not exercised here). Where the system
-    cannot say, the path is resolved and checked again and must name the
-    opened file, which covers one swap. Newlines are read as `read_text` reads them. With
+    A walk does not enter a linked folder, but it does list a linked file: one whose
+    target is outside is not read. The path is resolved and checked, then opened without
+    following a link (and without waiting on a pipe). What decides is the opened file
+    itself: where the system says the descriptor is (`/proc/self/fd`, or `F_GETPATH`)
+    must lie inside the workspace, so no link swapped in for the file or a folder above
+    it, at any point, can be read (tested on Linux; macOS's `F_GETPATH` is not exercised
+    here). Where the system cannot say, the path is resolved and checked again and must
+    name the opened file, which covers one swap. Newlines are read as `read_text` reads
+    them. With
     *limit*, a larger file is not read; with *strict*, text that is not
     UTF-8 is not read either.
     """

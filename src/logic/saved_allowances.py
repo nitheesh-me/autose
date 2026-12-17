@@ -113,8 +113,7 @@ class AllowanceFile:
         it. The file is then one the agent can write with `write_file` (not
         gated by default, DR-024), so it would decide what runs unasked, and
         the key that seals session rules could be read. DR-057: the rules live
-        "never in the workspace", so in that layout there are none
-        (GHSA-j48c-cpmp-pwxc).
+        "never in the workspace", so in that layout there are none.
         """
         workspace = Path(self._workspace)
         try:

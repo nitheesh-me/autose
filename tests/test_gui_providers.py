@@ -550,8 +550,8 @@ def test_a_session_opened_after_a_hand_edit_follows_the_file(tmp_path, world):
 def test_a_removed_key_leaves_the_default_on_the_same_autose_api_key(
     tmp_path, world, monkeypatch
 ):
-    """#49: `AUTOSE_API_KEY` holds the very key saved in Settings. Removing the
-    saved one leaves the default and its session on the variable's key."""
+    """`AUTOSE_API_KEY` holds the very key saved in Settings. Removing the saved
+    one leaves the default and its session on the variable's key."""
     CredentialStore().save("ollama-cloud", _KEY)
     monkeypatch.setenv("AUTOSE_API_KEY", _KEY)
     path = tmp_path / "c.yaml"
@@ -569,9 +569,9 @@ def test_a_removed_key_leaves_the_default_on_the_same_autose_api_key(
 def test_autose_api_key_never_follows_the_default_to_another_provider(
     tmp_path, world, monkeypatch
 ):
-    """#49: `AUTOSE_API_KEY` was for the provider configured at start-up. After
-    the default moves to Ollama Cloud, removing its saved key leaves it with
-    none, even when the two keys are the same."""
+    """`AUTOSE_API_KEY` was for the provider configured at start-up. After the
+    default moves to Ollama Cloud, removing its saved key leaves it with none,
+    even when the two keys are the same."""
     monkeypatch.setenv("AUTOSE_API_KEY", _KEY)
     path = tmp_path / "c.yaml"
     path.write_text("inference:\n  provider: test-settings\n  model: local-model\n")
@@ -588,7 +588,7 @@ def test_autose_api_key_never_follows_the_default_to_another_provider(
 def test_a_reload_keeps_the_start_up_record_of_keys_from_elsewhere(
     tmp_path, world, monkeypatch
 ):
-    """#49: which provider a key from elsewhere is for is decided at start-up;
+    """which provider a key from elsewhere is for is decided at start-up;
     re-reading the configuration does not change it."""
     monkeypatch.setenv("AUTOSE_API_KEY", _KEY)
     path = tmp_path / "c.yaml"
@@ -610,8 +610,8 @@ def test_a_reload_keeps_the_start_up_record_of_keys_from_elsewhere(
 def test_a_reload_takes_the_legacy_key_as_the_file_now_has_it(
     tmp_path, world, monkeypatch, line
 ):
-    """#49: after a reload, a removed stored key falls back to the legacy key the
-    file holds now, not to one deleted or replaced since start-up."""
+    """after a reload, a removed stored key falls back to the legacy key the file
+    holds now, not to one deleted or replaced since start-up."""
     monkeypatch.delenv("AUTOSE_API_KEY", raising=False)
     CredentialStore().save("ollama-cloud", _KEY)
     path = tmp_path / "c.yaml"
@@ -704,26 +704,26 @@ def _key_row(tmp_path, monkeypatch, *, env: str = "", legacy: str = "", stored: 
 
 
 def test_a_key_from_autose_api_key_says_environment(tmp_path, world, monkeypatch):
-    """#158: no config key and nothing saved, so the key is the variable's."""
+    """no config key and nothing saved, so the key is the variable's."""
     row = _key_row(tmp_path, monkeypatch, env="sk-test-000-env-abcd")
     assert (row["has_key"], row["masked_key"], row["key_source"]) == (True, "••••abcd", "environment")
 
 
 def test_a_legacy_config_key_still_says_config(tmp_path, world, monkeypatch):
-    """#158 changes only `AUTOSE_API_KEY`'s label; a legacy key is still `config`."""
+    """Only `AUTOSE_API_KEY`'s key is labelled `environment`; a legacy key is still `config`."""
     row = _key_row(tmp_path, monkeypatch, legacy="sk-test-000-cfg-wxyz")
     assert (row["masked_key"], row["key_source"]) == ("••••wxyz", "config")
 
 
 def test_a_saved_key_still_says_stored(tmp_path, world, monkeypatch):
-    """A saved key with nothing overriding it is labelled `stored`, as before (#158, #183)."""
+    """A saved key with nothing overriding it is labelled `stored`, as before."""
     row = _key_row(tmp_path, monkeypatch, stored=_KEY)
     assert (row["masked_key"], row["key_source"], row["saved_key"]) == ("••••wxyz", "stored", "")
 
 
 def test_the_card_shows_autose_api_key_over_a_saved_key(tmp_path, world, monkeypatch):
-    """#183 (option 2 of #185): start-up uses `AUTOSE_API_KEY` (DR-036), so the card shows
-    it, labelled `environment`, and the overridden saved key's tail beside it."""
+    """start-up uses `AUTOSE_API_KEY` (DR-036), so the card shows it, labelled `environment`,
+    and the overridden saved key's tail beside it."""
     row = _key_row(tmp_path, monkeypatch, env="sk-test-000-env-abcd", stored=_KEY)
     assert (row["masked_key"], row["key_source"], row["saved_key"]) == (
         "••••abcd", "environment", "••••wxyz")
@@ -731,7 +731,7 @@ def test_the_card_shows_autose_api_key_over_a_saved_key(tmp_path, world, monkeyp
 
 
 def test_the_same_key_saved_and_in_the_variable_is_still_removable(tmp_path, world, monkeypatch):
-    """#183: the variable's key is shown; the saved copy is still listed, so Remove stays."""
+    """the variable's key is shown; the saved copy is still listed, so Remove stays."""
     row = _key_row(tmp_path, monkeypatch, env=_KEY, stored=_KEY)
     assert (row["masked_key"], row["key_source"], row["saved_key"], row["saved_is_shown"]) == (
         "••••wxyz", "environment", "••••wxyz", True)
@@ -740,16 +740,16 @@ def test_the_same_key_saved_and_in_the_variable_is_still_removable(tmp_path, wor
 def test_a_different_saved_key_with_the_same_tail_is_not_called_the_same(
     tmp_path, world, monkeypatch
 ):
-    """Review of #186: whether the saved key is the one shown is decided on the keys, not on
-    their masked tails."""
+    """Whether the saved key is the one shown is decided on the keys, not on their masked
+    tails."""
     row = _key_row(tmp_path, monkeypatch, env="sk-test-000-env-wxyz", stored=_KEY)
     assert (row["masked_key"], row["saved_key"], row["saved_is_shown"]) == (
         "••••wxyz", "••••wxyz", False)
 
 
 def test_a_key_edited_in_the_file_is_shown_at_once(tmp_path, world, monkeypatch):
-    """Review of #186 (DR-058): a key written to the file outside the dashboard is the key in
-    use from now on, and the card shows it without waiting for a turn."""
+    """DR-058: a key written to the file outside the dashboard is the key in use from now on,
+    and the card shows it without waiting for a turn."""
     monkeypatch.delenv("AUTOSE_API_KEY", raising=False)
     monkeypatch.delenv("OLLAMA_API_KEY", raising=False)
     CredentialStore().save("ollama-cloud", _KEY)
@@ -775,8 +775,8 @@ def _cloud_row(payload: dict) -> dict:
 
 
 def test_removing_the_overridden_saved_key_changes_only_the_file(tmp_path, world, monkeypatch):
-    """#183: Remove beside the overridden saved key does what it did: the entry goes, and the
-    default keeps the variable's key, so the card shows no saved key any more."""
+    """Remove beside the overridden saved key does what it did: the entry goes, and the default
+    keeps the variable's key, so the card shows no saved key any more."""
     bridge = _overridden_bridge(tmp_path, monkeypatch)
     row = _cloud_row(bridge.delete_key("ollama-cloud"))
     assert (row["masked_key"], row["key_source"], row["saved_key"]) == (
@@ -786,8 +786,8 @@ def test_removing_the_overridden_saved_key_changes_only_the_file(tmp_path, world
 
 
 def test_a_key_saved_after_start_up_is_the_key_in_use(tmp_path, world, monkeypatch):
-    """#183: a key saved from the dashboard replaces the variable's for the default (DR-058),
-    so the card shows it as `stored`, with no overridden line."""
+    """a key saved from the dashboard replaces the variable's for the default (DR-058), so the
+    card shows it as `stored`, with no overridden line."""
     bridge = _overridden_bridge(tmp_path, monkeypatch)
     row = _cloud_row(bridge.save_key("ollama-cloud", _ROTATED))
     assert (row["masked_key"], row["key_source"], row["saved_key"]) == (
@@ -806,8 +806,8 @@ process.stdout.write(vm.runInContext("providerCardMarkup", context)(connection, 
 
 
 def test_the_card_offers_remove_beside_an_overridden_saved_key():
-    """#183 in the page: the chip shows the key in use, a line names the saved key, and Remove
-    sits beside that line."""
+    """In the page: the chip shows the key in use, a line names the saved key, and Remove sits
+    beside that line."""
     import shutil
     import subprocess
 
@@ -836,8 +836,8 @@ def test_the_card_offers_remove_beside_an_overridden_saved_key():
 
 
 def test_a_bad_hand_edited_key_refuses_only_its_own_sessions_turns(world):
-    """Review of #171: a stored key no header can carry stops the session on that
-    provider, never a turn on a session that does not use it."""
+    """A stored key no header can carry stops the session on that provider, never a
+    turn on a session that does not use it."""
     import yaml
 
     bridge: SessionBridge = world["bridge"]
@@ -862,7 +862,7 @@ def test_a_bad_hand_edited_key_refuses_only_its_own_sessions_turns(world):
 
 
 def test_a_new_session_never_starts_on_a_key_replaced_by_an_unusable_one(tmp_path, world):
-    """Review of #171 (DR-058: a new session never starts on a key that was replaced): the
+    """DR-058, a new session never starts on a key that was replaced: the
     default's key edited by hand to one no header can carry leaves the default with none,
     so a new session's turn is refused instead of running on the old key."""
     import yaml

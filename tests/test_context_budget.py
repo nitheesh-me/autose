@@ -368,7 +368,7 @@ def test_a_clamped_bound_keeps_the_store_and_the_tighter_cap():
     assert bound.clamped(None) is bound
 
 
-# -- a follow-up in a session: history in front, this call's rounds after (#10) --
+# -- a follow-up in a session: history in front, this call's rounds after --
 
 
 class _Chars:
@@ -406,8 +406,8 @@ def _budget(limit: int) -> ContextBudget:
 
 
 def test_a_follow_up_keeps_its_newest_round_and_drops_session_history_first():
-    """#10: the request is the current one; history in front of it goes first when the
-    rounds do not all fit and the history does not fit beside them."""
+    """the request is the current one; history in front of it goes first when the rounds
+    do not all fit and the history does not fit beside them."""
     kept = _contents(_budget(2500).prepare(_follow_up(), request_index=3).messages)
     assert kept[0] == "sys"
     assert kept[1].startswith("[Earlier session context")  # the omission notice
@@ -417,8 +417,8 @@ def test_a_follow_up_keeps_its_newest_round_and_drops_session_history_first():
 
 
 def test_a_round_too_big_to_keep_leaves_room_for_history():
-    """#81 (decided in #141): the huge round stops this call's rounds, and the history in
-    front of the request still fills what is left, newest exchange first."""
+    """the huge round stops this call's rounds, and the history in front of the request
+    still fills what is left, newest exchange first."""
     kept = _contents(_budget(4000).prepare(_follow_up(), request_index=3).messages)
     assert kept[0] == "sys"
     assert kept[1].startswith("old question") and kept[2].startswith("old answer")
@@ -429,8 +429,8 @@ def test_a_round_too_big_to_keep_leaves_room_for_history():
     assert not any("x" * 100 in k for k in kept)
 
 
-def test_the_issue_81_reproduction():
-    """The reproduction in #81: 1 token per character, a 400-token budget."""
+def test_session_history_fills_what_this_call_leaves():
+    """1 token per character, a 400-token budget: session history fills what this call leaves."""
 
     class Chars(ContextBudget):
         def estimate(self, messages):
@@ -501,7 +501,7 @@ def test_a_fit_with_a_gap_does_not_seed_the_window_cache():
 
 
 def test_an_unbroken_cut_still_seeds_the_window_cache():
-    """Without a gap, the cache is set as before (#10)."""
+    """Without a gap, the cache is set as before."""
     budget = _budget(2500)
     budget.prepare(_follow_up(), request_index=3)
     assert budget._window_start is not None
@@ -554,7 +554,7 @@ def test_without_a_request_index_the_first_user_turn_is_still_the_request():
 
 def test_without_a_window_the_round_cap_never_drops_the_request():
     """No declared window: `_prune_rounds` keeps the newest rounds, but the
-    request and the latest user turn are pinned as `_fit` pins them (#10)."""
+    request and the latest user turn are pinned as `_fit` pins them."""
     history = [
         {"role": "user", "content": "old question"},
         {"role": "assistant", "content": "old answer"},

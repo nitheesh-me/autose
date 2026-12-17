@@ -369,7 +369,7 @@ def _diff(app: App, argument: str) -> bool:
 
 
 def _undo(app: App, argument: str) -> bool:
-    """Put the workspace back as it was before the last turn undo can put back (#102)."""
+    """Put the workspace back as it was before the last turn undo can put back."""
     report = app.session.undo_last_change()
     if report is None:
         app.console.print(Text("  there is nothing to undo", style=THEME.muted))
@@ -386,7 +386,7 @@ def _undo(app: App, argument: str) -> bool:
         )
     if len(edited) < len(report.skipped):
         # Left alone for another reason, such as a file AutoSE did not keep
-        # for undo (too large, or past the file cap, #51). As far as AutoSE
+        # for undo (too large, or past the file cap). As far as AutoSE
         # knows it was not edited since, so saying so could send the person
         # looking for an edit that never happened.
         app.console.print(
@@ -439,8 +439,8 @@ def _changes(app: App, argument: str) -> bool:
             Text("  nothing has been changed in this session", style=THEME.muted)
         )
         return True
-    # #102: the list spans every run, and /undo reverts only one of them; when
-    # every change of that run can never be undone, /undo puts nothing back.
+    # the list spans every run, and /undo reverts only one of them; when every
+    # change of that run can never be undone, /undo puts nothing back.
     target = app.session.undo_turn
     note = None
     if target is not None:

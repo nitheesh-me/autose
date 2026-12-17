@@ -20,11 +20,11 @@ def workspace(tmp_path) -> Workspace:
 def commands_run_in_a_sandbox(monkeypatch):
     """Standing allowances as on a machine with a working sandbox (DR-086).
 
-    Without one, no allowance covers a ``run_command`` call (DR-048, amended for
-    GHSA-29vr-ww96-qrqg), so every test of what an allowance covers would pass
-    or fail by whether bubblewrap works where the suite runs (CI runs macOS and
-    Windows too). The tests of the case without a sandbox take the
-    ``without_a_sandbox`` fixture, which makes the real check see none.
+    Without one, no allowance covers a ``run_command`` call (DR-048), so every
+    test of what an allowance covers would pass or fail by whether bubblewrap
+    works where the suite runs (CI runs macOS and Windows too). The tests of the
+    case without a sandbox take the ``without_a_sandbox`` fixture, which makes
+    the real check see none.
     """
     from logic.common import allowances
 

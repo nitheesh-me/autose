@@ -47,10 +47,10 @@ __all__ = [
 #: needs a bound is the small local one this cap was sized for.
 DEFAULT_MAX_TOOL_OUTPUT_CHARS = 4000
 
-#: The smallest limit used (DR-011, DR-021, decision #170): a smaller one is
-#: raised to it, as `count_limit` raises other counts below 1 to 1. The longest
-#: notice (about 200 characters with a saved path) and its blank lines leave room
-#: for the beginning and the end of the result, within the limit.
+#: The smallest limit used (DR-011, DR-021): a smaller one is raised to it, as
+#: `count_limit` raises other counts below 1 to 1. The longest notice (about 200
+#: characters with a saved path) and its blank lines leave room for the beginning
+#: and the end of the result, within the limit.
 MIN_TOOL_OUTPUT_CHARS = 300
 
 #: Workspace-relative home for preserved output. Kept under ``.autose`` so a
@@ -248,7 +248,7 @@ class BoundedToolOutput:
         separator = 4  # two blank-line separators around the marker
         # At or above the floor the notice leaves room, and the preview is the
         # limit long. Should a notice ever leave none, the first and the last
-        # character are still shown, past the limit (DR-011, #57).
+        # character are still shown, past the limit (DR-011).
         budget = max(2, self._max_chars - len(marker) - separator)
         head_size = (budget + 1) // 2
         tail_size = budget - head_size

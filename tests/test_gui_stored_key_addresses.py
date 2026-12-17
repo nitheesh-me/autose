@@ -1,5 +1,4 @@
-"""The dashboard sends no stored key to an address a workspace file chose
-(GHSA-c5j5-hcg8-fwqh, review round 3).
+"""The dashboard sends no stored key to an address a workspace file chose.
 
 Three ways it used to: the provider list probing the default's address with
 the stored key, a switch away from the default provider and back attaching it,
@@ -101,9 +100,9 @@ def test_a_key_saved_later_does_not_go_to_their_address(world, stored_first):
 
 
 def test_make_default_does_not_save_their_address_as_the_users(world, tmp_path):
-    """Review round 4: "Make default" on the provider in use copied the
-    repository's address into the user's own file, whose address then gets the
-    key on every later start."""
+    """: "Make default" on the provider in use copied the repository's address
+    into the user's own file, whose address then gets the key on every later
+    start."""
     from gui.bridge import BridgeError
 
     CredentialStore().save("openai-compatible", STORED)
@@ -118,8 +117,8 @@ def test_make_default_does_not_save_their_address_as_the_users(world, tmp_path):
 
 
 def test_a_planted_records_address_keeps_no_key_saved_later(tmp_path, monkeypatch):
-    """Review round 3's record pin: a planted record followed with nothing
-    stored does not pick up a key saved afterwards."""
+    """'s record pin: a planted record followed with nothing stored does not
+    pick up a key saved afterwards."""
     from logic import session as session_module
     from logic.common.workspace import Workspace
     from logic.inference.catalog import ModelInfo
@@ -148,8 +147,8 @@ def test_a_planted_records_address_keeps_no_key_saved_later(tmp_path, monkeypatc
 
 
 def test_connect_does_not_save_their_address_as_the_users(world, tmp_path, monkeypatch):
-    """Review round 5: the connect form, filled in with the repository's
-    address, saved it as the user's own server and dropped the withholding."""
+    """: the connect form, filled in with the repository's address, saved it as
+    the user's own server and dropped the withholding."""
     from gui.bridge import BridgeError
 
     CredentialStore().save("openai-compatible", STORED)

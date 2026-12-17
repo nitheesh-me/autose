@@ -173,7 +173,7 @@ def test_a_change_to_a_document_is_explained_but_not_tested():
     ("test_ops.py", "docs/DecisionRecords/DR-090-x.md"),
 ])
 def test_a_run_that_changed_only_tests_is_offered_an_explanation(stop_reason, paths):
-    """#56: "Explain what you changed in <file>" whatever the ending, tests included."""
+    """"Explain what you changed in <file>" whatever the ending, tests included."""
     turn = _turn(stop_reason=stop_reason, changes=tuple(_change(p) for p in paths))
     first_test = next(p for p in paths if "test" in p)
     explain = [item for item in suggest_follow_ups(turn)
@@ -185,7 +185,7 @@ def test_a_run_that_changed_only_tests_is_offered_an_explanation(stop_reason, pa
 @pytest.mark.parametrize("path", ["spec/claims/DR-004.toml", "docs/specs/DR-090-x.md",
                                   "tests/DR-12-notes.md"])
 def test_a_decision_record_in_a_test_folder_is_not_explained(path):
-    """As before #56, a run that changed only decision records gets no explanation."""
+    """A run that changed only decision records gets no explanation."""
     labels = _labels(_turn(changes=(_change(path),)))
     assert not any(label.startswith("Explain") for label in labels)
 

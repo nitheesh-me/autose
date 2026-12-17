@@ -131,7 +131,7 @@ def _context_advisories(
     """Report every model being served in less room than it supports (DR-022).
 
     *floor* is the configured one a turn is refused below
-    (`ContextTuning.usable_floor`), so the advice and the refusal agree (#180).
+    (`ContextTuning.usable_floor`), so the advice and the refusal agree.
 
     Reported per runtime rather than per model: the cap is a property of how
     the runtime was started, so naming each affected model separately would

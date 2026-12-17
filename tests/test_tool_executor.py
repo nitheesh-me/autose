@@ -116,8 +116,8 @@ def test_approval_is_requested_before_the_tool_is_dispatched(workspace):
 
 
 def test_a_handler_that_started_nothing_is_marked_so(workspace):
-    """`run_command` refusing a missing `cwd` started nothing (#121); a command that
-    ran and failed did start. Both read as plain text to the model."""
+    """`run_command` refusing a missing `cwd` started nothing; a command that ran and
+    failed did start. Both read as plain text to the model."""
     executor = _executor(workspace, names=("run_command",),
                          approval_gate=RecordingApprovalGate(default=True))
 
@@ -140,8 +140,8 @@ def test_a_call_that_was_not_executed_did_not_start(workspace):
 
 
 def test_arguments_that_do_not_fit_the_handler_started_nothing(workspace):
-    """A misnamed argument never reaches the handler (#121); a `TypeError` raised
-    inside the handler comes from a call that did start."""
+    """A misnamed argument never reaches the handler; a `TypeError` raised inside
+    the handler comes from a call that did start."""
 
     def breaks_inside(*, workspace) -> str:
         raise TypeError("inside")
@@ -163,7 +163,7 @@ def test_arguments_that_do_not_fit_the_handler_started_nothing(workspace):
 
 def test_arguments_outside_the_schema_started_nothing_behind_a_wrapper(workspace):
     """A stage's wrapper takes any keyword, so the signature alone cannot tell; the
-    tool's schema can (#121)."""
+    tool's schema can."""
 
     def wrapper(command: str = "", *args, **kwargs) -> str:
         return run_command(command, *args, **kwargs)
@@ -183,7 +183,7 @@ def test_arguments_outside_the_schema_started_nothing_behind_a_wrapper(workspace
 
 
 class _Guarded:
-    """A handler with a precheck, as spark's `OneFileEdits` has (#200)."""
+    """A handler with a precheck, as spark's `OneFileEdits` has."""
 
     def __init__(self, refuse):
         self.refuse = refuse
@@ -208,13 +208,13 @@ def _gated(workspace, handler, gate, events):
 
 
 def test_a_precheck_refusal_comes_before_the_gate(workspace):
-    """#200 (DR-003): a call the tool refuses anyway is not put to the person."""
+    """DR-003: a call the tool refuses anyway is not put to the person."""
     gate, events, handler = RecordingApprovalGate(default=True), RecordingEventSink(), _Guarded(True)
     result = _gated(workspace, handler, gate, events).execute(
         tool_call("edit_file", path="b.py", edits=[]))
     assert gate.requests == [] and handler.calls == 0
     assert result.content == "Error: not this one"
-    assert result.executed and not result.started  # as a handler's own refusal (#121)
+    assert result.executed and not result.started  # as a handler's own refusal
     assert [e.type for e in events.events] == ["tool_called", "tool_completed"]
 
 

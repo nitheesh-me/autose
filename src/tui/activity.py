@@ -95,7 +95,7 @@ def _clip_at_word(text: str, width: int) -> str:
 #: the message, so a message it cut is always cut again here, at a word.
 _REASON_ROW_MAX = 200
 
-#: What an ``agent_nudged`` line starts with, by the nudge's ``cause`` (#79).
+#: What an ``agent_nudged`` line starts with, by the nudge's ``cause``.
 #: "asked to make the changes" says it all; after context thrashing the
 #: notice just above says why (it is not a stall); an unknown cause gets no
 #: words put in its mouth.
@@ -154,7 +154,7 @@ class ActivityIndicator:
         self._state = "thinking"
         #: The running stage's label ("Implementing"), kept apart from the
         #: status word, which a tool or a thought changes: a stage's own text
-        #: is labelled with it, and the status goes back to it (#117).
+        #: is labelled with it, and the status goes back to it.
         self._stage_label = ""
         self._detail = ""
         self._thought = ""
@@ -344,9 +344,9 @@ class ActivityIndicator:
     def _on_stage_output_delta(self, event: Event) -> None:
         # A stage's own prose, so a long stage shows progress without the
         # transcript filling with a draft that is about to be replaced by its
-        # parsed artifact.
-        # Labelled with the stage, not the status word: after a tool that
-        # says "thinking", and this is answer text, not thinking (#117).
+        # parsed artifact. Labelled with the stage, not the status word:
+        # after a tool that says "thinking", and this is answer text, not
+        # thinking.
         label = self._stage_label or self._state
         self._append_thought(event.message, label=f"{label} — draft")
 
@@ -357,7 +357,7 @@ class ActivityIndicator:
             self._print_above(requirements_table(requirements))
         feedback = event.data.get("feedback") or ""
         if feedback:
-            # The stage gave a requirement other text; the plan's is kept (#6).
+            # The stage gave a requirement other text; the plan's is kept.
             self._print_above(
                 Text(f"  {THEME.warn_glyph} {feedback}", style=THEME.warning)
             )
@@ -376,7 +376,7 @@ class ActivityIndicator:
     def _on_validation_verdict(self, event: Event) -> None:
         # A rejection that ends the run at the send-back cap sends nothing
         # back; the "Out of attempts" panel that follows says why, with the
-        # validator's feedback (#191).
+        # validator's feedback.
         if event.data.get("ends_run"):
             return
         self._print_above(verdict_panel(dict(event.data)))
@@ -399,7 +399,7 @@ class ActivityIndicator:
         self._flush_thought()
         self.stop()
         # The gate may print nothing (--yes, or a standing allowance), so end
-        # a row streamed text left open here; the tool line comes next (#116).
+        # a row streamed text left open here; the tool line comes next.
         self.close_row()
 
     def _on_approval_resolved(self, event: Event) -> None:
@@ -448,10 +448,10 @@ class ActivityIndicator:
         self._round_text = False
 
     def _on_stream_resent(self, event: Event) -> None:
-        # DR-014 (amended, #22): the stream dropped after text was shown and
-        # the round is being sent again. The text above cannot be taken back;
-        # say under it that it was cut off and that the answer below replaces
-        # it, as for a discarded reply (#110).
+        # DR-014 (amended): the stream dropped after text was shown and the
+        # round is being sent again. The text above cannot be taken back; say
+        # under it that it was cut off and that the answer below replaces it,
+        # as for a discarded reply.
         self._flush_thought()
         message = " ".join(event.message.split()) or (
             "the connection dropped part-way; the text above was cut off, "
@@ -467,10 +467,10 @@ class ActivityIndicator:
             self._show("asking again")
 
     def _on_tool_call_malformed(self, event: Event) -> None:
-        # DR-039 (amended, #110): the reply was thrown away and the model is
-        # asked again. Text it had already streamed cannot be taken back, so
-        # say under it that it was discarded; otherwise the retried answer
-        # reads as the rest of the same reply.
+        # DR-039 (amended): the reply was thrown away and the model is asked
+        # again. Text it had already streamed cannot be taken back, so say
+        # under it that it was discarded; otherwise the retried answer reads
+        # as the rest of the same reply.
         self._flush_thought()
         attempt = f"({event.data.get('attempt', 1)}/{_MALFORMED_RETRIES})"
         said = (
@@ -490,10 +490,10 @@ class ActivityIndicator:
         if why:
             # At most 200 cells: the loop caps the message at 240 characters
             # (`BaseAgent._iterate`), and a cap that fell inside a word must
-            # not reach the screen as it is on a very wide terminal.
-            # Never wider than the terminal itself (#208): on one narrower
-            # than 8 cells the row takes all of it, and on one too narrow
-            # for two cells of text after the indent it is left out.
+            # not reach the screen as it is on a very wide terminal. Never
+            # wider than the terminal itself: on one narrower than 8 cells
+            # the row takes all of it, and on one too narrow for two cells
+            # of text after the indent it is left out.
             console = self._console.width
             width = max(min(8, console), min(console - 1, _REASON_ROW_MAX))
             if width - 4 >= 2:
@@ -519,14 +519,14 @@ class ActivityIndicator:
         # its own — between asking and the turn unwinding there can be a whole
         # round of inference, and silence there reads as a keypress ignored.
         rounds = event.data.get("rounds", 0)
-        # A stop mid-reply keeps no reply (#150); an event without `kept`
+        # A stop mid-reply keeps no reply; an event without `kept`
         # predates it and is worded as it always was.
         kept = (
             "no finished reply to keep"
             if event.data.get("kept") is False
             else "keeping what it had"
         )
-        # The time budget, not the person, stopped the stage (DR-009, #4):
+        # The time budget, not the person, stopped the stage (DR-009):
         # worded from the event's reason.
         said = (
             f": {event.data.get('reason') or 'the time budget ran out'}"
@@ -568,11 +568,11 @@ class ActivityIndicator:
         self._print_above(Text(f"  {THEME.warn_glyph} {event.message}", style=THEME.warning))
 
     def _on_history_dropped(self, event: Event) -> None:
-        # DR-004 (#27): the session forgot an exchange because its summary
-        # failed; the next answer may not remember it, so say so. It comes as
-        # the turn is recorded, before the app has finished showing the answer
-        # (a streamed answer's line is still open; a staged run's answer, or
-        # one shown again after a discarded reply, is not printed yet), so it
+        # DR-004: the session forgot an exchange because its summary failed;
+        # the next answer may not remember it, so say so. It comes as the turn
+        # is recorded, before the app has finished showing the answer (a
+        # streamed answer's line is still open; a staged run's answer, or one
+        # shown again after a discarded reply, is not printed yet), so it
         # waits for `flush_notes` and lands under the answer in every tier.
         self._held.append(Text(f"  {THEME.warn_glyph} {event.message}", style=THEME.warning))
 
@@ -597,8 +597,8 @@ class ActivityIndicator:
     def _on_agent_nudged(self, event: Event) -> None:
         # DR-019: the model was asked again rather than the stage restarted;
         # without this, the nudge (and its bounded retry) is invisible and
-        # looks like a hang. Only a silent turn "went quiet" (#79): the answer
-        # asked for without tools follows a stall or context thrashing, and an
+        # looks like a hang. Only a silent turn "went quiet": the answer asked
+        # for without tools follows a stall or context thrashing, and an
         # Execute that changed nothing did answer. The forced answer has no
         # attempt.
         cause = _NUDGE_CAUSES.get(str(event.data.get("cause", "")), "")
@@ -662,7 +662,7 @@ class ActivityIndicator:
             return
         if self._thought and label != self._thought_label:
             # A stage's own text after its reasoning, or the reverse: keep them
-            # as two segments, each under its own label (DR-016, #117).
+            # as two segments, each under its own label (DR-016).
             self._flush_thought()
         if not self._thought:
             self._thought_started = time.monotonic()
@@ -764,7 +764,7 @@ class ActivityIndicator:
 
         A newline, as the app has always printed there (a blank row when the
         text ended with one), and the indicator knows the row is ended, so a
-        line it prints next does not end it again (#116).
+        line it prints next does not end it again.
         """
         self._console.print()
         self._line_open = False
@@ -779,7 +779,7 @@ class ActivityIndicator:
         console = self._live.console if self._live is not None else self._console
         if self._line_open:
             # Streamed text left its row open: end it, or the line is printed
-            # onto it, after the text (#116).
+            # onto it, after the text.
             console.print()
         console.print(renderable)
         self._line_open = False

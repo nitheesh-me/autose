@@ -55,7 +55,7 @@ def allowed_key(url: str, keyless: Mapping[str, str] | None) -> str | None:
 
     *keyless* maps addresses a workspace file chose, not the user, to the key
     that file itself gives (often none): a key stored, saved later or set in
-    the environment never goes there (GHSA-c5j5-hcg8-fwqh).
+    the environment never goes there.
     """
     if not keyless:
         return None
@@ -203,9 +203,9 @@ def provider_settings(
         raise ConfigurationError(
             f"{name} has no conventional address; give a base_url to use it"
         )
-    # *base*'s key is for *base*'s server: carried to the same provider at
-    # another address it could be a key from outside the store (the shell's
-    # AUTOSE_API_KEY) reaching a server it was not given for (GHSA-m4wq-v2vg-x428).
+    # *base*'s key is for *base*'s server: carried to the same provider at another
+    # address it could be a key from outside the store (the shell's AUTOSE_API_KEY)
+    # reaching a server it was not given for.
     same_server = same and same_address(url, base.base_url)
     only = allowed_key(url, keyless)
     if api_key is not None:

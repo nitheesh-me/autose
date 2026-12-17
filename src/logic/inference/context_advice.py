@@ -141,9 +141,9 @@ def advise_context(
     )
 
     if served < min_usable:
-        # The way out is a window of at least `min_usable` (#29): never the
-        # window in use, never one the run would still be refused at. A model
-        # that cannot be served that large has no setting to recommend.
+        # The way out is a window of at least `min_usable`: never the window
+        # in use, never one the run would still be refused at. A model that
+        # cannot be served that large has no setting to recommend.
         target = max(min_usable, min(comfortable, ceiling))
         reachable = not (maximum and maximum < min_usable)
         return ContextAdvice(
@@ -191,8 +191,8 @@ def advise_context(
                     f"still answer.{spill}"
                 )
                 if target >= comfortable
-                # A model whose maximum is below the comfortable window (#201
-                # review): its maximum is the most room it has, not "room".
+                # A model whose maximum is below the comfortable window: its
+                # maximum is the most room it has, not "room".
                 else (
                     f"{target:,}, the model's maximum, gives craft and forge stages "
                     f"more room to read and answer.{spill}"
@@ -267,7 +267,7 @@ def advise_context(
 
 #: The windows offered for choosing (DR-035) are powers of two from AutoSE's
 #: minimum up to the model's maximum, which is how runtimes and model cards
-#: talk about windows. 2**63 is far past any window, so this is no cap (#30).
+#: talk about windows. 2**63 is far past any window, so this is no cap.
 _POWERS_OF_TWO = tuple(2**k for k in range(64))
 
 #: Without a published maximum, no offer goes past this.
@@ -313,8 +313,8 @@ def window_choices(
     below that default.
 
     The notes are tied to the floor: the floor's own row (or, with the floor
-    off, the default minimum's) is AutoSE's minimum, whatever its size (#197);
-    a window above it is tight, room for every stage, or more room, against
+    off, the default minimum's) is AutoSE's minimum, whatever its size; a
+    window above it is tight, room for every stage, or more room, against
     *comfortable*.
     """
     ceiling = info.max_context_length or _UNKNOWN_MAXIMUM_CAP
@@ -327,29 +327,29 @@ def window_choices(
         else "more room for long runs; uses more memory"
     )
     start = min_usable if lowest is None else lowest
-    # The window the verdict suggests (#29), and the one marked here.
+    # The window the verdict suggests, and the one marked here.
     suggested = max(min_usable, min(comfortable, ceiling))
     offered = sorted(
         {t for t in _POWERS_OF_TWO if start <= t <= ceiling}
         # A floor that is not a power of two is offered too: it is the
-        # window the verdict suggests (#180).
+        # window the verdict suggests.
         | ({min_usable} if 0 < min_usable <= ceiling else set())
         # So is the suggested window, such as a model's maximum below the
-        # comfortable window that is not a power of two (#198).
+        # comfortable window that is not a power of two.
         | ({suggested} if 0 < suggested <= ceiling else set())
         | ({info.context_length} if info.context_length else set())
     )
     choices = []
     for tokens in offered:
         if tokens < min_usable:
-            # Only the window in use is offered below the floor (#122).
+            # Only the window in use is offered below the floor.
             note = "below AutoSE's minimum — too small for AutoSE to work in"
         elif tokens < start:
             # The floor is off, and the list starts at the default minimum:
-            # only the window in use can be below it (#180).
+            # only the window in use can be below it.
             note = "below AutoSE's default minimum — the floor is off, so a run goes ahead"
         elif tokens == start:
-            # The floor's own row is the minimum, whatever its size (#197).
+            # The floor's own row is the minimum, whatever its size.
             note = (
                 "AutoSE's minimum — multi-stage runs will drop earlier reads"
                 if tokens < comfortable
@@ -358,7 +358,7 @@ def window_choices(
         elif tokens < comfortable:
             note = (
                 # The model's own maximum, below the comfortable window: still
-                # tight, but the most it holds (#198, #201 review).
+                # tight, but the most it holds.
                 "tight for craft and forge, but the most this model holds"
                 if tokens == info.max_context_length
                 else "tight for craft and forge; fine for quick questions"
@@ -372,7 +372,7 @@ def window_choices(
                 tokens=tokens,
                 note=note,
                 current=tokens == info.context_length,
-                # The blocking verdict's target (#29): never below the floor.
+                # The blocking verdict's target: never below the floor.
                 recommended=tokens == suggested,
             )
         )

@@ -74,7 +74,7 @@ class ContextTuning:
     min_usable_context_tokens: int = MIN_USABLE_CONTEXT_TOKENS
 
     def usable_floor(self) -> int:
-        """The floor a turn is refused below, as every verdict must use it (#180).
+        """The floor a turn is refused below, as every verdict must use it.
 
         ``0`` when the floor is off (``-1``), so no window is judged too small.
         """
@@ -91,13 +91,13 @@ class ToolOutputTuning:
     through ``read_file`` either way. ``-1`` disables each (DR-030).
     """
 
-    #: The ceiling, not the operative value: every agent narrows this to what
-    #: its context window can actually carry between rounds
+    #: The ceiling, not the operative value: every agent narrows this to what its
+    #: context window can actually carry between rounds
     #: (`ContextBudget.tool_result_char_allowance`). Sized for a comfortable
-    #: local window rather than a 4k one, because the window is now what
-    #: decides — leaving it low simply clipped output on machines with room
-    #: to spare. A value below 300 is raised to 300 (DR-011, DR-021, #57), so the
-    #: notice and both ends of a long result always fit.
+    #: local window rather than a 4k one, because the window is now what decides
+    #: — leaving it low simply clipped output on machines with room to spare. A
+    #: value below 300 is raised to 300 (DR-011, DR-021), so the notice and both
+    #: ends of a long result always fit.
     max_chars: int = 8000
     max_artifacts: int = 20
 
@@ -165,13 +165,13 @@ class SessionTuning:
     ``-1`` lifts any of the three bounds (DR-030). ``0`` keeps no verbatim
     exchange (each is folded into the summary at once) or no summary; both at
     ``0`` keep nothing. ``max_exchange_chars: 0`` is raised to 1, as for any
-    count (#26).
+    count.
     """
 
     max_history_exchanges: int = 4
     max_summary_chars: int = 2_000
-    #: Each of an exchange's prompt and answer, as stored in session memory,
-    #: is cut to this many characters with a marker (#26); ``-1`` keeps it whole.
+    #: Each of an exchange's prompt and answer, as stored in session memory, is
+    #: cut to this many characters with a marker; ``-1`` keeps it whole.
     max_exchange_chars: int = 100_000
 
 
@@ -282,7 +282,7 @@ def _merged(defaults: _T, overrides: Any, label: str) -> _T:
 
 
 def _typed(expected: type, value: Any) -> Any:
-    """*value* as a field of type *expected*, or ``TypeError``/``ValueError`` (DR-021, #45).
+    """*value* as a field of type *expected*, or ``TypeError``/``ValueError`` (DR-021).
 
     A number written as text (``"12"``) still converts, as it always has. What
     is refused is what used to be coerced into something else: ``yes`` for a

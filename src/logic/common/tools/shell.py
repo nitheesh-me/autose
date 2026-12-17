@@ -117,17 +117,17 @@ def run_command(
     """
     if not isinstance(command, str) or not isinstance(cwd, str):
         # Checked before anything starts, so the agent loop knows none did
-        # (DR-070, #121); a `null` cwd is a common slip.
+        # (DR-070); a `null` cwd is a common slip.
         return NothingStarted(
             "Error: invalid arguments for tool 'run_command': command and cwd "
             "must be text (leave cwd out to run in the workspace root)."
         )
     if "\x00" in command:
         # `subprocess` would refuse it before starting the shell; say so here,
-        # where nothing has started (#121).
+        # where nothing has started.
         return NothingStarted("Error: could not run command: embedded null byte")
     # Anything raised before a process starts (a path too long, holding a NUL
-    # byte, or in a symlink loop) is a refusal too: nothing ran (#121).
+    # byte, or in a symlink loop) is a refusal too: nothing ran.
     try:
         limit = duration_limit(timeout)
         asked = own_timeout(command)
@@ -144,7 +144,7 @@ def run_command(
             moved = f"(Ran in the workspace root: {cwd} is not a path here; leave cwd out.)\n"
         refusal = refuse_escaping_command(command, root=workspace.root, cwd=resolved_cwd)
         # Refusals before anything starts say so by their type, so the agent loop
-        # knows no command ran (DR-070, #121).
+        # knows no command ran (DR-070).
         if refusal:
             return NothingStarted(refusal)
         # `sandbox.mode: require` with no sandbox here: nothing runs (DR-086).
@@ -172,10 +172,10 @@ def run_command(
             root=workspace.root,
         )
         # Said here too, or a model that keeps sending the wrong cwd with
-        # background=true is never told (DR-085, #74).
+        # background=true is never told (DR-085).
         if isinstance(started, NothingStarted):
             return started
-        # Its first output is output too: noted as the foreground's is (#71).
+        # Its first output is output too: noted as the foreground's is.
         result = moved + started
         return result + invisible_note(result)
 
@@ -230,7 +230,7 @@ def run_command(
     if completed.returncode == 127 and (tool := _tool_typed_as_command(command)):
         parts.append(f"{tool} is one of your tools, not a shell command: call the {tool} tool itself.")
     # The note reads the whole result, error output included, so its line
-    # number is a line of what the model is shown (DR-085, #71). Only ASCII
+    # number is a line of what the model is shown (DR-085). Only ASCII
     # whitespace is trimmed: a no-break or thin space the output starts with
     # is kept, and noted.
     shown = "\n".join(parts).strip(" \t\r\n\f\v")
@@ -295,12 +295,11 @@ def changes_files(command: str) -> str | None:
     return None
 
 
-#: What Plan and Design may run (DR-008, DR-085, #59): programs that only read,
-#: each checked for the options that would make it write or run something
-#: else. Everything not named here is refused; `rg` is left out because `grep`
-#: does the same searches with no option that runs anything. `git status` and `git diff` are
-#: left out because they may rewrite `.git/index`; the `git_status` and
-#: `git_diff` tools run them without that.
+#: What Plan and Design may run (DR-008, DR-085): programs that only read, each checked for
+#: the options that would make it write or run something else. Everything not named here is
+#: refused; `rg` is left out because `grep` does the same searches with no option that runs
+#: anything. `git status` and `git diff` are left out because they may rewrite `.git/index`;
+#: the `git_status` and `git_diff` tools run them without that.
 READ_ONLY_PROGRAMS = frozenset(
     {"ls", "cat", "head", "tail", "wc", "grep", "find", "git", "python", "python3",
      "pwd", "tree", "file", "stat"}
@@ -345,7 +344,7 @@ def _read_only_segments(command: str) -> list[list[str]] | str:
 
     Only `|`, `||`, `&&` and `;` may join commands; quotes are honoured, and
     anything else the shell would expand or redirect is refused rather than
-    interpreted (#59).
+    interpreted.
     """
     segments: list[list[str]] = [[]]
     word: str | None = None
@@ -428,7 +427,7 @@ def _segment_refusal(words: list[str]) -> str | None:
 
 
 def read_only_refusal(command: str) -> str | None:
-    """Why *command* may not run in a stage that only reads, or None (#59).
+    """Why *command* may not run in a stage that only reads, or None.
 
     Plan and Design may run only programs on :data:`READ_ONLY_PROGRAMS`, joined
     by `|`, `||`, `&&` or `;`, with no option that writes and nothing the

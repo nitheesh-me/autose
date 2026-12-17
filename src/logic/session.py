@@ -234,7 +234,7 @@ class SessionSetup:
 def _raise_it(advice: ContextAdvice) -> str:
     """The remedy as a sentence: AutoSE's own setting, or the runtime's (DR-035)."""
     if advice.level == "blocking" and advice.recommended is None and advice.maximum:
-        # No window this model supports is enough (#29).
+        # No window this model supports is enough.
         return (
             f" The model supports at most {advice.maximum:,} tokens: pick a model "
             "with a larger window."
@@ -353,8 +353,7 @@ def setup_from_config(config: AutoSEConfig, *, discover: bool = True) -> Session
         # DR-015: explicit configuration bypasses probing. A configured
         # provider or address with no model is asked what it serves; the
         # session never moves to some other local runtime, which would run the
-        # work elsewhere and hand it the key configured for this endpoint
-        # (GHSA-c5j5-hcg8-fwqh).
+        # work elsewhere and hand it the key configured for this endpoint.
         return _setup_on_named_endpoint(config, configured)
 
     runtimes = discover_local_runtimes(timeout=configured.discovery_timeout)
@@ -488,14 +487,14 @@ def setup_for_provider(
 
 
 def failure_message(exc: BaseException) -> str:
-    """What a turn that raised shows as its answer (#9).
+    """What a turn that raised shows as its answer.
 
     AutoSE's own errors are written for the user; anything else is a bug, where
     the type name (``KeyError: 'stage'``) is often the only useful clue.
 
     A reply the runtime could not use is the exception: its message is what
     the model is told, advice for the model, so its words for the person are
-    shown when it has them (#123).
+    shown when it has them.
     """
     if isinstance(exc, MalformedToolCallError) and exc.reason.strip():
         return f"The model's reply was stopped: {exc.reason.strip()}."
@@ -503,7 +502,7 @@ def failure_message(exc: BaseException) -> str:
 
 
 def failure_stop_reason(exc: BaseException) -> str:
-    """The stop reason a turn that raised is recorded with (#9).
+    """The stop reason a turn that raised is recorded with.
 
     ``inference_failed`` for a model call that kept failing (DR-082: every
     network failure is an :class:`InferenceError` by the time it gets here),
@@ -539,7 +538,7 @@ class Session:
         self._inference = inference.require_model()
         #: Addresses a workspace file chose, each with the only key that may
         #: go to it; an address followed from a session record that is not
-        #: its provider's usual one joins them (GHSA-c5j5-hcg8-fwqh).
+        #: its provider's usual one joins them.
         self._keyless: dict[str, str] = dict(keyless or {})
         #: Where a key for a provider switched to mid-session comes from (DR-036).
         self._credentials = credentials or CredentialStore()
@@ -572,7 +571,7 @@ class Session:
         #: Asked to approve the plan before Execute (DR-045); ``None`` skips it.
         self._plan_review: PlanReviewGate | None = None
         #: How a stop says to review or revert the files it changed, in the
-        #: driving Adapter's words (DR-045, #105).
+        #: driving Adapter's words (DR-045).
         self._review_changes: ReviewChanges = TERMINAL_REVIEW_CHANGES
         #: A window the user picked this session (DR-035), kept across a
         #: model switch; ``None`` lets each model get the chosen default.
@@ -735,11 +734,11 @@ class Session:
     def clear_stop(self) -> None:
         """Clear the stop token now, for a turn about to start (DR-030).
 
-        For an Adapter that installs a stop handler around the turn: it
-        clears first, then installs the handler, then starts the turn with
+        For an Adapter that installs a stop handler around the turn: it clears
+        first, then installs the handler, then starts the turn with
         ``stop_armed=True``. A stop asked between the handler going in and the
         turn starting then stands, where ``stream``'s own clear would wipe it
-        after the handler had already said it was stopping (#96).
+        after the handler had already said it was stopping.
         """
         self._cancel.clear()
 
@@ -982,7 +981,7 @@ class Session:
 
     @property
     def undo_turn(self) -> int | None:
-        """The run ``/undo`` would revert, as an index into the history (#102)."""
+        """The run ``/undo`` would revert, as an index into the history."""
         return self._turn_to_undo()
 
     @property
@@ -993,7 +992,7 @@ class Session:
     def context_floor(self) -> int:
         """The window a turn is refused below; ``0`` when the floor is off.
 
-        Every verdict shown about the window is judged against it (#180).
+        Every verdict shown about the window is judged against it.
         """
         return self._tuning.context.usable_floor()
 
@@ -1072,7 +1071,7 @@ class Session:
         *listed* is the provider's models when the caller has just listed them,
         so they are not asked for twice. *recorded* says *base_url* came from a
         session record: unless it is the provider's usual address, no key goes
-        to it, now or later (GHSA-c5j5-hcg8-fwqh).
+        to it, now or later.
         """
         previous = self._inference
         keyless = dict(self._keyless)
@@ -1109,7 +1108,7 @@ class Session:
             inference.api_key,
             # Back on the start-up provider at its address, a removed key
             # still falls back to the one from elsewhere (DR-058); at another
-            # address it is not that server's (GHSA-m4wq-v2vg-x428).
+            # address it is not that server's.
             elsewhere=self._key_elsewhere
             if inference.provider.lower() == self._configured_provider.lower()
             and same_address(inference.base_url, self._configured_base_url)
@@ -1206,7 +1205,7 @@ class Session:
     @property
     def keyless_addresses(self) -> dict[str, str]:
         """Addresses no stored key goes to from this session, each with the
-        only key that may (GHSA-c5j5-hcg8-fwqh)."""
+        only key that may."""
         return dict(self._keyless)
 
     def refresh_api_key(self) -> bool:
@@ -1383,9 +1382,9 @@ class Session:
         A stopped run names the files it already changed and how to review or
         revert them. The default is the terminal's `/diff` and `/undo`; an
         Adapter without them (the dashboard) names its own controls, and an
-        empty string says nothing past the file list (#105). *words* may be a
+        empty string says nothing past the file list. *words* may be a
         function of the stopped run's recorded changes, so the dashboard names
-        only the controls it shows for that run (#102).
+        only the controls it shows for that run.
         """
         self._review_changes = words
 
@@ -1450,11 +1449,11 @@ class Session:
         what was restored and — importantly — what was deliberately left
         alone because it had changed since AutoSE wrote it.
 
-        A newer turn whose every change undo can never put back is passed
-        over, and named in the report's ``passed_over`` (#102): otherwise it
-        would stay "the last turn that wrote" for good, and no earlier turn
-        could be undone. A file such a turn also changed is left alone, with
-        a reason naming it, since putting it back would throw that change away.
+        A newer turn whose every change undo can never put back is passed over,
+        and named in the report's ``passed_over``: otherwise it would stay "the
+        last turn that wrote" for good, and no earlier turn could be undone. A
+        file such a turn also changed is left alone, with a reason naming it,
+        since putting it back would throw that change away.
         """
         index = self._turn_to_undo()
         if index is None:
@@ -1499,11 +1498,11 @@ class Session:
         The run's other files stay as they are. The check is the one a
         whole-run undo makes (DR-024): the file must still say what this run
         wrote, so a later run's edit or the person's own is never overwritten.
-        A later run whose record still holds a change to the file comes
-        first, even if the bytes match again: the refusal names that run,
-        since undoing its change first is what makes this one possible. When
-        a later run's change to it can never be undone, the refusal says so
-        instead, rather than ask for a step that cannot succeed (#102).
+        A later run whose record still holds a change to the file comes first,
+        even if the bytes match again: the refusal names that run, since
+        undoing its change first is what makes this one possible. When a later
+        run's change to it can never be undone, the refusal says so instead,
+        rather than ask for a step that cannot succeed.
 
         Raises ``LookupError`` when there is no such run or it never wrote
         *path*. A file that cannot be put back — already undone, changed
@@ -1559,7 +1558,7 @@ class Session:
 
     def _blocker(self, turn: int, path: str) -> tuple[int, str] | None:
         """The newest run after *turn* whose change to *path* undo can never
-        put back, and why; ``None`` when there is none (#102)."""
+        put back, and why; ``None`` when there is none."""
         for index in range(len(self._turns) - 1, turn, -1):
             change = next(
                 (item for item in self._turns[index].changes if item.path == path), None
@@ -1574,7 +1573,7 @@ class Session:
 
         The advice to undo the later change first is given only when every
         later change to the file could be undone; otherwise the reason names
-        the one that never can be (#102).
+        the one that never can be.
         """
         blocker = self._blocker(turn, path)
         if blocker is not None:
@@ -1589,10 +1588,10 @@ class Session:
     def _turn_to_undo(self) -> int | None:
         """The run ``/undo`` reverts: the newest that still holds a change undo
         could put back, passing over newer runs whose changes never can be
-        (DR-024, #102). A change can be put back when its content is held and
-        clean and no later run holds a change to the file that never can be.
-        When no run holds such a change, the newest run that still holds any,
-        so ``/undo`` says why each file stays."""
+        (DR-024). A change can be put back when its content is held and clean
+        and no later run holds a change to the file that never can be. When no
+        run holds such a change, the newest run that still holds any, so
+        ``/undo`` says why each file stays."""
         # Files a newer run holds a change to that undo can never put back.
         stuck: set[str] = set()
         for index in range(len(self._turns) - 1, -1, -1):
@@ -1608,7 +1607,7 @@ class Session:
     def _passed_over(self, turn: int) -> tuple[tuple[str, str], ...]:
         """Each file of a run after *turn* that still holds a change, with why
         undo can never put it back; the whole-run undo of *turn* passed these
-        runs over (#102)."""
+        runs over."""
         return tuple(
             (
                 change.path,
@@ -1743,12 +1742,12 @@ class Session:
             # turn is recorded into it (DR-055).
             trace = self._trace.finish()
         if failure is not None:
-            # DR-024/DR-009 (#9): a run that fails part-way, typically a model
-            # call that keeps failing, may already have written files. Its turn
-            # is recorded anyway, with what the journal holds and a stop reason
+            # DR-024/DR-009: a run that fails part-way, typically a model call
+            # that keeps failing, may already have written files. Its turn is
+            # recorded anyway, with what the journal holds and a stop reason
             # that is never a success, so `/undo` reaches those writes and a
-            # resumed session shows the run. The error then reaches the
-            # adapter as before, which reports it the way it always has.
+            # resumed session shows the run. The error then reaches the adapter
+            # as before, which reports it the way it always has.
             changes = journal.changes
             failed = Turn(
                 prompt=prompt,
@@ -1854,7 +1853,7 @@ class Session:
             if capped
             and info is not None
             and info.max_context_length
-            # No window the model supports clears the floor (#29): the
+            # No window the model supports clears the floor: the
             # runtime is not what to change.
             and not (advice and advice.recommended is None and advice.level == "blocking")
             else "Pick a model served in a larger window."
@@ -1892,18 +1891,18 @@ class Session:
         )
         failures = self._memory.compression_failures
         # Nothing between the append and the `finally`, so a turn in the
-        # history is always saved (#129).
+        # history is always saved.
         self._turns.append(turn)
         try:
             if turn.succeeded:
                 self._memory.record(turn.prompt, turn.answer)
         finally:
-            # Also when a second ctrl-c ends the history summary request
-            # (#129): `_absorb` counts that as a failed summary, so the drop
-            # is reported, and the turn, already in `self._turns`, is saved.
+            # Also when a second ctrl-c ends the history summary request:
+            # `_absorb` counts that as a failed summary, so the drop is
+            # reported, and the turn, already in `self._turns`, is saved.
             lost = self._memory.compression_failures - failures
             if lost:
-                # DR-004 (#27): a summary that fails drops the oldest exchange
+                # DR-004: a summary that fails drops the oldest exchange
                 # rather than retrying, and the drop is reported, not silent.
                 error = _one_line(self._memory.last_compression_error, 200)
                 self._emit(
@@ -1930,7 +1929,7 @@ class Session:
         summary already held along with the exchange, and say nothing.
         """
         history = "\n\n".join(part for part in (existing_summary, exchange) if part)
-        # Named, so a `prompts:` entry can replace it like any other (DR-021, #44).
+        # Named, so a `prompts:` entry can replace it like any other (DR-021).
         template = resolve_prompt("session_summary", _SUMMARY_PROMPT, self._prompt_overrides)
         result = self._model.complete(
             [{"role": "user", "content": format_prompt(template, history=history)}],
@@ -1966,7 +1965,7 @@ def _one_line(text: str, limit: int) -> str:
     """*text* on one line, cut at a word to at most *limit* characters.
 
     A provider's error can be a whole response body over several lines; the
-    message it goes into is one warning line (#27).
+    message it goes into is one warning line.
     """
     text = " ".join(text.split())
     if len(text) <= limit:
@@ -1996,7 +1995,7 @@ def _capability_warnings(
     """Pre-flight checks DR-015 wants surfaced before work starts.
 
     *floor* is the configured one a turn is refused below
-    (`ContextTuning.usable_floor`), so the warning and the refusal agree (#180).
+    (`ContextTuning.usable_floor`), so the warning and the refusal agree.
     """
     if info is None:
         return ()
@@ -2119,7 +2118,7 @@ def _recorded_address(
     address is followed only when it is http(s) and, for a provider that needs
     a key or has a stored one (*keyed*), only when it is that provider's usual
     address: otherwise the stored key would go wherever the file says
-    (GHSA-c5j5-hcg8-fwqh: `openai-compatible` needs no key, has no usual
+    (`openai-compatible` needs no key, has no usual
     address, and still sends a stored one). ``None`` means the usual address,
     which for a provider with none means the session stays where it is.
     """

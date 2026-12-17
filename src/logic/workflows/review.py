@@ -1,4 +1,4 @@
-"""A person reviews the plan (DR-045): before Execute, or after it for a re-plan (#37).
+"""A person reviews the plan (DR-045): before Execute, or after it for a re-plan.
 
 The Strategy seam for it, in the same shape as ``ApprovalGate`` (DR-012): the
 staged runner asks a ``PlanReviewGate`` once the Plan stage has produced a
@@ -31,10 +31,10 @@ class PlanReview:
     #: again after one; empty otherwise.
     problem: str = ""
     #: Files the run has already changed: none for the first plan, but a
-    #: re-plan Validate asked for comes after Execute (#37).
+    #: re-plan Validate asked for comes after Execute.
     files_changed: tuple[str, ...] = ()
     #: Execute has already run in this run, so files may have changed even
-    #: when none is listed: a shell command's changes are not tracked (#37).
+    #: when none is listed: a shell command's changes are not tracked.
     after_execute: bool = False
 
 

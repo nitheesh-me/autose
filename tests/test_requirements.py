@@ -264,11 +264,11 @@ def test_an_execute_line_without_its_status_is_still_an_error():
         parse_requirements(text, allowed_statuses=EXECUTE_STATUSES)
 
 
-# -- #6: a downstream stage cannot rewrite a requirement ---------------------------
+# -- a downstream stage cannot rewrite a requirement -------------------------------
 
 
 def test_a_downstream_ledger_keeps_the_planned_text():
-    """DR-005 (#6): only the status and evidence are taken from a later stage."""
+    """DR-005: only the status and evidence are taken from a later stage."""
     planned = [Requirement("R1", "divide() raises ValueError on zero", "Not Started"),
                Requirement("R2", "a test covers the zero case", "Not Started")]
     executed = [Requirement("R2", "a test covers the zero case", "Implemented", "tests/t.py"),

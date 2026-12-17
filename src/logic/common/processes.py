@@ -435,10 +435,10 @@ class BackgroundProcess:
 
     def await_end(self, until: float) -> None:
         """Wait, until *until* at most, for the command to be reaped and, unless
-        what holds its output is out of reach, for that output to be read to
-        the end — so a ``clear`` straight after a stop does not find it still
-        alive (#152). Bounded: a reader a busy machine has not yet run must
-        not hold up a stop for long."""
+        what holds its output is out of reach, for that output to be read to the
+        end — so a ``clear`` straight after a stop does not find it still alive.
+        Bounded: a reader a busy machine has not yet run must not hold up a stop
+        for long."""
         self._exited.wait(max(0.0, until - time.monotonic()))
         if self._pipe_may_close:
             self._drained.wait(max(0.0, until - time.monotonic()))

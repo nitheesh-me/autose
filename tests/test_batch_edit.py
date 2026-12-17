@@ -71,8 +71,8 @@ def test_ambiguous_match_rejects_the_whole_batch(workspace):
 
 
 def test_overlapping_matches_count_as_ambiguous(workspace):
-    """DR-007, #15: "}\n}" starts twice in "}\n}\n}" though str.count says once,
-    so which closing braces the model meant is not known and nothing is written."""
+    """DR-007: "}\n}" starts twice in "}\n}\n}" though str.count says once, so which
+    closing braces the model meant is not known and nothing is written."""
     path = _write(workspace, "b.txt", "}\n}\n}")
     result = edit_file(
         "b.txt",
@@ -95,7 +95,7 @@ def test_a_match_that_overlaps_nothing_else_is_still_unique(workspace):
 
 def test_a_long_run_of_one_character_is_refused_quickly(workspace):
     """Ambiguity needs one more match, not all of them: listing every start of a
-    long old_str in a long run took seconds (#15 review)."""
+    long old_str in a long run took seconds."""
     import time
 
     path = _write(workspace, "pad.txt", "a" * 1_000_000)

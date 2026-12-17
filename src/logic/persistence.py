@@ -103,7 +103,7 @@ def new_session_id() -> str:
     session" needs no index, with a random suffix so two sessions started in
     the same second do not overwrite each other. The stamp is UTC: local time
     repeats an hour when clocks fall back, and an id from the second 01:10
-    would sort before one from the first 01:30 (#52).
+    would sort before one from the first 01:30.
     """
     stamp = time.strftime("%Y%m%d-%H%M%S", time.gmtime())
     return f"{stamp}-{uuid.uuid4().hex[:6]}"
@@ -386,8 +386,8 @@ class SessionRecord:
         past the session's trace budget keeps its stage times and says how
         many steps and rounds it no longer holds (DR-055).
 
-        Changes an undo put back (``undone``) are held to the same two caps
-        (#54). They are charged only after every turn's ``changes``, so
+        Changes an undo put back (``undone``) are held to the same two
+        caps. They are charged only after every turn's ``changes``, so
         content kept for the record never costs a change that can still be
         undone its content.
         """
@@ -557,20 +557,19 @@ class FileSessionStore:
         """One stored session, or ``None`` with a note saying why it was skipped.
 
         DR-026: a corrupt or unreadable session costs that session and nothing
-        else. So nothing a file holds may raise out of here (#11): not text that
-        is not UTF-8 (``UnicodeDecodeError`` is a ``ValueError``), not JSON
-        nested past the recursion limit, not a number too long for Python to
-        read (over 4300 digits), not a lone surrogate escape that nothing can
-        print, and not a record of the wrong shape
-        (``"turns": [1]``), which ``from_dict`` meets as an ``AttributeError``
-        or ``TypeError`` deep inside.
+        else. So nothing a file holds may raise out of here: not text that is
+        not UTF-8 (``UnicodeDecodeError`` is a ``ValueError``), not JSON nested
+        past the recursion limit, not a number too long for Python to read (over
+        4300 digits), not a lone surrogate escape that nothing can print, and
+        not a record of the wrong shape (``"turns": [1]``), which ``from_dict``
+        meets as an ``AttributeError`` or ``TypeError`` deep inside.
         """
         try:
             text = path.read_text(encoding="utf-8")
             document = json.loads(text)
             if "\\ud" in text.lower():
                 # A lone surrogate (`"\\udfff"`) decodes, but no page or terminal
-                # can write it out: check the escapes pair up (#11 review).
+                # can write it out: check the escapes pair up.
                 json.dumps(document, ensure_ascii=False).encode("utf-8")
         except (OSError, ValueError, RecursionError) as exc:
             self._note(f"{path.name} could not be read ({exc}); skipping it")
@@ -600,7 +599,7 @@ class FileSessionStore:
         if path.name != self._path(record.id).name:
             # A copy saved under another name (a backup, a sync conflict) would
             # list as a second session with the same id that neither --resume
-            # nor delete can reach, which go by the file name (#89).
+            # nor delete can reach, which go by the file name.
             self._note(
                 f"{path.name} holds session {record.id}, which is stored as "
                 f"{self._path(record.id).name}; skipping it"
@@ -613,7 +612,7 @@ class FileSessionStore:
 
         Only files named as a session id names them are counted and removed. Any
         other file, such as a copy saved under another name that listing skips, is
-        left alone, so it cannot take a session's place (#176).
+        left alone, so it cannot take a session's place.
         """
         try:
             paths = sorted(
@@ -646,10 +645,10 @@ class FileSessionStore:
 
     def _note(self, problem: str) -> None:
         # Once each: listing again reads the same bad file again, and the
-        # dashboard lists on every refresh, so repeats would fill the list.
-        # A file name that is not UTF-8 comes back from the OS holding lone
+        # dashboard lists on every refresh, so repeats would fill the list. A
+        # file name that is not UTF-8 comes back from the OS holding lone
         # surrogates, in the name and in an OSError's message; no terminal or
-        # page can write those, so escape them (#11).
+        # page can write those, so escape them.
         problem = problem.encode("utf-8", "backslashreplace").decode("utf-8")
         if problem in self.problems:
             return
@@ -664,9 +663,9 @@ def _bound_changes(
 
     A change keeps its content when it is restorable, no larger than
     *max_change_bytes*, and no larger than what is left of *budget*, which it
-    then spends; otherwise it keeps its path and is marked unrestorable with
-    the reason (DR-026). It keeps its kind too: :meth:`FileChange.without_content`
-    keeps the size and SHA-256 of each side in place of the content (#101).
+    then spends; otherwise it keeps its path and is marked unrestorable with the
+    reason (DR-026). It keeps its kind too: :meth:`FileChange.without_content`
+    keeps the size and SHA-256 of each side in place of the content.
     """
     kept: list[FileChange] = []
     for change in changes:
@@ -711,7 +710,7 @@ def _change_from_dict(document: Any) -> FileChange:
         restorable=bool(document.get("restorable", True)),
         reason=str(document.get("reason", "")),
         edited_outside=bool(document.get("edited_outside", False)),
-        # Absent from a session file written before they were kept (#101): the
+        # Absent from a session file written before they were kept: the
         # change's kind then comes from its halves, as it did then.
         before_print=_text(document.get("before_print")),
         after_print=_text(document.get("after_print")),
@@ -757,7 +756,7 @@ def _is_format(version: Any) -> bool:
 
     Every AutoSE has written ``version`` as an integer, so anything else (a
     string, a fraction, ``true``, ``null``, no key at all) is a file this build
-    does not understand, and is refused rather than parsed as format 1 (#53).
+    does not understand, and is refused rather than parsed as format 1.
     """
     return (
         isinstance(version, int)
@@ -792,18 +791,18 @@ _SESSION_NAME = re.compile(r"[0-9]{8}-[0-9]{6}-[0-9a-f]{6}")
 
 
 def _is_session_name(stem: str) -> bool:
-    """Whether *stem* is shaped like an id AutoSE makes, so pruning counts it (#176)."""
+    """Whether *stem* is shaped like an id AutoSE makes, so pruning counts it."""
     return _SESSION_NAME.fullmatch(stem) is not None
 
 
 def same_session_file(left: str, right: str, *, fold_case: bool = True) -> bool:
     """Whether two session ids may name one file in the sessions directory.
 
-    `_safe_id` drops characters, so `x`, `x.` and `x/` are one file
-    (GHSA-h38m-xqhp-7jx9), and on a case-insensitive file system (macOS,
-    Windows) so are `x` and `X`: a check on an id must use this, not `==`.
-    Compared case-folded unless *fold_case* is false (then: one file on
-    every file system), so a guard errs towards refusing.
+    `_safe_id` drops characters, so `x`, `x.` and `x/` are one file, and
+    on a case-insensitive file system (macOS, Windows) so are `x` and `X`:
+    a check on an id must use this, not `==`. Compared case-folded unless
+    *fold_case* is false (then: one file on every file system), so a guard
+    errs towards refusing.
     """
     if not fold_case:
         return _safe_id(left) == _safe_id(right)
@@ -846,6 +845,6 @@ def _float(value: Any) -> float:
         number = float(value)
     except (TypeError, ValueError, OverflowError):
         # OverflowError: a whole number past float's range (309+ digits), as
-        # _int above and trace.py's _float already allow for (#11 review).
+        # _int above and trace.py's _float already allow for.
         return 0.0
     return number if math.isfinite(number) else 0.0

@@ -1,4 +1,4 @@
-"""Without a sandbox, no standing allowance covers a command (DR-048, DR-086; GHSA-29vr-ww96-qrqg).
+"""Without a sandbox, no standing allowance covers a command (DR-048, DR-086).
 
 On macOS, Windows, or a kernel without user namespaces there is no bubblewrap sandbox, and the
 shell check alone stands between a command and the machine. It cannot recognise every command

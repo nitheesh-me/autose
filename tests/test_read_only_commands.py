@@ -1,4 +1,4 @@
-"""Plan and Design run only commands that read (DR-008, DR-085, #59).
+"""Plan and Design run only commands that read (DR-008, DR-085).
 
 `read_only_refusal` allows a short list of programs and refuses everything
 else. The property test runs what it allows, through the stage's real
@@ -20,7 +20,7 @@ from logic.common.tools.shell import READ_ONLY_PROGRAMS, read_only_refusal, run_
 from logic.common.workspace import Workspace
 from logic.workflows.stages import STAGES, StageAgent, _reading_shell
 
-#: The commands #59 names, and every kind the old refusal list (DR-085) caught.
+#: Commands that write, and every kind the old refusal list (DR-085) caught.
 MUST_REFUSE = [
     "python -c \"open('x.py','w').write('1')\"",
     "python3 -c \"open('x.py','w').write('1')\"",

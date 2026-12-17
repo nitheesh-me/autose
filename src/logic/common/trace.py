@@ -298,7 +298,7 @@ class TraceRecorder:
         # handler runs on the main thread between bytecodes, possibly while
         # this thread is inside the recorder, and asks the turn to stop, which
         # emits `stop_requested` back here. Waiting on the lock its own thread
-        # holds would hang the run (#96, as #34 was in the JSON writer).
+        # holds would hang the run, as it once did in the JSON writer.
         self._lock = threading.RLock()
         self._busy = False
         self._deferred: list[Event] = []
@@ -512,7 +512,7 @@ class TraceRecorder:
 
         A watched run's step says so and links to the command's terminal
         (DR-062, `markBackgroundStep`); the stored step keeps the process id
-        so a reload draws it the same way (DR-055, #172). The match is the
+        so a reload draws it the same way (DR-055). The match is the
         dashboard's: the newest `run_command` still running. A process the
         person started from Terminals is no step's. Ids start again at `p1`
         with each AutoSE, so the start time is kept too: the dashboard links
@@ -655,7 +655,7 @@ def _step_from(item: Any) -> dict[str, Any] | None:
         step.pop("background", None)
         step.pop("background_at", None)
         if isinstance(background, str) and background:
-            # As the recorder wrote it (#172); anything else is no mark.
+            # As the recorder wrote it; anything else is no mark.
             step["background"] = _text(background, 40)
             step["background_at"] = _float(item.get("background_at"))
         if "preview" in item:

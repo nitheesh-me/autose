@@ -578,11 +578,11 @@ class DashboardHandler(BaseHTTPRequestHandler):
         """An ``Origin``, when sent, must be this dashboard's own origin.
 
         That is the host and port the request was sent to (the ``Host``
-        header, already checked), over http or https: a page served by
-        another program on this machine (``http://localhost:3000``) is another
-        origin, even though its host name is one this server answers for
-        (GHSA-h38m-xqhp-7jx9). Comparing with ``Host`` rather than the bound
-        port keeps a forwarded port (``ssh -L 9000:localhost:8765``) working.
+        header, already checked), over http or https: a page served by another
+        program on this machine (``http://localhost:3000``) is another origin,
+        even though its host name is one this server answers for. Comparing
+        with ``Host`` rather than the bound port keeps a forwarded port (``ssh
+        -L 9000:localhost:8765``) working.
         """
         origin = self.headers.get("Origin")
         if not origin:

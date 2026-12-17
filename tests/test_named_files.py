@@ -33,8 +33,8 @@ def test_only_files_that_exist_are_named_in_the_order_given(tmp_path):
 
 
 def test_paths_without_an_extension_are_named(tmp_path):
-    """#38: a path with a directory and a Makefile have no extension, and
-    were left for Execute to read itself."""
+    """a path with a directory and a Makefile have no extension, and were
+    left for Execute to read itself."""
     workspace = _toy(tmp_path)
     (tmp_path / "scripts").mkdir()
     (tmp_path / "scripts" / "deploy").write_text("echo deploy\n")

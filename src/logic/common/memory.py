@@ -49,7 +49,7 @@ class AgentMemory:
         self.last_content: str = ""
         #: Where the request this call answers sits in ``messages``: the first
         #: user turn after the session context. Fitting keeps it and treats
-        #: the context in front of it as older (#10).
+        #: the context in front of it as older.
         self.request_index: int | None = None
 
     def seed(
@@ -159,13 +159,13 @@ class RequestMemory:
         self._artifacts: dict[str, str] = {}
         self._attempts: list[Attempt] = []
         # How many times each stage was sent back, all told. The digest keeps
-        # only the last few attempts, so it cannot count them itself (#28).
+        # only the last few attempts, so it cannot count them itself.
         self._attempt_counts: dict[str, int] = {}
         #: The canonical ledger. Replaced wholesale by each stage that owns it,
-        #: except for the requirements' text, which stays the plan's (#6).
+        #: except for the requirements' text, which stays the plan's.
         self.requirements: tuple = ()
         #: IDs whose text the last adopted ledger gave differently from the
-        #: plan's; kept as planned, and noted in that stage's feedback (#6).
+        #: plan's; kept as planned, and noted in that stage's feedback.
         self.requirement_text_kept: tuple[str, ...] = ()
         #: Files this request changed, in the order they were first touched.
         self._files_changed: list[str] = []
@@ -283,9 +283,9 @@ class SessionMemory:
     #: second transcript.
     MAX_SUMMARY_CHARS = 2_000
 
-    #: Hard cap on each of an exchange's prompt and answer as stored (#26,
-    #: decided in #147). Longer text is cut, with :func:`cut_marker` saying so;
-    #: the answer the person was shown is not this copy and is never cut.
+    #: Hard cap on each of an exchange's prompt and answer as stored. Longer
+    #: text is cut, with :func:`cut_marker` saying so; the answer the person was
+    #: shown is not this copy and is never cut.
     MAX_EXCHANGE_CHARS = 100_000
 
     def __init__(
@@ -422,7 +422,7 @@ class SessionMemory:
             self.last_compression_error = _describe(exc)
             return
         except BaseException as exc:
-            # A second ctrl-c in the summary request (#129), or a run ended by
+            # A second ctrl-c in the summary request, or a run ended by
             # SIGTERM/SIGHUP (`SystemExit`, DR-062): a failed summary like any
             # other, so the drop is counted (and reported by `Session._record`),
             # then the interrupt goes on.
@@ -449,7 +449,7 @@ def cut_marker(cap: int) -> str:
 
 
 def _cut(text: str, cap: int | None) -> str:
-    """*text*, or its first *cap* characters and :func:`cut_marker` (#26)."""
+    """*text*, or its first *cap* characters and:func:`cut_marker`."""
     if cap is None or len(text) <= cap:
         return text
     return text[:cap] + cut_marker(cap)

@@ -68,7 +68,7 @@ class KeyView:
     source: str = ""
     #: The masked tail of a key saved in the credentials file that is not the
     #: one shown (``AUTOSE_API_KEY`` overrides it), so it can still be removed;
-    #: ``""`` when there is none (#183).
+    #: ``""`` when there is none.
     saved: str = ""
     #: Whether that saved key is the very key shown (``AUTOSE_API_KEY`` holds
     #: the same key); a fact about the two, never either key.
@@ -111,8 +111,8 @@ def validate_api_key(key: str) -> str:
 
 
 def checked_key(key: str, where: str) -> str:
-    """*key* as :func:`validate_api_key` returns it, or a refusal naming *where*
-    it came from (a variable, a file), never the key itself (#156)."""
+    """*key* as :func:`validate_api_key` returns it, or a refusal naming *where* it
+    came from (a variable, a file), never the key itself."""
     try:
         return validate_api_key(key)
     except ConfigurationError as exc:
@@ -167,9 +167,9 @@ class CredentialStore:
     def usable(self, provider: str) -> str:
         """:meth:`resolve`, checked as a key typed into the dashboard is.
 
-        Neither a hand-edited file nor the provider's variable went through
-        :meth:`save`, so one holding a character no request header can carry
-        is refused here, naming where it came from, never the key (#156).
+        Neither a hand-edited file nor the provider's variable went
+        through :meth:`save`, so one holding a character no request header
+        can carry is refused here, naming where it came from, never the key.
         Called where the key is about to be used, so a bad variable that
         another key overrides (``AUTOSE_API_KEY``) stops nothing.
         """
@@ -188,7 +188,7 @@ class CredentialStore:
         configured provider uses now, if any, from config or env, and
         *configured_source* says which (``"config"`` or ``"environment"``).
 
-        The key shown is the one in use (#183): a configured key from
+        The key shown is the one in use: a configured key from
         ``AUTOSE_API_KEY``, or one that differs from the saved key, is shown in
         its place, with the saved key's tail in :attr:`KeyView.saved`.
         """
@@ -312,7 +312,7 @@ class ProviderKey:
         #: A key that did not come from the file or the provider's variable.
         self._elsewhere = elsewhere or (key if key != self._seen else "")
         #: The key stays as given whatever the file says: it was withheld
-        #: from an address the user did not choose (GHSA-c5j5-hcg8-fwqh).
+        #: from an address the user did not choose.
         self._pinned = pinned
 
     def check(self) -> bool:
@@ -325,8 +325,8 @@ class ProviderKey:
         fresh = self._store.resolve(self.provider)
         key = fresh or self._elsewhere
         if fresh and fresh != self._seen and key != self.key:
-            # About to be sent: refused if no header can carry it (#156),
-            # before anything is recorded, so every turn says so until fixed.
+            # About to be sent: refused if no header can carry it, before
+            # anything is recorded, so every turn says so until fixed.
             self._store.usable(self.provider)
         self._stamp = stamp
         if fresh == self._seen:

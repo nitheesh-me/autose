@@ -111,7 +111,7 @@ def test_a_retried_stage_gets_a_bounded_digest_not_the_discarded_draft():
 
 @pytest.mark.parametrize("seed", range(40))
 def test_each_attempt_is_numbered_by_how_many_came_before_it(seed):
-    """#28: the number counts every send-back of the stage, not the few still kept."""
+    """the number counts every send-back of the stage, not the few still kept."""
     import random
 
     from logic.common.memory import RequestMemory
@@ -192,7 +192,7 @@ def test_a_failing_compressor_drops_the_oldest_and_records_it():
 
 
 def test_a_failure_whose_message_cannot_be_read_is_still_a_counted_drop():
-    """#27: the error text is read last, and reading it never raises out of the memory."""
+    """the error text is read last, and reading it never raises out of the memory."""
     from logic.common.memory import SessionMemory
 
     class Unprintable(RuntimeError):
@@ -212,7 +212,7 @@ def test_a_failure_whose_message_cannot_be_read_is_still_a_counted_drop():
 @pytest.mark.parametrize(("raised", "said"), [(KeyboardInterrupt, "interrupted"),
                                                (SystemExit, "terminated")])
 def test_an_interrupted_summary_is_a_counted_drop_and_the_interrupt_goes_on(raised, said):
-    """#129: ctrl-c (or a headless SIGTERM) in the summary request is a failed summary."""
+    """ctrl-c (or a headless SIGTERM) in the summary request is a failed summary."""
     from logic.common.memory import SessionMemory
 
     def interrupted(old, new):
@@ -267,7 +267,7 @@ def test_clearing_resets_every_counter():
 )
 def test_session_memory_verbatim_bound(configured, kept):
     """Unset (`None`) keeps the default of 4, `0` keeps none, a positive value is used as
-    given, and any negative means no bound (DR-030, #55)."""
+    given, and any negative means no bound (DR-030)."""
     from logic.common.memory import SessionMemory
 
     memory = SessionMemory(max_verbatim=configured, compress=lambda summary, exchange: summary)
@@ -292,7 +292,7 @@ def test_session_memory_summary_bound(configured, length):
 
 def test_session_memory_zero_keeps_nothing_and_never_summarises():
     """`0` for both bounds keeps no exchange and no summary, and never calls the summariser,
-    whose result would be cut to nothing (#55)."""
+    whose result would be cut to nothing."""
     from logic.common.memory import SessionMemory
 
     calls = []
@@ -308,12 +308,12 @@ def test_session_memory_zero_keeps_nothing_and_never_summarises():
     assert memory.build_context() == []
 
 
-# -- #26: one exchange is capped too (DR-004, decided in #147) -----------------------
+# -- one exchange is capped too (DR-004) ----------------------------
 
 
 def test_a_long_answer_is_stored_cut_with_a_marker():
-    """#26: an answer over `max_exchange_chars` is stored as its first characters and a
-    marker; a prompt likewise."""
+    """an answer over `max_exchange_chars` is stored as its first characters and a marker;
+    a prompt likewise."""
     memory = SessionMemory(max_exchange_chars=10)
     memory.record("p" * 25, "a" * 25)
     (exchange,) = memory.exchanges
@@ -322,14 +322,14 @@ def test_a_long_answer_is_stored_cut_with_a_marker():
 
 
 def test_an_answer_within_the_cap_is_stored_whole():
-    """#26 changes nothing for an exchange within the cap, including one exactly at it."""
+    """An exchange within the cap, including one exactly at it, is stored whole."""
     memory = SessionMemory(max_exchange_chars=10)
     memory.record("p", "a" * 10)
     assert memory.exchanges[0].answer == "a" * 10
 
 
 def test_the_default_cap_is_100000_characters():
-    """#26: unset, the cap is 100,000 characters; the marker groups the digits."""
+    """unset, the cap is 100,000 characters; the marker groups the digits."""
     memory = SessionMemory()
     memory.record("p", "x" * 100_001)
     answer = memory.exchanges[0].answer
@@ -346,7 +346,7 @@ def test_minus_one_keeps_an_exchange_whole():
 
 
 def test_a_restored_record_is_cut_too():
-    """#26: a record saved before the cap existed is cut when it is loaded."""
+    """a record saved before the cap existed is cut when it is loaded."""
     memory = SessionMemory(max_exchange_chars=5)
     memory.restore("", [("prompt", "a long answer")])
     assert memory.exchanges[0].answer == "a lon\n[… cut from the stored copy at 5 characters]"

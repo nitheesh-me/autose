@@ -55,8 +55,8 @@ class MalformedToolCallError(InferenceError):
     the round rather than failing the stage.
 
     The message is what the model is told. *reason*, when given, is the same
-    thing in a few words for the person watching (#110): a message that tells
-    the model what to write instead is advice for the model, not news for them.
+    thing in a few words for the person watching: a message that tells the
+    model what to write instead is advice for the model, not news for them.
     """
 
     def __init__(self, message: str = "", *, reason: str = "") -> None:
@@ -77,7 +77,7 @@ class ProviderRateLimitError(InferenceError):
 
     Groq answers a request over its tokens-per-minute budget with HTTP 413 and
     ``"code": "rate_limit_exceeded"``: waiting does not let that request pass,
-    so it is neither retried nor read as a context overflow (DR-079, #43).
+    so it is neither retried nor read as a context overflow (DR-079).
     """
 
 

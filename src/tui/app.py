@@ -70,7 +70,7 @@ def abort_note(kept: bool) -> str:
     """What the terminal says after a second ctrl-c (DR-024).
 
     *kept* is whether the turn was recorded before the abort: it is when the
-    abort lands in the history summary that follows recording it (#129).
+    abort lands in the history summary that follows recording it.
     """
     if kept:
         return "  aborted — this turn was kept, so /undo can revert what it changed"
@@ -220,9 +220,9 @@ class App:
             # DR-030: nothing else bounds the run by default, so ctrl-c is the
             # stop. The first press unwinds the turn at its next safe point and
             # still renders the partial answer, what was changed, and how to
-            # undo it; a second press aborts as it always did.
-            # Cleared before the handler goes in, not by the turn after it:
-            # a ctrl-c in between would be announced, then wiped (#96).
+            # undo it; a second press aborts as it always did. Cleared before
+            # the handler goes in, not by the turn after it: a ctrl-c in
+            # between would be announced, then wiped.
             self.session.clear_stop()
             with stop_on_interrupt(
                 self.session.request_stop, announce=self._announce_stop
@@ -236,7 +236,7 @@ class App:
                         collected.append(chunk)
                         continue
                     # Every piece, not only the first: a reply thrown away
-                    # part-way brings the indicator back for the retry (#110).
+                    # part-way brings the indicator back for the retry.
                     self.activity.streamed(chunk)
                     self.console.print(chunk, end="", markup=False, highlight=False)
                     collected.append(chunk)
@@ -262,8 +262,8 @@ class App:
             self.activity.close_row()
             failed = stream.turn if stream is not None else None
             if failed is not None:
-                # #9: the run was recorded before the error came back up, so it
-                # is reported like any other run that did not complete: what it
+                # the run was recorded before the error came back up, so it is
+                # reported like any other run that did not complete: what it
                 # changed, how to undo it, and why it stopped.
                 self._render_outcome(failed)
             else:
@@ -305,12 +305,12 @@ class App:
                 self.console.print(answer_markdown(turn.answer))
         else:
             # Ends the streamed text's last row, through the indicator, which
-            # otherwise ends it again before the next line it prints (#116).
+            # otherwise ends it again before the next line it prints.
             self.activity.end_row()
             if turn.succeeded and turn.answer and self.activity.ends_on_discarded:
                 # A reply was discarded and the run then ended on an earlier
                 # reply's text, with nothing streamed since: what is directly
-                # above is the discarded text, so show the answer again (#110).
+                # above is the discarded text, so show the answer again.
                 self.console.print(
                     Text(
                         "  the replies marked as discarded above are not part "
@@ -321,7 +321,7 @@ class App:
                 self.console.print(answer_markdown(turn.answer))
 
     def _undo_note(self, turn: Turn) -> str | None:
-        """The hint under *turn*'s changes when /undo would not revert them (#102)."""
+        """The hint under *turn*'s changes when /undo would not revert them."""
         if self.session is None:  # a bare App, as some tests build one
             return None
         history = self.session.history
@@ -501,7 +501,7 @@ def run(
         )
     try:
         # DR-062: a closed terminal window (SIGHUP) still runs the `finally`,
-        # even while the app waits at its prompt (#95).
+        # even while the app waits at its prompt.
         with exit_cleanly_on_termination(), release_input_on_termination():
             return App(
                 session, console=console, approval_gate=approval_gate, activity=activity

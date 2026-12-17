@@ -34,15 +34,15 @@ _VERDICT_LINE = re.compile(
     re.MULTILINE | re.IGNORECASE,
 )
 #: The stage slot: the first word after FAIL, as in ``VERDICT: FAIL plan — …``.
-#: Only that word names a stage (#2): a stage mentioned later, in the reason,
-#: is prose ("the test for the plan parser fails"). Whatever a model puts
-#: before the word is skipped, as long as it is not a word itself: markdown,
-#: quotes, brackets, arrows, dashes, colons (``FAIL **plan**``, ``FAIL “plan”``,
-#: ``FAIL → plan``, ``FAIL: plan``). So is a ``stage`` or ``target`` label
-#: (``FAIL **Stage:** plan``). The stage must be the whole word: ``plan_parser``,
-#: ``planning``, ``plan.md`` and ``execute.py`` are not a stage. Closing marks
-#: and a colon right after it are part of the slot (``“plan”``, ``**plan**``,
-#: ``plan:missing tests``); ``plan's`` keeps its ``'s``. A PASS line has no slot.
+#: Only that word names a stage: a stage mentioned later, in the reason, is prose
+#: ("the test for the plan parser fails"). Whatever a model puts before the word
+#: is skipped, as long as it is not a word itself: markdown, quotes, brackets,
+#: arrows, dashes, colons (``FAIL **plan**``, ``FAIL “plan”``, ``FAIL → plan``,
+#: ``FAIL: plan``). So is a ``stage`` or ``target`` label (``FAIL **Stage:**
+#: plan``). The stage must be the whole word: ``plan_parser``, ``planning``,
+#: ``plan.md`` and ``execute.py`` are not a stage. Closing marks and a colon
+#: right after it are part of the slot (``“plan”``, ``**plan**``, ``plan:missing
+#: tests``); ``plan's`` keeps its ``'s``. A PASS line has no slot.
 _TARGET = re.compile(
     r"^\W*(?:(?:stage|target)\b\W*)?(design|plan|execute)(?!\w|[./]\w)"
     r"(?:[*`\"')\]}>~“”‘’»›]+(?!\w))?:?",
@@ -72,12 +72,12 @@ class Verdict:
     issues: tuple[str, ...] = field(default_factory=tuple)
     #: True when something is unmet and every unmet requirement is
     #: `Unverified`: the validator did not get to check them, whatever its
-    #: verdict line says (DR-068, #7).
-    #: Re-checking is the remedy, not another implementation pass.
+    #: verdict line says (DR-068). Re-checking is the remedy, not another
+    #: implementation pass.
     unchecked_only: bool = False
     #: What the validator wrote after an explicit ``VERDICT: FAIL`` while
     #: requirements were unmet, kept apart from ``feedback`` so that a re-check
-    #: can pass it on (#7). Empty for a PASS line or no line.
+    #: can pass it on. Empty for a PASS line or no line.
     reason: str = ""
 
     def describe(self) -> str:
@@ -111,7 +111,7 @@ def derive_verdict(
 
     if unmet:
         # DR-005: a claimed pass is not accepted at face value, and the
-        # loopback names the unmet IDs whatever the line says (#1). The
+        # loopback names the unmet IDs whatever the line says. The
         # validator's own words follow, as what it said, not as the reason.
         feedback = "These requirements are not verified: " + ", ".join(unmet) + "."
         if stated_feedback:

@@ -225,8 +225,8 @@ def test_denying_returns_a_denial(monkeypatch):
 
 
 def test_a_bare_enter_refuses(monkeypatch):
-    """Enter alone is no answer (GHSA-v5qj-6p4g-8jr9): pressed by habit or typed ahead, it
-    must not run the call shown. `y` still runs it once."""
+    """Enter alone is no answer: pressed by habit or typed ahead, it must not run the call
+    shown. `y` still runs it once."""
     gate = TerminalApprovalGate(_console())
     monkeypatch.setattr("tui.approval.Prompt.ask", lambda *a, **k: "")
     decision = gate.request(ApprovalRequest("run_command", {"command": "ls"}))
@@ -571,7 +571,7 @@ def test_a_completed_tool_is_reported_with_its_size():
 
 
 def test_a_dropped_history_exchange_is_said_in_the_terminal():
-    """DR-004 (#27): the warning line a failed history summary leaves."""
+    """DR-004: the warning line a failed history summary leaves."""
     console = _console()
     indicator = ActivityIndicator(console)
     message = (
@@ -1047,14 +1047,14 @@ def test_an_exhausted_bound_is_never_rendered_as_a_success():
 
 
 def test_a_stop_after_text_streamed_points_at_it_even_with_no_answer_kept():
-    """#150, DR-030: the round a ctrl-c cut short is not kept, so the answer is empty, but
-    its text is on screen; the panel points at it instead of saying nothing was shown."""
+    """DR-030: the round a ctrl-c cut short is not kept, so the answer is empty, but its text
+    is on screen; the panel points at it instead of saying nothing was shown."""
     from tui.render import outcome_panel
 
     rendered = " ".join(_render(outcome_panel("cancelled", "", already_shown=True)).split())
     assert "Stopped at your request — what is above is as far as it got." in rendered
     assert "anything to show" not in rendered
-    # The same after a discarded reply (#110): no "As far as it got:" with nothing under it.
+    # The same after a discarded reply: no "As far as it got:" with nothing under it.
     rendered = " ".join(
         _render(outcome_panel("cancelled", "", already_shown=True, after_discarded=True)).split()
     )
@@ -1066,7 +1066,7 @@ def test_a_stop_after_text_streamed_points_at_it_even_with_no_answer_kept():
     ("data", "tail"),
     [
         ({"stage": "spark", "rounds": 2, "kept": True}, "— keeping what it had"),
-        # #150: the only round was cut short, so there is nothing to keep.
+        # the only round was cut short, so there is nothing to keep.
         ({"stage": "spark", "rounds": 1, "kept": False}, "— no finished reply to keep"),
         # An event from before `kept` (a stored trace): worded as it was.
         ({"stage": "spark", "rounds": 1}, "— keeping what it had"),
@@ -1082,7 +1082,7 @@ def test_the_stopped_line_says_what_was_kept(data, tail):
 
 
 def test_the_dashboard_words_a_stop_with_nothing_kept_the_same_way():
-    """#150 on the dashboard: the receipt's fallback does not say nothing was shown (the live
+    """On the dashboard: the receipt's fallback does not say nothing was shown (the live
     card showed the streamed text), and both feeds word `kept: false` as the terminal does."""
     from pathlib import Path
 
@@ -1090,7 +1090,7 @@ def test_the_dashboard_words_a_stop_with_nothing_kept_the_same_way():
     app = (static / "app.js").read_text(encoding="utf-8")
     steps = (static / "steps.js").read_text(encoding="utf-8")
     assert "Stopped before there was anything to show." not in app
-    # Both feeds word the line through one helper in app.js (#4 added the budget's wording).
+    # Both feeds word the line through one helper in app.js, the budget's wording included.
     assert "no finished reply to keep" in app and "keeping what it had" in app
     for script in (app, steps):
         assert "cancelledLine(" in script.split('case "agent_cancelled"', 1)[1].split("case ", 1)[0]
@@ -1134,7 +1134,7 @@ process.stdout.write(JSON.stringify({ live: pushed.html, saved: savedNoteLine(no
 
 
 def test_the_dashboard_words_a_stop_the_time_budget_made_from_its_reason():
-    """#4 (DR-009 as amended): a stage the budget stopped says so, live and after a reload; a
+    """DR-009 as amended: a stage the budget stopped says so, live and after a reload; a
     person's stop is worded as before."""
     budget = _cancelled_lines({"stage": "execute", "rounds": 3, "kept": False,
                                "cause": "time_budget", "reason": "the time budget ran out"})
@@ -1147,7 +1147,7 @@ def test_the_dashboard_words_a_stop_the_time_budget_made_from_its_reason():
 
 
 def test_the_terminal_words_a_stop_the_time_budget_made_from_its_reason():
-    """#4: the terminal's line for `agent_cancelled` with the budget's cause."""
+    """the terminal's line for `agent_cancelled` with the budget's cause."""
     console = _console()
     indicator = ActivityIndicator(console)
     indicator.emit(Event("agent_cancelled", "the time budget ran out",
@@ -1208,8 +1208,8 @@ def test_the_activity_sink_renders_a_whole_staged_run():
 
 
 def test_a_rejection_that_ends_the_run_at_the_cap_is_not_shown_as_sent_back():
-    """#191: at the cap nothing is sent back, so no "sent back" panel; one within the cap
-    still has it."""
+    """at the cap nothing is sent back, so no "sent back" panel; one within the cap still
+    has it."""
     console = _console()
     indicator = ActivityIndicator(console)
     indicator.start()
@@ -1252,7 +1252,7 @@ def test_a_nudge_is_shown_rather_than_a_silent_hang():
 @pytest.mark.parametrize(
     ("message", "data", "line"),
     [
-        # #79: the answer asked for after a stall has no attempt, and the model did not go quiet.
+        # the answer asked for after a stall has no attempt, and the model did not go quiet.
         ("asked for the final answer with tools disabled",
          {"stage": "spark", "cause": "stalled"},
          "! stalled — asked for the final answer with tools disabled"),
@@ -1277,7 +1277,7 @@ def test_a_nudge_line_names_its_cause_and_an_attempt_only_when_there_is_one(mess
 
 
 def test_a_loopback_with_unlimited_iterations_says_unlimited():
-    """#86, DR-030: no user-facing string prints a cap of `None` or `-1`."""
+    """DR-030: no user-facing string prints a cap of `None` or `-1`."""
     assert "(attempt 1 of unlimited)" in _render(
         loopback_notice({"target": "execute", "iteration": 1, "cap": None})
     )
@@ -1287,8 +1287,8 @@ def test_a_loopback_with_unlimited_iterations_says_unlimited():
 
 
 def test_the_status_after_a_tool_in_a_stage_names_the_stage():
-    """#117: inside a stage, the status line goes back to the stage's label after a tool, and
-    to "thinking" once the stage is over."""
+    """inside a stage, the status line goes back to the stage's label after a tool, and to
+    "thinking" once the stage is over."""
     indicator = ActivityIndicator(_console())
     indicator.start("thinking")
     indicator.emit(Event("workflow_started", "", {"tier": "craft", "stages": ["plan", "execute"]}))
@@ -1302,7 +1302,7 @@ def test_the_status_after_a_tool_in_a_stage_names_the_stage():
 
 
 def test_a_tool_line_after_an_approval_that_printed_nothing_starts_its_own_row():
-    """#116 under --yes (or a standing allowance): the gate prints nothing, so the indicator
+    """Under --yes (or a standing allowance): the gate prints nothing, so the indicator
     ends the streamed text's row itself when the approval is requested."""
     console = _console()
     indicator = ActivityIndicator(console)
@@ -1319,7 +1319,7 @@ def test_a_tool_line_after_an_approval_that_printed_nothing_starts_its_own_row()
 
 
 def test_a_stage_s_text_after_its_reasoning_is_kept_under_the_stage():
-    """#117, DR-016: reasoning and the stage's own text in one round are two segments."""
+    """DR-016: reasoning and the stage's own text in one round are two segments."""
     indicator = ActivityIndicator(_console())
     indicator.start()
     indicator.emit(Event("workflow_started", "", {"tier": "craft", "stages": ["plan", "execute"]}))
@@ -1333,8 +1333,8 @@ def test_a_stage_s_text_after_its_reasoning_is_kept_under_the_stage():
 
 
 def test_the_app_ends_an_open_row_once():
-    """#116: `end_row` prints the app's newline after the answer as before and clears the flag,
-    so a line printed above next adds no blank row; `close_row` ends only an open row."""
+    """`end_row` prints the app's newline after the answer as before and clears the flag, so a
+    line printed above next adds no blank row; `close_row` ends only an open row."""
     console = _console()
     indicator = ActivityIndicator(console)
     indicator.start()
@@ -1351,7 +1351,7 @@ def test_the_app_ends_an_open_row_once():
 
 
 def test_a_tool_line_after_streamed_text_starts_a_row_of_its_own(tmp_path):
-    """#116, in the real turn: a spark round streams text with no newline and calls a tool. The
+    """In the real turn: a spark round streams text with no newline and calls a tool. The
     tool line goes on the next row, and the answer after it ends as before, with no blank row
     added and none taken away."""
     from tui.app import App
@@ -1579,7 +1579,7 @@ def test_the_first_interrupt_asks_the_run_to_stop_and_the_second_aborts():
 
 
 def test_a_ctrl_c_just_before_the_turn_starts_is_that_turns_stop(tmp_path):
-    """#96: the terminal clears the stop before it installs its ctrl-c handler, not after.
+    """the terminal clears the stop before it installs its ctrl-c handler, not after.
 
     A ctrl-c is raised the moment the turn is asked for (inside `Session.stream`, before
     anything of the turn has run), with the handler installed. The handler says it is stopping;
@@ -1628,7 +1628,7 @@ def test_a_ctrl_c_just_before_the_turn_starts_is_that_turns_stop(tmp_path):
 
 def test_a_stray_stop_does_not_cancel_the_next_terminal_turn(tmp_path):
     """DR-030: a stop left set while no turn runs (a ctrl-c as the last turn ended) is cleared
-    when the next turn starts; the terminal clears it before installing its handler (#96)."""
+    when the next turn starts; the terminal clears it before installing its handler."""
     from tui.app import App
 
     register_provider(
@@ -1660,10 +1660,10 @@ def test_a_stray_stop_does_not_cancel_the_next_terminal_turn(tmp_path):
 
 
 def test_a_stream_resent_after_a_drop_marks_the_text_above_as_cut_off(tmp_path):
-    """#22, DR-014 (amended): a spark reply streams "Let me look at" with no newline, the stream
-    drops and the round is sent again. The terminal ends the cut-off row, says on a line of its
-    own that the text above was cut off and the answer below replaces it, and the re-sent
-    answer follows; the turn's answer is the re-sent one."""
+    """DR-014 (amended): a spark reply streams "Let me look at" with no newline, the stream drops
+    and the round is sent again. The terminal ends the cut-off row, says on a line of its own
+    that the text above was cut off and the answer below replaces it, and the re-sent answer
+    follows; the turn's answer is the re-sent one."""
     from logic.inference.types import StreamChunk
     from tui.app import App
 
@@ -1708,8 +1708,8 @@ def test_a_stream_resent_after_a_drop_marks_the_text_above_as_cut_off(tmp_path):
 
 
 def test_text_cut_off_by_a_resent_stream_is_not_called_the_answer():
-    """#22: like a discarded reply (#110), text the re-send cut off is not the answer: until more
-    answer text streams, the stop panel and the end of the turn must not point at it as such."""
+    """like a discarded reply, text the re-send cut off is not the answer: until more answer text
+    streams, the stop panel and the end of the turn must not point at it as such."""
     indicator = ActivityIndicator(_console())
     indicator.start()
     indicator.streamed("Let me look at")
@@ -1772,11 +1772,11 @@ def test_terminals_lists_shows_and_stops_background_commands(app):
         app.session.close()
 
 
-# -- a run that fails part-way (#9) ------------------------------------------------
+# -- a run that fails part-way ------------------------------------------------
 
 
 def test_a_run_that_fails_after_writing_shows_what_it_changed_and_how_to_undo(tmp_path):
-    """#9: the failed run is recorded, so the TUI reports it as a run that did not
+    """the failed run is recorded, so the TUI reports it as a run that did not
     complete (what it wrote, /undo, why it stopped), not as a bare error panel."""
     from logic.errors import InferenceError
     from tests.support.fakes import calls, tool_call
@@ -1822,7 +1822,7 @@ def test_a_run_that_fails_after_writing_shows_what_it_changed_and_how_to_undo(tm
     assert session.history[-1].stop_reason == "inference_failed"
 
 
-# -- a reply thrown away and asked again (#110) ----------------------------------
+# -- a reply thrown away and asked again ----------------------------------
 
 
 class _StoppedThenAnswered:
@@ -1897,9 +1897,9 @@ def _stopped_reply_app(tmp_path, first, error="the reply was stopped because it 
 
 
 def test_a_reply_stopped_part_way_is_marked_as_discarded_before_the_retry(tmp_path):
-    """#110: the cut-off text stays on screen (it was already streamed), but a line of
-    its own under it says it was discarded and the model is being asked again, before
-    the retried answer starts (DR-039, DR-014 as amended)."""
+    """the cut-off text stays on screen (it was already streamed), but a line of its own
+    under it says it was discarded and the model is being asked again, before the
+    retried answer starts (DR-039, DR-014 as amended)."""
     app, model = _stopped_reply_app(tmp_path, ["Here are the cases:\n", "x1 = check(1)"])
 
     app._turn("Write test cases for check()")
@@ -1939,7 +1939,7 @@ def test_a_reply_discarded_before_any_text_does_not_point_above(tmp_path, first)
 
 
 def test_a_retry_inside_a_stage_keeps_the_stage_s_name():
-    """#110 review: in a staged run the indicator still names the stage after a retry, and
+    """In a staged run the indicator still names the stage after a retry, and
     the retried stage's draft keeps the stage's label."""
     console = _console()
     indicator = ActivityIndicator(console)
@@ -1955,7 +1955,7 @@ def test_a_retry_inside_a_stage_keeps_the_stage_s_name():
 
 
 def test_the_notice_ends_a_cut_off_line_before_anything_else_is_printed():
-    """#110 review: the cut-off line is ended before the thought summary or the notice, and
+    """The cut-off line is ended before the thought summary or the notice, and
     a line printed since (a tool line) has already ended it, so no blank line is added."""
     console = _console()
     indicator = ActivityIndicator(console)
@@ -2006,7 +2006,7 @@ _REPEATING = (
 
 
 def test_a_reply_stopped_for_repeating_itself_says_so_in_words_for_the_user(tmp_path):
-    """#112 review: the row under the notice is the reason in words for the person, not
+    """The row under the notice is the reason in words for the person, not
     the advice the model is given ("Keep commands short: …"), and it is not cut mid-word
     (DR-039 as amended)."""
     app, _ = _stopped_reply_app(
@@ -2025,7 +2025,7 @@ def test_a_reply_stopped_for_repeating_itself_says_so_in_words_for_the_user(tmp_
 
 
 def test_the_runtime_s_error_is_cut_at_a_word_to_fit_its_row():
-    """#112 review: with no words for the person, the runtime's own error is shown, on one
+    """With no words for the person, the runtime's own error is shown, on one
     row, cut at a word boundary with "…", not in the middle of a word."""
     console = Console(file=io.StringIO(), width=60, force_terminal=False, color_system=None)
     indicator = ActivityIndicator(console)
@@ -2094,7 +2094,7 @@ class _ToolThenStoppedThenStopped:
 
 
 def test_a_stop_after_a_discarded_reply_does_not_call_it_the_answer(tmp_path):
-    """#112 review: the run is stopped right after the notice. The text directly above the
+    """The run is stopped right after the notice. The text directly above the
     stop panel is the reply the notice marked as discarded, so the panel must not say
     "what is above is as far as it got": it points at the text before that reply."""
     (tmp_path / "VERSION").write_text("1.0\n")
@@ -2152,7 +2152,7 @@ def test_only_a_word_longer_than_half_the_row_is_cut_inside():
 
 
 def test_the_runtime_s_error_is_cut_at_a_word_in_wide_characters_too():
-    """#112 review: the cut counts terminal cells, so an error in wide characters (two
+    """The cut counts terminal cells, so an error in wide characters (two
     cells each) is also cut at a word, with nothing cut again after it."""
     from rich.cells import cell_len
 
@@ -2171,7 +2171,7 @@ def test_the_runtime_s_error_is_cut_at_a_word_in_wide_characters_too():
 
 
 def test_a_turn_that_ends_on_a_discarded_reply_shows_the_answer_again(tmp_path):
-    """#112 review: the retry comes back empty, so the turn answers with round 1's text, and
+    """The retry comes back empty, so the turn answers with round 1's text, and
     the last text on screen is the discarded reply. The answer is shown again under it, so
     the screen does not end on text marked as discarded (DR-039)."""
     (tmp_path / "VERSION").write_text("1.0\n")
@@ -2190,7 +2190,7 @@ def test_a_turn_that_ends_on_a_discarded_reply_shows_the_answer_again(tmp_path):
 
 
 def test_a_message_the_loop_capped_is_cut_at_a_word_on_a_wide_terminal():
-    """#112 review: the loop caps the message at 240 characters, which can fall inside a
+    """The loop caps the message at 240 characters, which can fall inside a
     word. On a terminal wider than that the row is still at most 200 cells, so the text is
     cut again here, at a word, with "…"."""
     console = Console(file=io.StringIO(), width=260, force_terminal=False, color_system=None)
@@ -2208,7 +2208,7 @@ def test_a_message_the_loop_capped_is_cut_at_a_word_on_a_wide_terminal():
 
 
 def test_a_stop_after_two_discarded_replies_shows_the_answer_it_kept(tmp_path):
-    """#112 review: two replies in a row are discarded, then the run is stopped. The text
+    """Two replies in a row are discarded, then the run is stopped. The text
     just before the last discarded reply is the first discarded one, so the panel cannot
     point at "the text before it": it shows the text the run kept (DR-039)."""
     (tmp_path / "VERSION").write_text("1.0\n")
@@ -2230,7 +2230,7 @@ def test_a_stop_after_two_discarded_replies_shows_the_answer_it_kept(tmp_path):
 
 @pytest.mark.parametrize("ending", ["stopped", "empty retry"])
 def test_a_reply_discarded_before_any_text_does_not_repeat_the_kept_answer(tmp_path, ending):
-    """#112 review: round 2 is rejected before it streams any text (a runtime parse error),
+    """Round 2 is rejected before it streams any text (a runtime parse error),
     so nothing on screen was discarded and the kept text is still the last text above. The
     stop panel points at it as usual, and a turn that answers with it does not print it
     again."""
@@ -2272,7 +2272,7 @@ def test_a_reply_discarded_before_any_text_does_not_repeat_the_kept_answer(tmp_p
 
 
 def test_an_abort_in_the_history_summary_says_the_turn_was_kept(tmp_path):
-    """#129: a second ctrl-c that lands in the history summary request comes after the turn was
+    """a second ctrl-c that lands in the history summary request comes after the turn was
     recorded, so the terminal says /undo can reach it; an abort before that still says not."""
     from logic.tuning import SessionTuning, Tuning
     from tui.app import App

@@ -163,7 +163,7 @@ def _history_tuning(exchanges: int, summary: int = 2_000) -> Tuning:
 
 
 def test_a_failed_summary_says_the_exchange_was_dropped(scripted, tmp_path):
-    """DR-004 (#27): the dropped exchange is reported as an event, not lost silently."""
+    """DR-004: the dropped exchange is reported as an event, not lost silently."""
     events = RecordingEventSink()
     session = _session(
         scripted,
@@ -226,7 +226,7 @@ def test_an_empty_summary_is_a_failed_one(scripted, tmp_path):
 
 
 def test_a_drop_the_configuration_asked_for_is_not_reported(scripted, tmp_path):
-    """A summary capped at 0 drops by design (#55): no summary call, no event."""
+    """A summary capped at 0 drops by design: no summary call, no event."""
     events = RecordingEventSink()
     session = _session(
         scripted, tmp_path, [answer("a1"), answer("a2")], events=events,
@@ -239,8 +239,8 @@ def test_a_drop_the_configuration_asked_for_is_not_reported(scripted, tmp_path):
 
 
 def test_a_summary_cut_short_by_ctrl_c_is_a_reported_drop_and_the_turn_is_saved(scripted, tmp_path):
-    """DR-004 (#129): a second ctrl-c in the summary request is a failed summary like any
-    other: the drop is counted and reported, and the turn, already recorded, is still saved."""
+    """DR-004: a second ctrl-c in the summary request is a failed summary like any other: the drop
+    is counted and reported, and the turn, already recorded, is still saved."""
     events = RecordingEventSink()
     session = _session(
         scripted, tmp_path,
@@ -718,8 +718,8 @@ def _floor(value: int) -> Tuning:
 
 
 def test_a_tuned_floor_is_what_the_refusal_asks_for(scripted, tmp_path):
-    """#29: with the floor tuned to 65,536, a model served at 32,768 was told to
-    serve "at least 32,768 tokens", the window it already had."""
+    """with the floor tuned to 65,536, a model served at 32,768 was told to serve
+    "at least 32,768 tokens", the window it already had."""
     served = replace(_CAPPED, context_length=32768)
     scripted["model"] = ScriptedChatModel([answer("unreached")])
     scripted["models"] = (served,)
@@ -743,7 +743,7 @@ def test_a_tuned_floor_is_what_the_refusal_asks_for(scripted, tmp_path):
 
 
 def test_a_model_too_small_to_raise_is_told_to_pick_another(scripted, tmp_path):
-    """#29: a 4,096-token model served at 2,048 cannot reach 8,192 at all."""
+    """a 4,096-token model served at 2,048 cannot reach 8,192 at all."""
     small = replace(_CAPPED, context_length=2048, max_context_length=4096)
     scripted["model"] = ScriptedChatModel([answer("unreached")])
     scripted["models"] = (small,)
@@ -818,7 +818,7 @@ def test_the_header_names_a_server_off_this_machine():
     assert _remote_host("http://gpu.campus.example.edu:8000/v1") == "gpu.campus.example.edu"
 
 
-# -- how a stop says to review or revert (DR-045, #105) ---------------------
+# -- how a stop says to review or revert (DR-045) ---------------------
 
 
 def _stopped_after_a_write(scripted, tmp_path, words=None):
@@ -857,7 +857,7 @@ def test_a_stop_says_the_terminal_s_diff_and_undo_by_default(scripted, tmp_path)
 
 
 def test_a_stop_says_the_words_the_adapter_gave(scripted, tmp_path):
-    """DR-045 (#105): an Adapter without slash commands names its own controls."""
+    """DR-045: an Adapter without slash commands names its own controls."""
     turn = _stopped_after_a_write(scripted, tmp_path, "Use the Changes panel.")
     assert turn.stop_reason == "cancelled"
     assert "retry.py. Use the Changes panel." in turn.answer
@@ -865,7 +865,7 @@ def test_a_stop_says_the_words_the_adapter_gave(scripted, tmp_path):
 
 
 def test_a_prompts_entry_replaces_the_session_summary_prompt(scripted, tmp_path):
-    """#44: the summariser's prompt is named `session_summary`, like every other prompt."""
+    """the summariser's prompt is named `session_summary`, like every other prompt."""
     session = _session(
         scripted, tmp_path, [answer("a1"), answer("a2"), answer("summary of p1")],
         tuning=_history_tuning(1),
@@ -880,7 +880,7 @@ def test_a_prompts_entry_replaces_the_session_summary_prompt(scripted, tmp_path)
 
 
 def test_without_an_entry_the_built_in_summary_prompt_is_sent(scripted, tmp_path):
-    """#44 changes nothing for a configuration that does not name the prompt."""
+    """A configuration that does not name the prompt sends the built-in one."""
     session = _session(
         scripted, tmp_path, [answer("a1"), answer("a2"), answer("summary of p1")],
         tuning=_history_tuning(1),
@@ -892,8 +892,8 @@ def test_without_an_entry_the_built_in_summary_prompt_is_sent(scripted, tmp_path
 
 
 def test_the_session_shows_the_whole_answer_and_stores_a_cut_copy(scripted, tmp_path):
-    """#26 (decided in #147): the turn's answer, which the person is shown, is never cut; only
-    session memory's copy is, with a marker."""
+    """the turn's answer, which the person is shown, is never cut; only session memory's copy is,
+    with a marker."""
     from logic.tuning import SessionTuning
 
     long = "y" * 50

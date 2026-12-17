@@ -259,7 +259,7 @@ def test_undo_warns_when_it_left_a_file_alone(app_that_edited, tmp_path):
 
 
 def test_undo_does_not_say_a_file_kept_out_of_undo_was_edited_since(app, monkeypatch):
-    """#51: a file past the file cap was left alone because it was never kept, not edited."""
+    """a file past the file cap was left alone because it was never kept, not edited."""
     reason = "it came after the 500 files AutoSE keeps for undo in one turn"
     monkeypatch.setattr(
         app.session,
@@ -312,7 +312,7 @@ def test_undo_of_an_edited_file_alone_gives_only_the_changed_since_warning(
 
 
 def test_undo_says_which_newer_runs_it_passed_over_and_which_run_it_undid(app, monkeypatch):
-    """#102: a newer run whose changes can never be undone is passed over, and said so."""
+    """a newer run whose changes can never be undone is passed over, and said so."""
     why = "run 2's change to it cannot be undone: it is larger than the 2048 KiB AutoSE keeps for undo"
     report = RevertReport(restored=("todo.txt",), passed_over=(("build.log", why),), turn=0)
     monkeypatch.setattr(app.session, "undo_last_change", lambda: report)
@@ -328,8 +328,8 @@ def test_undo_says_which_newer_runs_it_passed_over_and_which_run_it_undid(app, m
 
 
 def test_a_run_whose_changes_cannot_be_undone_does_not_point_at_undo():
-    """#102: /undo passes over a run whose changes can never be put back, so the
-    hint under that run must not invite an undo; it names the run /undo would revert."""
+    """/undo passes over a run whose changes can never be put back, so the hint under that
+    run must not invite an undo; it names the run /undo would revert."""
     from tui.render import undo_note
 
     why = "it is larger than the 2048 KiB AutoSE keeps for undo"
@@ -350,8 +350,8 @@ def test_a_run_whose_changes_cannot_be_undone_does_not_point_at_undo():
 
 
 def test_changes_lists_every_run_but_says_which_run_undo_reverts(app, monkeypatch):
-    """#102: /changes spans every run, and /undo reverts one of them; the hint says which,
-    and offers no undo when every change of that run can never be undone."""
+    """/changes spans every run, and /undo reverts one of them; the hint says which, and
+    offers no undo when every change of that run can never be undone."""
     from logic.session import Turn
 
     why = "it is larger than the 2048 KiB AutoSE keeps for undo"
@@ -381,7 +381,7 @@ def test_changes_lists_every_run_but_says_which_run_undo_reverts(app, monkeypatc
 
 
 def test_the_hint_after_a_run_follows_the_session(monkeypatch):
-    """#102: App passes the finished run and the session's undo_turn to the hint."""
+    """App passes the finished run and the session's undo_turn to the hint."""
     import io
 
     from rich.console import Console

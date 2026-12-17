@@ -169,8 +169,8 @@ function savedToolStep(step, index) {
     preview: refused ? `Not run: ${step.reason || "refused"}` : step.preview,
     truncated: Boolean(step.truncated),
     artifact: step.artifact || "",
-    // DR-062: a command sent to the background says so after a reload too
-    // (#172). Ids start again at p1 with each AutoSE, so `toolStepMarkup`
+    // DR-062: a command sent to the background says so after a reload
+    // too. Ids start again at p1 with each AutoSE, so `toolStepMarkup`
     // links it only while Terminals lists that id with this start time.
     background: typeof step.background === "string" && step.background ? step.background : undefined,
     backgroundAt: typeof step.background_at === "number" ? step.background_at : 0,
@@ -237,7 +237,7 @@ function savedNoteLine(note) {
       return { kind: "fail", icon: "⊘", html: message || "Refused a repeated call" };
     case "tool_call_malformed":
       return { kind: "fail", icon: "△", html: malformedLine(note.reason, note.attempt) };
-    // DR-014 (amended, #22): a dropped stream sent again.
+    // DR-014 (amended): a dropped stream sent again.
     case "stream_resent":
       return {
         kind: "fail",

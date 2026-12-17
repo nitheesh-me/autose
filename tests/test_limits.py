@@ -243,7 +243,7 @@ def test_a_token_reports_who_asked_first_and_can_be_re_armed():
 
 
 def test_a_stop_after_clear_stop_survives_an_armed_turn_start(tmp_path):
-    """#96: `clear_stop` then `stream(..., stop_armed=True)` keeps a stop asked in between
+    """`clear_stop` then `stream(..., stop_armed=True)` keeps a stop asked in between
     (DR-030); without `stop_armed` the turn clears it."""
     from logic.inference.catalog import ModelInfo
     from logic.inference.registry import Provider, register_provider
@@ -285,8 +285,8 @@ def test_stopping_an_agent_keeps_the_draft_it_had_written(workspace):
 
 
 def test_the_stop_event_says_whether_a_reply_was_kept(workspace):
-    """#150: `agent_cancelled` carries `kept`, whether the call ends with a reply to keep. A
-    round the stop cut short is not kept, so a one-round reply stopped mid-stream keeps none."""
+    """`agent_cancelled` carries `kept`, whether the call ends with a reply to keep. A round the
+    stop cut short is not kept, so a one-round reply stopped mid-stream keeps none."""
     from logic.inference.types import StreamChunk
 
     def run(rounds):
@@ -441,9 +441,9 @@ def test_stopping_a_staged_run_keeps_its_finished_artifacts(tmp_path):
 
 
 def test_a_stopped_stage_does_not_say_it_kept_its_text(tmp_path):
-    """#150 in craft: Execute narrates a round ("Let me look.") and is stopped before the
-    next. The staged run drops that text (only finished stages' artifacts are kept), so the
-    stage's `agent_cancelled` says nothing was kept, as the panel below it does."""
+    """In craft: Execute narrates a round ("Let me look.") and is stopped before the next. The
+    staged run drops that text (only finished stages' artifacts are kept), so the stage's
+    `agent_cancelled` says nothing was kept, as the panel below it does."""
     (tmp_path / "m.txt").write_text("x", encoding="utf-8")
     token = CancelToken()
     script = [
@@ -492,7 +492,7 @@ class _StopDuringToolFreeCall(ScriptedChatModel):
 
     The forced answer after a stall and the format repair are such calls. They
     block, and nothing in them looks at the cancel token, so a stop pressed
-    during them is only seen afterwards (#5).
+    during them is only seen afterwards.
     """
 
     def __init__(self, script, token: CancelToken, *, tool_free_reply: str | None = None):
@@ -510,9 +510,9 @@ class _StopDuringToolFreeCall(ScriptedChatModel):
 
 
 def test_a_stop_during_execute_s_forced_answer_is_not_a_success(tmp_path):
-    """#5 (DR-030): Execute stalls, the person presses Stop while it
-    writes the answer it is asked for with tools removed, and that answer is a
-    complete report. The run is `cancelled` and keeps the report."""
+    """DR-030: Execute stalls, the person presses Stop while it writes the answer
+    it is asked for with tools removed, and that answer is a complete report.
+    The run is `cancelled` and keeps the report."""
     (tmp_path / "m.txt").write_text("x", encoding="utf-8")
     token = CancelToken()
     stalled = [
@@ -654,8 +654,8 @@ def test_a_stop_during_spark_s_unusable_forced_answer_is_a_stop(tmp_path):
 
 
 def test_a_stop_during_execute_s_format_repair_is_not_a_success(tmp_path):
-    """DR-030 (#5): Execute is the last stage since DR-083, so nothing
-    after it checked for a stop asked for during its repair."""
+    """DR-030: Execute is the last stage since DR-083, so nothing after
+    it checked for a stop asked for during its repair."""
     token = CancelToken()
     model = _StopDuringToolFreeCall(
         [_answer(plan("R1")), _answer("Done, no ledger."), _answer(execute("R1"))], token
@@ -1458,7 +1458,7 @@ def _between_two_failed_edits(
 
 
 def test_a_denied_command_leaves_the_failed_edit_refused(workspace):
-    """A command the person denied did not run, so no file changed (#58)."""
+    """A command the person denied did not run, so no file changed."""
     events = _between_two_failed_edits(
         workspace, tool_call("run_command", command="echo old > t.py"), approve=False
     )
@@ -1469,7 +1469,7 @@ def test_a_denied_command_leaves_the_failed_edit_refused(workspace):
 
 
 def test_an_unknown_tool_leaves_the_failed_edit_refused(workspace):
-    """A made-up tool name runs nothing, so it does not clear the record (#58)."""
+    """A made-up tool name runs nothing, so it does not clear the record."""
     events = _between_two_failed_edits(
         workspace, tool_call("fix_everything", path="t.py"), approve=True
     )
@@ -1479,7 +1479,7 @@ def test_an_unknown_tool_leaves_the_failed_edit_refused(workspace):
 
 
 def test_a_web_call_that_ran_leaves_the_failed_edit_refused(workspace):
-    """A fetch runs but changes no file in the workspace (DR-070, #58)."""
+    """A fetch runs but changes no file in the workspace (DR-070)."""
     events = _between_two_failed_edits(
         workspace, tool_call("fetch_url", url="http://127.0.0.1:9/"), approve=True,
         tools=("fetch_url",),
@@ -1492,7 +1492,7 @@ def test_a_web_call_that_ran_leaves_the_failed_edit_refused(workspace):
 
 @pytest.mark.parametrize("tool", ["fetch_url", "web_search"])
 def test_a_web_call_that_returned_a_page_leaves_the_failed_edit_refused(workspace, tool):
-    """A web call that succeeded still changed no file in the workspace (#58)."""
+    """A web call that succeeded still changed no file in the workspace."""
     def page(**_):
         return "Example Domain. This domain is for use in examples."
 
@@ -1510,7 +1510,7 @@ def test_a_web_call_that_returned_a_page_leaves_the_failed_edit_refused(workspac
 
 def test_a_denied_write_back_to_an_earlier_version_leaves_the_failed_edit_refused(workspace):
     """A denied write whose file is at a version the stage already wrote takes the
-    revert path; it still changed no file (#58)."""
+    revert path; it still changed no file."""
     agent, events = _editing_agent(
         workspace,
         [
@@ -1539,7 +1539,7 @@ def test_a_denied_write_back_to_an_earlier_version_leaves_the_failed_edit_refuse
 def test_a_command_refused_by_its_own_checks_leaves_the_failed_edit_refused(
     workspace, command
 ):
-    """`run_command` refused it before starting a shell, so no file changed (#121)."""
+    """`run_command` refused it before starting a shell, so no file changed."""
     events = _between_two_failed_edits(
         workspace, tool_call("run_command", **command), approve=True
     )
@@ -1567,9 +1567,9 @@ def test_a_command_that_timed_out_lets_the_failed_edit_run_again(workspace):
 def test_a_command_that_failed_after_its_process_started_lets_the_failed_edit_run_again(
     workspace, monkeypatch,
 ):
-    """A timeout `communicate` cannot use (NaN) fails only after the shell was started,
-    so the call counts as started and clears the record (#121). The model cannot send a
-    timeout any more (GHSA-r238-5fvh-pr53), so the limit itself is made NaN here."""
+    """A timeout `communicate` cannot use (NaN) fails only after the shell was started, so
+    the call counts as started and clears the record. The model cannot send a timeout
+    any more, so the limit itself is made NaN here."""
     from logic.common.tools import shell as shell_module
 
     monkeypatch.setattr(shell_module, "duration_limit", lambda _timeout: float("nan"))
@@ -1584,7 +1584,7 @@ def test_a_command_that_failed_after_its_process_started_lets_the_failed_edit_ru
 
 
 def test_a_denied_write_leaves_the_failed_edit_refused(workspace):
-    """A write the person denied at the approval prompt changed no file (#58)."""
+    """A write the person denied at the approval prompt changed no file."""
     events = _between_two_failed_edits(
         workspace, tool_call("write_file", path="other.py", content="x\n"), approve=False,
         gate=RecordingApprovalGate(True, False, default=False),
@@ -1628,7 +1628,7 @@ def _background_overrides(manager: ProcessManager) -> dict:
 def test_a_background_call_that_found_no_process_leaves_the_failed_edit_refused(
     workspace, manager, middle, said
 ):
-    """No background command exists, so nothing could have changed the file (#58)."""
+    """No background command exists, so nothing could have changed the file."""
     events = _between_two_failed_edits(
         workspace, middle, approve=True, tools=BACKGROUND,
         tool_overrides=_background_overrides(manager),
@@ -1641,7 +1641,7 @@ def test_a_background_call_that_found_no_process_leaves_the_failed_edit_refused(
 
 
 def test_a_background_call_with_no_process_manager_leaves_the_failed_edit_refused(workspace):
-    """A run that cannot keep a command in the background has none to read (#58)."""
+    """A run that cannot keep a command in the background has none to read."""
     events = _between_two_failed_edits(
         workspace, tool_call("process_output"), approve=True, tools=BACKGROUND
     )
@@ -1721,9 +1721,9 @@ def test_a_stage_that_must_change_files_is_told_when_it_has_not(workspace):
 def test_a_run_command_with_arguments_that_do_not_fit_leaves_the_failed_edit_refused(
     workspace, stage, arguments
 ):
-    """`cmd` for `command`: the handler was never entered, so nothing started (#121).
-    Also when a stage wraps `run_command` in a handler that takes any keyword: the
-    read-only stages' shell, and Execute's command record (`_track_commands`)."""
+    """`cmd` for `command`: the handler was never entered, so nothing started. Also when
+    a stage wraps `run_command` in a handler that takes any keyword: the read-only
+    stages' shell, and Execute's command record (`_track_commands`)."""
     overrides = (
         {"run_command": _reading_shell(run_command, "Plan")} if stage == "read-only" else {}
     )
@@ -1755,7 +1755,7 @@ def test_a_run_command_with_arguments_that_do_not_fit_leaves_the_failed_edit_ref
 def test_a_run_command_with_arguments_of_the_wrong_type_leaves_the_failed_edit_refused(
     workspace, stage, arguments
 ):
-    """Names that fit but values that are not text: refused before anything starts (#121)."""
+    """Names that fit but values that are not text: refused before anything starts."""
     overrides = (
         {"run_command": _reading_shell(run_command, "Plan")} if stage == "read-only" else {}
     )
@@ -1780,7 +1780,7 @@ def test_a_run_command_with_arguments_of_the_wrong_type_leaves_the_failed_edit_r
 def test_a_run_command_that_failed_before_starting_leaves_the_failed_edit_refused(
     workspace, arguments
 ):
-    """Raised before a shell starts (a NUL byte, a name too long): nothing ran (#121)."""
+    """Raised before a shell starts (a NUL byte, a name too long): nothing ran."""
     (workspace.root / "loop-a").symlink_to("loop-b")
     (workspace.root / "loop-b").symlink_to("loop-a")
     events = _between_two_failed_edits(
@@ -1834,7 +1834,7 @@ def test_a_background_command_the_manager_could_not_start_leaves_the_failed_edit
     assert _edits_run(events) == 1
 
 
-# -- a stage stuck on the same failure (DR-030 as amended for #130) -------------
+# -- a stage stuck on the same failure (DR-030, amended) --------------------------
 
 
 class _Pauses:
@@ -1856,9 +1856,9 @@ def _malformed(i: int) -> CompletionResult:
 
 
 def test_a_stage_refused_the_same_way_five_times_in_a_row_fails(tmp_path):
-    """#130: with no cap configured, a model that never writes the ledger is not
-    asked forever. Five attempts (each a call and a repair), three pauses (none
-    before the first retry), then a failed stage whose message names the reason."""
+    """with no cap configured, a model that never writes the ledger is not asked
+    forever. Five attempts (each a call and a repair), three pauses (none before
+    the first retry), then a failed stage whose message names the reason."""
     from logic.workflows.staged import (
         RETRY_PAUSE_SECONDS,
         SAME_FAILURE_LIMIT,
@@ -1882,9 +1882,9 @@ def test_a_stage_refused_the_same_way_five_times_in_a_row_fails(tmp_path):
 
 
 def test_a_malformed_line_that_changes_each_time_is_still_the_same_reason(tmp_path):
-    """#161: the complaint quotes the model's line, but the line is the model's text, not the
-    reason. A different malformed line each time is the same reason, so the stage stops after
-    five, as for a missing ledger."""
+    """the complaint quotes the model's line, but the line is the model's text, not the reason.
+    A different malformed line each time is the same reason, so the stage stops after five,
+    as for a missing ledger."""
     script = [r for i in range(8) for r in (_malformed(i), _malformed(100 + i))]
     script += [_answer(plan("R1")), _answer(execute("R1"))]
     outcome = CraftWorkflow(pause=_Pauses()).run(_craft_request(tmp_path, script))
@@ -1895,8 +1895,8 @@ def test_a_malformed_line_that_changes_each_time_is_still_the_same_reason(tmp_pa
 
 
 def test_a_status_the_stage_may_not_use_is_one_reason_whatever_it_says(tmp_path):
-    """#161: a refused status counts by its requirement and the statuses allowed, not by the
-    status the model wrote."""
+    """a refused status counts by its requirement and the statuses allowed, not by the status
+    the model wrote."""
     statuses = ["Done", "Finished", "Complete", "Implemented", "Verified", "OK", "Yes"]
     script = [r for status in statuses for r in (
         _answer(f"The plan.\n\n## REQUIREMENTS STATUS\n- R1 [{status}] — a step"),) * 2]
@@ -2123,9 +2123,8 @@ def test_the_wait_ends_soon_after_a_stop_from_another_thread():
 
 
 def test_what_counts_as_the_same_reason():
-    """Case and spacing are not progress; for a missing section, only the section
-    counts; the model's quoted text does not count (#161); anything else that differs is a
-    different reason."""
+    """Case and spacing are not progress; for a missing section, only the section counts; the
+    model's quoted text does not count; anything else that differs is a different reason."""
     from logic.workflows.staged import _failure_reason
 
     missing = ("Missing the '## REQUIREMENTS STATUS' section. End the response with "

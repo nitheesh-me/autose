@@ -1,4 +1,4 @@
-"""A rate limit that is not a 429 is not read as a context overflow (DR-079, #43, #173).
+"""A rate limit that is not a 429 is not read as a context overflow (DR-079).
 
 * Groq refuses a request over its tokens-per-minute budget with 413 and
   ``"code": "rate_limit_exceeded"``: that is its own error, naming the limit,

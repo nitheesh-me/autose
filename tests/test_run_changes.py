@@ -90,7 +90,7 @@ def _big_journal(workspace: Workspace, original: bytes | None) -> ChangeJournal:
 
 
 def test_a_large_file_a_command_put_back_is_not_shown(tmp_path):
-    """#39, DR-071: the file is past the cap, so the fingerprints decide."""
+    """DR-071: the file is past the cap, so the fingerprints decide."""
     workspace = Workspace.at(tmp_path)
     journal = _big_journal(workspace, b"A" * 50)
     (tmp_path / "big.bin").write_bytes(b"A" * 50)
@@ -127,9 +127,9 @@ def test_a_diff_over_the_size_limit_is_named_not_shown(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("seed", range(30))
 def test_the_diff_never_goes_over_the_limit_and_names_the_rest(tmp_path, monkeypatch, seed):
-    """#40: the joining newlines count, so the fenced diff stays within MAX_CHARS, and every
-    changed file is either shown or named. Half the cases set the limit to the exact total of
-    the first few blocks, where the newlines between them used to slip over."""
+    """the joining newlines count, so the fenced diff stays within MAX_CHARS, and every changed
+    file is either shown or named. Half the cases set the limit to the exact total of the
+    first few blocks, where the newlines between them used to slip over."""
     import random
 
     rng = random.Random(seed)
@@ -327,7 +327,7 @@ def test_the_rules_say_recorded_output_counts_as_a_check():
     assert "do not run a command again whose output is already there" in rules
 
 
-# -- text AutoSE did not write stays inside its fence (DR-004, GHSA-7gg8-mr46-3jw5) ----------
+# -- text AutoSE did not write stays inside its fence (DR-004) ----------
 
 _OPENING = re.compile(r"^ {0,3}(`{3,})([^`]*)$")
 

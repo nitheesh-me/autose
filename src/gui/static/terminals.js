@@ -386,7 +386,7 @@ function goToTerminalSession(id) {
  * called it says so, and links to its terminal. Also runs on replay. */
 function markBackgroundStep(run, data) {
   if (!run) return;
-  // A command the person started from Terminals is no step's (#172 review).
+  // A command the person started from Terminals is no step's.
   const byPerson = Boolean(data.origin && data.origin.by === "person");
   const step = byPerson ? undefined : [...run.steps]
     .reverse()
@@ -395,7 +395,7 @@ function markBackgroundStep(run, data) {
   // Stepless: in the steps the tool's own step already says it, with the link.
   pushActivity(run, {
     // A person's command is not part of the run either: the activity list
-    // only, as a stored trace has it (#172 review).
+    // only, as a stored trace has it.
     stepless: Boolean(step) || byPerson,
     kind: "run",
     icon: "▸",
@@ -406,7 +406,7 @@ function markBackgroundStep(run, data) {
 }
 
 /* Whether Terminals lists process *id* started at *startedAt*: a stored step's
- * id may name another process after a restart (#172). */
+ * id may name another process after a restart. */
 function terminalListed(id, startedAt) {
   return terminals.list.some(
     (item) => item.id === id && Math.abs(Number(item.started_at || 0) - Number(startedAt || 0)) < 0.001

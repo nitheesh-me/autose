@@ -1,4 +1,4 @@
-"""Property tests for `asks_for_no_changes` over many phrasings (DR-085.9, #75, #76).
+"""Property tests for `asks_for_no_changes` over many phrasings (DR-085.9).
 
 A request for no changes is built from the parts the code knows (a negation, a verb, a
 determiner, an object), put after an ordinary first sentence, and ended in the ways people
@@ -55,7 +55,7 @@ def test_do_not_change_the_files_is_a_request(first, neg, verb, det, obj, end):
        st.sampled_from(["", " to the code", " to any files", " to anything"]),
        st.sampled_from(ENDS))
 def test_do_not_make_any_changes_is_a_request(first, neg, verb, det, noun, to, end):
-    """#76: "Do not make any changes" asks for none."""
+    """"Do not make any changes" asks for none."""
     assert asks_for_no_changes(f"{first}{neg} {verb} {det}{noun}{to}{end}")
 
 
@@ -80,7 +80,7 @@ def test_no_changes_as_a_request(first, phrase, end):
        st.sampled_from(NEGATIONS), st.sampled_from(CHANGE_VERBS), st.sampled_from(DETERMINERS),
        st.sampled_from(OBJECTS), st.sampled_from(NARROWERS), st.sampled_from(["", "."]))
 def test_a_narrower_phrase_is_not_a_request(first, neg, verb, det, obj, narrower, end):
-    """#75: "Don't change the code style" asks for a change that keeps the style."""
+    """"Don't change the code style" asks for a change that keeps the style."""
     assert not asks_for_no_changes(f"{first}{neg} {verb} {det}{obj}{narrower}{end}")
 
 
@@ -100,7 +100,7 @@ def test_changes_to_one_place_is_not_a_request(neg, verb, det, noun, place):
     "Commit says there are no changes needed to push.",
 ])
 def test_a_bug_report_that_mentions_no_changes_is_not_a_request(report):
-    """#75: the words "no changes" inside a bug report ask for a fix."""
+    """the words "no changes" inside a bug report ask for a fix."""
     assert not asks_for_no_changes(report)
 
 

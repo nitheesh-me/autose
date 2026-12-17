@@ -233,8 +233,8 @@ def _unchecked_r2(verdict: str) -> str:
 
 
 def test_a_re_check_is_told_the_defect_an_explicit_fail_named(tmp_path):
-    """#7: the pass that checked nothing is run again (DR-068), and is told what
-    it said; once the re-check confirms the defect, Execute gets it."""
+    """the pass that checked nothing is run again (DR-068), and is told what it
+    said; once the re-check confirms the defect, Execute gets it."""
     events = RecordingEventSink()
     request = _request(
         tmp_path,
@@ -294,8 +294,8 @@ def _two_unchecked(tmp_path, first: str, second: str):
 
 
 def test_a_re_check_that_also_checked_nothing_hands_on_the_first_reason(tmp_path):
-    """#159: the defect the first pass named reaches Execute, marked as unconfirmed, after
-    the re-check's own feedback; it is still kept out of every "do not repeat" list."""
+    """the defect the first pass named reaches Execute, marked as unconfirmed, after the
+    re-check's own feedback; it is still kept out of every "do not repeat" list."""
     loopbacks, model = _two_unchecked(
         tmp_path,
         "VERDICT: FAIL execute — returns None on empty input",
@@ -324,7 +324,7 @@ def test_a_re_check_that_also_checked_nothing_hands_on_the_first_reason(tmp_path
 def test_a_second_unchecked_pass_adds_nothing_new_when_there_is_nothing_new(
     tmp_path, first, second
 ):
-    """#159, unchanged: no reason from the first pass, or the same reason again, adds no
+    """Unchanged: no reason from the first pass, or the same reason again, adds no
     line; Execute gets the re-check's feedback as before."""
     loopbacks, _ = _two_unchecked(tmp_path, first, second)
     assert loopbacks[1].data["feedback"] == (
@@ -333,8 +333,8 @@ def test_a_second_unchecked_pass_adds_nothing_new_when_there_is_nothing_new(
 
 
 def test_a_re_check_that_verified_part_of_it_says_what_it_verified(tmp_path):
-    """#159 (review): the re-check verified R2, the requirement the first pass's reason was
-    about, and left only R3 unchecked. Execute is not told that neither pass checked it."""
+    """review: the re-check verified R2, the requirement the first pass's reason was about,
+    and left only R3 unchecked. Execute is not told that neither pass checked it."""
     events = RecordingEventSink()
     unchecked_both = (
         "Checked.\n\n## REQUIREMENTS STATUS\n"
@@ -372,9 +372,9 @@ def test_a_re_check_that_verified_part_of_it_says_what_it_verified(tmp_path):
 
 
 def test_a_cap_reached_on_the_re_check_keeps_the_first_pass_s_defect(tmp_path):
-    """#159 (review): with `max_validation_iterations: 1` the run ends on the re-check (the
-    first pass's send-back is the one allowed, #8); the message the person reads still carries
-    the defect the first pass named."""
+    """review: with `max_validation_iterations: 1` the run ends on the re-check (the first pass's
+    send-back is the one allowed); the message the person reads still carries the defect the
+    first pass named."""
     request = _request(
         tmp_path,
         [
@@ -393,8 +393,8 @@ def test_a_cap_reached_on_the_re_check_keeps_the_first_pass_s_defect(tmp_path):
 
 
 def test_a_re_check_is_recorded_as_a_fact_not_an_instruction(tmp_path):
-    """#160: under "Do not repeat these approaches" the re-check reads only that the pass
-    did not check R2, neither the instruction it is given nor the reason."""
+    """under "Do not repeat these approaches" the re-check reads only that the pass did not
+    check R2, neither the instruction it is given nor the reason."""
     _, model = _two_unchecked(
         tmp_path,
         "VERDICT: FAIL execute — returns None on empty input",
@@ -412,7 +412,7 @@ def test_a_re_check_is_recorded_as_a_fact_not_an_instruction(tmp_path):
 )
 def test_a_re_check_with_no_reason_to_fail_is_told_only_the_ids(tmp_path, verdict):
     """A bare FAIL and a claimed pass give no reason: the re-check feedback is
-    what it was before #7."""
+    what it always was."""
     events = RecordingEventSink()
     request = _request(
         tmp_path,
@@ -683,7 +683,7 @@ def test_the_loopback_cap_stops_the_workflow_and_is_not_a_success(tmp_path):
     outcome = workflow.run(request)
     assert not outcome.succeeded
     assert outcome.stop_reason == "attempts_exhausted"
-    # A cap of 3 is three send-backs (DR-009, #8): four validation rounds, then a stop.
+    # A cap of 3 is three send-backs (DR-009): four validation rounds, then a stop.
     assert "rejected the work 4 time(s)" in outcome.answer
     assert "the cap allows 3 send-back(s)" in outcome.answer
     assert len(request.events.of_type("loopback")) == 3
@@ -692,8 +692,8 @@ def test_the_loopback_cap_stops_the_workflow_and_is_not_a_success(tmp_path):
 
 @pytest.mark.parametrize("cap", [1, 2, 3, 4])
 def test_the_cap_is_the_number_of_send_backs(tmp_path, cap):
-    """#8, DR-009: "how many times the verifying stage may send work back". A cap of N sends
-    work back N times; the next rejection stops the run."""
+    """DR-009: "how many times the verifying stage may send work back". A cap of N sends work
+    back N times; the next rejection stops the run."""
     failing = validate("R1", status="Failed", verdict="VERDICT: FAIL execute — nope")
     script = [plan("R1"), execute("R1")] + [failing, execute("R1")] * cap + [failing]
     request = _request(tmp_path, script)
@@ -706,7 +706,7 @@ def test_the_cap_is_the_number_of_send_backs(tmp_path, cap):
 
 
 def test_only_the_rejection_at_the_cap_ends_the_run(tmp_path):
-    """#191: the verdict that ends the run at the cap says so; the ones before it do not."""
+    """the verdict that ends the run at the cap says so; the ones before it do not."""
     failing = validate("R1", status="Failed", verdict="VERDICT: FAIL execute — nope")
     request = _request(tmp_path, [plan("R1"), execute("R1"), failing, execute("R1"), failing])
     StagedWorkflow(
@@ -718,7 +718,7 @@ def test_only_the_rejection_at_the_cap_ends_the_run(tmp_path):
 
 
 def test_a_pass_within_the_cap_completes(tmp_path):
-    """One send-back with a cap of 1, then a pass: completed (before #8 it stopped)."""
+    """One send-back with a cap of 1, then a pass: completed, not stopped."""
     failing = validate("R1", status="Failed", verdict="VERDICT: FAIL execute — nope")
     request = _request(tmp_path, [plan("R1"), execute("R1"), failing, execute("R1"),
                                   validate("R1")])
@@ -750,8 +750,8 @@ def _timed(tmp_path, script, durations, budget):
 
 
 def test_a_last_stage_that_overruns_the_budget_does_not_complete(tmp_path):
-    """#4 (DR-009): a 600 s budget, and a Validate that takes 3600 s and passes. The run
-    used to end `completed` at 3620 s; it ends `time_budget_exhausted` when Validate returns."""
+    """DR-009: a 600 s budget, and a Validate that takes 3600 s and passes. The run used to end
+    `completed` at 3620 s; it ends `time_budget_exhausted` when Validate returns."""
     outcome = _timed(tmp_path, [plan("R1"), execute("R1"), validate("R1")], [10, 10, 3600], 600.0)
     assert not outcome.succeeded
     assert outcome.stop_reason == "time_budget_exhausted"
@@ -759,13 +759,13 @@ def test_a_last_stage_that_overruns_the_budget_does_not_complete(tmp_path):
 
 
 def test_the_same_run_within_the_budget_completes(tmp_path):
-    """#4, unchanged: the same stages within the budget complete."""
+    """Unchanged: the same stages within the budget complete."""
     outcome = _timed(tmp_path, [plan("R1"), execute("R1"), validate("R1")], [10, 10, 500], 600.0)
     assert outcome.stop_reason == "completed"
 
 
 def test_a_last_stage_that_overruns_with_craft_s_shipped_stages_does_not_complete(tmp_path):
-    """#4 with craft's shipped stages since DR-083 (Plan, Execute): Execute is the last stage, and
+    """Craft's shipped stages since DR-083 (Plan, Execute): Execute is the last stage, and
     one that overruns no longer ends `completed`."""
     now = [0.0]
     replies = [(plan("R1"), 10), (execute("R1"), 3600)]
@@ -1292,7 +1292,7 @@ def test_stopping_at_plan_review_changes_nothing_and_is_not_a_success(tmp_path):
 
 def _replanned_after_execute_wrote(tmp_path, *decisions, **request_fields):
     """Plan review on; Execute writes retry.py; Validate sends the work back to
-    Plan, so the plan is reviewed a second time with the file on disk (#37)."""
+    Plan, so the plan is reviewed a second time with the file on disk."""
     reviewer = _ScriptedReviewer(*decisions)
     model = ScriptedChatModel(
         [
@@ -1329,7 +1329,7 @@ def _replanned_after_execute_wrote(tmp_path, *decisions, **request_fields):
 
 
 def test_a_stop_at_a_re_plan_review_names_the_files_already_changed(tmp_path):
-    """DR-045 (#37), c17: after a loopback, Execute has written; the stop says so."""
+    """DR-045, c17: after a loopback, Execute has written; the stop says so."""
     from logic.workflows.review import PlanDecision
 
     outcome, _ = _replanned_after_execute_wrote(
@@ -1347,7 +1347,7 @@ def test_a_stop_at_a_re_plan_review_names_the_files_already_changed(tmp_path):
 
 
 def test_a_stop_says_how_to_review_in_the_adapter_s_own_words(tmp_path):
-    """DR-045 (#105): the files, then the driving Adapter's words, not /diff."""
+    """DR-045: the files, then the driving Adapter's words, not /diff."""
     from logic.workflows.review import PlanDecision
 
     words = 'Review them with "See the diff" below.'
@@ -1360,7 +1360,7 @@ def test_a_stop_says_how_to_review_in_the_adapter_s_own_words(tmp_path):
 
 
 def test_a_stop_with_no_words_for_review_still_names_the_files(tmp_path):
-    """#105: an Adapter that gives no words (empty) still gets the file list."""
+    """an Adapter that gives no words (empty) still gets the file list."""
     from logic.workflows.review import PlanDecision
 
     outcome, _ = _replanned_after_execute_wrote(
@@ -1371,8 +1371,8 @@ def test_a_stop_with_no_words_for_review_still_names_the_files(tmp_path):
 
 
 def test_a_stop_between_stages_says_the_adapter_s_words(tmp_path, monkeypatch):
-    """DR-045 (#105) for `_check_cancelled`: the stop is asked for once Execute
-    has finished, so the runner, not the agent, ends the run."""
+    """DR-045 for `_check_cancelled`: the stop is asked for once Execute has
+    finished, so the runner, not the agent, ends the run."""
     from logic.common.cancel import CancelToken
 
     cancel = CancelToken()
@@ -1440,8 +1440,8 @@ def test_the_re_plan_review_shows_the_files_already_changed(tmp_path):
 
 
 def test_a_re_plan_sent_back_after_execute_tells_the_model_what_is_on_disk(tmp_path):
-    """#37: the reviewer's words go to Plan with the files already changed, not
-    "before anything is done"."""
+    """the reviewer's words go to Plan with the files already changed, not "before
+    anything is done"."""
     from logic.workflows.review import PlanDecision
 
     reviewer = _ScriptedReviewer(
@@ -1482,7 +1482,7 @@ def test_a_re_plan_sent_back_after_execute_tells_the_model_what_is_on_disk(tmp_p
 
 
 def test_a_stop_after_execute_ran_a_command_never_says_nothing_changed(tmp_path):
-    """#37, round 6: a shell command's changes are not tracked, so "Execute has run"
+    """A shell command's changes are not tracked, so "Execute has run"
     decides, not the list of files written."""
     from logic.workflows.review import PlanDecision
 
@@ -1657,7 +1657,7 @@ def test_execute_is_not_pushed_to_change_files_it_was_told_to_leave(
     ]
 
 
-# -- #4 part 2: the time budget stops a stage in the middle -----------------
+# -- the time budget stops a stage in the middle --------------------------
 
 
 class _Clocked(ScriptedChatModel):
@@ -1720,8 +1720,8 @@ def _read(cid: str, path: str) -> CompletionResult:
 
 
 def test_the_time_budget_stops_a_stage_between_rounds(tmp_path):
-    """#4 (DR-009, CODE.time-budget-in-stage): a 10 s budget; Execute's first two rounds take
-    6 s each. The stage stops before its third round, as a person's stop stops it, and the run
+    """DR-009, CODE.time-budget-in-stage: a 10 s budget; Execute's first two rounds take 6 s
+    each. The stage stops before its third round, as a person's stop stops it, and the run
     ends `time_budget_exhausted`, naming what was kept and the file already changed."""
     outcome, model, events = _budget_run(
         tmp_path,
@@ -1741,8 +1741,8 @@ def test_the_time_budget_stops_a_stage_between_rounds(tmp_path):
 
 
 def test_the_time_budget_abandons_a_streaming_reply(tmp_path):
-    """#4: a reply still streaming when the budget runs out is abandoned there, as for a person's
-    stop. Execute streams one long reply over 100 s against a 10 s budget."""
+    """a reply still streaming when the budget runs out is abandoned there, as for a person's stop.
+    Execute streams one long reply over 100 s against a 10 s budget."""
     long = execute("R1") + "\n\n" + "More detail. " * 200
     outcome, model, events = _budget_run(
         tmp_path, [(_answer(plan("R1")), 1), (_answer(long), 100)], 10.0)
@@ -1754,8 +1754,8 @@ def test_the_time_budget_abandons_a_streaming_reply(tmp_path):
 
 
 def test_a_person_s_stop_wins_over_the_time_budget(tmp_path):
-    """#4: when the person asks to stop and the budget runs out in the same stage, the stop is
-    the person's: `cancelled`, with their reason."""
+    """when the person asks to stop and the budget runs out in the same stage, the stop is the
+    person's: `cancelled`, with their reason."""
     def stop_during_execute(n, request):
         if n == 2:
             request.cancel.request("you stopped this run from the dashboard")
@@ -1770,7 +1770,7 @@ def test_a_person_s_stop_wins_over_the_time_budget(tmp_path):
 
 
 def test_a_stage_within_the_budget_runs_as_before(tmp_path):
-    """#4, unchanged: the same rounds within the budget complete."""
+    """Unchanged: the same rounds within the budget complete."""
     outcome, model, events = _budget_run(
         tmp_path,
         [(_answer(plan("R1")), 1), (_write("e1", "a.py"), 6), (_read("e2", "a.py"), 6),
@@ -1783,7 +1783,7 @@ def test_a_stage_within_the_budget_runs_as_before(tmp_path):
 
 
 def test_a_stage_the_budget_stopped_keeps_nothing_of_that_stage(tmp_path):
-    """#4, Discussion #179 (3, as decided): like a person's stop in a staged run, the budget's
+    """Like a person's stop in a staged run, the budget's
     stop keeps nothing of the stopped stage, neither its last finished reply nor the reply cut
     off mid-stream; the message names the finished stages' artifacts and the changed files."""
     from logic.inference.types import ToolCall
@@ -1809,9 +1809,9 @@ def test_a_stage_the_budget_stopped_keeps_nothing_of_that_stage(tmp_path):
 
 
 def test_a_call_that_ends_incomplete_past_the_budget_is_not_retried(tmp_path):
-    """#4 (review): the budget runs out during a tool call, and the call then ends incomplete
-    (here at `max_tool_rounds: 1`). The run ends `time_budget_exhausted` at once: no
-    `stage_retry`, no pause."""
+    """review: the budget runs out during a tool call, and the call then ends incomplete (here
+    at `max_tool_rounds: 1`). The run ends `time_budget_exhausted` at once: no `stage_retry`,
+    no pause."""
     from logic.common.changes import ChangeJournal
 
     now = [0.0]
@@ -1838,7 +1838,7 @@ def test_a_call_that_ends_incomplete_past_the_budget_is_not_retried(tmp_path):
 
 
 def test_whose_stop_it_is_is_decided_once():
-    """#4 (review): the stage's stop says whose it is the first time it reads as requested, so a
+    """review: the stage's stop says whose it is the first time it reads as requested, so a
     person's stop arriving after the budget stopped the stage does not change the cause."""
     from logic.common.cancel import CancelToken
     from logic.workflows.staged import TIME_BUDGET_REASON, _StageStop
@@ -1855,7 +1855,7 @@ def test_whose_stop_it_is_is_decided_once():
     assert both.requested and both.cause == "" and both.reason == "ctrl-c"
 
 
-# -- #6: the plan's requirement text is the run's ------------------------------------
+# -- the plan's requirement text is the run's ----------------------------------------
 
 
 def _rewritten_execute() -> str:
@@ -1867,7 +1867,7 @@ def _rewritten_execute() -> str:
 
 
 def test_execute_cannot_rewrite_what_a_requirement_says(tmp_path):
-    """DR-005 (#6): Execute's status and evidence are adopted, its text is not; the
+    """DR-005: Execute's status and evidence are adopted, its text is not; the
     difference is noted in its feedback, and the stage is not refused over it."""
     events = RecordingEventSink()
     request = _request(tmp_path, [plan("R1", "R2"), _rewritten_execute()], events=events)
@@ -1889,7 +1889,7 @@ def test_execute_cannot_rewrite_what_a_requirement_says(tmp_path):
 
 
 def test_validate_checks_the_planned_text_not_executes(tmp_path):
-    """#6: what Validate is asked to check is the plan's promise."""
+    """what Validate is asked to check is the plan's promise."""
     model = ScriptedChatModel([_answer(t) for t in (
         plan("R1", "R2"), _rewritten_execute(), validate("R1", "R2"))])
     request = WorkflowRequest(

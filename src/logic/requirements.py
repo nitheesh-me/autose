@@ -2,12 +2,12 @@
 
 In a multi-stage workflow the final "this is done" signal is only worth as much
 as what the verifying stage actually checked. A stage that free-forms "looks
-good" against a plan it may not remember precisely is not a quality gate. So
-the planning stage emits a small, strictly formatted section of uniquely IDed
+good" against a plan it may not remember precisely is not a quality gate. So the
+planning stage emits a small, strictly formatted section of uniquely IDed
 requirements, and every downstream stage echoes back **exactly those IDs** —
-never inventing, dropping, splitting, or renaming one — updating only the
-status and attaching evidence. A downstream stage that gives a requirement other
-text does not change it: the plan's text is kept (#6).
+never inventing, dropping, splitting, or renaming one — updating only the status
+and attaching evidence. A downstream stage that gives a requirement other text
+does not change it: the plan's text is kept.
 
 This module parses that section with deterministic code. No extra model call:
 a fixed format is something a parser handles reliably, and an LLM extraction
@@ -215,7 +215,7 @@ def require_same_ids(
     )
 
 
-#: What a stage is told when its ledger gave a requirement other text (#6).
+#: What a stage is told when its ledger gave a requirement other text.
 REQUIREMENT_TEXT_FIXED = "requirement text is fixed by the plan"
 
 
@@ -226,7 +226,7 @@ def keep_planned_text(
 
     A downstream stage updates only the status and evidence (DR-005): what a
     requirement promises is the plan's, so Execute cannot weaken R1 into
-    something easier to meet and have Validate check the weaker promise (#6).
+    something easier to meet and have Validate check the weaker promise.
     Returns the ledger, in *downstream*'s order with its statuses and
     evidence, and the IDs whose text differed from the plan's other than in
     whitespace. A requirement the plan does not have keeps its own text;

@@ -204,7 +204,7 @@ def _undecodable(text: str) -> str:
 
     The 4B's JSON breaks on a quote or backslash inside a long regex; told
     only "must be an array", it resent the same text. Text whose array is
-    whole but has more after it is told where that starts (#73).
+    whole but has more after it is told where that starts.
     """
     doc = text.strip()
     try:
@@ -283,8 +283,8 @@ def _plan_replacement(
         )
     # A second start, even one inside the first match, makes it ambiguous:
     # str.count alone skips overlaps ("}\n}" is in "}\n}\n}" twice, but count
-    # says once; DR-007, #15). One more find, not every start: a long run of
-    # one character would make listing them all slow.
+    # says once; DR-007). One more find, not every start: a long run of one
+    # character would make listing them all slow.
     if content.find(old, start + 1) != -1:
         count = content.count(old)
         where = (

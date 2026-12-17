@@ -1,5 +1,5 @@
 """A stored key goes only to its provider's usual address, or to one the user
-chose (GHSA-c5j5-hcg8-fwqh).
+chose.
 
 Four ways an address nobody chose for the key used to receive it: a planted
 session record (DR-058), a repository's `.autose/config.yaml`,
@@ -158,7 +158,7 @@ def test_a_repo_address_in_the_current_directory_file_is_found_past_a_silent_ove
 
 
 def test_any_file_in_the_workspace_named_with_config_counts_as_the_repos(env, tmp_path):
-    """The same rule as GHSA-v27j's `_is_workspace_file`: a README can say
+    """The same rule as `_is_workspace_file`: a README can say
     `autose --config ci/autose.yaml`, and that file came with the clone too."""
     CredentialStore().save("ollama-cloud", STORED)
     repo = tmp_path / "repo"
@@ -180,7 +180,7 @@ def test_any_file_in_the_workspace_named_with_config_counts_as_the_repos(env, tm
 def test_a_repo_file_in_the_environments_workspace_counts_as_the_repos(
     env, tmp_path, monkeypatch
 ):
-    """As in GHSA-v27j's review: AUTOSE_WORKSPACE names the workspace and the
+    """AUTOSE_WORKSPACE names the workspace and the
     run directory is elsewhere."""
     CredentialStore().save("ollama-cloud", STORED)
     repo = tmp_path / "repo"

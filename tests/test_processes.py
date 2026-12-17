@@ -75,7 +75,7 @@ def quick_first_look(monkeypatch):
 
 #: How long `_until` waits for something a test expects to happen. Generous:
 #: it returns as soon as the check passes, and a loaded machine can take a
-#: second or more to start an interpreter (#152).
+#: second or more to start an interpreter.
 UNTIL_SECONDS = 10.0
 
 
@@ -203,7 +203,7 @@ def test_a_process_that_ignores_sigterm_is_killed_after_the_grace(tmp_path):
 
     # The manager's 0.3 s grace, not the 2 s default, and far short of the
     # 30 s it would sleep if the SIGKILL never came. Wider than the 1.5 s it
-    # was, for a busy machine (#152).
+    # was, for a busy machine.
     assert time.monotonic() - started < STOP_GRACE_SECONDS
     # -9 where the shell hands over to the command (bash); -15 where it stays
     # as its parent (dash, Ubuntu's sh) and the TERM ends the shell while the
@@ -229,7 +229,7 @@ def test_a_running_process_cannot_be_cleared_and_a_finished_one_can(manager, tmp
 
 def _slow_reader(monkeypatch, gate: threading.Event) -> None:
     """Hold every output reader until *gate* is set: a reader thread a busy
-    machine has not yet scheduled when the command is killed (#152)."""
+    machine has not yet scheduled when the command is killed."""
     read = processes_module.BackgroundProcess._read
 
     def held(self) -> None:
@@ -241,10 +241,10 @@ def _slow_reader(monkeypatch, gate: threading.Event) -> None:
 
 @posix_only
 def test_a_stop_returns_only_once_the_output_is_read_so_clear_works(monkeypatch, tmp_path):
-    """#152: after the SIGKILL, `stop` waited only for the command to be
-    reaped. The reader had not seen the end of the pipe, so the process was
-    still `alive` while the kernel listed its group, and a `clear` straight
-    after was refused."""
+    """after the SIGKILL, `stop` waited only for the command to be reaped. The
+    reader had not seen the end of the pipe, so the process was still
+    `alive` while the kernel listed its group, and a `clear` straight after
+    was refused."""
     gate = threading.Event()
     _slow_reader(monkeypatch, gate)
     # The exit is told without waiting long for the pipe, so `stop` reaches
@@ -347,7 +347,7 @@ def test_what_an_ended_command_left_running_can_be_stopped_and_is_not_cleared(
     the server goes on; it must stay stoppable, and on the list so closing the
     session still reaches it."""
     # Past the half second an exit waits for the last of the output, with room
-    # for a busy machine: the look returns once the script has exited (#152).
+    # for a busy machine: the look returns once the script has exited.
     monkeypatch.setattr(background_tools, "FIRST_LOOK_SECONDS", UNTIL_SECONDS)
     first_look = run_command(
         start_script(workspace.root, LOOP), background=True, workspace=workspace, processes=manager
@@ -493,7 +493,7 @@ def test_a_backgrounded_command_returns_at_once_instead_of_hanging(manager, work
     assert time.monotonic() - started < timeout / 2
     assert result.startswith("Started in the background as process p")
     # Its output is read on, whether or not a busy machine had started the
-    # loop within the first look (#152).
+    # loop within the first look.
     assert "Still running" in result
     (process,) = manager.running()
     assert process.command == LOOP
@@ -514,7 +514,7 @@ def test_background_true_does_the_same_without_an_ampersand(manager, workspace):
 def test_a_background_command_that_ends_at_once_says_how(manager, workspace, monkeypatch):
     # The look returns as soon as the command exits, so a long one costs a
     # passing run nothing, and a loaded machine still gets python3 started,
-    # printing and exited inside it (#152).
+    # printing and exited inside it.
     monkeypatch.setattr(background_tools, "FIRST_LOOK_SECONDS", 10.0)
     result = run_command(
         f"{PYTHON} -c \"print('boom'); raise SystemExit(2)\" &",

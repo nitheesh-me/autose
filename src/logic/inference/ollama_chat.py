@@ -44,13 +44,13 @@ __all__ = ["OllamaChatModel", "to_native_messages"]
 _CONTEXT_ERROR_HINTS = ("context", "num_ctx", "too long", "exceed")
 
 #: An error inside a stream has no status, so its words are all there is:
-#: Ollama's rate limit reads "rate limit exceeded" (DR-079, #43).
+#: Ollama's rate limit reads "rate limit exceeded" (DR-079).
 _RATE_LIMIT_HINT = "rate limit"
 
 
 class _RateLimitedInStream(InferenceError):
     """Ollama reported a rate limit inside a stream; the stream falls back to
-    the retried non-streaming request, as for a 429 (DR-079, #43)."""
+    the retried non-streaming request, as for a 429 (DR-079)."""
 
 #: Ollama's own parser rejecting the tool call a model wrote — seen in practice
 #: as "XML syntax error on line 3: element <function> closed by </parameter>"
@@ -122,7 +122,7 @@ class OllamaChatModel(OpenAICompatibleChatModel):
     ) -> Iterator[StreamChunk]:
         if not self._settings.stream:
             # `inference.stream: false`: one non-streaming `/api/chat`
-            # request, through `complete()`, as the parent class does (#109).
+            # request, through `complete()`, as the parent class does.
             yield from super().stream(
                 messages,
                 tools=tools,
@@ -141,7 +141,7 @@ class OllamaChatModel(OpenAICompatibleChatModel):
         accumulator = _NativeAccumulator()
         streamed = False
         # Whether reasoning was streamed: the re-sent answer's reasoning is
-        # then marked off from the cut-off chain, not run into it (#22).
+        # then marked off from the cut-off chain, not run into it.
         reasoned = False
         try:
             with urllib.request.urlopen(  # noqa: S310 - configured endpoint
@@ -155,7 +155,7 @@ class OllamaChatModel(OpenAICompatibleChatModel):
                     try:
                         content, reasoning = accumulator.absorb(chunk)
                     except _RateLimitedInStream:
-                        # Waited on and retried like a 429 (DR-079, #43).
+                        # Waited on and retried like a 429 (DR-079).
                         yield from self._fall_back_to_complete(
                             messages, streamed, tools, max_output_tokens, reasoning_effort,
                             reasoned=reasoned,
@@ -163,11 +163,11 @@ class OllamaChatModel(OpenAICompatibleChatModel):
                         return
                     # The same runaway check as the OpenAI-compatible
                     # stream, so a reply that keeps repeating itself is
-                    # stopped on Ollama too (DR-084, #69).
+                    # stopped on Ollama too (DR-084).
                     _stop_if_repeating(accumulator)
                     if content or reasoning:
                         # Whether answer text reached the screen: reasoning
-                        # alone is not "the text above" a re-send marks (#22).
+                        # alone is not "the text above" a re-send marks.
                         streamed = streamed or bool(content)
                         reasoned = reasoned or bool(reasoning)
                         yield StreamChunk(content=content, reasoning=reasoning)
@@ -175,7 +175,7 @@ class OllamaChatModel(OpenAICompatibleChatModel):
         # DR-082): a rate limit, a gateway error, a dropped connection or an
         # HTTP protocol error falls back to the retried non-streaming request,
         # and any other network error ends the run with AutoSE's own error,
-        # not a traceback (#13).
+        # not a traceback.
         except urllib.error.HTTPError as exc:
             if exc.code not in _TRANSIENT_HTTP_CODES:
                 self._raise_for_http_error(exc)
@@ -201,10 +201,10 @@ class OllamaChatModel(OpenAICompatibleChatModel):
     def _raise_for_http_error(exc: urllib.error.HTTPError) -> None:
         """Translate Ollama's refusal of a tool call or of an over-long request.
 
-        A tool call Ollama could not parse is recognised whatever the status.
-        A context overflow only on a refused request (``_CONTEXT_ERROR_CODES``),
-        as in the OpenAI-compatible client: a rate limit's "rate limit
-        exceeded" holds the hint "exceed", and was read as one (DR-079, #13).
+        A tool call Ollama could not parse is recognised whatever the status. A
+        context overflow only on a refused request (``_CONTEXT_ERROR_CODES``),
+        as in the OpenAI-compatible client: a rate limit's "rate limit exceeded"
+        holds the hint "exceed", and was read as one (DR-079).
         """
         try:
             body = exc.read().decode("utf-8", errors="replace")
@@ -265,7 +265,7 @@ class _NativeAccumulator(_RepetitionCheck):
         self._content_tail = _Tail(0)
         self._reasoning: list[str] = []
         # Template markers are stripped from `thinking` as from the
-        # OpenAI-compatible reasoning fields (DR-016, #24).
+        # OpenAI-compatible reasoning fields (DR-016).
         self._reasoning_filter = _ControlTokenFilter()
         self._calls: list[ToolCall] = []
         # Native tool calls arrive whole, their arguments an object; the

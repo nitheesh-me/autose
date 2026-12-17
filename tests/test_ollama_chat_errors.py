@@ -1,4 +1,4 @@
-"""How Ollama's native client handles a failed request (DR-078, DR-079, DR-082, #13).
+"""How Ollama's native client handles a failed request (DR-078, DR-079, DR-082).
 
 `OllamaChatModel` inherits `complete` (and so the retried `_post`) from the
 OpenAI-compatible client but has its own `stream`. These check that its stream
@@ -85,7 +85,7 @@ def _stream(model):
 
 @pytest.mark.parametrize("code", [429, 502, 503, 504])
 def test_a_rate_limit_or_gateway_error_on_the_stream_is_retried(monkeypatch, code):
-    """#13: a 429 "rate limit exceeded" was read as a context overflow and ended the run."""
+    """a 429 "rate limit exceeded" was read as a context overflow and ended the run."""
     calls = _network(monkeypatch, _http_error(code, '{"error": "rate limit exceeded"}'))
     assert _stream(_model())[-1].result.content == "ok"
     assert len(calls) == 2

@@ -141,8 +141,8 @@ def run_headless(
 
     # DR-027: a stream that has started ends with its one terminal line, even
     # when setting up takes seconds (discovery, a resumed session) and is
-    # stopped or fails on the way (#34). DR-062: from here until the last line,
-    # a `kill` is an ordinary exit; while setting up, a ctrl-c is the default
+    # stopped or fails on the way. DR-062: from here until the last line, a
+    # `kill` is an ordinary exit; while setting up, a ctrl-c is the default
     # KeyboardInterrupt, as nothing runs yet.
     with exit_cleanly_on_termination():
         try:
@@ -169,9 +169,8 @@ def run_headless(
         # aborts. It stays in force until the last line is written, as does the
         # ordinary exit on a `kill` (DR-062): a second ctrl-c or kill while
         # background commands are being stopped must not cut the stream short
-        # either (DR-027, #34).
-        # Cleared before the handler goes in, so a SIGINT just after it is
-        # this turn's stop, not wiped by the turn's own clear (#96).
+        # either (DR-027). Cleared before the handler goes in, so a SIGINT just
+        # after it is this turn's stop, not wiped by the turn's own clear.
         session.clear_stop()
         with stop_on_interrupt(session.request_stop):
             try:
@@ -207,12 +206,12 @@ def _failure(exc: BaseException) -> tuple[dict[str, str], BaseException | None]:
 
     AutoSE's own errors and a second ctrl-c end the run with exit 1, as before.
     A signal (SIGTERM, SIGHUP: ``SystemExit``) and anything unexpected are
-    raised again once the line is written, so the exit status and the
-    traceback are what they would have been (DR-027, #34).
+    raised again once the line is written, so the exit status and the traceback
+    are what they would have been (DR-027).
     """
     if isinstance(exc, MalformedToolCallError):
         # Its message is the advice the model is given; the failed turn's
-        # answer says it for the person (#123).
+        # answer says it for the person.
         return {"type": "error", "error": failure_message(exc), "kind": type(exc).__name__}, None
     if isinstance(exc, AutoSEError):
         return {"type": "error", "error": _text(exc), "kind": type(exc).__name__}, None
@@ -258,7 +257,7 @@ def _writer(out: TextIO):
     `stop_requested` event, which comes back here. That nested write must
     neither block on the lock its own thread holds (the run would hang) nor
     cut into the line being written: it waits its turn, and is written right
-    after that line, unless that line was the last (#34).
+    after that line, unless that line was the last.
     """
     lock = threading.RLock()
     finished = False

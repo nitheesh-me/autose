@@ -103,10 +103,9 @@ class InferenceSettings:
 def same_address(left: str, right: str) -> bool:
     """Whether two endpoint addresses name the same server and path.
 
-    The scheme and host are compared without case, as URLs define them; the
-    path is compared as written, a trailing ``/`` aside. An empty address, or
-    one ``urlsplit`` cannot read, is the same as no other. Used to decide which server a key from outside the
-    credentials file was given for (DR-036, GHSA-m4wq-v2vg-x428).
+    The scheme and host are compared without case, as URLs define them; the path is compared as written, a
+    trailing ``/`` aside. An empty address, or one ``urlsplit`` cannot read, is the same as no other. Used to
+    decide which server a key from outside the credentials file was given for (DR-036).
     """
     if not (left or "").strip() or not (right or "").strip():
         return False

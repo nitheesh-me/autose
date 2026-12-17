@@ -6,9 +6,9 @@ site, so a fake that stands in for urllib would have passed against the broken
 code too.
 
 The test servers listen on loopback, which the opener's own connections now
-refuse (GHSA-p87p-2c7r-f56j). Tests about the redirect check let the first
-connection through with `first_hop_on_loopback`, as the entry check is
-stubbed out below; the tests at the end check the connection itself.
+refuse. Tests about the redirect check let the first connection through
+with `first_hop_on_loopback`, as the entry check is stubbed out below; the
+tests at the end check the connection itself.
 """
 
 from __future__ import annotations
@@ -163,7 +163,7 @@ def test_fetch_url_reports_a_blocked_redirect_instead_of_returning_content(
     assert "redirected to a non-public address" in result
 
 
-# -- GHSA-p87p-2c7r-f56j: the address connected to is the address checked ----
+# -- the address connected to is the address checked ----
 
 
 @pytest.fixture

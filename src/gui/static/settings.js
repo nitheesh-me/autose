@@ -111,7 +111,7 @@ function providerCardMarkup(connection, current) {
         (connection.has_key && connection.key_source === "stored"
           ? `<button type="button" class="ghost-button small" data-provider-action="delete_key" data-provider="${escapeHtml(name)}">Remove</button>`
           : "") +
-        // A saved key that is not the one in use (#183): say so, and keep it removable.
+        // A saved key that is not the one in use: say so, and keep it removable.
         (connection.saved_key
           ? `<div class="provider-saved-key"><span class="provider-hint">${
               connection.saved_is_shown

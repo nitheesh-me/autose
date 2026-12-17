@@ -328,7 +328,7 @@ def _two_file_run(scripted, tmp_path, **kwargs) -> Session:
         ],
         **kwargs,
     )
-    # A spark turn changes one file (DR-003, #36); this fixture needs a run with two.
+    # A spark turn changes one file (DR-003); this fixture needs a run with two.
     with patch.object(spark_module, "SPARK_MAX_FILES", 2):
         session.run("bump both")
     return session
@@ -444,8 +444,8 @@ def test_a_change_whose_content_was_not_stored_is_refused_with_its_reason(
 
 
 def test_a_change_edited_during_its_run_is_refused_by_both_undos(scripted, tmp_path):
-    """DR-061, DR-024 (#14): the file holds what the run wrote, but something else
-    edited it between two of the run's writes, so neither undo puts it back."""
+    """DR-061, DR-024: the file holds what the run wrote, but something else edited
+    it between two of the run's writes, so neither undo puts it back."""
     (tmp_path / "u.txt").write_bytes(b"Z")
     change = FileChange(path="u.txt", before=b"X", after=b"Z", edited_outside=True)
     session = _with_change(scripted, tmp_path, change)
@@ -559,7 +559,7 @@ def test_a_later_run_that_still_holds_the_file_blocks_the_undo(scripted, tmp_pat
     assert target.read_text(encoding="utf-8") == "value = 1\n"
 
 
-# -- a run that fails part-way is still recorded (#9) ------------------------
+# -- a run that fails part-way is still recorded ------------------------
 
 
 def _write_then_fail(scripted, tmp_path, failure, **kwargs) -> Session:
@@ -597,7 +597,7 @@ def test_undo_reverts_what_a_failed_run_wrote(scripted, tmp_path):
 
 
 def test_undo_after_a_failed_run_does_not_reach_back_to_an_earlier_one(scripted, tmp_path):
-    """Before #9 the failed run left no turn, so /undo reverted the run before it."""
+    """A failed run leaves a turn, so /undo does not revert the run before it."""
     (tmp_path / "a.py").write_text("a = 1\n", encoding="utf-8", newline="")
     (tmp_path / "m.py").write_text("value = 1\n", encoding="utf-8", newline="")
     session = _session(
@@ -667,7 +667,7 @@ def test_a_failed_run_is_announced_as_finished_without_success(scripted, tmp_pat
     assert finished.data["files_changed"] == ["m.py"]
 
 
-# -- a run whose changes can never be undone is passed over (#102) -----------
+# -- a run whose changes can never be undone is passed over -----------
 
 _TOO_LARGE = "it is larger than the 2048 KiB AutoSE keeps for undo"
 
@@ -698,8 +698,8 @@ def _too_large(path: str) -> FileChange:
 
 
 def test_undo_passes_over_a_run_whose_only_change_is_too_large(scripted, tmp_path):
-    """#102: run 2 edited a file over 2 MiB. `/undo` used to pick run 2 every time,
-    skip the file and restore nothing, so run 1 could never be undone."""
+    """run 2 edited a file over 2 MiB. `/undo` used to pick run 2 every time, skip the
+    file and restore nothing, so run 1 could never be undone."""
     (tmp_path / "todo.txt").write_bytes(b"todo: v2\n")
     (tmp_path / "build.log").write_bytes(b"level=debug\n")
     todo = FileChange(path="todo.txt", before=b"todo: v1\n", after=b"todo: v2\n")
@@ -722,7 +722,7 @@ def test_undo_passes_over_a_run_whose_only_change_is_too_large(scripted, tmp_pat
 
 
 def test_undo_passes_over_a_run_edited_outside_the_file_tools(scripted, tmp_path):
-    """A change marked edited during its run (#14) is skipped by every undo too."""
+    """A change marked edited during its run is skipped by every undo too."""
     (tmp_path / "a.py").write_bytes(b"a = 2\n")
     (tmp_path / "u.txt").write_bytes(b"Z")
     first = FileChange(path="a.py", before=b"a = 1\n", after=b"a = 2\n")
@@ -804,8 +804,8 @@ def test_last_changes_are_the_ones_undo_would_revert(scripted, tmp_path):
 def test_the_one_file_refusal_never_asks_for_an_undo_that_cannot_succeed(
     scripted, tmp_path
 ):
-    """#102, DR-061: run 2's change to the file can never be undone, so "undo run
-    2's change to it first" could never be followed. The refusal says why instead,
+    """DR-061: run 2's change to the file can never be undone, so "undo run 2's
+    change to it first" could never be followed. The refusal says why instead,
     even when a newer run 3 also holds a change to the file."""
     (tmp_path / "n.txt").write_bytes(b"n3\n")
     session = _with_runs(
@@ -830,8 +830,8 @@ def test_the_one_file_refusal_never_asks_for_an_undo_that_cannot_succeed(
 
 
 def test_a_failed_turn_says_why_a_stopped_reply_failed_in_words_for_the_person():
-    """#123: a reply the runtime could not use carries advice for the model as its message;
-    the failed turn's answer is its words for the person when it has them, and is otherwise
+    """a reply the runtime could not use carries advice for the model as its message; the
+    failed turn's answer is its words for the person when it has them, and is otherwise
     unchanged (the runtime's own error, or the type name for a bug)."""
     from logic.errors import MalformedToolCallError
     from logic.session import failure_message

@@ -134,7 +134,7 @@ _OMISSION_NOTICE = (
     "authoritative.]"
 )
 #: The notice when there was session history, every exchange of it was kept,
-#: and only rounds of this call were dropped (#81): saying session context was
+#: and only rounds of this call were dropped: saying session context was
 #: omitted would be false, with the history right there.
 _ROUNDS_OMISSION_NOTICE = (
     "[Earlier tool exploration in this request was omitted to fit the "
@@ -362,7 +362,7 @@ class ContextBudget:
 
         *request_index* is where the request being answered sits. Session
         history projected in front of it is older context, so it is the first
-        to go (#10). Without it, the first user message is the request.
+        to go. Without it, the first user message is the request.
 
         Raises :class:`ContextBudgetError` when no viable request exists —
         never a silently degraded one.
@@ -451,10 +451,10 @@ class ContextBudget:
 
         Everything else is optional, oldest first: session history projected
         in front of the request, then this call's rounds in order, including
-        any after the latest user turn. The newest that fit are kept (#10).
-        When a round of this call does not fit beside the newer rounds kept,
-        the rounds stop there and the history still fills what is left, newest
-        exchange first (#81).
+        any after the latest user turn. The newest that fit are kept. When a
+        round of this call does not fit beside the newer rounds kept, the
+        rounds stop there and the history still fills what is left, newest
+        exchange first.
         """
         system = (
             messages[:1] if messages and messages[0].get("role") == "system" else []
@@ -515,7 +515,7 @@ class ContextBudget:
             # A round of this call that does not fit beside the newer rounds
             # must not cut off the session history in front of the request as
             # well: history still fills the room that is left, newest exchange
-            # first, while exchanges fit (DR-004, #81, decided in #141).
+            # first, while exchanges fit (DR-004).
             filled: list[tuple[int, list[dict]]] = []
             for entry in reversed([g for g in groups if g[0] == 0]):
                 if self.estimate(assemble([entry, *filled, *kept], request)) > target:
@@ -632,7 +632,7 @@ class ContextBudget:
 
         The same anchors as :meth:`_fit`: the system prompt, the request and
         the latest user turn are always kept, and the newest optional groups
-        are kept, oldest (projected session history) dropped first (#10).
+        are kept, oldest (projected session history) dropped first.
         """
         if self.max_history_rounds is None or len(messages) <= 1:
             return list(messages)

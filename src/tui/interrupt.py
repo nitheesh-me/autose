@@ -93,8 +93,8 @@ def release_input_on_termination(stream: TextIO | None = None) -> Iterator[None]
     the prompt the main thread is inside GNU readline (``input()``). Once the
     terminal hangs up, readline's wait loops on a terminal that is always
     "ready" and never returns, so the handler never runs: closing the window
-    left the app at 100% CPU, deaf to SIGTERM, with nothing it started stopped
-    (nitheesh-me/autose#95).
+    left the app at 100% CPU, deaf to SIGTERM, with nothing it started
+    stopped.
 
     So a small thread hears each signal through :func:`signal.set_wakeup_fd`,
     which the C-level handler writes to whatever the main thread is doing. If

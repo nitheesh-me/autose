@@ -151,8 +151,8 @@ def test_the_once_reason_names_what_expands():
     ],
 )
 def test_a_here_document_or_arithmetic_is_only_once(command):
-    """DR-048, review of 9231cdb: a here-document's body expands `$(…)`, and `#` in `((`
-    is no comment, so neither is read as quotes and comments; both are only once."""
+    """DR-048: a here-document's body expands `$(…)`, and `#` in `((` is no comment, so
+    neither is read as quotes and comments; both are only once."""
     offer = _command(command)
     assert offer.allowance is None
     assert offer.reason.startswith(("it expands << (a here-document", "it expands (( (arithmetic"))
@@ -199,8 +199,8 @@ def test_a_here_document_runs_nothing_unasked(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("cwd", ["build", "./", "..", " .", "src/app"])
 def test_a_call_in_another_directory_gets_no_standing_yes(cwd):
-    """Review of 9231cdb: allowing `find . -delete` in `build` must not allow it in the root.
-    An allowance holds the command's text only, so a call with another `cwd` is only once."""
+    """: allowing `find. -delete` in `build` must not allow it in the root. An allowance holds
+    the command's text only, so a call with another `cwd` is only once."""
     request = ApprovalRequest("run_command", {"command": "find . -delete", "cwd": cwd})
     offer = offer_for(request)
     assert offer.allowance is None
@@ -273,7 +273,7 @@ def test_a_rule_for_a_program_no_longer_covers_its_other_commands():
     assert not rule.covers(ApprovalRequest("run_command", {"command": "pytest; rm -rf ."}))
 
 
-# -- GHSA-6r79-m84v-487c: every bypass the reviews found -----------------------------
+# -- every shape the escape checks once let through ---------------------------------
 
 
 @pytest.mark.parametrize(
@@ -287,14 +287,14 @@ def test_a_rule_for_a_program_no_longer_covers_its_other_commands():
         ("mv a b", "mv src/main.py /dev/null"),
         ("sed -n 1p f", "sed -i s/a/b/ f"),
         ("git diff", "git diff --output=src/main.py"),
-        # Review round 1: abbreviations and options that run a program.
+        # : abbreviations and options that run a program.
         ("sort a.txt", "sort --out=f a.txt"),
         ("git grep x", "git grep --open-files='touch m' x"),
         ("git fetch", "git fetch --upload-pack='touch m' ."),
         ("git ls-remote", "git ls-remote --upload-pack='touch m' ."),
         ("git clone a c", "git clone -c core.fsmonitor='touch m' a c"),
         ("git archive HEAD", "git archive -o f HEAD"),
-        # Review round 1: commands and subcommands missing from the tables.
+        # : commands and subcommands missing from the tables.
         ("uniq a", "uniq a f"),
         ("split a", "split a f"),
         ("git switch main", "git switch -f main"),
@@ -306,7 +306,7 @@ def test_a_rule_for_a_program_no_longer_covers_its_other_commands():
     ],
 )
 def test_no_allowance_covers_a_command_it_was_not_given_for(allowed, command):
-    """GHSA-6r79-m84v-487c: each command once ran unasked under the allowance next to it."""
+    """each command once ran unasked under the allowance next to it."""
     assert not _covered(allowed, command)
 
 
@@ -321,16 +321,16 @@ def test_no_allowance_covers_a_command_it_was_not_given_for(allowed, command):
     ],
 )
 def test_an_expansion_that_becomes_an_option_is_only_once(allowed, command):
-    """GHSA-6r79-m84v-487c, review round 2: bash turned these into writing options after the
-    words were read. Now they are never covered, and never offered."""
+    """bash turned these into writing options after the words were read. Now they are never
+    covered, and never offered."""
     assert not _covered(allowed, command)
     assert _command(command).allowance is None
 
 
 def test_a_harmless_allowance_never_runs_a_destructive_command_unasked(tmp_path, monkeypatch):
-    """GHSA-6r79-m84v-487c, end to end: the terminal gate holds a standing yes for a harmless
-    command, and the model then asks for another one. Each must be put to the person (here
-    nobody answers, which refuses), and the file must be untouched."""
+    """End to end: the terminal gate holds a standing yes for a harmless command, and the model
+    then asks for another one. Each must be put to the person (here nobody answers, which
+    refuses), and the file must be untouched."""
     import io
 
     from rich.console import Console
@@ -409,7 +409,7 @@ def test_the_approved_command_itself_still_runs_unasked(tmp_path, monkeypatch):
     assert "KEEP" in str(result.content)
 
 
-# -- GHSA-h364-hrpq-qcrq: what the escape checks cannot read, a person reads ---------
+# -- what the escape checks cannot read, a person reads ------------------------------
 
 
 @pytest.mark.parametrize(
@@ -419,7 +419,7 @@ def test_the_approved_command_itself_still_runs_unasked(tmp_path, monkeypatch):
         ("cat", "cd&&cat .ssh/id_rsa"),
         ("cat", "cat src/../../../etc/passwd"),
         ("cat README.md", "cd&&cat .ssh/id_rsa"),
-        # Review round 1: `cd` options, and a `cd` the environment points elsewhere.
+        # : `cd` options, and a `cd` the environment points elsewhere.
         ("ls -d .", "cd -L && ls -d ."),
         ("cd src && ls -d .", "cd -L && ls -d ."),
         ("cd src && ls", "cd -P && ls"),
@@ -428,8 +428,8 @@ def test_the_approved_command_itself_still_runs_unasked(tmp_path, monkeypatch):
     ],
 )
 def test_an_allowance_does_not_cover_a_command_that_leaves_the_workspace(allowed, command):
-    """GHSA-h364-hrpq-qcrq: each command once ran under the allowance next to it with nobody
-    reading it. Now only the approved command itself is covered."""
+    """each command once ran under the allowance next to it with nobody reading it. Now only
+    the approved command itself is covered."""
     assert not _covered(allowed, command)
 
 
@@ -439,24 +439,24 @@ def test_an_allowance_does_not_cover_a_command_that_leaves_the_workspace(allowed
         # The first fix's cases: a variable, and a glob the shell expands to `..`.
         "cat $PWD/../secret.txt", 'cat "$PWD"/../secret.txt', "cd $OLDPWD && ls",
         "cd $OLDPWD&&cat x", "cat .[.]/secret.txt", "ls .?", "cat .*/secret.txt",
-        # Review round 1: POSIX classes and braces that make `..`.
+        # : POSIX classes and braces that make `..`.
         "cat .[[:punct:]]/secret.txt", "cat .[![:alnum:]]/secret.txt",
         "cat .[[:print:]]/secret.txt", "cd .[[:punct:]] && cat secret.txt",
         "cat {../,}secret.txt", "cat {src/../..,x}/secret.txt",
     ],
 )
 def test_a_command_the_escape_checks_cannot_read_is_only_once(command):
-    """GHSA-h364-hrpq-qcrq: the shell expands these
-    after the workspace checks have read the words, so a person reads every run of them."""
+    """the shell expands these after the workspace checks have read the words, so a person
+    reads every run of them."""
     assert _command(command).allowance is None
     held = tuple(Allowance("run_command", text) for text in ("cat", "ls", "cd", "cat secret.txt", command))
     assert standing_for(ApprovalRequest("run_command", {"command": command}), held) is None
 
 
 def test_a_pattern_that_reads_outside_the_workspace_is_put_to_the_person(tmp_path, monkeypatch):
-    """GHSA-h364-hrpq-qcrq, end to end: the terminal gate holds a standing yes for reading a
-    file in the workspace, and the model asks for one the shell would read next to it. It is put
-    to the person (nobody answers, which refuses) and the secret is never read."""
+    """End to end: the terminal gate holds a standing yes for reading a file in the workspace, and
+    the model asks for one the shell would read next to it. It is put to the person (nobody
+    answers, which refuses) and the secret is never read."""
     import io
 
     from rich.console import Console

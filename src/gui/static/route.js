@@ -22,7 +22,7 @@ function routeFromRecord(route, succeeded) {
   const passes = {};
   const loopbacks = [];
   // The stage a run that did not succeed stopped in is its last stage step,
-  // not the last of the stages in first-seen order (#103).
+  // not the last of the stages in first-seen order.
   let last;
   (route || []).forEach((step) => {
     if (step.kind === "stage") {

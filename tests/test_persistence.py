@@ -59,7 +59,7 @@ def test_ids_sort_chronologically():
 
 
 def test_an_id_is_stamped_in_utc_whatever_the_local_zone(monkeypatch):
-    """#52: local time repeats an hour when clocks fall back; UTC does not."""
+    """local time repeats an hour when clocks fall back; UTC does not."""
     monkeypatch.setenv("TZ", "America/New_York")
     time.tzset()
     try:
@@ -103,7 +103,7 @@ def test_change_content_survives_including_bytes_that_are_not_text(store):
 
 
 def test_a_change_edited_during_its_run_stays_flagged_after_a_reload(store):
-    """DR-024, #14: undo after a restart still skips a file edited mid-turn."""
+    """DR-024: undo after a restart still skips a file edited mid-turn."""
     change = FileChange(path="u.txt", before=b"X", after=b"Z", edited_outside=True)
     plain = FileChange(path="m.py", before=b"a", after=b"b")
     store.save(
@@ -193,7 +193,7 @@ def test_a_corrupt_file_is_skipped_rather_than_crashing_the_listing(store):
     assert any("could not be read" in problem for problem in store.problems)
 
 
-# #11: DR-026, "a corrupt or unreadable session costs that session and nothing
+# DR-026, "a corrupt or unreadable session costs that session and nothing
 # else". Each of these used to raise out of list() and fail the whole listing.
 _UNREADABLE_FILES = {
     "a turn that is not an object": json.dumps({"version": 1, "id": "bad", "turns": [1]}).encode(),
@@ -277,7 +277,7 @@ def test_a_file_name_that_is_not_utf8_is_named_safely(store):
 def test_markup_in_a_stored_field_is_shown_as_text(store, field):
     store.save(_record("good"))
     document = {"version": 1, "id": "odd", "model": "m"} | {field: "[/x]"}
-    # In the file its id names, as a save would put it (#89): `[/x]` is stored as `x.json`.
+    # In the file its id names, as a save would put it: `[/x]` is stored as `x.json`.
     store._path(document["id"]).write_text(json.dumps(document), encoding="utf-8")
 
     console = Console(width=120, record=True)
@@ -330,7 +330,7 @@ _NO_VERSION = object()
     "version", ["2.0", "1", 0, -3, None, True, 1.0, 1.5, [1], _NO_VERSION]
 )
 def test_a_version_this_build_does_not_understand_is_refused(store, version):
-    """DR-026, #53: only the integer the format names is parsed."""
+    """DR-026: only the integer the format names is parsed."""
     document = {"id": "odd", "model": "m"}
     if version is not _NO_VERSION:
         document["version"] = version
@@ -352,7 +352,7 @@ def test_the_format_this_build_writes_is_still_read(store):
     assert store.load("current").id == "current"
 
 
-# -- one file per session (#89) -----------------------------------------------
+# -- one file per session -----------------------------------------------
 
 
 def test_a_copy_of_a_session_file_is_not_listed_as_a_second_session(store):
@@ -382,8 +382,8 @@ def test_deleting_a_session_does_not_leave_its_copy_answering_to_the_id(store):
 
 @pytest.mark.parametrize("copy_name", ["{id} (copy).json", "backup.json"])
 def test_a_newer_copy_does_not_take_its_sessions_place_at_the_cap(tmp_path, copy_name):
-    """#176 (part of #89): pruning counts only files named like a session id, so a copy of a
-    session, newer than it, neither takes its slot nor is removed."""
+    """Pruning counts only files named like a session id, so a copy of a session, newer than it,
+    neither takes its slot nor is removed."""
     first, second = "20261208-101500-a1b2c3", "20261208-101600-d4e5f6"
     store = FileSessionStore(tmp_path / "sessions", max_sessions=2)
     store.save(_record(first, updated_at=1.0))
@@ -397,7 +397,7 @@ def test_a_newer_copy_does_not_take_its_sessions_place_at_the_cap(tmp_path, copy
 
 
 def test_only_files_named_like_a_session_id_are_pruned(tmp_path):
-    """DR-026 (#176): any other file is left where it is, and does not count."""
+    """DR-026: any other file is left where it is, and does not count."""
     store = FileSessionStore(tmp_path / "sessions", max_sessions=2)
     store.root.mkdir(parents=True)
     for name in ("notes.json", "s1.json", "20261208-101500-A1B2C3.json"):
@@ -472,7 +472,7 @@ def test_an_oversized_change_is_stored_as_unrestorable_rather_than_dropped(store
      (None, b"y" * 5000, "created")],
 )
 def test_a_change_past_the_cap_keeps_its_kind_through_a_reload(store, before, after, kind):
-    """#101, DR-026: the content goes, the kind stays, in the file and on the page."""
+    """DR-026: the content goes, the kind stays, in the file and on the page."""
     change = FileChange(path="big.py", before=before, after=after)
     record = _record("s1", turns=(TurnRecord(prompt="p", answer="a", tier=SPARK,
                                              changes=(change,)),))
@@ -486,7 +486,7 @@ def test_a_change_past_the_cap_keeps_its_kind_through_a_reload(store, before, af
 
 
 def test_a_session_file_from_before_fingerprints_still_loads(store):
-    """#101: a session file written before changes kept fingerprints loads as it did."""
+    """a session file written before changes kept fingerprints loads as it did."""
     old = {
         "version": 1, "id": "old", "workspace": "/work", "model": "m", "tier": SPARK,
         "turns": [{
@@ -540,7 +540,7 @@ def _undone_turn(name: str, size: int, *, changes: tuple[FileChange, ...] = ()) 
 
 
 def test_an_undone_change_past_the_file_cap_loses_its_content():
-    """#54: what an undo put back is held to the per-file cap too (DR-026)."""
+    """what an undo put back is held to the per-file cap too (DR-026)."""
     record = _record("s1", turns=(_undone_turn("big", 5000),)).bounded(max_change_bytes=100)
 
     (change,) = record.turns[0].undone
@@ -551,7 +551,7 @@ def test_an_undone_change_past_the_file_cap_loses_its_content():
 
 
 def test_undone_content_is_charged_to_the_session_budget():
-    """#54: newest first, like the changes, from the same 8 MiB-style budget."""
+    """newest first, like the changes, from the same 8 MiB-style budget."""
     record = _record("s1", turns=(_undone_turn("first", 400), _undone_turn("second", 400))).bounded(
         max_change_bytes=10_000, max_session_bytes=900
     )
@@ -562,7 +562,7 @@ def test_undone_content_is_charged_to_the_session_budget():
 
 
 def test_undone_content_never_costs_a_change_that_can_still_be_undone():
-    """#54: the changes are charged first, whichever turn the undone content is in."""
+    """the changes are charged first, whichever turn the undone content is in."""
     older = TurnRecord(
         prompt="older",
         answer="",
@@ -579,7 +579,7 @@ def test_undone_content_never_costs_a_change_that_can_still_be_undone():
 
 
 def test_a_saved_session_holds_no_undone_content_past_the_cap(make_session, tmp_path):
-    """#54, end to end: write a file, undo it, and read the session file itself."""
+    """End to end: write a file, undo it, and read the session file itself."""
     store = FileSessionStore(tmp_path / ".autose" / "sessions", max_change_bytes=1000)
     target = tmp_path / "bundle.js"
     target.write_text("value = 1\n" + "// padding\n" * 300, encoding="utf-8")

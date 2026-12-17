@@ -115,7 +115,7 @@ class TaskClassifier:
             reserved_output_tokens=self._max_output_tokens,
         )
         self._reasoning_effort = tuning.reasoning_effort or None
-        # DR-030 (amended for #10): -1 sends the whole history; 0 sends none.
+        # DR-030: -1 sends the whole history; 0 sends none.
         self._max_history_messages = count_limit(
             tuning.max_history_messages, minimum=0
         )
@@ -230,10 +230,10 @@ def _fenced(text: str) -> str | None:
 
     Found with `str.find` in linear time: the pattern, tried at every fence,
     backed off one space at a time from a long run of spaces with no closing
-    fence after it, quadratic in the run (GHSA-8jv9-hgv7-c8wm). The lazy
-    `(.+?)` ends at the first fence at least one character after where the
-    spaces stop; the only shorter way out is a fence right after the spaces,
-    which leaves the last space as the capture.
+    fence after it, quadratic in the run. The lazy `(.+?)` ends at the first
+    fence at least one character after where the spaces stop; the only
+    shorter way out is a fence right after the spaces, which leaves the last
+    space as the capture.
     """
     fence = text.find("```")
     while fence != -1:

@@ -48,9 +48,8 @@ _RESERVED_ARGUMENT_NAMES = frozenset({"workspace", "processes"})
 #: Every other argument must be one the tool's schema offers. A handler's own
 #: keywords that the schema does not list are configuration the stage binds
 #: (``timeout``, ``max_edits_per_call``, ``max_chars``, ``wait``): a call that
-#: names one is refused before it reaches the gate, as a precheck refuses
-#: (#200), so a model cannot lift the caps a person configured
-#: (GHSA-r238-5fvh-pr53).
+#: names one is refused before it reaches the gate, as a precheck refuses, so
+#: a model cannot lift the caps a person configured.
 
 
 class ToolResult:
@@ -75,7 +74,7 @@ class ToolResult:
         self.executed = executed
         #: Whether the handler got as far as doing anything: false when it was
         #: not called, its arguments did not fit it, or it refused before
-        #: starting (`NothingStarted`, #121).
+        #: starting (`NothingStarted`).
         self.started = executed if started is None else started
         self.artifact = artifact
 
@@ -147,10 +146,10 @@ class ToolExecutor:
             if key not in _RESERVED_ARGUMENT_NAMES
         }
         # A call its tool refuses whatever the answer is not put to the person
-        # first (#200): the refusal is the result, as if the handler gave it.
-        # So is a call naming an argument the schema does not offer: a cap the
-        # stage binds is not the model's to set (GHSA-r238-5fvh-pr53), and the
-        # handler is never entered, so nothing started (#121).
+        # first: the refusal is the result, as if the handler gave it. So is a
+        # call naming an argument the schema does not offer: a cap the stage
+        # binds is not the model's to set, and the handler is never entered,
+        # so nothing started.
         unexpected = sorted(name for name in arguments if name not in tool.parameters)
         refusal = (
             NothingStarted(_unexpected_arguments(tool, unexpected))
@@ -178,7 +177,7 @@ class ToolExecutor:
         started = time.monotonic()
         raw = refusal if refusal is not None else self._invoke(tool, arguments)
         # A handler that refused before doing anything says so by the type of
-        # its result (#121); from here on it is plain text.
+        # its result; from here on it is plain text.
         did_start = not isinstance(raw, NothingStarted)
         raw = str(raw)
         elapsed_ms = round((time.monotonic() - started) * 1000)
@@ -251,7 +250,7 @@ class ToolExecutor:
             # Wrong or missing arguments: tell the model, do not fail the stage.
             message = f"Error: invalid arguments for tool '{tool.name}': {exc}"
             if not _binds(tool, self._workspace, arguments):
-                # Refused at the call itself: the handler started nothing (#121).
+                # Refused at the call itself: the handler started nothing.
                 return NothingStarted(message)
             return message
         except Exception as exc:  # noqa: BLE001 - a tool fault is model-visible data

@@ -29,29 +29,25 @@ __all__ = [
 #: the model will see as the tool result.
 ToolHandler = Callable[..., str]
 
-#: A refusal a tool can give before anything else, the approval gate included
-#: (#200). Called like the handler (the call's arguments and ``workspace``), it
-#: returns the result to hand back instead of running the call, or ``None`` to
-#: go on. It must change nothing: it runs before the person is asked.
+#: A refusal a tool can give before anything else, the approval gate included.
+#: Called like the handler (the call's arguments and ``workspace``), it returns
+#: the result to hand back instead of running the call, or ``None`` to go on.
+#: It must change nothing: it runs before the person is asked.
 ToolPrecheck = Callable[..., "str | None"]
 
 
 class NothingStarted(str):
     """A tool result from a handler that refused before starting anything.
 
-    It reads as the plain text it holds, so the model and every caller see no
-    difference. The executor reads its type, and the agent loop then knows no
-    command ran (DR-070, #121). `run_command` returns one when its own checks
-    refuse a command (a `command` or `cwd` that is not text, a NUL byte in
-    `command`, a `cwd` or a path outside the workspace, a missing `cwd`, a
-    background command with no process manager), when an `OSError`,
-    `ValueError` or `RuntimeError` is raised by those checks before a process
-    starts (a `cwd` too long, holding a NUL byte, or in a symlink loop), and
-    when the shell never started (an `OSError` from the fork or exec, or a
-    `UnicodeEncodeError` for a command that does not encode). So do `start_in_background` when the manager cannot start the
-    command, the read-only stages' refusal of a command that writes, spark's
-    refusal of an edit to a second file (`OneFileEdits`, #36), and the executor
-    for arguments that do not fit the handler.
+    It reads as the plain text it holds, so the model and every caller see no difference. The executor reads its type, and
+    the agent loop then knows no command ran (DR-070). `run_command` returns one when its own checks refuse a command (a
+    `command` or `cwd` that is not text, a NUL byte in `command`, a `cwd` or a path outside the workspace, a missing `cwd`,
+    a background command with no process manager), when an `OSError`, `ValueError` or `RuntimeError` is raised by those
+    checks before a process starts (a `cwd` too long, holding a NUL byte, or in a symlink loop), and when the shell never
+    started (an `OSError` from the fork or exec, or a `UnicodeEncodeError` for a command that does not encode). So do
+    `start_in_background` when the manager cannot start the command, the read-only stages' refusal of a command that
+    writes, spark's refusal of an edit to a second file (`OneFileEdits`), and the executor for arguments that do not fit
+    the handler.
     """
 
     __slots__ = ()
@@ -68,9 +64,9 @@ class Tool:
     #: Names of the required parameters.
     required: list[str]
     fn: ToolHandler = field(repr=False)
-    #: The handler's own refusal, checked before the approval gate (#200).
-    #: Taken from a replacement handler's ``precheck`` attribute when it has
-    #: one, and kept when a later wrapper (``instrument``) replaces the handler.
+    #: The handler's own refusal, checked before the approval gate. Taken from a
+    #: replacement handler's ``precheck`` attribute when it has one, and kept
+    #: when a later wrapper (``instrument``) replaces the handler.
     precheck: ToolPrecheck | None = field(default=None, repr=False, compare=False)
 
     def __call__(self, **kwargs: Any) -> str:
@@ -85,7 +81,7 @@ class Tool:
         everything reachable from a tool).
 
         A replacement handler with a ``precheck`` attribute brings it along
-        (spark's `OneFileEdits`, #200); otherwise the tool keeps its own.
+        (spark's `OneFileEdits`); otherwise the tool keeps its own.
         """
         return replace(
             self,

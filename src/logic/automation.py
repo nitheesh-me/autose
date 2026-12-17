@@ -1073,7 +1073,7 @@ class AutomationStore:
         if self._unreadable and self._path.exists():
             # Never overwrite what could not be read: it may be the only copy
             # of someone's definitions. Keep it beside the new file, under a
-            # name no earlier kept copy has (#33).
+            # name no earlier kept copy has.
             kept = self._path.with_name(self._path.name + ".unreadable")
             number = 1
             while kept.exists():

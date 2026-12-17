@@ -183,9 +183,9 @@ def test_sigint_stops_the_run_and_still_writes_a_result_line(endpoint, tmp_path)
 
 
 def test_sigterm_ends_the_stream_with_one_error_line(endpoint, tmp_path):
-    """DR-027, #34: a `kill` during the turn still leaves a complete stream:
-    exactly one terminal line, an `error` naming the signal, and the exit is
-    raised again so the shell sees the signal's status."""
+    """DR-027: a `kill` during the turn still leaves a complete stream: exactly
+    one terminal line, an `error` naming the signal, and the exit is raised
+    again so the shell sees the signal's status."""
     import signal
 
     from logic.inference.types import CompletionResult, ToolCall
@@ -226,7 +226,7 @@ def test_sigterm_ends_the_stream_with_one_error_line(endpoint, tmp_path):
 
 
 def test_an_unexpected_error_in_the_turn_still_ends_the_stream(endpoint, tmp_path, monkeypatch):
-    """DR-027, #34: an exception that is not an AutoSEError is reported as the
+    """DR-027: an exception that is not an AutoSEError is reported as the
     terminal `error` line, then raised again so its traceback is not lost."""
     from logic.session import Session
 
@@ -279,8 +279,8 @@ def _terminal_count(lines):
 
 
 def test_a_kill_while_the_session_closes_still_ends_the_stream(endpoint, tmp_path, monkeypatch):
-    """DR-027, #34: a second SIGTERM while background commands are being stopped
-    is still an ordinary exit, and the stream still gets its one error line."""
+    """DR-027: a second SIGTERM while background commands are being stopped is
+    still an ordinary exit, and the stream still gets its one error line."""
     import signal
 
     endpoint["model"] = ScriptedChatModel([answer("done")])
@@ -293,7 +293,7 @@ def test_a_kill_while_the_session_closes_still_ends_the_stream(endpoint, tmp_pat
 
 
 def test_ctrl_c_while_the_session_closes_still_ends_the_stream(endpoint, tmp_path, monkeypatch):
-    """DR-027, #34: an abort (a second ctrl-c) during close ends with the
+    """DR-027: an abort (a second ctrl-c) during close ends with the
     `interrupted` error line and exit 1, as one during the turn does."""
     endpoint["model"] = ScriptedChatModel([answer("done")])
 
@@ -307,8 +307,8 @@ def test_ctrl_c_while_the_session_closes_still_ends_the_stream(endpoint, tmp_pat
 
 
 def test_close_failing_after_a_failed_turn_keeps_the_turn_s_error(endpoint, tmp_path, monkeypatch):
-    """DR-027, #34: one terminal line, and it is about the first thing that went
-    wrong; the later one is still raised so its traceback is not lost."""
+    """DR-027: one terminal line, and it is about the first thing that went wrong;
+    the later one is still raised so its traceback is not lost."""
     from logic.errors import InferenceTimeoutError
 
     def unreachable(self, prompt, *, tier=None, **_):
@@ -323,7 +323,7 @@ def test_close_failing_after_a_failed_turn_keeps_the_turn_s_error(endpoint, tmp_
 
 
 def test_an_exception_with_a_hostile_str_still_ends_the_stream(endpoint, tmp_path, monkeypatch):
-    """DR-027, #34: `str(exc)` is the exception's own code and may raise."""
+    """DR-027: `str(exc)` is the exception's own code and may raise."""
 
     class Hostile(Exception):
         def __str__(self):
@@ -337,7 +337,7 @@ def test_an_exception_with_a_hostile_str_still_ends_the_stream(endpoint, tmp_pat
 
 
 def test_a_base_exception_in_the_turn_still_ends_the_stream(endpoint, tmp_path, monkeypatch):
-    """DR-027, #34: not only `Exception`s: a GeneratorExit gets its line too."""
+    """DR-027: not only `Exception`s: a GeneratorExit gets its line too."""
 
     def broken(self, prompt, *, tier=None, **_):
         raise GeneratorExit
@@ -348,7 +348,7 @@ def test_a_base_exception_in_the_turn_still_ends_the_stream(endpoint, tmp_path, 
 
 
 def test_building_the_result_line_failing_still_ends_the_stream(endpoint, tmp_path, monkeypatch):
-    """DR-027, #34: if the result line cannot be built, the error line takes its place."""
+    """DR-027: if the result line cannot be built, the error line takes its place."""
 
     def broken(turn, session):
         raise RuntimeError("no result")
@@ -362,8 +362,8 @@ def test_building_the_result_line_failing_still_ends_the_stream(endpoint, tmp_pa
 def test_an_unexpected_error_starting_the_session_still_ends_the_stream(
     endpoint, tmp_path, monkeypatch
 ):
-    """DR-027, #34: a stream that has started ends with its error line even
-    when the session could not be built for a reason that is not AutoSE's."""
+    """DR-027: a stream that has started ends with its error line even when the
+    session could not be built for a reason that is not AutoSE's."""
     from logic.session import Session
 
     def broken(*args, **kwargs):
@@ -412,9 +412,9 @@ def _run_with_watchdog(stream):
 
 @pytest.mark.parametrize("when", ["event", "result"])
 def test_ctrl_c_while_a_line_is_written_neither_hangs_nor_splits_it(endpoint, tmp_path, when):
-    """#34: the ctrl-c handler asks the turn to stop, which emits an event, which
-    re-enters the writer on the same thread. It must not block on the writer's
-    own lock, nor land inside the line being written; nothing follows the last."""
+    """the ctrl-c handler asks the turn to stop, which emits an event, which
+    re-enters the writer on the same thread. It must not block on the writer's own
+    lock, nor land inside the line being written; nothing follows the last."""
     endpoint["model"] = ScriptedChatModel([answer("done")])
     stream = _InterruptingStream(when)
     stream.workspace = str(tmp_path)
@@ -440,8 +440,8 @@ def test_ctrl_c_while_a_line_is_written_neither_hangs_nor_splits_it(endpoint, tm
 def test_a_signal_while_setting_up_still_ends_the_stream(
     endpoint, tmp_path, monkeypatch, raised, kind, code
 ):
-    """DR-027, #34: setting up can take seconds (discovery, resuming); a kill or a
-    ctrl-c then still ends a stream that has started with its error line."""
+    """DR-027: setting up can take seconds (discovery, resuming); a kill or a ctrl-c
+    then still ends a stream that has started with its error line."""
     import signal
 
     from tui import headless as headless_module
@@ -464,9 +464,9 @@ def test_a_signal_while_setting_up_still_ends_the_stream(
 
 
 def test_a_nested_write_is_never_lost_wherever_the_signal_lands():
-    """#34: a signal handler can run between any two lines of the writer. Run it,
-    with a nested write, at each line of `emit` in turn: every time, both lines
-    are written whole, once each, and nothing follows the last line."""
+    """a signal handler can run between any two lines of the writer. Run it, with a
+    nested write, at each line of `emit` in turn: every time, both lines are
+    written whole, once each, and nothing follows the last line."""
     import sys
 
     from tui.headless import _writer
@@ -524,9 +524,9 @@ def test_a_nested_write_is_never_lost_wherever_the_signal_lands():
 
 
 def test_a_result_line_the_stream_cannot_encode_still_ends_with_an_error(endpoint, tmp_path):
-    """#34: on a pipe whose encoding cannot carry the answer (cp1252 on Windows,
-    an emoji), the result line fails before any of it is written; the error
-    line still follows, and the error is raised again."""
+    """on a pipe whose encoding cannot carry the answer (cp1252 on Windows, an
+    emoji), the result line fails before any of it is written; the error line
+    still follows, and the error is raised again."""
     endpoint["model"] = ScriptedChatModel([answer("done \U0001F600")])
     raw = io.BytesIO()
     stream = io.TextIOWrapper(raw, encoding="cp1252", errors="strict", write_through=True)
@@ -652,7 +652,7 @@ def test_a_stored_session_can_be_resumed_by_a_later_headless_run(endpoint, tmp_p
 
 
 def test_ctrl_c_in_the_history_summary_reports_the_drop_and_saves(endpoint, tmp_path):
-    """#129: a second ctrl-c in the history summary request is a reported drop (before the
+    """a second ctrl-c in the history summary request is a reported drop (before the
     `interrupted` error line), and the turn it came after is saved, so a resume sees it."""
     (tmp_path / ".autose").mkdir()
     (tmp_path / ".autose" / "config.yaml").write_text(
@@ -753,8 +753,8 @@ def test_nothing_is_written_after_the_last_line():
 
 
 def test_a_reply_stopped_for_repeating_itself_ends_with_words_for_the_person():
-    """#123: the `error` line after the fourth stopped reply says why for the person, not the
-    advice the model is given; a malformed call with no such words keeps the runtime's text."""
+    """the `error` line after the fourth stopped reply says why for the person, not the advice the
+    model is given; a malformed call with no such words keeps the runtime's text."""
     from logic.errors import MalformedToolCallError
     from tui.headless import _failure
 
@@ -772,9 +772,9 @@ def test_a_reply_stopped_for_repeating_itself_ends_with_words_for_the_person():
 
 
 def test_a_sigint_as_the_headless_turn_starts_stops_it(endpoint, tmp_path, monkeypatch):
-    """#96: the headless runner clears the stop before installing its SIGINT handler and starts
-    the turn armed, so a SIGINT landing as the turn is asked for stops it (a `cancelled`
-    result) instead of being wiped by the turn's own clear."""
+    """the headless runner clears the stop before installing its SIGINT handler and starts the
+    turn armed, so a SIGINT landing as the turn is asked for stops it (a `cancelled` result)
+    instead of being wiped by the turn's own clear."""
     import signal
 
     from logic.session import Session
@@ -792,7 +792,7 @@ def test_a_sigint_as_the_headless_turn_starts_stops_it(endpoint, tmp_path, monke
 
 
 def test_a_resent_stream_is_an_event_line_with_its_words(endpoint, tmp_path):
-    """#22: `--json` writes `stream_resent` as an event line saying the text was cut off."""
+    """`--json` writes `stream_resent` as an event line saying the text was cut off."""
     from logic.inference.types import StreamChunk
 
     class _Dropped(ScriptedChatModel):

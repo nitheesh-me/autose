@@ -147,7 +147,7 @@ def test_where_autose_chooses_the_window_the_remedy_keeps_the_current_one():
 
 
 def test_a_model_whose_maximum_is_below_the_floor_gets_no_setting_to_raise():
-    """#29: a 4,096-token model served at 4,096 cannot be raised to anything.
+    """a 4,096-token model served at 4,096 cannot be raised to anything.
 
     The advice used to recommend `min(32k, model max)` = 4,096, the window
     already in use, with a remedy that set it again.
@@ -166,8 +166,8 @@ def test_a_model_whose_maximum_is_below_the_floor_gets_no_setting_to_raise():
 
 
 def test_a_blocking_target_is_never_below_a_tuned_floor():
-    """#29: with `min_usable` tuned above 32k the target was 32k, a window the
-    run would still be refused at (and, served at 32k, the window in use)."""
+    """with `min_usable` tuned above 32k the target was 32k, a window the run
+    would still be refused at (and, served at 32k, the window in use)."""
     advice = advise_context(_model(32_768), provider="ollama", min_usable=65_536)
     assert advice.level == "blocking"
     assert advice.recommended == 65_536
@@ -191,8 +191,8 @@ def test_the_warning_for_a_model_too_small_to_raise_says_to_pick_another():
 
 
 def test_a_capped_model_too_small_to_raise_does_not_blame_the_runtime():
-    """Review of #29: served 2,048 of a 4,096 maximum is capped, but raising it
-    to 4,096 would still be refused, so the runtime is not what to change."""
+    """Served 2,048 of a 4,096 maximum is capped, but raising it to 4,096 would
+    still be refused, so the runtime is not what to change."""
     from logic.session import _capability_warnings
 
     text = " ".join(_capability_warnings(_model(2_048, maximum=4_096), "vllm", floor=8_192))
@@ -201,8 +201,8 @@ def test_a_capped_model_too_small_to_raise_does_not_blame_the_runtime():
 
 
 def test_the_suggested_window_choice_is_the_blocking_target():
-    """Review of #29: `window_choices` marked `min(32k, model max)` as suggested,
-    the window in use for a 4k model and below a tuned floor for a large one."""
+    """`window_choices` marked `min(32k, model max)` as suggested, the window in use
+    for a 4k model and below a tuned floor for a large one."""
     from logic.inference.context_advice import window_choices
 
     small = window_choices(_model(4_096, maximum=4_096), min_usable=MIN_USABLE_CONTEXT_TOKENS)
@@ -213,7 +213,7 @@ def test_the_suggested_window_choice_is_the_blocking_target():
 
 @pytest.mark.parametrize("maximum", [524_288, 1_048_576])
 def test_the_choices_reach_the_model_maximum(maximum):
-    """#30: every power of two from the minimum to the model's maximum, not only up to 262,144."""
+    """every power of two from the minimum to the model's maximum, not only up to 262,144."""
     from logic.inference.context_advice import window_choices
 
     offered = [c.tokens for c in window_choices(_model(32_768, maximum=maximum), min_usable=8_192)]
@@ -222,8 +222,8 @@ def test_the_choices_reach_the_model_maximum(maximum):
 
 
 def test_a_minimum_that_is_no_power_of_two_is_offered_then_the_powers_above_it():
-    """#30: the powers of two start at the first one at or above the minimum passed. Since #180
-    (DR-035) the minimum itself is offered too when it is not a power of two."""
+    """The powers of two start at the first one at or above the minimum passed. The
+    minimum itself (DR-035) is offered too when it is not a power of two."""
     from logic.inference.context_advice import window_choices
 
     offered = [c.tokens for c in window_choices(_model(32_768, maximum=131_072), min_usable=4_096)]
@@ -233,7 +233,7 @@ def test_a_minimum_that_is_no_power_of_two_is_offered_then_the_powers_above_it()
 
 
 def test_an_unknown_maximum_still_stops_at_131072():
-    """#30 leaves the cap for a model with no published maximum as it was."""
+    """A model with no published maximum keeps the cap it had."""
     from logic.inference.context_advice import window_choices
 
     offered = [c.tokens for c in window_choices(_model(32_768, maximum=None), min_usable=8_192)]
@@ -247,8 +247,8 @@ def test_an_unknown_maximum_still_stops_at_131072():
     (65_536, "AutoSE's minimum, as configured — no run here goes ahead in less"),
 ])
 def test_the_floor_s_row_is_the_minimum_and_the_rows_above_it_are_not(floor, note):
-    """#197 (DR-035): the floor's own row is the minimum whatever its size; a window above
-    it is tight, room or more room against 32,768, never the minimum."""
+    """DR-035: the floor's own row is the minimum whatever its size; a window above it is
+    tight, room or more room against 32,768, never the minimum."""
     from logic.inference.context_advice import window_choices
 
     notes = {c.tokens: c.note for c in window_choices(_model(32_768, maximum=131_072),
@@ -260,7 +260,7 @@ def test_the_floor_s_row_is_the_minimum_and_the_rows_above_it_are_not(floor, not
 
 
 def test_with_the_floor_off_the_default_minimum_is_the_minimum():
-    """#197: with the floor off, the list starts at 8,192, and that row is the minimum."""
+    """with the floor off, the list starts at 8,192, and that row is the minimum."""
     from logic.inference.context_advice import window_choices
 
     notes = {c.tokens: c.note for c in window_choices(_model(4_096, maximum=131_072),
@@ -275,8 +275,8 @@ def test_with_the_floor_off_the_default_minimum_is_the_minimum():
     (6_000, 2_048, 0, 8_192),  # floor off: the maximum is below the default minimum
 ])
 def test_the_suggested_window_is_offered_and_marked(maximum, served, floor, lowest):
-    """#198 (DR-035): a maximum below 32,768 that is not a power of two is the suggested
-    window, and it is offered and marked, with the verdict suggesting the same."""
+    """DR-035: a maximum below 32,768 that is not a power of two is the suggested window,
+    and it is offered and marked, with the verdict suggesting the same."""
     from logic.inference.context_advice import advise_context, window_choices
 
     info = _model(served, maximum=maximum)
@@ -284,7 +284,7 @@ def test_the_suggested_window_is_offered_and_marked(maximum, served, floor, lowe
     assert [c.tokens for c in choices if c.recommended] == [maximum]
     advice = advise_context(info, min_usable=floor, adjustable=True)
     assert advice.recommended == maximum
-    # The row and the verdict agree (review of #201): the most this model holds, not "room".
+    # The row and the verdict agree: the most this model holds, not "room".
     note = next(c.note for c in choices if c.recommended)
     if lowest is None:
         assert note == "tight for craft and forge, but the most this model holds"

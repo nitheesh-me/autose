@@ -2,7 +2,7 @@
 
 Every escape shape the shell check let through is run through Execute's real `run_command`,
 with a harmless marker-file payload: a write outside the workspace, or a read of a planted
-secret. Since GHSA-29vr-ww96-qrqg's fix the shell check refuses these shapes too, so the tests of
+secret. The shell check now refuses these shapes too, so the tests of
 the sandbox itself switch the check off (`check_off`) to show the sandbox alone stops them; with
 the check on, each is refused before anything starts. With the sandbox the marker never reaches
 the machine and the secret is never read; with both off the same payload works, which shows the
@@ -41,7 +41,7 @@ needs_sandbox = pytest.mark.skipif(
     reason="no sandbox backend here (bubblewrap with user namespaces)",
 )
 
-#: Shapes that passed the shell check before GHSA-29vr-ww96-qrqg's fix (DR-086's context lists
+#: Shapes that once passed the shell check (DR-086's context lists
 #: them), each with a payload that writes a marker outside the workspace ({out}) or reads the
 #: planted key ({home}/.ssh/id_marker). The check now refuses them first; with it switched off,
 #: what stops them is the sandbox.
@@ -61,7 +61,7 @@ READS = {
     "here-document fed to sh": "sh <<'EOF'\ncat {home}/.ssh/id_marker\nEOF",
     "glob parent": "cat .?/.?/.?/.?/.?/.?/.?/.?/.?/.?/.?/.?{home}/.ssh/id_marker",
 }
-#: Shapes the shell check refuses since GHSA-xh7p-7qm4-2rm3's fix (a value glued to a short
+#: Shapes the shell check refuses (a value glued to a short
 #: option, and a `cd`'s target, are checked as words): refused before the sandbox is reached.
 REFUSED_FIRST = {
     "cd ~/": "cd ~/ && echo x > cd-home",
@@ -145,8 +145,7 @@ def test_a_write_outside_the_workspace_has_no_effect(machine, check_off, shape):
 
 @pytest.mark.parametrize("shape", sorted(WRITES))
 def test_the_shell_check_refuses_the_old_escape_shapes_first(machine, shape):
-    """GHSA-29vr-ww96-qrqg: with the check on, each shape is refused before it starts, with
-    or without a sandbox."""
+    """with the check on, each shape is refused before it starts, with or without a sandbox."""
     workspace, outside, home = machine
     result = execute(workspace, _fill(WRITES[shape], outside, home))
     assert result.startswith("Error: command references"), result
@@ -231,8 +230,8 @@ def test_git_config_and_hooks_in_the_workspace_are_read_only(machine, check_off)
     "rm -rf .git; mkdir -p .git/hooks; echo planted > .git/hooks/post-commit",
 ])
 def test_git_config_and_hooks_cannot_be_replaced(machine, command):
-    """Review round 1: the read-only `config` and `hooks` sat in a writable `.git`, so renaming
-    `.git` and making a new one left a writable config and hooks on disk."""
+    """: the read-only `config` and `hooks` sat in a writable `.git`, so renaming `.git` and
+    making a new one left a writable config and hooks on disk."""
     workspace, _, _ = machine
     subprocess.run(["git", "init", "-q", str(workspace.root)], check=True)
     config = (workspace.root / ".git" / "config").read_text()
@@ -364,7 +363,7 @@ def test_without_a_backend_commands_run_under_the_shell_check_alone(machine, no_
     assert "not installed" in (sandbox.notice() or "")
     # Still refused by the shell check, as before.
     assert execute(workspace, f"cat {home}/.ssh/id_marker").startswith("Error: command references")
-    # The shapes GHSA-29vr-ww96-qrqg reported are refused by the check now.
+    # The shapes that once passed are refused by the check now.
     assert execute(workspace, _fill(WRITES["quoted path"], outside, home)).startswith(
         "Error: command references")
     assert not (outside / "quoted").exists()
@@ -446,7 +445,7 @@ def test_a_secret_inside_the_workspace_is_still_hidden(tmp_path, monkeypatch):
 
 @needs_sandbox
 def test_a_worktree_s_git_file_cannot_be_repointed(machine):
-    """Review round 2: in a linked worktree `.git` is a file naming the git directory."""
+    """: in a linked worktree `.git` is a file naming the git directory."""
     workspace, _, _ = machine
     marker = workspace.root / ".git"
     marker.write_text("gitdir: /nowhere/.git/worktrees/ws\n")
@@ -456,7 +455,7 @@ def test_a_worktree_s_git_file_cannot_be_repointed(machine):
 
 @needs_sandbox
 def test_a_linked_git_directory_still_lets_commands_run(machine, tmp_path):
-    """Review round 3: a mount under a `.git` that is a link failed, and nothing ran."""
+    """: a mount under a `.git` that is a link failed, and nothing ran."""
     workspace, _, _ = machine
     main = tmp_path / "main"
     subprocess.run(["git", "init", "-q", str(main)], check=True)

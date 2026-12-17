@@ -36,10 +36,10 @@ from .base import WorkflowOutcome, WorkflowRequest, register_workflow
 
 __all__ = ["SparkAgent", "SparkWorkflow", "SPARK_TOOL_NAMES", "SPARK_MAX_FILES"]
 
-#: Files one spark turn may change through `edit_file` (DR-003, #36).
+#: Files one spark turn may change through `edit_file` (DR-003).
 SPARK_MAX_FILES = 1
 
-#: What an edit to one more file is told (DR-003, decision #142).
+#: What an edit to one more file is told (DR-003).
 MORE_THAN_ONE_FILE = f"this needs more than one file; switch to {CRAFT}"
 
 #: Read, search, check — plus the one trivial edit the tier allows.
@@ -98,18 +98,17 @@ class SparkAgent(BaseAgent):
 
 
 class OneFileEdits:
-    """Spark's `edit_file`: one file per turn (DR-003, #36).
+    """Spark's `edit_file`: one file per turn (DR-003).
 
     An edit to the file this turn already changed, or the turn's first, goes
     through; an edit to any other file is refused before it runs, with the
     reason and the tier that can do it. A file counts as changed once an edit
-    to it succeeds. Writes through an approved `run_command` are not counted
-    (decision #142).
+    to it succeeds. Writes through an approved `run_command` are not counted.
 
     The executor asks :meth:`precheck` before the approval gate, so with edit
     approval on, the person is not asked about an edit that would be refused
-    whatever they answer (#200). The call checks again, for a caller that
-    runs the handler directly.
+    whatever they answer. The call checks again, for a caller that runs the
+    handler directly.
     """
 
     def __init__(self, edit) -> None:
@@ -202,7 +201,7 @@ class SparkWorkflow:
                 # DR-062: the session's background commands, and only those.
                 "process_output": partial(_process_output, processes=request.processes),
                 "stop_process": partial(_stop_process, processes=request.processes),
-                # DR-003: one file per turn, counted afresh for each turn (#36).
+                # DR-003: one file per turn, counted afresh for each turn.
                 "edit_file": OneFileEdits(
                     partial(_edit, max_edits_per_call=tuning.editing.max_edits_per_call)
                 ),
@@ -235,7 +234,7 @@ class SparkWorkflow:
             # The stop came during a call that does not look at the token (the
             # answer, or the forced answer after a stall). What the model wrote
             # is kept, but the run is reported as the stop it is, never as
-            # completed or as the agent's own reason (DR-030, #5).
+            # completed or as the agent's own reason (DR-030).
             stop_reason = "cancelled"
         return WorkflowOutcome(
             tier=SPARK,

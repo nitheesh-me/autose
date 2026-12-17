@@ -80,9 +80,9 @@ def test_a_tool_call_is_kept_with_its_arguments_result_and_timing():
 
 
 def test_a_command_sent_to_the_background_marks_its_step():
-    """DR-062 and DR-055 (#172): the `run_command` that started a background
-    process keeps its id and start time, so a reloaded Steps tab says it went
-    to the background and can link to its terminal, as the watched run did."""
+    """DR-062 and DR-055: the `run_command` that started a background process
+    keeps its id and start time, so a reloaded Steps tab says it went to the
+    background and can link to its terminal, as the watched run did."""
     recorder = _recorder()
     recorder.emit(_event("tool_called", tool="run_command", call_id="c1", arguments={"command": "ls"}))
     recorder.emit(_event("tool_completed", tool="run_command", call_id="c1", preview="a.py"))
@@ -107,8 +107,8 @@ def test_a_command_sent_to_the_background_marks_its_step():
 
 
 def test_a_command_the_person_started_marks_no_step():
-    """A command started from Terminals during a turn is no step's, even while
-    a foreground `run_command` is running (#172 review)."""
+    """A command started from Terminals during a turn is no step's, even while a
+    foreground `run_command` is running."""
     recorder = _recorder()
     recorder.emit(_event("tool_called", tool="run_command", call_id="c1", arguments={"command": "pytest"}))
     recorder.emit(_event("process_started", "npm run dev", id="p1", command="npm run dev",
@@ -256,8 +256,8 @@ def _sample() -> RunTrace:
 
 
 def test_a_stop_note_keeps_whether_a_reply_was_kept_when_stored():
-    """#150: `kept` reads back as a boolean, so a reopened session's Steps say "no finished
-    reply to keep" as the live run did (steps.js tests `note.kept === false`)."""
+    """`kept` reads back as a boolean, so a reopened session's Steps say "no finished reply to
+    keep" as the live run did (steps.js tests `note.kept === false`)."""
     recorder = _recorder()
     recorder.emit(_event("agent_cancelled", "ctrl-c", stage="spark", rounds=1, kept=False))
     trace = recorder.finish()
@@ -268,7 +268,7 @@ def test_a_stop_note_keeps_whether_a_reply_was_kept_when_stored():
 
 
 def test_a_resent_stream_is_kept_in_the_stored_steps():
-    """#22: `stream_resent` is a note of the run's steps, with its words, read back as stored."""
+    """`stream_resent` is a note of the run's steps, with its words, read back as stored."""
     recorder = _recorder()
     recorder.emit(_event("stream_resent", "the connection dropped part-way; the text above was "
                          "cut off, and the answer below replaces it", stage="spark"))
@@ -529,8 +529,8 @@ def test_numbers_json_cannot_carry_are_read_as_nothing(tmp_path):
 
 
 def test_a_stage_the_time_budget_stopped_keeps_its_reason_and_cause():
-    """#4: the stored note for `agent_cancelled` keeps `reason` and `cause`, so a reloaded run
-    words a budget stop as the live view did; read back from the file shape too."""
+    """the stored note for `agent_cancelled` keeps `reason` and `cause`, so a reloaded run words
+    a budget stop as the live view did; read back from the file shape too."""
     recorder = _recorder()
     recorder.emit(_event("agent_cancelled", "the time budget ran out", stage="execute", rounds=3,
                          kept=False, reason="the time budget ran out", cause="time_budget"))

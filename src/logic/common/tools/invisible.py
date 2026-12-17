@@ -15,7 +15,7 @@ __all__ = ["invisible_note"]
 
 
 def _is_invisible(ch: str) -> bool:
-    """A space other than U+0020, or a format character (DR-085, #71).
+    """A space other than U+0020, or a format character (DR-085).
 
     Every space of category Zs but U+0020 shows as a plain space (the no-break,
     en, em, thin and hair spaces among them); everything in category Cf
@@ -36,7 +36,7 @@ def invisible_note(text: str, first_line: int = 1) -> str:
         return ""
     names = ", ".join(
         f"U+{ord(ch):04X} {unicodedata.name(ch, 'unnamed').lower()} ({n}x)"
-        # Every kind is named, so the note says which (DR-085, #71).
+        # Every kind is named, so the note says which (DR-085).
         for ch, n in counts.most_common()
     )
     first = min(text.find(ch) for ch in counts)

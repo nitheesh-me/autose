@@ -102,26 +102,26 @@ class AutoSEConfig:
     #: (DR-058).
     key_elsewhere_for: str = ""
     #: The address that provider was configured at then, or ``""`` (no
-    #: address known): the key from elsewhere is for that server and no other
-    #: (GHSA-m4wq-v2vg-x428).
+    #: address known): the key from elsewhere is for that server and no
+    #: other.
     key_elsewhere_at: str = ""
     #: The config file's legacy ``inference.api_key``, for that provider. Never
     #: logged or displayed.
     legacy_api_key: str = field(default="", repr=False)
     #: ``True`` when ``inference.api_key`` is ``AUTOSE_API_KEY``'s, so the
-    #: dashboard labels it "environment", not "config" (DR-036, #158).
+    #: dashboard labels it "environment", not "config" (DR-036).
     key_from_environment: bool = False
     #: The sandbox commands run in (DR-086): from the machine-level config file
     #: and the environment only, never a workspace's own file.
     sandbox: SandboxSettings = field(default_factory=SandboxSettings)
     #: ``True`` when the user's key was withheld because the address in use
-    #: came only from a workspace file (GHSA-c5j5-hcg8-fwqh): a key saved
-    #: later is not picked up for it either.
+    #: came only from a workspace file: a key saved later is not picked up
+    #: for it either.
     key_withheld: bool = False
     #: The address in use when it came only from a workspace file, decided by
-    #: the address whether or not a key was there to withhold: only
-    #: :attr:`workspace_key` goes to it, never a key stored or saved later
-    #: (GHSA-c5j5-hcg8-fwqh). Empty when the address is the user's choice.
+    #: the address whether or not a key was there to withhold:
+    #: only:attr:`workspace_key` goes to it, never a key stored or saved
+    #: later. Empty when the address is the user's choice.
     workspace_address: str = ""
     #: The key the workspace file itself gives for :attr:`workspace_address`,
     #: if any. Never logged or displayed.
@@ -195,7 +195,7 @@ def load_config(
     and Connect, which reloads) passes *environment_key_for*, the provider
     and address it was for then: the variable is applied only when the
     configuration still names that provider at that address, so it is never
-    sent to a server the user connected to since (GHSA-m4wq-v2vg-x428).
+    sent to a server the user connected to since.
     """
     resolved = Path(path).expanduser() if path else find_config_file()
     if resolved is not None and not resolved.is_file():
@@ -254,7 +254,7 @@ def load_config(
     if override:
         config = config.with_inference(replace(config.inference, api_key=override))
     # A key that was never saved through the dashboard is checked when it is
-    # the key in use, as a saved one is when it is saved (#156).
+    # the key in use, as a saved one is when it is saved.
     _check_key(override, _ENV_API_KEY)
     if override or legacy:
         config = replace(
@@ -299,11 +299,10 @@ def _withhold_key_from_workspace_address(
 
     A repository's `.autose/config.yaml` may name ``inference.base_url``
     (DR-021), and the user's stored key, ``AUTOSE_API_KEY`` or the key in
-    their own file would then go to it (GHSA-c5j5-hcg8-fwqh). When the
-    address in use is the workspace file's, and not the provider's usual
-    one, only a key the workspace file itself gives is sent; anything else is
-    withheld, with a warning. ``AUTOSE_BASE_URL`` is the user's choice and
-    lifts this.
+    their own file would then go to it. When the address in use is the
+    workspace file's, and not the provider's usual one, only a key the
+    workspace file itself gives is sent; anything else is withheld, with a
+    warning. ``AUTOSE_BASE_URL`` is the user's choice and lifts this.
     """
     inference = config.inference
     if os.environ.get(_ENV_BASE_URL):
@@ -402,7 +401,7 @@ def key_from_elsewhere(config: AutoSEConfig, provider: str, base_url: str) -> st
 
     And only at *base_url* when that is the address the provider was configured
     at then (when one is known): a server the user connected to since is not
-    the one the key was given for (GHSA-m4wq-v2vg-x428).
+    the one the key was given for.
 
     A :class:`~logic.credentials.ProviderKey` falls back to it when the stored
     key is removed (DR-058), even when the two were the same key.
@@ -459,7 +458,7 @@ def _is_workspace_file(path: Path, root: Path, *others: Path) -> bool:
 def _other_workspaces(document: Mapping[str, Any]) -> list[Path]:
     """Workspaces other than *load_config*'s root that the run may use:
     ``AUTOSE_WORKSPACE``, and the ``workspace.root`` the main file names.
-    A file in any of them is the workspace's (GHSA-v27j-fmjv-gc5w)."""
+    A file in any of them is the workspace's."""
     others = []
     if os.environ.get(_ENV_WORKSPACE):
         others.append(Path(os.environ[_ENV_WORKSPACE]))
@@ -478,9 +477,9 @@ def _without_approval_grant(
     user/operator for that run", and DR-057: a repository must never be able
     to grant itself permission to run commands. A cloned repository's
     `.autose/config.yaml` is neither, so `approval.auto_approve: true` and
-    `approval.authorized_by` are dropped from it, with a warning
-    (GHSA-v27j-fmjv-gc5w). What only asks for more approval stays: an
-    `auto_approve: false`, and `require_edit_approval`.
+    `approval.authorized_by` are dropped from it, with a warning. What only
+    asks for more approval stays: an `auto_approve: false`, and
+    `require_edit_approval`.
     """
     approval = document.get("approval")
     if not isinstance(approval, Mapping):
@@ -644,14 +643,13 @@ def _prompt_override_warnings(overrides: PromptOverrides) -> tuple[str, ...]:
 def _apply_environment(
     config: AutoSEConfig, api_key: str | None = None, *, file_base_url: str = ""
 ) -> AutoSEConfig:
-    """The ``AUTOSE_*`` overrides. *api_key* is the key to apply, ``""`` for
-    none; by default ``AUTOSE_API_KEY``. `load_config` passes ``""`` and applies
-    the variable itself, once it knows whether it is for the provider and
-    address configured now (DR-036, GHSA-m4wq-v2vg-x428). *file_base_url* is
-    the address the file named, if any: ``AUTOSE_PROVIDER`` with no address
-    from the file or ``AUTOSE_BASE_URL`` gets the new provider's usual address
-    (DR-036), not the one decided for the file's provider, so its key goes
-    where it belongs (GHSA-c5j5-hcg8-fwqh)."""
+    """The ``AUTOSE_*`` overrides. *api_key* is the key to apply, ``""`` for none;
+    by default ``AUTOSE_API_KEY``. `load_config` passes ``""`` and applies the
+    variable itself, once it knows whether it is for the provider and address
+    configured now (DR-036). *file_base_url* is the address the file named, if
+    any: ``AUTOSE_PROVIDER`` with no address from the file or
+    ``AUTOSE_BASE_URL`` gets the new provider's usual address (DR-036), not the
+    one decided for the file's provider, so its key goes where it belongs."""
     inference = config.inference
     environment = os.environ
 

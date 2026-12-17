@@ -17,25 +17,25 @@ for every adapter:
 * anything else (``web_search``, and the edit tools when a workspace gates
   them) — the tool, as before.
 
-Amended 2026-12-12 (GHSA-6r79-m84v-487c, GHSA-h364-hrpq-qcrq): a standing yes
-used to cover every command with the same leading words, and each round of
-review found another command that shared them and did something the person
-never approved. Deciding from a command's words which other commands are "like
-it" was given up; a standing yes is now for the command that was read.
+Amended 2026-12-12: a standing yes used to cover every command with the same
+leading words, and each round of review found another command that shared them
+and did something the person never approved. Deciding from a command's words
+which other commands are "like it" was given up; a standing yes is now for the
+command that was read.
 
 These are text checks, not a sandbox: a script run again under an exact
 allowance runs whatever the script now says, and reads outside the workspace
 are left to the workspace checks of ``run_command``. Every call is still
 recorded as an event.
 
-Amended 2026-12-12 (GHSA-29vr-ww96-qrqg, DR-086): a standing yes for a command
-holds only while commands run in the sandbox. Where there is none (macOS,
-Windows, a kernel without user namespaces, ``sandbox.mode: off``) the shell
-check is the only confinement, and it cannot recognise every command that
-reaches outside the workspace; so no allowance covers a ``run_command`` call
-there, and none is offered: every command is shown to the person. Rules
-already saved are kept, and apply again once a sandbox is there. ``--yes``
-and ``approval.auto_approve`` are not standing allowances and are unchanged.
+Amended 2026-12-12 (DR-086): a standing yes for a command holds only while
+commands run in the sandbox. Where there is none (macOS, Windows, a kernel
+without user namespaces, ``sandbox.mode: off``) the shell check is the only
+confinement, and it cannot recognise every command that reaches outside the
+workspace; so no allowance covers a ``run_command`` call there, and none is
+offered: every command is shown to the person. Rules already saved are kept,
+and apply again once a sandbox is there. ``--yes`` and
+``approval.auto_approve`` are not standing allowances and are unchanged.
 """
 
 from __future__ import annotations
@@ -250,7 +250,7 @@ def offer_for(request: ApprovalRequest, *, confined: bool | None = None) -> Allo
 
     *confined* says whether commands run in a sandbox; ``None`` asks
     :func:`commands_confined`. Without one, a ``run_command`` call is never
-    offered a standing yes (GHSA-29vr-ww96-qrqg)."""
+    offered a standing yes."""
     if request.tool_name == "run_command":
         if confined is None:
             confined = commands_confined()

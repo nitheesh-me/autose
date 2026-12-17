@@ -16,14 +16,14 @@ Three rules the runner owns, which no stage is trusted to self-enforce:
   is to enforce whatever bound it was given and to hold the stop signal the
   user can pull, not to guess a number that suits every model.
 * **A malformed stage output is a stage failure**, retried with the parser's
-  own complaint as feedback rather than failed outright. A small local model
-  gets a format wrong sometimes, and handing it the exact error is far cheaper
-  than failing the request — so by default it is retried for as long as the
-  model's failures keep changing reason, or the user lets it (DR-030). An attempt
-  that fails for the same reason `SAME_FAILURE_LIMIT` times in a row ends the
-  stage, and every retry after the first waits a moment first (#130).
-  A configured `max_format_retries` turns it back into a bounded loop that
-  gives up after that many retries, whatever the reasons.
+  own complaint as feedback rather than failed outright. A small local model gets
+  a format wrong sometimes, and handing it the exact error is far cheaper than
+  failing the request — so by default it is retried for as long as the model's
+  failures keep changing reason, or the user lets it (DR-030). An attempt that
+  fails for the same reason `SAME_FAILURE_LIMIT` times in a row ends the stage,
+  and every retry after the first waits a moment first. A configured
+  `max_format_retries` turns it back into a bounded loop that gives up after that
+  many retries, whatever the reasons.
 """
 
 from __future__ import annotations
@@ -90,27 +90,27 @@ from .verdict import Verdict, derive_verdict
 
 __all__ = ["StagedWorkflow", "WorkflowBounds", "DEFAULT_BOUNDS"]
 
-#: How many attempts in a row a stage with no configured `max_format_retries`
-#: may fail for the same reason before it fails for good (DR-030, #130). An
-#: attempt fails when `_adopt` refuses its reply, or when it ends incomplete
-#: (an empty turn, a reply cut off), except when a configured `max_tool_rounds`
-#: cut it off, which is not counted. A model whose failures change reason is still
-#: retried until it succeeds or is stopped; one that gets the same complaint
-#: this many times is not going to answer differently on the next try, and
-#: retrying it only spends requests.
+#: How many attempts in a row a stage with no configured `max_format_retries` may
+#: fail for the same reason before it fails for good (DR-030). An attempt fails
+#: when `_adopt` refuses its reply, or when it ends incomplete (an empty turn, a
+#: reply cut off), except when a configured `max_tool_rounds` cut it off, which is
+#: not counted. A model whose failures change reason is still retried until it
+#: succeeds or is stopped; one that gets the same complaint this many times is not
+#: going to answer differently on the next try, and retrying it only spends
+#: requests.
 SAME_FAILURE_LIMIT = 5
 
-#: Seconds to wait before each retry of a stage after its first retry (DR-030,
-#: #130). The first retry is not delayed, so a model that fixes its output when
-#: shown the complaint once loses nothing; after that, a model answering at
-#: once gets about one attempt a second rather than thousands. A stop ends the
-#: wait (`_wait`).
+#: Seconds to wait before each retry of a stage after its first retry (DR-030).
+#: The first retry is not delayed, so a model that fixes its output when shown
+#: the complaint once loses nothing; after that, a model answering at once gets
+#: about one attempt a second rather than thousands. A stop ends the wait
+#: (`_wait`).
 RETRY_PAUSE_SECONDS = 1.0
 
 #: A missing-section complaint, once `_failure_reason` has folded it.
 _MISSING_SECTION = re.compile(r"\Amissing the '(?P<section>[^']+)' section\b")
 #: Complaints, folded, whose rest is the model's output (the line, the IDs):
-#: each kind is one reason, whatever follows (#161).
+#: each kind is one reason, whatever follows.
 _FOLDED_KINDS = (
     ("malformed ledger line:", "malformed:"),
     ("duplicate requirement id:", "duplicate:"),
@@ -127,13 +127,13 @@ _REFUSED_STATUS = re.compile(
 
 
 def _failure_reason(complaint: str) -> str:
-    """What two failed attempts must share to count as the same failure (#130).
+    """What two failed attempts must share to count as the same failure.
 
     The complaint with runs of whitespace folded to one space and case folded,
     so a difference in spacing or case alone is not progress. For a missing
     section, only the section's name counts, whatever the rest of the message
-    says. What varies with the model's output does not count either (#161):
-    a malformed ledger line, a duplicate requirement ID and changed requirement
+    says. What varies with the model's output does not count either: a
+    malformed ledger line, a duplicate requirement ID and changed requirement
     IDs are one reason each, whatever they quote; an artifact over the size
     limit counts by which artifact, not by its length; and a refused status
     counts by its requirement and the statuses allowed, whatever status it
@@ -202,7 +202,7 @@ class WorkflowBounds:
 
     #: How many times Validate may send work back (DR-009). The next rejection
     #: stops the workflow, so a cap of 3 permits three loopbacks and four
-    #: attempts at passing (#8). Like every count, it is at least 1 (DR-030).
+    #: attempts at passing. Like every count, it is at least 1 (DR-030).
     max_validation_iterations: int = UNLIMITED
     #: Wall-clock ceiling for the whole request.
     time_budget_seconds: float = float(UNLIMITED)
@@ -292,7 +292,7 @@ class _Clock:
         return self._budget is not None and self.elapsed >= self._budget
 
 
-#: The reason a stage stopped by the time budget gives (DR-009, #4).
+#: The reason a stage stopped by the time budget gives (DR-009).
 TIME_BUDGET_REASON = "the time budget ran out"
 
 
@@ -303,7 +303,7 @@ class _StageStop(CancelToken):
     round, between tool calls, and while a reply streams (DR-030). Once the
     budget has run out it reads as requested, with :data:`TIME_BUDGET_REASON`
     and the cause ``"time_budget"``, so the stage stops as a person's stop
-    stops it (DR-009, #4): a streaming reply is abandoned when its next piece
+    stops it (DR-009): a streaming reply is abandoned when its next piece
     arrives, while a model request already sent without streaming, and a
     running tool call or command, finish first.
 
@@ -575,7 +575,7 @@ class StagedWorkflow:
         # validator that twice cannot check something hands it to execute.
         rechecked = False
         # The reason the pass before a re-check failed the work with. Nothing
-        # has confirmed or ruled it out until the re-check checks (#159).
+        # has confirmed or ruled it out until the re-check checks.
         unconfirmed = ""
         # The requirements that pass left unmet, to tell which of them the
         # re-check has since verified.
@@ -588,7 +588,7 @@ class StagedWorkflow:
         earlier_checks: dict[str, str] = {}
         plan_passes = 0
         # Execute has run in this run: a re-plan comes after it, and files may
-        # have changed, through a shell command too, which is not tracked (#37).
+        # have changed, through a shell command too, which is not tracked.
         executed = False
         emit = _Emitter(request.events, self._tier)
 
@@ -606,7 +606,7 @@ class StagedWorkflow:
                     request.workspace, earlier_checks
                 ):
                     # A re-check follows the pass that wrote them, with no
-                    # stage in between to change the work (#160).
+                    # stage in between to change the work.
                     notice = RECHECK_CHECKS_NOTICE if rechecked else EARLIER_CHECKS_NOTICE
                     feedback = "\n\n".join(part for part in (feedback, notice) if part)
                 try:
@@ -622,7 +622,7 @@ class StagedWorkflow:
                 # DR-009: a stage that ran past the budget ends the run here,
                 # before its result is acted on. Checked only at the top of
                 # the next stage, the last one (or a passing Validate) had no
-                # check after it and was reported completed (#4).
+                # check after it and was reported completed.
                 self._check_time(clock, bounds, stage.name, loopbacks, memory, request)
 
                 if stage.name == PLAN and request.plan_review is not None:
@@ -635,7 +635,7 @@ class StagedWorkflow:
                         # asked for (DR-045). The person asked for a different
                         # plan, so its ledger may differ too; the old one is
                         # not a contract to keep. After a loopback Execute has
-                        # already written, and the new plan has to know (#37).
+                        # already written, and the new plan has to know.
                         memory.requirements = ()
                         feedback = _revision_feedback(revision, memory, executed)
                         continue
@@ -644,7 +644,7 @@ class StagedWorkflow:
                     verdict = self._judge(result.content, memory)
                     cap = bounds.validation_iterations
                     # A rejection past the cap sends nothing back: the run
-                    # ends on it, and the verdict says so (#191).
+                    # ends on it, and the verdict says so.
                     ends_run = not verdict.passed and cap is not None and loopbacks + 1 > cap
                     emit.verdict(verdict, memory, ends_run=ends_run)
                     if verdict.passed:
@@ -656,8 +656,8 @@ class StagedWorkflow:
                     if rechecked and verdict.unchecked_only:
                         # The re-check checked nothing either: Execute, or the
                         # message when the cap ends the run here, is told the
-                        # first pass's reason too, as unconfirmed (#159). Kept
-                        # out of the attempt, as below.
+                        # first pass's reason too, as unconfirmed. Kept out of
+                        # the attempt, as below.
                         verdict = _with_unconfirmed(verdict, unconfirmed, unconfirmed_ids)
                     if cap is not None and loopbacks > cap:
                         raise IterationBudgetExhausted(
@@ -671,11 +671,11 @@ class StagedWorkflow:
                         # The validator ran out before checking what is unmet.
                         # Sending that to execute asks it to fix nothing (and
                         # EXECUTE_REQUIRES_CHANGES makes it change something
-                        # anyway); a fresh validation pass is the fix, told
-                        # what this one said (#7). What is recorded as an attempt
-                        # is a fact, not the reason or the instruction: under "do
-                        # not repeat these approaches" either would read as an
-                        # instruction not to do it (#160).
+                        # anyway); a fresh validation pass is the fix, told what
+                        # this one said. What is recorded as an attempt is a
+                        # fact, not the reason or the instruction: under "do not
+                        # repeat these approaches" either would read as an
+                        # instruction not to do it.
                         attempt = _unchecked_attempt(verdict)
                         unconfirmed, unconfirmed_ids = verdict.reason, tuple(verdict.unmet)
                         verdict = _recheck(verdict)
@@ -777,7 +777,7 @@ class StagedWorkflow:
         "Stop" ends the run as a stop does (DR-030): the work so far is kept.
         A re-plan Validate asked for comes after Execute (`executed`), so the
         review shows the files already changed, and a stop there ends as any
-        other stop does, naming them; it never says nothing changed (#37).
+        other stop does, naming them; it never says nothing changed.
         """
         gate = request.plan_review
         assert gate is not None
@@ -805,7 +805,7 @@ class StagedWorkflow:
                 reason = decision.feedback.strip() or "plan not accepted"
                 raise RunCancelled(
                     # After a loopback Execute has already run: say what was
-                    # kept and changed, as any other stop does (DR-030, #37).
+                    # kept and changed, as any other stop does (DR-030).
                     _cancellation_message(
                         PLAN, memory, reason, request.review_words(), request.journal
                     )
@@ -846,7 +846,7 @@ class StagedWorkflow:
         ``None`` unless a repo configured `max_format_retries`, and the loop
         then ends when the stage produces a valid output, when the user asks
         the run to stop, or when `SAME_FAILURE_LIMIT` attempts in a row failed
-        for the same reason (#130). Every retry after the first waits
+        for the same reason. Every retry after the first waits
         `RETRY_PAUSE_SECONDS` first, so a model that answers at once is not
         asked again at the endpoint's full speed. A configured
         `max_format_retries` is the only count that applies when it is set.
@@ -870,8 +870,8 @@ class StagedWorkflow:
             same_in_a_row = same_in_a_row + 1 if reason == last_reason else 1
             last_reason = reason
             if bounds.stage_attempts is None and same_in_a_row >= SAME_FAILURE_LIMIT:
-                # DR-030 as amended for #130: with no cap configured, a model
-                # that failed the same way this many times is stuck.
+                # DR-030 as amended: with no cap configured, a model that
+                # failed the same way this many times is stuck.
                 if not said.endswith((".", "!", "?")):
                     said += "."
                 raise StageExecutionError(
@@ -891,7 +891,7 @@ class StagedWorkflow:
             self._check_time(clock, bounds, stage.name, attempt, memory, request)
             self._check_cancelled(request, stage.name, memory)
             # The stage stops where a person's stop is seen, also when the
-            # time budget runs out (DR-009, #4).
+            # time budget runs out (DR-009).
             stop = _StageStop(request.cancel, lambda: clock.exhausted)
             agent = self._build_agent(stage, request, memory, bounds, stop)
             prompt = self._stage_prompt(stage, request, memory, feedback, complaint)
@@ -910,7 +910,7 @@ class StagedWorkflow:
                 # The time budget ran out in the middle of the stage: it
                 # stopped as it does for a person, keeping nothing of the
                 # stopped stage, and the run ends as the budget's end does
-                # (DR-009, #4, Discussion #179).
+                # (DR-009).
                 raise self._out_of_time(bounds, stage.name, attempt, memory, request)
             if result.stop_reason == "cancelled":
                 # The agent stopped mid-round because the user asked it to.
@@ -931,12 +931,12 @@ class StagedWorkflow:
                 # A stop asked for during a call that did not see it (the
                 # forced answer) ends the run as stopped, not as a retry that
                 # will not happen or a failed stage (DR-030); so does the time
-                # budget running out during that call (#4).
+                # budget running out during that call.
                 self._check_cancelled(request, stage.name, memory)
                 self._check_time(clock, bounds, stage.name, attempt, memory, request)
                 if result.stop_reason == "round_cap":
                     # A configured `max_tool_rounds` cut it off: it may still be
-                    # making progress, so it is not counted as stuck (#130).
+                    # making progress, so it is not counted as stuck.
                     last_reason, same_in_a_row = "", 0
                 else:
                     give_up_if_stuck(f"each stopped before finishing ({result.stop_reason}).")
@@ -962,7 +962,7 @@ class StagedWorkflow:
                     return repaired
                 # A stop that skipped the repair ends the run as stopped, not
                 # as a retry that will not happen or a failed stage (DR-030);
-                # so does the time budget, which skips it too (#4).
+                # so does the time budget, which skips it too.
                 self._check_cancelled(request, stage.name, memory)
                 self._check_time(clock, bounds, stage.name, attempt, memory, request)
                 give_up_if_stuck(complaint.strip(), exc)
@@ -1158,7 +1158,7 @@ class StagedWorkflow:
 
         A stage after Plan updates only each requirement's status and
         evidence: if it gives one other text, the plan's text is kept and the
-        difference is noted in the stage's feedback, not refused (#6).
+        difference is noted in the stage's feedback, not refused.
         """
         requirements: list[Requirement] | None = None
         text_kept: list[str] = []
@@ -1288,10 +1288,10 @@ class StagedWorkflow:
         memory: RequestMemory,
         request: WorkflowRequest,
     ) -> TimeBudgetExhausted:
-        """The end of a run whose time budget ran out (DR-009), between stages
-        or in the middle of one (#4). Like a stopped run's message (DR-030), it
-        names what was kept and the files already changed, and nothing of a
-        stage stopped in the middle, as a person's stop keeps nothing of it."""
+        """The end of a run whose time budget ran out (DR-009), between stages or
+        in the middle of one. Like a stopped run's message (DR-030), it names
+        what was kept and the files already changed, and nothing of a stage
+        stopped in the middle, as a person's stop keeps nothing of it."""
         said = (
             f"The time budget ({describe_limit(bounds.time_budget, 'seconds')}) "
             f"ran out during the {stage} stage. The task is not complete. "
@@ -1355,10 +1355,10 @@ EARLIER_CHECKS_NOTICE = (
     "failure against the request, not against the check."
 )
 
-#: The same, for a re-check (#160): no stage has changed the work since the
-#: previous validation pass, so it is not told that the work changed. A script
-#: from a pass before the last Execute may still catch a regression the previous
-#: pass did not run it to see, so that sentence stays.
+#: The same, for a re-check: no stage has changed the work since the previous
+#: validation pass, so it is not told that the work changed. A script from a
+#: pass before the last Execute may still catch a regression the previous pass
+#: did not run it to see, so that sentence stays.
 RECHECK_CHECKS_NOTICE = (
     "Check scripts that earlier validation passes wrote are back in "
     f"`{VALIDATE_SCRATCH_DIRECTORY}/`, named `{EARLIER_CHECK_PREFIX}*`. No stage "
@@ -1374,12 +1374,12 @@ def _recheck(verdict: Verdict) -> Verdict:
     """Send a pass that left its unmet requirements unchecked to Validate again.
 
     The new pass is told which requirements to check. When the earlier pass
-    failed the work with a reason, the new pass is told that reason as well
-    (#7): the line alone cannot tell a defect it found ("returns None on empty
+    failed the work with a reason, the new pass is told that reason as well:
+    the line alone cannot tell a defect it found ("returns None on empty
     input") from a note that it did not check ("R2 was not checked"), so the
     re-check is asked to confirm it, and a confirmed defect reaches Execute
     through that pass's own verdict. If the re-check checks nothing either, the
-    reason reaches Execute as unconfirmed (`_with_unconfirmed`, #159).
+    reason reaches Execute as unconfirmed (`_with_unconfirmed`).
     """
     feedback = (
         "The previous validation pass stopped before it confirmed these "
@@ -1401,9 +1401,9 @@ def _recheck(verdict: Verdict) -> Verdict:
 def _unchecked_attempt(verdict: Verdict) -> str:
     """What a pass that checked nothing is recorded as, for the retry digest.
 
-    A fact, not an instruction (#160): the digest is shown under "Do not repeat
-    these approaches", where "Run a check for each of them first" would tell
-    the re-check not to do what it is asked to do.
+    A fact, not an instruction: the digest is shown under "Do not repeat these
+    approaches", where "Run a check for each of them first" would tell the
+    re-check not to do what it is asked to do.
     """
     return "It did not check " + ", ".join(verdict.unmet) + "."
 
@@ -1412,7 +1412,7 @@ def _with_unconfirmed(
     verdict: Verdict, reason: str, earlier_unmet: Sequence[str] = ()
 ) -> Verdict:
     """*verdict*, from a re-check that also checked nothing, with the reason the
-    pass before it gave, marked as unconfirmed (#159).
+    pass before it gave, marked as unconfirmed.
 
     Without it the defect the first pass named reaches Execute nowhere: the
     re-check's own feedback replaces it, and it is kept out of the retry digest.
@@ -1462,7 +1462,7 @@ def _keep_checks(workspace, kept: dict[str, str]) -> None:
             return
         for path in sorted(root.iterdir()):
             # A link is not a check this pass wrote, and may point outside the
-            # workspace (GHSA-3pfj-322f-pvrm).
+            # workspace.
             if (
                 path.is_symlink()
                 or not path.is_file()
@@ -1506,7 +1506,7 @@ def _write_fresh(path, content: str) -> None:
     An entry already at *path* (a link a command made, or a hard link to a
     source file) is removed first, and the file is created exclusively and
     without following a link, so a restored check never lands in another
-    file (GHSA-5944-p5v6-v4x2).
+    file.
     """
     try:
         path.unlink()
@@ -1522,8 +1522,8 @@ def _remove_scratch(workspace) -> None:
 
     Only a real directory is removed. A `.autose-scratch` that is a link is
     left alone, and so is what it points to: `resolve` would follow it, and
-    the removal would delete the target, files no journal recorded
-    (GHSA-5944-p5v6-v4x2). The validate stage writes nothing through a link
+    the removal would delete the target, files no journal recorded. The
+    validate stage writes nothing through a link
     (`validate_scratch_guard`), so nothing of its own is left behind there.
     """
     try:
@@ -1544,8 +1544,8 @@ def _track_changes(
     *accepted* writes are recorded. A refused write returns an error string, which is how a
     refusal is told apart from a change.
     """
-    # A write of the bytes the file already held is no change (#77), but it is
-    # still an accepted write, which clears the commands kept (DR-072).
+    # A write of the bytes the file already held is no change, but it is still
+    # an accepted write, which clears the commands kept (DR-072).
     track_changes(
         agent,
         journal,
@@ -1565,7 +1565,7 @@ def _track_commands(agent: StageAgent, memory: RequestMemory) -> None:
 
     def wrap(handler: Callable[..., str]) -> Callable[..., str]:
         # No default for `command`, as for `_reading_shell`: a call without one
-        # fails to bind and counts as started nothing (#121).
+        # fails to bind and counts as started nothing.
         def recording(command: str, *args: object, **kwargs: object) -> str:
             result = handler(command, *args, **kwargs)
             if isinstance(result, str) and _FINISHED.search(result):
@@ -1582,7 +1582,7 @@ _FINISHED = re.compile(r"(?:^|\n)Exit code: -?\d+$")
 
 
 def _text_kept_feedback(ids: Sequence[str]) -> str:
-    """The stage's feedback when its ledger gave requirements other text (#6)."""
+    """The stage's feedback when its ledger gave requirements other text."""
     if not ids:
         return ""
     return f"{REQUIREMENT_TEXT_FIXED}: kept the planned text of {', '.join(ids)}"
@@ -1592,7 +1592,7 @@ def _revision_feedback(revision: str, memory: RequestMemory, executed: bool) -> 
     """What Plan is told when the reviewer sends the plan back (DR-045).
 
     Before Execute nothing has been done. After it (a re-plan Validate asked
-    for) the new plan has to start from what is on disk (#37).
+    for) the new plan has to start from what is on disk.
     """
     if not executed and not memory.files_changed:
         return (
@@ -1614,11 +1614,11 @@ def _cancellation_message(
 ) -> str:
     """What the user reads when they stop a run themselves (DR-030).
 
-    It names what survived, because that is the question a partial result
-    raises: a `craft` run stopped during Execute still has its plan, and may
-    have changed files. *review* says how to review or revert those, in the
-    words of the Adapter that shows the message (`WorkflowRequest.review_words`):
-    the terminal's `/diff` and `/undo` mean nothing on the dashboard (#105).
+    It names what survived, because that is the question a partial result raises:
+    a `craft` run stopped during Execute still has its plan, and may have changed
+    files. *review* says how to review or revert those, in the words of the
+    Adapter that shows the message (`WorkflowRequest.review_words`): the
+    terminal's `/diff` and `/undo` mean nothing on the dashboard.
     """
     why = f" ({reason})" if reason else ""
     return (
@@ -1631,11 +1631,11 @@ def _what_was_kept(
     memory: RequestMemory, review: str, journal: ChangeJournal | None = None
 ) -> str:
     """What a run that ended early kept: the artifacts, and the files already
-    changed with how to review or revert them (DR-030; the time budget, #4).
+    changed with how to review or revert them (DR-030; the time budget).
 
     A file the run wrote back to what it held is not changed: the journal
-    holds no change to it (#50), so it is not named, and the review words,
-    which come from the journal, cover every file that is (DR-045, #207).
+    holds no change to it, so it is not named, and the review words, which
+    come from the journal, cover every file that is (DR-045).
     """
     parts = [f"Kept so far: {', '.join(sorted(memory.artifacts)) or 'nothing yet'}."]
     files = [

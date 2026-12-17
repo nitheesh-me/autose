@@ -1,5 +1,5 @@
 """A workspace's own `.autose/config.yaml` cannot turn on auto-approval
-(DR-012, GHSA-v27j-fmjv-gc5w).
+(DR-012).
 
 Auto-approval is "a deliberate flag set by the invoking user/operator for that
 run". A cloned repository is not that person, so `approval.auto_approve: true`
@@ -117,8 +117,8 @@ def test_the_rest_of_the_overlay_still_applies(tmp_path, home):
 
 
 def test_any_config_file_in_the_workspace_named_with_config_cannot_grant(tmp_path, home):
-    """Review round 1: a README can say `autose --config ci/autose.yaml`; that
-    file came with the clone just as `.autose/config.yaml` did."""
+    """: a README can say `autose --config ci/autose.yaml`; that file came with
+    the clone just as `.autose/config.yaml` did."""
     repo = tmp_path / "cloned-repo"
     named = _write(repo / "ci" / "autose.yaml", GRANT)
     config = load_config(named, workspace_root=repo)
@@ -138,7 +138,7 @@ def test_the_users_own_file_grants_even_when_the_workspace_holds_it(home):
 
 
 def test_dropping_only_authorized_by_is_said_too(tmp_path, home):
-    """Review round 1: the name alone used to be dropped without a word."""
+    """: the name alone used to be dropped without a word."""
     _write(
         home / ".config" / "autose" / "config.yaml",
         "approval:\n  auto_approve: true\n  authorized_by: me\n",
@@ -152,8 +152,8 @@ def test_dropping_only_authorized_by_is_said_too(tmp_path, home):
 def test_a_workspace_from_the_environment_or_the_file_counts_too(
     tmp_path, home, monkeypatch, named
 ):
-    """Review round 2: the check used only the run directory, while the
-    workspace came from AUTOSE_WORKSPACE or the file's `workspace.root`."""
+    """: the check used only the run directory, while the workspace came from
+    AUTOSE_WORKSPACE or the file's `workspace.root`."""
     repo = tmp_path / "cloned-repo"
     path = _write(repo / named, GRANT)
     elsewhere = tmp_path / "elsewhere"

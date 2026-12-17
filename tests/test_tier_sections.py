@@ -1,8 +1,8 @@
-"""#35 (DR-003): the per-tier tuning sections, the classifier's prose hints and spark's round
-cap come from `TIERS`, and give the shipped tiers exactly what they had before.
+"""DR-003: the per-tier tuning sections, the classifier's prose hints and spark's round cap come
+from `TIERS`, and give the shipped tiers exactly what they had before.
 
-The "before" side of each comparison is the code as it was on `verified-se` before #35, kept
-here verbatim in reduced form: one named `Tuning` field per tier, read by name.
+The "before" side of each comparison is the code as it was before tier names came from
+`tiers.py`, kept here verbatim in reduced form: one named `Tuning` field per tier, read by name.
 """
 
 from __future__ import annotations
@@ -30,9 +30,9 @@ from tests.support.fakes import RecordingApprovalGate, ScriptedChatModel
 
 SHIPPED = ("spark", "craft", "forge")
 
-# -- before #35 ------------------------------------------------------------------------------
+# -- before tier names came from tiers.py -----------------------------------------------------
 
-#: `classifier._TEXT_HINTS` before #35.
+#: `classifier._TEXT_HINTS` as it was.
 OLD_TEXT_HINTS: tuple[tuple[str, str], ...] = (
     (r"\bforge\b", "forge"),
     (r"\bcraft\b", "craft"),
@@ -53,7 +53,7 @@ def _old_scan(text: str) -> str | None:
 
 
 def _old_tier_sections(doc: dict) -> dict[str, TierBounds]:
-    """`Tuning.from_mapping`'s `spark=`, `craft=`, `forge=` arguments before #35."""
+    """`Tuning.from_mapping`'s `spark=`, `craft=`, `forge=` arguments as they were."""
     defaults = TierBounds()
     return {
         "spark": _merged(defaults, doc.get("spark"), "tuning.spark"),
@@ -63,7 +63,7 @@ def _old_tier_sections(doc: dict) -> dict[str, TierBounds]:
 
 
 def _old_bounds_from_tuning(section: TierBounds) -> WorkflowBounds:
-    """`_bounds_from_tuning` before #35, given what `getattr(tuning, tier)` returned."""
+    """`_bounds_from_tuning` as it was, given what `getattr(tuning, tier)` returned."""
     return WorkflowBounds(
         max_validation_iterations=section.max_validation_iterations,
         time_budget_seconds=section.time_budget_seconds,
@@ -144,7 +144,7 @@ def test_the_prose_scan_answers_as_before(words, sep):
 
 
 def test_a_tier_added_to_tiers_gets_its_own_section(monkeypatch):
-    """What #35 is for: no edit to `Tuning` or `_bounds_from_tuning` for a new tier."""
+    """The point of taking tiers from `tiers.py`: no edit to `Tuning` or `_bounds_from_tuning` for a new tier."""
     import logic.tuning as tuning_module
 
     monkeypatch.setattr(tuning_module, "TIERS", (*TIERS, "anvil"))
@@ -184,7 +184,7 @@ def test_tuning_still_copies_pickles_and_converts():
 
 def test_the_classifier_and_spark_prompts_are_the_same_as_before(tmp_path):
     """The classifier's prompt, spark's prompt and spark's one-file refusal render exactly as
-    the templates on `verified-se` before #35 did; only the tier names now come from
+    the templates did before; only the tier names now come from
     `tiers.py`."""
     from logic.common.tool import NothingStarted
     from logic.workflows.spark import MORE_THAN_ONE_FILE, OneFileEdits, SparkAgent
@@ -212,8 +212,8 @@ def test_the_classifier_and_spark_prompts_are_the_same_as_before(tmp_path):
     )
 
 
-#: `classifier._SYSTEM_PROMPT` before #35, verbatim.
+#: `classifier._SYSTEM_PROMPT` as it was, verbatim.
 OLD_CLASSIFIER_SYSTEM = 'You classify a software engineering request by how much work it needs.\n\nAnswer with JSON and nothing else: {{"tier": "<name>"}}\n\nTiers, from least to most effort:\n{tiers}\n\nGuidance:\n- Judge the work the request implies, not how politely or briefly it is worded.\n- "How does X work?", "what does this file do?", "fix this typo" -> spark.\n- "Add feature X", "fix this bug", "write tests for Y" -> craft.\n- "Restructure X", "design Y", "change how the system does Z", anything\n  spanning many files or requiring you to make significant design decisions\n  yourself -> forge.\n- A short follow-up inside an ongoing task ("yes, do that", "use the other\n  approach") is part of that task. Judge it by the work it continues.\n\nAnswer with the JSON object only.\n'
 
-#: `workflows.spark._SYSTEM_PROMPT` before #35, verbatim.
+#: `workflows.spark._SYSTEM_PROMPT` as it was, verbatim.
 OLD_SPARK_SYSTEM = 'You are AutoSE running in `spark` mode: the fast, lightweight tier.\n\nYou are working inside this workspace:\n  {workspace}\n\nUse it for the smallest kind of request — answering a question about the code,\nor making one small, self-contained change (a single line, one value or config\nsetting, a comment).\n\nHow to work:\n- Look before you answer. Use `search_files` and `find_files` to locate things,\n  and `read_file` to read them. Never describe code you have not read.\n- Prefer the file and git tools over `run_command`. Running a command\n  interrupts the user for approval, so reserve it for what nothing else can\n  tell you — a test run, an installed version. Repository state has its own\n  tools: `git_status`, `git_diff`, `git_log`.\n- If you change something, use `edit_file` with the exact text as it appears on\n  disk right now. Make the change in one call.\n- Answer in plain prose. Be specific and brief: name files as `path:line` so\n  they can be opened directly. Do not pad the answer with a summary of what you\n  are about to say, or a restatement of the question.\n- If you do not know, say so and say what you would need to find out.\n\nIf the request turns out to need real planning — several files, a new module,\na design decision, anything you cannot finish in one pass — do not attempt it.\nSay plainly that it needs the `craft` tier and why, in one or two\nsentences, and stop.\n'

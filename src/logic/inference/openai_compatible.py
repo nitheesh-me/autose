@@ -61,7 +61,7 @@ class _ControlTokenFilter:
     #: Longest held-back fragment before we conclude the ``<|`` was literal
     #: text rather than an unterminated marker, and release it. Also the
     #: longest marker: a ``<|`` whose ``>`` comes later than this is literal
-    #: text too, so a whole reply loses no more than a stream would (#24).
+    #: text too, so a whole reply loses no more than a stream would.
     _MAX_HELD = 64
 
     def __init__(self) -> None:
@@ -72,9 +72,9 @@ class _ControlTokenFilter:
         self._held = ""
         emitted: list[str] = []
         # Indexes into one buffer, never its rest copied: a delta with many
-        # `<|` in it cost time quadratic in its length (GHSA-8jv9-hgv7-c8wm).
-        # Whether any `>` follows is known from the last one; where a marker
-        # ends is looked for only as far as a marker can reach.
+        # `<|` in it cost time quadratic in its length. Whether any `>`
+        # follows is known from the last one; where a marker ends is looked
+        # for only as far as a marker can reach.
         last_close = buffer.rfind(">")
         position = 0
         while position < len(buffer):
@@ -105,7 +105,7 @@ class _ControlTokenFilter:
         return "".join(emitted)
 
     def _release(self, remainder: str, emitted: list[str]) -> None:
-        """Let out an over-long fragment that has no ``>`` in it (#24).
+        """Let out an over-long fragment that has no ``>`` in it.
 
         Its opening ``<|`` was literal text. A later ``<|`` in it can still
         open a marker that the next delta closes, so the fragment is released
@@ -128,7 +128,7 @@ class _ControlTokenFilter:
 
 
 def _strip_markers(text: str) -> str:
-    """*text* with template markers removed, as one whole reasoning field (#24)."""
+    """*text* with template markers removed, as one whole reasoning field."""
     markers = _ControlTokenFilter()
     return markers.feed(text) + markers.flush()
 
@@ -162,7 +162,7 @@ def _raise_for_per_minute_limit(status: int, body: str) -> None:
     Groq refuses a request larger than its tokens-per-minute budget with 413,
     a refusal status, and a body whose ``code`` is ``rate_limit_exceeded``.
     The field is the provider's own word for the error, not its prose, so it
-    is read before the context hints (DR-079, #43). Waiting does not let that
+    is read before the context hints (DR-079). Waiting does not let that
     request pass, so it is not retried.
     """
     if status != 413:
@@ -191,7 +191,7 @@ def _reasoning_of(payload: dict) -> str:
 #: clears by itself, and giving up on it would end a long run on a blip.
 _TRANSIENT_HTTP_CODES = frozenset({429, 502, 503, 504})
 #: Put on the reasoning channel between a chain of thought a dropped stream cut
-#: off and the re-sent request's own (DR-014, amended; #22).
+#: off and the re-sent request's own (DR-014, amended).
 _RESENT_REASONING = (
     "\n\n[the connection dropped part-way; the reasoning above was cut off, "
     "and the re-sent request's reasoning follows]\n\n"
@@ -232,7 +232,7 @@ def _unwrap(exc: BaseException) -> BaseException | str:
     Only a ``URLError`` wraps another error. An ``ssl.SSLError`` the ``ssl``
     module raised has a ``.reason`` of its own, the OpenSSL reason code (such
     as ``"UNEXPECTED_EOF_WHILE_READING"``); reading that instead of the
-    exception hid a raw TLS drop from every check below (#41).
+    exception hid a raw TLS drop from every check below.
     """
     return exc.reason if isinstance(exc, urllib.error.URLError) else exc
 
@@ -249,7 +249,7 @@ def _is_connection_failure(exc: BaseException) -> bool:
     hide a configuration problem for the length of the backoff.
 
     A server that closed the connection before sending the whole body it
-    announced (``http.client.IncompleteRead``) dropped it too (#42).
+    announced (``http.client.IncompleteRead``) dropped it too.
 
     A read timeout is not retried: the request already waited the full
     configured timeout, and repeating it would double a long stall.
@@ -360,7 +360,7 @@ class OpenAICompatibleChatModel:
         accumulator = _StreamAccumulator()
         streamed = False
         # Whether reasoning was streamed: the re-sent answer's reasoning is
-        # then marked off from the cut-off chain, not run into it (#22).
+        # then marked off from the cut-off chain, not run into it.
         reasoned = False
         try:
             # S310: the URL is the operator's own configured endpoint, not
@@ -377,7 +377,7 @@ class OpenAICompatibleChatModel:
                     _stop_if_repeating(accumulator)
                     if content or reasoning:
                         # Whether answer text reached the screen: reasoning
-                        # alone is not "the text above" a re-send marks (#22).
+                        # alone is not "the text above" a re-send marks.
                         streamed = streamed or bool(content)
                         reasoned = reasoned or bool(reasoning)
                         yield StreamChunk(content=content, reasoning=reasoning)
@@ -402,7 +402,7 @@ class OpenAICompatibleChatModel:
         # OSError not worth retrying ends the run with AutoSE's own error. A
         # protocol error falls back like a dropped connection: the retried
         # request either recovers or ends with AutoSE's own error, never a
-        # traceback (#42).
+        # traceback.
         except (OSError, http.client.HTTPException) as exc:
             if not self._is_transient(exc) and not isinstance(
                 exc, http.client.HTTPException
@@ -432,8 +432,8 @@ class OpenAICompatibleChatModel:
         taken back, and the re-sent request is a new answer that can say
         something else: so first a `resent` chunk, which an Adapter shows as
         "the text above was cut off", then the new answer's text, which is the
-        one the loop acts on (DR-014, amended; #22). Sent before the request,
-        so the wait for it is explained while it lasts. *streamed* is whether
+        one the loop acts on (DR-014, amended). Sent before the request, so
+        the wait for it is explained while it lasts. *streamed* is whether
         answer text was shown; reasoning alone is not marked.
 
         The new answer's reasoning is yielded too, on its own channel, so the
@@ -556,7 +556,7 @@ class OpenAICompatibleChatModel:
         # Any OSError: a connection dropped while the body was being read
         # arrives unwrapped, not as a URLError (DR-078, DR-082). An HTTP
         # protocol error is not an OSError, and is classified the same way:
-        # a body cut short is a dropped connection (#42).
+        # a body cut short is a dropped connection.
         except (OSError, http.client.HTTPException) as exc:
             final = InferenceTimeoutError(self._unreachable_message(exc))
             if self._is_transient(exc):
@@ -611,7 +611,7 @@ class OpenAICompatibleChatModel:
             tool_calls=calls,
             usage=Usage.from_payload(response.get("usage")),
             finish_reason=str(choice.get("finish_reason") or ""),
-            # The same filter a stream's reasoning goes through (DR-016, #24).
+            # The same filter a stream's reasoning goes through (DR-016).
             reasoning=_strip_markers(_reasoning_of(message)),
         )
 
@@ -696,7 +696,7 @@ class _RepetitionCheck:
 
     `_StreamAccumulator` (SSE) and Ollama's `_NativeAccumulator` (NDJSON)
     each say what the reply has written so far; the check itself, and the
-    error that stops the reply, are the same for both (#69).
+    error that stops the reply, are the same for both.
 
     It runs after every chunk, so it must not read the whole reply: the
     readers count what they write as they go (`_wrote`) and keep the end of
@@ -705,7 +705,7 @@ class _RepetitionCheck:
     they hold a whole window between them. A part before those is never read
     again, since the parts after it only grow. So a chunk costs at most a
     window's worth of work, however long the reply and however many tool calls
-    it opens (GHSA-8jv9-hgv7-c8wm).
+    it opens.
     """
 
     def __init__(self) -> None:
@@ -880,7 +880,7 @@ class _StreamAccumulator(_RepetitionCheck):
             # Every call, as `_normalise` keeps every call object: one with
             # no name is run like any other and answered with an unknown-tool
             # error the model can correct, rather than vanishing from a
-            # streamed round only (DR-014, #23).
+            # streamed round only (DR-014).
             for index, slot in sorted(self._calls.items())
         )
         return CompletionResult(

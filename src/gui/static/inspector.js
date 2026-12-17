@@ -111,7 +111,7 @@ function toolStepMarkup(step, run) {
   ]
     .filter(Boolean)
     .join(" · ");
-  // A list or an object (edit_file's `edits`) as JSON, as the approval card shows it (#199).
+  // A list or an object (edit_file's `edits`) as JSON, as the approval card shows it.
   const args = Object.entries(step.args || {})
     .map(([key, value]) => `<div><span class="arg-key">${escapeHtml(key)}</span> ${escapeHtml(typeof value === "string" ? value : JSON.stringify(value))}</div>`)
     .join("");

@@ -457,7 +457,7 @@ def test_a_reply_repeating_itself_is_stopped_long_before_the_cap(monkeypatch):
         for chunk in OpenAICompatibleChatModel(_settings()).stream([]):
             seen.append(chunk)
     assert len(looping) > 60000  # the cap would have let all of it through
-    # #110: the person is told why in a few words; the advice is for the model.
+    # the person is told why in a few words; the advice is for the model.
     assert raised.value.reason == "it kept repeating itself"
     assert "Keep commands short" not in raised.value.reason
 

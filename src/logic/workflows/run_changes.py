@@ -75,7 +75,7 @@ def run_changes(journal: ChangeJournal | None, workspace: Workspace) -> RunChang
     longest = 0
     for change in current:
         block = change.diff()
-        # The blocks are joined by a newline, which counts too (#40).
+        # The blocks are joined by a newline, which counts too.
         cost = len(block) + (1 if blocks else 0)
         # So does a fence longer than the usual three, which a run of
         # backticks in a block makes `_fenced` choose: twice, open and close.
@@ -162,9 +162,8 @@ def _as_on_disk(change: FileChange, workspace: Workspace) -> FileChange:
 
     The journal's after side is what the last write tool left. A command run
     since may have changed the file again, and Validate judges the file as it
-    is. A change that is not restorable holds no content to diff, so only
-    its after fingerprint is re-read, to tell whether the file was put back
-    (#39).
+    is. A change that is not restorable holds no content to diff, so only its
+    after fingerprint is re-read, to tell whether the file was put back.
     """
     if not change.restorable:
         try:
@@ -187,7 +186,7 @@ def _differs(change: FileChange) -> bool:
     """Whether the file on disk is not what it was before the run (DR-071).
 
     A change past a cap compares the fingerprints of the two sides, and is
-    shown when either is unknown (#39).
+    shown when either is unknown.
     """
     if change.restorable:
         return change.before != change.after

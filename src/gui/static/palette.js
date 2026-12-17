@@ -176,14 +176,14 @@ function paletteWaiting(add) {
   // session is opened first, since it should be read before it is approved.
   const review = state.pending_plan;
   if (review) {
-    // A re-plan Validate asked for comes after Execute (DR-045, #37).
+    // A re-plan Validate asked for comes after Execute (DR-045).
     const changed = (review.files_changed || []).length;
     const after = changed > 0 || Boolean(review.after_execute);
     add(group, {
       id: `plan:${review.id}`,
       icon: PALETTE_ICONS.plan,
       label: after ? "Approve the plan and go on" : "Approve the plan and start",
-      // Like the card and the inbox: a command's files are not in the count (#106).
+      // Like the card and the inbox: a command's files are not in the count.
       hint: changed
         ? `${changed} file${changed === 1 ? "" : "s"} already changed, not counting commands`
         : after
@@ -240,7 +240,7 @@ function paletteWaiting(add) {
 }
 
 /* The edits the focused run has made so far, as the Changes tab counts them:
- * `state.history` holds only finished runs (#104). */
+ * `state.history` holds only finished runs. */
 function runningEdits() {
   const run = typeof focusedRun === "function" ? focusedRun() : null;
   return run
@@ -280,7 +280,7 @@ function paletteThisRun(add) {
     run: () => openDiff(),
   });
   // DR-024: undo puts back the most recent run that wrote, and asks first.
-  // #102: that is the run undoTurn() names, not always the newest one.
+  // That is the run undoTurn() names, not always the newest one.
   const target = undoTurn();
   add(group, {
     id: "run:undo",

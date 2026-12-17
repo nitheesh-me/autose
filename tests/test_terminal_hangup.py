@@ -1,8 +1,8 @@
-"""Closing the terminal window ends the app, even at its prompt (DR-062, #95).
+"""Closing the terminal window ends the app, even at its prompt (DR-062).
 
 These run the real `autose` on a pseudo-terminal: the line editor, the signal
-handlers and the hang-up are all the real ones. Before #95, closing the
-terminal while the app waited at its prompt left it at 100% CPU for ever,
+handlers and the hang-up are all the real ones. Closing the terminal while
+the app waited at its prompt once left it at 100% CPU for ever,
 deaf to SIGTERM, with the `finally` that stops what it started never run.
 """
 
@@ -125,7 +125,7 @@ def app(tmp_path):
 
 
 def test_closing_the_terminal_at_the_prompt_ends_the_app(app):
-    """DR-062, #95: a closed terminal window (SIGHUP) is an ordinary exit."""
+    """DR-062: a closed terminal window (SIGHUP) is an ordinary exit."""
     pid, master = app
     os.close(master)  # the window is closed: the kernel sends SIGHUP
     status = _status_within(pid, WITHIN_SECONDS)
@@ -171,9 +171,9 @@ with exit_cleanly_on_termination(), release_input_on_termination():
 
 
 def test_a_slow_call_on_a_live_terminal_still_restores_it():
-    """#95: the watcher only replaces a terminal that has hung up. On a live one
-    a slow SIGTERM is left to the handler, so the terminal can still be put back
-    out of cbreak mode; swapped, the user's shell would be left without echo."""
+    """the watcher only replaces a terminal that has hung up. On a live one a slow
+    SIGTERM is left to the handler, so the terminal can still be put back out of
+    cbreak mode; swapped, the user's shell would be left without echo."""
     termios = pytest.importorskip("termios")
     master, slave = pty.openpty()
     try:

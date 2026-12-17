@@ -1,4 +1,4 @@
-"""A ctrl-c that lands while the main thread is inside the stop flag (#96).
+"""A ctrl-c that lands while the main thread is inside the stop flag.
 
 A Python signal handler runs on the main thread, between bytecodes. The TUI's ctrl-c handler
 (`stop_on_interrupt`) calls `CancelToken.request`, so if the signal lands while the main thread
@@ -88,16 +88,16 @@ def _land_a_ctrl_c_on_every_line(method: str, stray: bool) -> list[dict]:
 
 @pytest.mark.parametrize("stray", [False, True], ids=["armed", "after-a-stray-stop"])
 def test_a_ctrl_c_during_clear_never_hangs_and_leaves_a_whole_state(stray):
-    """#96: every turn calls `clear()` as it starts, under the ctrl-c handler. A ctrl-c on any
-    of its lines returns, and leaves the token either cleared (it landed before the clear took
+    """every turn calls `clear()` as it starts, under the ctrl-c handler. A ctrl-c on any of its
+    lines returns, and leaves the token either cleared (it landed before the clear took
     effect, like a press before the turn: DR-030) or holding this stop and its reason."""
     for result in _land_a_ctrl_c_on_every_line("clear", stray):
         assert (result["requested"], result["reason"]) in {(False, ""), (True, "ctrl-c")}, result
 
 
 def test_a_ctrl_c_while_the_reason_is_read_is_recorded():
-    """#96: the stop's reason is read on the main thread (`BaseAgent._cancelled`). A ctrl-c on
-    any line of that read returns, and the stop stands with its reason."""
+    """the stop's reason is read on the main thread (`BaseAgent._cancelled`). A ctrl-c on any
+    line of that read returns, and the stop stands with its reason."""
     for result in _land_a_ctrl_c_on_every_line("reason", stray=False):
         assert (result["requested"], result["reason"]) == (True, "ctrl-c"), result
 
@@ -167,7 +167,7 @@ print(json.dumps(results))
 
 @pytest.mark.parametrize("method", ["emit", "start", "finish"])
 def test_a_ctrl_c_inside_the_trace_recorder_never_hangs(method):
-    """#96, the same fault one sink further: the handler's `Session.request_stop` emits
+    """The same fault one sink further: the handler's `Session.request_stop` emits
     `stop_requested`, and every sink of the session gets it, the turn's `TraceRecorder` among
     them, whose lock the main thread holds while it records each event of the turn. A ctrl-c on
     any line of `emit`, `start` or `finish` returns, and one that lands while an event is being

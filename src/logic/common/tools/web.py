@@ -20,10 +20,10 @@ URL again (it unquotes the host) and resolves the name again when it
 connects, so a name server that answers the check with a public address and
 the connection with ``127.0.0.1`` (DNS rebinding), or a host the two parsers
 read differently, got past the check. So the opener's own connections do the
-check (GHSA-p87p-2c7r-f56j): each one resolves the host it is about to
-connect to once, refuses if any address is non-global, and connects only to
-the addresses it checked. The checks before a request and before a redirect
-stay, so a refusal still names the URL and the hop.
+check: each one resolves the host it is about to connect to once, refuses if
+any address is non-global, and connects only to the addresses it checked.
+The checks before a request and before a redirect stay, so a refusal still
+names the URL and the hop.
 """
 
 from __future__ import annotations

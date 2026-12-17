@@ -277,13 +277,12 @@ def _open_browser(url: str) -> None:
     """Open *url* in the user's browser, with AutoSE's settings stripped (DR-073).
 
     ``webbrowser.open`` starts the browser (or ``$BROWSER``) with this
-    process's whole environment, ``AUTOSE_API_KEY`` included
-    (GHSA-h38m-xqhp-7jx9). Python's own ``webbrowser`` module, run as a child
-    with ``env=child_environment()`` and the same standard streams, picks the
-    same browser by the same rules without it. ``-I`` keeps that child from
-    importing a ``webbrowser.py`` from the directory AutoSE was started in, or
-    anything named by ``PYTHON*`` variables. Failing to open one is not an
-    error: the URL is printed.
+    process's whole environment, ``AUTOSE_API_KEY`` included. Python's own
+    ``webbrowser`` module, run as a child with ``env=child_environment()`` and
+    the same standard streams, picks the same browser by the same rules
+    without it. ``-I`` keeps that child from importing a ``webbrowser.py``
+    from the directory AutoSE was started in, or anything named by ``PYTHON*``
+    variables. Failing to open one is not an error: the URL is printed.
     """
     try:
         subprocess.run(  # noqa: S603 - this Python, fixed argv, the URL AutoSE built

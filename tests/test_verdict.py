@@ -105,7 +105,7 @@ def test_any_observed_failure_is_not_unchecked_only():
     assert not verdict.unchecked_only
 
 
-# -- #7: an explicit FAIL's reason is kept apart for a re-check ---------------
+# -- an explicit FAIL's reason is kept apart for a re-check ---------------
 
 
 @pytest.mark.parametrize(
@@ -127,11 +127,11 @@ def test_the_reason_is_what_an_explicit_fail_said_with_something_unmet(line, sta
     assert derive_verdict(line, _reqs(*statuses)).reason == reason
 
 
-# -- #1: the unmet IDs lead the feedback whatever the line says ---------------
+# -- the unmet IDs lead the feedback whatever the line says ---------------
 
 
 def test_a_claimed_pass_with_words_still_names_the_unmet_ids():
-    """#1: "VERDICT: PASS — all good" used to become the whole feedback."""
+    """"VERDICT: PASS — all good" used to become the whole feedback."""
     verdict = derive_verdict("VERDICT: PASS — all good", _reqs("Verified", "Failed"))
     assert verdict.feedback == (
         "These requirements are not verified: R2. The validator said: all good"
@@ -150,7 +150,7 @@ def test_unmet_ids_with_no_words_are_the_whole_feedback():
     assert verdict.feedback == "These requirements are not verified: R1, R2."
 
 
-# -- #2: the stage is read from its slot only ---------------------------------
+# -- the stage is read from its slot only ---------------------------------
 
 
 @pytest.mark.parametrize(
@@ -222,7 +222,7 @@ def test_only_punctuation_after_the_stage_is_no_reason():
 
 
 def test_a_long_label_line_is_read_in_linear_time():
-    """A degenerate line must not stall the runner (review of #85)."""
+    """A degenerate line must not stall the runner."""
     import time
 
     started = time.monotonic()
