@@ -491,6 +491,45 @@ def test_the_flags_follow_the_table(tmp_path, monkeypatch):
     ]
 
 
+def test_git_s_credential_store_is_hidden_wherever_git_reads_it(tmp_path, monkeypatch):
+    # `.config/git` is shown again (git's own settings), but the credential
+    # store in it is a secret, as `~/.git-credentials` is; and git reads
+    # `$XDG_CONFIG_HOME/git/credentials`, which can be outside the home directory.
+    home, xdg = tmp_path / "home", tmp_path / "xdg"
+    for folder in (home / ".config" / "git", home / "ws", xdg / "git"):
+        folder.mkdir(parents=True)
+    for secret in (home / ".config" / "git" / "credentials", home / ".git-credentials",
+                   xdg / "git" / "credentials"):
+        secret.write_text("https://user:token@example.com\n")
+    (home / ".config" / "git" / "config").write_text("[user]\n\tname = x\n")
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(xdg))
+    monkeypatch.setattr(sandbox, "_account_home", lambda: "")
+    # (the test's home is under /tmp, which the sandbox replaces: shown, as a real one is)
+    table = sandbox.table_for(home / "ws", SandboxSettings(expose=(str(home), str(xdg))))
+
+    def kind(path):
+        return sandbox.resolve_mount(table, os.path.realpath(path)).kind
+
+    assert kind(home / ".config" / "git" / "credentials") == sandbox.HIDE
+    assert kind(home / ".git-credentials") == sandbox.HIDE
+    assert kind(xdg / "git" / "credentials") == sandbox.HIDE
+    assert kind(home / ".config" / "git" / "config") == sandbox.RO  # still shown: git's settings
+
+
+@needs_sandbox
+def test_a_command_cannot_read_git_s_credential_store(machine, check_off):
+    # The home directory is shown (the fixture exposes it); the store is hidden
+    # all the same, since hidden paths come last.
+    workspace, _, home = machine
+    store = home / ".config" / "git" / "credentials"
+    store.parent.mkdir(parents=True, exist_ok=True)
+    store.write_text(f"https://user:{SECRET}@example.com\n")
+    output = execute(workspace, f"cat {store}; echo end")
+    assert SECRET not in output
+    assert "end" in output
+
+
 def test_a_bubblewrap_without_overlays_shows_caches_read_only():
     # bubblewrap before 0.10 (Ubuntu 24.04, Debian 12) has no overlay options:
     # a command must still run, with the cache read-only.
