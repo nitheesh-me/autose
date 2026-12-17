@@ -43,12 +43,13 @@ KNOWN_PROMPT_NAMES: tuple[str, ...] = (
 def built_in_prompts() -> dict[str, str]:
     """Each prompt's built-in text, by name, as the module that sends it has it."""
     from . import classifier, session
-    from .workflows import prompts, spark
+    from .workflows import prompts
+    from .workflows.spark import SYSTEM_PROMPT as spark_prompt
 
     return {
         "classifier_system": classifier.SYSTEM_PROMPT,
         "classifier_user": classifier.USER_PROMPT,
-        "spark_system": spark.SYSTEM_PROMPT,
+        "spark_system": spark_prompt,
         "design": prompts.DESIGN_PROMPT,
         "plan": prompts.PLAN_PROMPT,
         "execute": prompts.EXECUTE_PROMPT,

@@ -107822,11 +107822,11 @@
    "source_sha": ""
   },
   "logic.prompt_overrides._known": {
-   "end_line": 108,
+   "end_line": 109,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abprompt_overrides\u00bb.\u00ab_known\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part07.lean",
-   "line": 107,
+   "line": 108,
    "module": "logic.prompt_overrides",
    "ok": true,
    "params": [
@@ -107861,7 +107861,7 @@
     "logic.workflows.prompts.VALIDATE_PROMPT",
     "logic.workflows.spark.SYSTEM_PROMPT"
    ],
-   "end_line": 57,
+   "end_line": 58,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abprompt_overrides\u00bb.\u00abbuilt_in_prompts\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part17.lean",
@@ -107880,17 +107880,17 @@
     ],
     "kind": "dict"
    },
-   "source_sha": "b0ce193089845f96"
+   "source_sha": "bce701d513c01334"
   },
   "logic.prompt_overrides.format_prompt": {
    "calls": [
     "logic.prompt_overrides._known"
    ],
-   "end_line": 104,
+   "end_line": 105,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abprompt_overrides\u00bb.\u00abformat_prompt\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part20.lean",
-   "line": 73,
+   "line": 74,
    "module": "logic.prompt_overrides",
    "ok": true,
    "params": [
@@ -107922,11 +107922,11 @@
    "varkw": "values"
   },
   "logic.prompt_overrides.resolve_prompt": {
-   "end_line": 70,
+   "end_line": 71,
    "kind": "function",
    "lean": "Py.\u00ablogic\u00bb.\u00abprompt_overrides\u00bb.\u00abresolve_prompt\u00bb",
    "lean_file": "spec/PyExtracted/Src/Gui/Automation/Part07.lean",
-   "line": 60,
+   "line": 61,
    "module": "logic.prompt_overrides",
    "ok": true,
    "params": [

@@ -94,6 +94,7 @@ def sites : List Site :=
     ⟨"logic.common.processes.BackgroundProcess._signal_windows", "subprocess.run", .inherited⟩,
     ⟨"logic.common.repository._invoke", "subprocess.run", .strippedGit⟩,
     ⟨"logic.common.repository._read_carried", "subprocess.run", .strippedReading⟩,
+    ⟨"logic.common.sandbox._has_overlays", "subprocess.run", .stripped⟩,
     ⟨"logic.common.sandbox._probe", "subprocess.run", .stripped⟩,
     ⟨"logic.common.tools.filesystem._match_in_child", "subprocess.Popen", .stripped⟩,
     ⟨"logic.common.tools.shell.run_command", "subprocess.run", .stripped⟩,

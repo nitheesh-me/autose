@@ -71,7 +71,7 @@ def automationEscapeCheckers : List String := ["_command", "run_watch_command"]
 def browseCalls : List String :=
   ["FileNotFoundError", "FileText", "Path", "PermissionError", "any", "append", "as_posix",
    "contains", "dataclass", "decode", "is_file", "len", "open", "read", "relative_to", "resolve",
-   "sorted", "stat", "walk"]
+   "setting", "sorted", "stat", "walk"]
 def browseOpenModes : List String := ["rb"]
 /-- `_SKIP_DIRECTORIES`. -/
 def skipDirectories : List String :=

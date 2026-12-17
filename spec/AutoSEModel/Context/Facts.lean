@@ -14,7 +14,7 @@ open AutoSE.Context.Advice
 /-- Every import of `src/logic/inference/context_advice.py`: (module, names imported). -/
 def adviceImports : List (String × List String) :=
   [("__future__", ["annotations"]), ("dataclasses", ["dataclass"]), ("typing", ["Any", "Literal"]),
-   ("logic.inference.catalog", ["ModelInfo"])]
+   ("logic.inference.catalog", ["ModelInfo"]), ("settings", ["DEFAULT", "Default", "setting"])]
 
 /-- Modules (or names) whose use would mean I/O. -/
 def ioNames : List String :=

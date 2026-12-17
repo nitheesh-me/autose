@@ -48,11 +48,11 @@ def notifyFrames : List (String × Bool × Bool) :=
 /-- The dashboard server's API routes, GET then POST (`src/gui/server.py`). -/
 def apiRoutes : List String :=
   ["/api/events", "/api/state", "/api/sessions", "/api/changes", "/api/steps", "/api/doctor",
-   "/api/files", "/api/file", "/api/providers", "/api/automation", "/api/processes",
-   "/api/prompt", "/api/allowances", "/api/yolo", "/api/plan", "/api/plan-review",
-   "/api/queue", "/api/interrupt", "/api/approval", "/api/model", "/api/context", "/api/tier",
-   "/api/undo", "/api/clear", "/api/session", "/api/reload", "/api/connect", "/api/providers",
-   "/api/automation", "/api/processes"]
+   "/api/files", "/api/file", "/api/providers", "/api/settings", "/api/automation",
+   "/api/processes", "/api/prompt", "/api/allowances", "/api/yolo", "/api/plan",
+   "/api/plan-review", "/api/queue", "/api/interrupt", "/api/approval", "/api/model",
+   "/api/context", "/api/tier", "/api/undo", "/api/clear", "/api/session", "/api/reload",
+   "/api/connect", "/api/providers", "/api/settings", "/api/automation", "/api/processes"]
 
 /-- The network calls `notify.js` makes (`fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource`,
 `sendBeacon`): none. -/

@@ -210,6 +210,7 @@ def Py.«logic».«config».«config_search_paths»  : Py.M (List Py.Value) := d
 def Py.«logic».«prompt_overrides».«built_in_prompts»  : Py.M (Py.Dict String String) := do
   pure ()
   pure ()
+  pure ()
   return (Py.Dict.ofList [("classifier_system", Py.«logic».«classifier».«SYSTEM_PROMPT»), ("classifier_user", Py.«logic».«classifier».«USER_PROMPT»), ("spark_system", Py.«logic».«workflows».«spark».«SYSTEM_PROMPT»), ("design", Py.«logic».«workflows».«prompts».«DESIGN_PROMPT»), ("plan", Py.«logic».«workflows».«prompts».«PLAN_PROMPT»), ("execute", Py.«logic».«workflows».«prompts».«EXECUTE_PROMPT»), ("validate", Py.«logic».«workflows».«prompts».«VALIDATE_PROMPT»), ("session_summary", Py.«logic».«session».«SUMMARY_PROMPT»)])
 
 def Py.«logic».«config».«_optional_float» («value» : Py.Value) («fallback» : (Option Float)) («label» : String) : Py.M (Option Float) := do

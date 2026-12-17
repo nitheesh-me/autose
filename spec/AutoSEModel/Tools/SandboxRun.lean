@@ -292,6 +292,7 @@ def boxSites : List BoxSite :=
     ⟨"logic.common.processes.BackgroundProcess.launch", "subprocess.Popen", .callerArgv, false⟩,
     ⟨"logic.common.repository._invoke", "subprocess.run", .wrapped, false⟩,
     ⟨"logic.common.repository._read_carried", "subprocess.run", .plain, false⟩,
+    ⟨"logic.common.sandbox._has_overlays", "subprocess.run", .plain, false⟩,
     ⟨"logic.common.sandbox._probe", "subprocess.run", .plain, false⟩,
     ⟨"logic.common.tools.filesystem._match_in_child", "subprocess.Popen", .plain, false⟩,
     ⟨"logic.common.tools.shell.run_command", "subprocess.run", .wrapped, false⟩ ]
